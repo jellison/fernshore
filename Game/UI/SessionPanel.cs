@@ -53,13 +53,14 @@ public partial class FieldGuide
     public void ResetPage(){
         if(Typing)address.ReleaseFocus();
         if(address!=null)address.Visible=false;
-        sessionPage=Clearing=false;
+        sessionPage=SatchelOpen=Clearing=false;
         entryHint="";
         targets.Clear();
         QueueRedraw();
     }
     private void Page(bool world){
         sessionPage=world;
+        SatchelOpen=false;
         Clearing=false;
         entryHint="";
         if(Typing)address.ReleaseFocus();
@@ -134,10 +135,18 @@ public partial class FieldGuide
     }
     public void HandleKey(Key key) {
         if(Typing)return;
-        if(key==Key.Tab){Page(!sessionPage);return;}
+        if(key==Key.Tab){
+            if(sessionPage)OpenSatchel();
+            else Page(!SatchelOpen);
+            return;
+        }
+        if(SatchelOpen && key is Key.Key1 or Key.Key2 or Key.Key3){
+            Make((int)key-(int)Key.Key1);
+            return;
+        }
         if(key==Key.X){Game.RequestExit();return;}
         if(key is Key.Escape or Key.Enter or Key.KpEnter){Game.SetPause(false);return;}
-        if(!Online && (key is Key.R or Key.N)){
+        if(!SatchelOpen && !Online && (key is Key.R or Key.N)){
             int seed=key==Key.R?Game.Seed:(Game.Seed==417?932:417);
             if(Clearing && seed==nextSeed){
                 Clearing=false;
@@ -172,21 +181,22 @@ public partial class FieldGuide
         Box(Left,Top,864,658,Shade(.97f),13);
         DrawTextureRect(crest,new Rect2(Left+34,Top+25,57,57),false);
         Ink("Fernshore",title,31,Left+106,Top+53,parchment,false,false);
-        Ink("P1     ·     SEED "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
+        Ink("P2     ·     SEED "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
         var stateColor=Game.Connecting || Disconnected?amber:Online?mint:muted;
         Diamond(Left+278,Top+54,4,stateColor);
         Ink(SessionState,bold,15,Left+291,Top+60,stateColor,false,false);
-        Ink("Tab",bold,15,Left+448,Top+60,muted,true,false);
-        Button(481,31,142,"Field guide",()=>Page(false),!sessionPage);
-        Button(634,31,196,"World & co-op",()=>Page(true),sessionPage);
+        Button(424,31,123,"Field guide",()=>Page(false),!sessionPage&&!SatchelOpen);
+        Button(556,31,150,"World & co-op",()=>Page(true),sessionPage);
+        Button(715,31,115,"B   Satchel",OpenSatchel,SatchelOpen);
         Separator(104);
+        if(SatchelOpen){SatchelPanel();return;}
         if(sessionPage)WorldPanel();else ControlPanel();
         Separator(510);
         Footer();
     }
     private void ControlPanel(){
-        Ink("Face the gate at close range. Press R to widen it and E to open it.",body,20,Left+34,Top+148,parchment);
-        Ink("Walk through, go a few paces up the trail, then press F to call Bracken.",body,20,Left+34,Top+177,parchment);
+        Ink("Use E to gather wild plants and fallen branches. B opens your satchel.",body,20,Left+34,Top+148,parchment);
+        Ink("Watch the herd graze. Offer a Sunbloom with E or use a sleep dart with T.",body,20,Left+34,Top+177,parchment);
         for(int i=0;i<keys.Length;i++){
             float x=Left+34+413*(i/8), y=Top+226+35*(i%8);
             Ink(keys[i].Item1,bold,17,x,y,amber,false,false);

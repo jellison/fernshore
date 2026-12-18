@@ -12,14 +12,16 @@ public partial class Expedition
         public readonly WalkerVisual Skin;
         public float Energy=1,Angle,Look;
         public bool Tired,Released;
+        public Dictionary<string,int> Bag=new();
         public InputState Control=new();
         public double LastInput=-10;
         public Member(string id,CharacterBody3D body,WalkerVisual skin){Id=id;Body=body;Skin=skin;}
         public void Apply(UserPose user){
             Body.Position=user.Pos.Vec();Body.Velocity=Vector3.Zero;
+            Bag=user.Bag??new();
             Angle=user.Angle;Look=user.Pitch;Energy=user.Energy;Tired=user.Tired;Released=false;
         }
-        public UserPose Pose()=>new(Id,new Point(Body.Position),Angle,Look,Energy,Tired,Flat(Body.Velocity).Length());
+        public UserPose Pose()=>new(Id,new Point(Body.Position),Angle,Look,Energy,Tired,Flat(Body.Velocity).Length(),Bag);
         public bool Sprint(float dt,bool moving,bool held){
             if(!held)Released=true;
             if(Tired && Released && Energy>=.25f)Tired=false;
@@ -46,7 +48,7 @@ public partial class Expedition
         return person;
     }
     bool ClearFor(Member u, Vector2 p,float r) {
-        return Dry(p) && Stock.Passable(p,r) && !Trees.Blocked(p.X,p.Y,r)
+        return !HerdAt(p,r) && Dry(p) && Stock.Passable(p,r) && !Trees.Blocked(p.X,p.Y,r)
             && Flat(Dino.Position).DistanceTo(p)>DinoRadius+r &&
             players.Values.All(other=>other==u||other.Id==SeatId||Flat(other.Body.Position).DistanceTo(p)>r+PlayerRadius);
     }

@@ -1,0 +1,40 @@
+using System.Linq;
+using Godot;
+
+public partial class FieldGuide {
+    void DrawObservation(){
+        if(Game.Mounted)return;
+        Box(29,116,221,36,Shade(.73f));
+        SupplyGlyph("bloom",51,134,amber);
+        Ink(Game.Have("bloom").ToString(),bold,17,71,140,parchment,false,false);
+        Ink("B",bold,16,130,140,amber,false,false);
+        Ink("Satchel",body,16,151,140,parchment,false,false);
+        var a=Game.Inspected;if(a==null)return;
+        float x=Size.X-332, y=(Online||Disconnected)?121:82;
+        bool tame=a.Trait!=null, sleeping=a.Mood=="resting";
+        string motion=a.Mood switch {
+            "alert"=>"Alert","flee"=>"Startled","approach"=>"Approaching","roam"=>"Walking",
+            "resting"=>"Sleeping","wait"=>"Waiting","follow"=>"Following",_=>"Grazing"
+        };
+        var accent=tame?mint:amber;
+        Box(x,y,303,tame?160:139,Shade(.86f),7);
+        void Text(string s,Font f,int sz,float dx,float dy,Color c)=>Ink(s,f,sz,x+dx,y+dy,c,false,false);
+        float distance=Expedition.Flat(a.Pos.Vec()).DistanceTo(Expedition.Flat(Game.Walker.Position));
+        Text(CoastKit.Names[a.Pattern],title,24,18,34,parchment);
+        string range=$"{distance:0.0} m";
+        Text(range,bold,17,285-Width(range,bold,17),33,accent);
+        Text((tame?a.Trait:"Wild Parasaur")+"   ·   "+motion,body,17,18,61,accent);
+        float fill=tame?a.Energy:sleeping?a.Guard/CoastKit.WatchSeconds:a.Trust/3f;
+        DrawRect(new Rect2(x+18,y+76,267,5),new Color(1,1,1,.22f));
+        if(fill>0)DrawRect(new Rect2(x+18,y+76,267*fill,5),accent);
+        if(!tame&&!sleeping)for(int i=1;i<3;i++)DrawRect(new Rect2(x+17+i*89,y+75,3,7),night);
+        string line=tame?"Level "+(a.Wild.Sum()+a.Bonus.Sum())+"   ·   +"+a.Bonus.Sum()+" bonus levels":
+            sleeping?"Watch   "+(int)a.Guard+" / 8 s     ·     Wakes in "+Mathf.CeilToInt(a.Timer)+" s":
+            "Trust   "+a.Trust+" / 3     ·     Quality   "+a.Quality+"%";
+        Text(line,bold,16,18,108,parchment);
+        if(tame){
+            Text(a.Trait=="Resilient"?"Shorter exhaustion":"Faster recovery at rest",body,15,18,131,mint);
+            Text("Stamina   "+Mathf.RoundToInt(100*a.Energy)+"%     ·     "+a.Quality+"% quality",body,14,18,151,parchment);
+        }else Text(sleeping?"Feed before it wakes":"Walk quietly near the herd",body,14,18,129,muted);
+    }
+}

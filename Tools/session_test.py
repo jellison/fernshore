@@ -57,5 +57,8 @@ with tempfile.TemporaryDirectory(prefix='fernshore-play-') as tmp:
             print(log.read_text())
     assert proc.returncode==0 and 'ERROR:' not in log.read_text()
     assert load(server)['Camp']['TimberLeft']==40 and load(server)['Terrain']
+    assert load(server)["Field"]["Discoveries"] == ["wood"]
+    assert load(server)["Frame"]["Users"][0]["Bag"]["wood"] == 2
+    assert load(guest,932)["Field"]["Discoveries"] == []
     assert load(guest,932)['Camp']['TimberLeft']==44 and not (guest/'coast-417.json').exists()
     print('PASS  Guest edited the host coast without importing it into local saves',flush=True)

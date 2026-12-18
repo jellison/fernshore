@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""P1 black-box co-op checks. Run after building Game or set FERN_EXE to the release.
+"""P2 black-box co-op checks. Run after building Game or set FERN_EXE to the release.
 All hosts use loopback, an ephemeral port and a temporary save directory.
 The dedicated run also copies the world to a new player-hosted session.
 """
@@ -41,7 +41,7 @@ class Client:
         self.acks = []
         self.edits = []
         self.state = self.frame = None
-        self.send(Type="hello", Profile=profile, Seq=1)
+        self.send(Type="hello", Profile=profile, Seq=2)
 
     def send(self, **packet):
         body = json.dumps(packet, separators=(",", ":")).encode()

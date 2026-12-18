@@ -19,7 +19,7 @@ public partial class FieldCheck : Node
             if (verify)
             {
                 await Verify();
-                GD.Print($"PASS  Fernshore P1: {checkedCount} checks");
+                GD.Print($"PASS  Fernshore P2: {checkedCount} checks");
             }
             else
             {
@@ -299,6 +299,17 @@ public partial class FieldCheck : Node
         folder = ProjectSettings.GlobalizePath(folder);
         System.IO.Directory.CreateDirectory(folder);
         Game.ShowHud = true;
+        if(OS.GetCmdlineUserArgs().Contains("--meadow-only")){
+            Game.Walker.Position=Game.Surface(new(-4.98f,-13.6f),.05f);
+            Game.SetCamera(-.53f,-.096f);
+            await Advance(47);
+            await Capture(folder,"meadow.png");
+            Game.ShowHud=false;
+            Game.Walker.Position=Game.Surface(new(-4.62f,-13.47f),.05f);
+            Game.SetCamera(-.51f,-.134f);
+            await Capture(folder,"herd.png");
+            Game.ShowHud=true;Tap(Key.B);await Capture(folder,"satchel.png");return;
+        }
         if(OS.GetCmdlineUserArgs().Contains("--guide-only")){
             Game.SetPause(true);Tap(Key.Tab);
             await Capture(folder,"world.png");

@@ -14,7 +14,7 @@ public partial class FieldGuide : Control {
     private static readonly string[] tools={"Explore","Level","Wall","Gate","Salvage"};
     private static readonly string[] dirs={"N","NE","E","SE","S","SW","W","NW"};
     private static readonly (string,string)[] keys={
-        ("W A S D","Move"),("Mouse","Look"),("Shift","Sprint"),("Space","Jump on foot"),("E","Ride, dismount or use gate"),("F","Call Bracken or ask to wait"),("C","Change view"),("Home","Return to camp"),
+        ("W A S D","Move"),("Mouse","Look"),("Shift","Sprint"),("Space","Jump on foot"),("E","Gather, offer, ride or use gate"),("F","Ask a tame to follow or wait"),("C","Change view"),("Home","Return to camp"),
         ("1 – 5","Choose tool"),("Left click","Use tool · drag to level"),("Right click","Return to Explore"),("Q","Rotate piece"),("R","Widen or narrow gate"),("M","Toggle sound"),("F1","Toggle interface"),("F11","Toggle fullscreen")};
     public override void _Ready(){
         MouseFilter=MouseFilterEnum.Ignore;
@@ -94,10 +94,11 @@ public partial class FieldGuide : Control {
         float h=Size.Y,w=Size.X;
         Box(29,27,329,81,Shade(.79f),7);
         Diamond(53,54,9,amber);Diamond(53,54,5,night);
-        if(Game.Finished)Diamond(53,54,3,mint);
-        Ink("First crossing",title,25,75,63,parchment,false,false);
-        Ink(Game.Goal,body,17,47,91,Game.Finished?mint:parchment,false,false);
+        if(Game.TameCount>0)Diamond(53,54,3,mint);
+        Ink(Game.Mounted?"First crossing":"The meadow herd",title,25,75,63,parchment,false,false);
+        Ink(Game.FieldGoal,body,17,47,91,Game.TameCount>0?mint:parchment,false,false);
         Compass();
+        DrawObservation();
         Box(w-205,27,176,45,Shade(.78f));
         Glyph(5,w-179,51,amber);
         Ink(Game.Stock.TimberLeft.ToString(),bold,21,w-158,57,parchment,false,false);
@@ -117,7 +118,7 @@ public partial class FieldGuide : Control {
                 var dir=Vector2.FromAngle(i*Mathf.Pi*.5f);
                 Stroke(aim+dir*7,aim+dir*11,Shade(.45f),3);Stroke(aim+dir*7,aim+dir*11,parchment,1.25f);
             }
-            Message(Game.Hint,cy+65,Game.Mode!=Tool.Explore&&!Game.Valid?new Color("ffb098"):parchment);
+            Message(Game.Hint,Game.Inspected==null?cy+65:h-193,Game.Mode!=Tool.Explore&&!Game.Valid?new Color("ffb098"):parchment);
             for(int i=0;i<5;i++){
                 bool active=i==(int)Game.Mode;
                 float x=cx+68*(i-2), y=h-67-(active?4:0);
@@ -134,7 +135,7 @@ public partial class FieldGuide : Control {
         Ink("Bracken",title,23,105,h-67,parchment);
         string state=Game.Mounted?"Riding":(Game.SeatId!=null?"Ridden":Game.Blocked?"Blocked":Game.Following?"Following":Game.LeaderId!=null?"With a friend":"Waiting")+"   ·   "+Mathf.RoundToInt(Game.DinoDistance)+" m";
         Ink(state,bold,16,105,h-42,Game.Blocked?amber:parchment);
-        if(Game.SeatId==null) {
+        if(Game.SeatId==null && Game.Inspected?.Trait==null) {
             string call=Game.Following?"F   Wait":"F   Follow";
             Box(251,h-78,94,33,Shade(.84f));
             Ink(call,bold,16,298,h-56,amber,true,false);

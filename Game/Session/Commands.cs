@@ -21,14 +21,17 @@ public partial class Expedition
         else Feedback(ApplyCommand(me,op));
     }
     void Feedback(Receipt r){
-        if(!string.IsNullOrWhiteSpace(r.Note))Tell(r.Note,1.75f);
+        if(!string.IsNullOrWhiteSpace(r.Note))Tell(r.Note,2.4f);
         if(!r.Ok)return;
         switch(r.Op){
             case "place":case "refit":audio.Place();break;
             case "remove":audio.RemovePiece();break;
             case "level":audio.Level();break;
             case "gate":audio.Gate();break;
-            case "follow":audio.Call();break;
+            case "follow":case "lead":audio.Call();break;
+            case "craft":audio.Place();break;
+            case "gather":audio.Level();break;
+            case "dart":audio.RemovePiece();break;
         }
     }
     Receipt ApplyCommand(Member u,Operation op){
@@ -49,7 +52,7 @@ public partial class Expedition
     }
     void ShapeLand(Stroke stroke){
         var center=new Vector2(stroke.X,stroke.Z);
-        Land.Level(center,BrushRadius,stroke.Height);Trees.GroundChanged(center,BrushRadius);
+        Land.Level(center,BrushRadius,stroke.Height);Trees.GroundChanged(center,BrushRadius);SeatPatches();
     }
     string Execute(Member u,Operation op,out string note){
         note=null;
@@ -71,6 +74,9 @@ public partial class Expedition
         }
         if(riding)return "Dismount first";
         switch(op.Op){
+            case "gather":case "craft":return KitAction(u,op,out note);
+            case "offer":case "dart":case "lead":case "stay":case "abandon":
+                return HerdAction(u,op,out note);
             case "place":
                 var site=new Site(point,op.Turned,op.Kind);
                 if(point.DistanceTo(pos)>11.2f||Stock.Snap(point,op.Turned,op.Kind)!=site)return "Aim closer to your feet";
@@ -120,10 +126,14 @@ public partial class Expedition
         }
     }
     static Operation ForPiece(string op,Segment s)=>new(op,Id:s.Id,Kind:s.Site.Kind,Open:s.Open);
-    public void Order()=>Issue(new Operation(Following?"wait":"follow",DinoId));
+    public void Order(){
+        if(Mode==Tool.Explore && !Mounted && CommandCompanion())return;
+        Issue(new Operation(Following?"wait":"follow",DinoId));
+    }
     public void Widen(Segment gate)=>Issue(ForPiece("refit",gate));
     public void Use(){
         if(Mounted)Issue(new Operation("dismount",DinoId));
+        else if(Mode==Tool.Explore && UseMeadow())return;
         else if(Focus!=null&&Focus.Site.Kind!=Piece.Wall)Issue(ForPiece("gate",Focus));
         else if(canRide)Issue(new Operation("mount",DinoId));
         else Tell("Approach Bracken or a gate",1.4f);

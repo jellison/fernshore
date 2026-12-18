@@ -1,0 +1,176 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using static System.MathF;
+using static CoastKit;
+
+public partial class Expedition {
+    FieldData field;
+    readonly List<Node3D> patchArt=new();
+    readonly List<Beast> herd=new();
+    sealed class Beast {
+        public HerdPose State;
+        public CharacterBody3D Body;
+        public ParasaurVisual Skin;
+        public string PrevMood,PrevTrait;
+        public Segment Portal;
+        public float Side;
+        public Vector2 Pos=>Flat(Body.Position);
+        public string Name=>Names[State.Pattern];
+    }
+    bool HerdAt(Vector2 p,float r)=>herd.Any(b=>b.Pos.DistanceTo(p)<DinoRadius+r);
+    static Vector2 Xz(Patch s)=>new(s.X,s.Z);
+    static float Face(Vector2 v)=>Atan2(-v.X,-v.Y);
+    public int Have(string kind)=>me?.Bag.GetValueOrDefault(kind)??0;
+    public bool Known(string kind)=>field!=null && (Plans.TryGetValue(kind,out var plan)?
+        plan.Cost.Keys.All(k=>field.Discoveries.Contains(k)):field.Discoveries.Contains(kind));
+    public void Craft(string kind)=>Issue(new Operation("craft",Id:kind));
+
+    // Choose clear, dry ground without altering terrain or the existing forest.
+    Vector2 MeadowSite(Vector2 center,float radius,Func<Vector2,bool> allow) {
+        for(int i=0;i<5500;i++){
+            var p=center+Vector2.FromAngle(i*2.399963f)*(.53f*Sqrt(i));
+            if(!Land.OnMap(p.X,p.Y)||Land.Height(p.X,p.Y)<1.1f||!Stock.Passable(p,radius)
+                ||Trees.Blocked(p.X,p.Y,radius)||!allow(p))continue;
+            float h=Land.Height(p.X,p.Y);
+            if(Abs(Land.Height(p.X+radius,p.Y)-h)>.4f*radius||Abs(Land.Height(p.X,p.Y+radius)-h)>.4f*radius)continue;
+            return p;
+        }
+        throw new InvalidOperationException("No clearing on the headland");
+    }
+    void OpenMeadow(){
+        herd.Clear();patchArt.Clear();ClearSelection();field=null;
+        var rng=new System.Random(Seed^0x638B);
+        var originals=new List<HerdPose>();
+        // Two grazers near the coastal rim and two across the trail. Leave room
+        // between them for a player to approach one without cornering the next.
+        (float x,float z,float angle)[] anchors={(-2.5f,-19.6f,1.19f),(6,-22,1.17f),(-1,-29,2.4f),(9,-32,.58f)};
+        for(int i=0;i<4;i++){
+            var (x,z,angle)=anchors[i];
+            var origin=MeadowSite(new Vector2(x,z)+Vector2.FromAngle(rng.NextSingle()*Tau)*.85f,1.8f,
+                v=>v.Y < -17 && originals.All(a=>Flat(a.Pos.Vec()).DistanceTo(v)>7.4f) && !Occupied(v,1.45f));
+            var here=new Point(Surface(origin,.035f));
+            originals.Add(new HerdPose {Id=RecordFormat.Id(),Pattern=i,Pos=here,Home=here,Destination=here,
+                Angle=angle,Timer=14+i*3,Wild=new[]{rng.Next(3,11),rng.Next(3,11),rng.Next(3,11)}});
+        }
+        var spots=new List<Patch>();
+        void Plot(string kind,float x,float z) {
+            Vector2 p=MeadowSite(new(x,z),.7f,v=>spots.All(s=>Xz(s).DistanceSquaredTo(v)>3.6f)
+                && originals.All(a=>Flat(a.Pos.Vec()).DistanceTo(v)>1.5f)
+                && v.DistanceTo(new(2.25f,1.6f))>2.5f && v.DistanceTo(new(0,8.3f))>1.8f);
+            spots.Add(new Patch(RecordFormat.Id(),kind,p.X,p.Y));
+        }
+        // Small complete kit around camp. Forage along the rest of the path
+        // provides alternate locations if a new wall covers one patch.
+        Plot("wood",-2.65f,6.2f);Plot("stone",-5.6f,5.4f);Plot("reed",-7,2.1f);
+        Plot("bloom",-3.2f,.26f);Plot("bloom",2.05f,-6.6f);Plot("poppy",-5.4f,-7.6f);
+        Plot("bloom",-4.8f,-11.3f);Plot("reed",-8.1f,-8.4f);Plot("poppy",4.8f,-12.5f);
+        foreach(var a in originals){
+            Vector2 p=Flat(a.Pos.Vec())+new Vector2(-Sin(a.Angle),-Cos(a.Angle))*2.35f;
+            Plot("bloom",p.X,p.Y);
+        }
+        for(int i=0;i<7;i++){
+            float z=i<4?-15-i*8:14+(i-4)*9;
+            foreach(var k in new[]{"stone","reed","wood","bloom","poppy"}) {
+                float side=(k is "reed" or "stone" ? -1:1);
+                Plot(k,Land.Trail(z)+side*(3+rng.NextSingle()*7),z-3.5f+rng.NextSingle()*7);
+            }
+        }
+        SetField(new FieldData(spots.ToArray(),Array.Empty<string>()));
+        foreach(var a in originals){
+            var actor=Person(Names[a.Pattern],DinoRadius,2.38f,16,31,Flat(a.Pos.Vec()));
+            ParasaurVisual skin=null;
+            if(!Dedicated){
+                actor.AddChild(skin=new ParasaurVisual());
+                skin.SetWild(a.Pattern);
+                foreach(var node in skin.FindChildren("*","MeshInstance3D",true,false))((MeshInstance3D)node).Layers=3;
+            }
+            herd.Add(new Beast{Body=actor,Skin=skin,State=a});
+        }
+        Dino.CollisionMask|=16;
+        ReceiveHerd(new SceneFrame(null,null,false,false,0,originals.ToArray()),true);
+    }
+    void RestoreMeadow(CoastState state){
+        if(state.Version==1) {
+            // Re-evaluate the habitat against foundations and earthworks from P1.
+            foreach(var b in herd){island.RemoveChild(b.Body);b.Body.QueueFree();}
+            foreach(var node in patchArt)node.QueueFree();
+            OpenMeadow();
+            return;
+        }
+        SetField(state.Field);
+        ReceiveHerd(state.Frame,true);
+    }
+    void SetField(FieldData data){
+        if(!Dedicated && (patchArt.Count!=data.Spots.Length || field==null ||
+                data.Spots.Where((s,i)=>s.Kind!=field.Spots[i].Kind).Any())){
+            foreach(var n in patchArt)n.QueueFree();
+            patchArt.Clear();
+            for(int i=0;i<data.Spots.Length;i++){
+                var obj=ForageArt.Create(data.Spots[i].Kind,i%5);
+                island.AddChild(obj);patchArt.Add(obj);
+            }
+        }
+        field=data;SeatPatches();RefreshVisibility();
+    }
+    void SeatPatches(){
+        for(int i=0;i<patchArt.Count;i++){
+            var s=field.Spots[i];var n=patchArt[i];
+            var up=new Vector3(Land.Height(s.X-.45f,s.Z)-Land.Height(s.X+.45f,s.Z),.9f,
+                Land.Height(s.X,s.Z-.45f)-Land.Height(s.X,s.Z+.45f)).Normalized();
+            n.Transform=new Transform3D(new Basis(new Quaternion(Vector3.Up,up))*new Basis(Vector3.Up,i*2.39f),Surface(Xz(s)));
+        }
+    }
+    bool Harvestable(Patch spot)=>spot.Ready<=Seconds && !Stock.Parts.Any(p=>p.Site.Near(Xz(spot),.75f));
+    void RefreshVisibility(){
+        for(int i=0;i<patchArt.Count;i++)patchArt[i].Visible=Harvestable(field.Spots[i]);
+    }
+    void ReceiveField(FieldData data){
+        var prior=field.Discoveries;
+        SetField(data);
+        foreach(string k in data.Discoveries.Except(prior))Tell("Discovered   ·   "+Materials[k].Label);
+    }
+    void FieldChanged(){
+        Revision++;
+        RefreshVisibility();
+        if(Hosting)Broadcast(new Packet("edit",Change:new Edit(Revision,Field:field)));
+    }
+    bool Sight(Member u,Vector3 point){
+        using var q=PhysicsRayQueryParameters3D.Create(u.Body.Position+Vector3.Up*1.54f, point,7);
+        return GetWorld3D().DirectSpaceState.IntersectRay(q).Count==0;
+    }
+    string KitAction(Member u,Operation op,out string note){
+        note=null;
+        if(string.IsNullOrEmpty(op.Id))return "Choose a resource";
+        var bag=u.Bag;
+        if(op.Op=="craft"){
+            if(!Plans.TryGetValue(op.Id,out var plan)||!Known(op.Id))return "Discover the materials first";
+            if(plan.NeedsKnife && bag.GetValueOrDefault("knife")==0)return "Make a flint knife first";
+            if(plan.Product!="dart" && bag.GetValueOrDefault(plan.Product)>0)return "Tool already in your satchel";
+            if(bag.GetValueOrDefault(plan.Product)>=99999)return "Satchel is full";
+            foreach(var (key,n) in plan.Cost)
+                if(bag.GetValueOrDefault(key)<n)return "Need "+n+" "+Materials[key].Label;
+            foreach(var (key,n) in plan.Cost)bag[key]-=n;
+            bag[plan.Product]=bag.GetValueOrDefault(plan.Product)+1;
+            note="Made   ·   "+plan.Label;
+            return null;
+        }
+        int at=Array.FindIndex(field.Spots,s=>s.Id==op.Id);
+        if(at<0||!Harvestable(field.Spots[at]))return "Already gathered";
+        var patch=field.Spots[at];string kind=patch.Kind;
+        var root=Surface(Xz(patch),.35f);
+        if(root.DistanceTo(u.Body.Position)>Reach||!Sight(u,root))return "Move closer to gather";
+        if(kind=="poppy"&&bag.GetValueOrDefault("knife")==0)return "Cut Duskbell with a flint knife   ·   B   Satchel";
+        var material=Materials[kind];
+        if(bag.GetValueOrDefault(kind)>99999-material.Yield)return "Satchel is full";
+        var before=Plans.Keys.Where(Known).ToArray();
+        bag[kind]=bag.GetValueOrDefault(kind)+material.Yield;
+        field.Spots[at]=patch with {Ready=Seconds+Regrow};
+        bool first=!Known(kind);
+        if(first)field=field with {Discoveries=field.Discoveries.Append(kind).ToArray()};
+        string unlock=Plans.Keys.FirstOrDefault(k=>Known(k)&&!before.Contains(k));
+        note="+"+material.Yield+" "+material.Label+(unlock!=null?"     ·     B   New plan   "+Plans[unlock].Label:first?"     ·     Discovered for everyone":"");
+        FieldChanged();return null;
+    }
+}

@@ -38,6 +38,15 @@ public partial class Expedition {
                 bool guest=mode=="guest";
                 if(guest)await Until(()=>IsGuest && Seed==417 && PlayerCount>0,"Game client received a live world",1200);
                 if(IsPaused)SetPause(false);
+                if(guest){
+                    var stick=field.Spots[0];
+                    Vector3 v=Surface(Xz(stick),.23f)-(Walker.Position+Vector3.Up*1.65f);
+                    SetCamera(Face(Flat(v)),Mathf.Atan2(v.Y,Flat(v).Length()));
+                    await Until(()=>plant?.Id==stick.Id,"Guest sees the shared driftwood patch");
+                    KeyPress(Key.E);
+                    await Until(()=>Have("wood")==2&&Known("wood")&&field.Spots[0].Ready>Seconds,
+                        "Guest gathered into personal satchel and shared a discovery");
+                }
                 Issue(new Operation("level",X:-5,Z:9));
                 await Until(()=>Land.CaptureEdits().Count>0,"Brush updates in game");
                 SetCamera(.175f,-.04f);
@@ -64,7 +73,7 @@ public partial class Expedition {
                     var shared=WorldId;
                     DisconnectSession();
                     await Until(()=>!IsGuest && Seed==932 && WorldId!=shared && Stock.TimberLeft==44 && !Starter.Open &&
-                        Land.CaptureEdits().Count==0,"Restored private coast after leaving shared world",10);
+                        Land.CaptureEdits().Count==0 && Have("wood")==0 && !Known("wood"),"Restored private coast after leaving shared world",10);
                 }else{
                     KeyPress(Key.F5);
                     await Until(()=>SaveStatus.StartsWith("Saved"),"Manual save while in the saddle");

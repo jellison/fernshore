@@ -62,13 +62,14 @@ public sealed class WorldStore : IDisposable
         catch (DecoderFallbackException ex) { throw new InvalidDataException("Invalid save text.", ex); }
     }
 
-    static void Validate(DiskWorld save)
+    static void Validate(DiskWorld save, bool reading=false)
     {
         if (save?.State == null || save.SavedUtc == default || save.History == null)
             throw new InvalidDataException("Incomplete coast save.");
-        if (save.State.Version != RecordFormat.Version)
+        bool legacy=reading && save.State.Version==1;
+        if (!legacy && save.State.Version != RecordFormat.Version)
             throw new InvalidDataException("Unsupported coast save version.");
-        if (!RecordFormat.Valid(save.State)) throw new InvalidDataException("Invalid coast save.");
+        if (!(legacy ? CoastKit.LegacyValid(save.State) : RecordFormat.Valid(save.State))) throw new InvalidDataException("Invalid coast save.");
         var keys = new HashSet<(string, long)>();
         foreach (var r in save.History)
         {
@@ -86,7 +87,7 @@ public sealed class WorldStore : IDisposable
         DiskWorld save;
         try { save = RecordFormat.Decode<DiskWorld>(text); }
         catch (JsonException ex) { throw new InvalidDataException("Unreadable coast save.", ex); }
-        Validate(save);
+        Validate(save,true);
         if (save.State.Seed != seed) throw new InvalidDataException("Coast seed mismatch.");
         return save;
     }
@@ -103,6 +104,9 @@ public sealed class WorldStore : IDisposable
         if (!reset && previous != null &&
             (previous.World != saved.State.World || previous.Revision > saved.State.Revision))
             throw new InvalidDataException("The saved coast has changed.");
+        // Keep an untouched P1 copy beside the rotating backup for downgrades.
+        if (previous?.Version==1 && !File.Exists(CoastPath(seed)+".p1"))
+            File.Copy(CoastPath(seed),CoastPath(seed)+".p1");
         Commit(CoastPath(seed), RecordFormat.Encode(saved), previous != null, keepBackup:true);
         if (LastSeed != seed || !File.Exists(SeedPath))
             Commit(SeedPath, seed.ToString(CultureInfo.InvariantCulture), File.Exists(SeedPath));

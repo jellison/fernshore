@@ -1,0 +1,82 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+// A site is stored in world coordinates. Its recovery deadline is measured in
+// simulated seconds so that stopping a server never replenishes the valley.
+public record Patch(string Id,string Kind,float X,float Z,double Ready=0);
+public record FieldData(Patch[] Spots,string[] Discoveries);
+public record Recipe(string Product,string Label,bool NeedsKnife,Dictionary<string,int> Cost);
+public sealed class HerdPose {
+    public string Id {get;set;}
+    public int Pattern {get;set;}
+    public Point Pos {get;set;}
+    public Point Home {get;set;}
+    public Point Destination {get;set;}
+    public float Angle {get;set;}
+    public float Speed {get;set;}
+    public int[] Wild {get;set;}
+    public int[] Bonus {get;set;}=new int[3]; // Vitality, stamina, carrying power
+    public string Mood {get;set;}="graze";
+    public float Timer {get;set;}
+    public float Guard {get;set;}
+    public int Trust {get;set;}
+    public int Quality {get;set;}=100;
+    public string Trait {get;set;}
+    public string Leader {get;set;}
+    public string Visitor {get;set;}
+    public bool BackOff {get;set;}
+    public float Energy {get;set;}=1;
+    public float Winded {get;set;}
+    public int Turn {get;set;}
+}
+
+public static class CoastKit {
+    public static readonly string[] Names={"Ochre","Tide","Birch","Sorrel"};
+    public static readonly Dictionary<string,(string Label,int Yield)> Materials=new() {
+        ["bloom"]=("Sunbloom",3),["reed"]=("Fiber",3),["stone"]=("Flint",2),
+        ["wood"]=("Driftwood",2),["poppy"]=("Duskbell",2)
+    };
+    public static readonly Dictionary<string,Recipe> Plans=new(){
+        ["knife"]=new("knife","Flint knife",false,new(){{"stone",1},{"wood",1}}),
+        ["pipe"]=new("pipe","Reed pipe",true,new(){{"reed",2},{"wood",1}}),
+        ["dart"]=new("dart","Sleep dart",true,new(){{"poppy",1},{"reed",1}})
+    };
+    public const float OfferMin=3.8f,OfferMax=6.5f,WatchSeconds=8,WatchDistance=4.3f,Rest=40,
+        ShotMin=5,ShotMax=14,Regrow=150,Reach=3.8f;
+    public static bool ValidBag(Dictionary<string,int> bag)=>bag!=null && bag.Count<=8 &&
+        bag.All(pair=>(Materials.ContainsKey(pair.Key)||Plans.ContainsKey(pair.Key))
+            && pair.Value>=0 && pair.Value<=(pair.Key is "knife" or "pipe"?1:99999));
+    public static bool ValidField(FieldData f)=>f?.Spots is {Length:>=5 and <=128} && f.Discoveries is {Length:<=5}
+        && f.Spots.All(s=>s!=null&&RecordFormat.IsId(s.Id)&&s.Kind!=null&&Materials.ContainsKey(s.Kind)
+            && Math.Abs(s.X)<110&&Math.Abs(s.Z)<110&&double.IsFinite(s.Ready)&&s.Ready>=0)
+        && f.Spots.DistinctBy(s=>s.Id).Count()==f.Spots.Length &&
+        f.Discoveries.All(k=>k!=null&&Materials.ContainsKey(k)) && f.Discoveries.Distinct().Count()==f.Discoveries.Length;
+    public static bool LegacyValid(CoastState s)=>s!=null && s.Version==1 && s.Field==null && RecordFormat.IsId(s.World)
+        && s.Revision>=0 && RecordFormat.Valid(s.Frame,true) && Camp.Valid(s.Camp) && Coast.ValidEdits(s.Terrain);
+    public static bool ValidHerd(HerdPose[] herd,HashSet<string> users){
+        if(herd?.Length!=4)return false;
+        int seen=0;
+        foreach(var a in herd){
+            if(a==null||!RecordFormat.IsId(a.Id)||!a.Pos.Valid()||!a.Home.Valid()||!a.Destination.Valid()||
+                a.Pattern is <0 or >3 || !float.IsFinite(a.Angle)||!(a.Speed is >=0 and <100)
+                || !(a.Timer is >=0 and <=1000) || !(a.Guard is >=0 and <=WatchSeconds)
+                || !(a.Energy is >=0 and <=1) || !(a.Winded is >=0 and <=10)
+                || a.Trust is <0 or >3 || a.Quality is <0 or >100 || a.Turn<0
+                || a.Wild?.Length!=3 || a.Wild.Any(n=>n<1||n>30)
+                || a.Bonus?.Length!=3 || a.Bonus.Any(n=>n<0||n>6)
+                || a.Leader!=null&&!users.Contains(a.Leader) || a.Visitor!=null&&!users.Contains(a.Visitor))return false;
+            seen|=1<<a.Pattern;
+            if(a.Trait==null) {
+                if(a.Leader!=null || a.Bonus.Any(n=>n!=0) || a.Trust>=3
+                    || a.Mood is not ("graze" or "roam" or "alert" or "flee" or "approach" or "resting")
+                    || (a.Mood=="approach")!=(a.Visitor!=null))return false;
+            } else if(a.Trait is not ("Contented" or "Resilient") || a.Visitor!=null || a.Trust!=3 ||
+                    a.Mood!=(a.Leader==null?"wait":"follow") || a.Bonus.Sum()!=BonusCount(a.Quality))return false;
+        }
+        return seen==15 && herd.DistinctBy(a=>a.Id).Count()==herd.Length;
+    }
+    public static int BonusCount(int quality)=>Math.Max(1,(quality*6+50)/100);
+    public static float RestRate(string trait)=>trait=="Contented"?.38f:.19f;
+    public static float FatigueTime(string trait)=>trait=="Resilient"?1.25f:3.5f;
+}

@@ -85,7 +85,7 @@ public partial class Expedition
         }
         if(LeaderId==id){LeaderId=null;crossing=null;Blocked=false;blockedTime=0;}
         sleeping[id]=person.Pose() with{Speed=0};
-        players.Remove(id);
+        players.Remove(id);ReleaseAbsentLeaders();
         island.RemoveChild(person.Body);person.Body.QueueFree();
         Tell("A traveler left");GD.Print($"LEFT {id} active={players.Count}");
         if(!shuttingDown)SaveWorld();
@@ -150,7 +150,8 @@ public partial class Expedition
             case "frame":ReceiveFrame(p.Frame,false);break;
             case "edit" when p.Change is {} change:
                 if(change.Revision!=Revision+1)throw new InvalidDataException("Out-of-sequence edit");
-                if(change.Camp!=null && change.Camp.StackId==Stock.StackId)RestoreCamp(change.Camp);
+                if(change.Field!=null && CoastKit.ValidField(change.Field)) ReceiveField(change.Field);
+                else if(change.Camp!=null && change.Camp.StackId==Stock.StackId)RestoreCamp(change.Camp);
                 else if(change.Brush is {} b && Land.OnMap(b.X,b.Z)&&b.Height is >=.5f and <=64)ShapeLand(b);
                 else throw new InvalidDataException();
                 Revision=change.Revision;
@@ -189,7 +190,7 @@ public partial class Expedition
             bool added=!players.TryGetValue(pose.Id,out var u);
             u??=MakeVisitor(pose.Id);
             if(first||added||u==me&&wasMounted!=Mounted)u.Apply(pose);
-            u.Energy=pose.Energy;u.Tired=pose.Tired;
+            u.Bag=pose.Bag;u.Energy=pose.Energy;u.Tired=pose.Tired;
             if(u==me&&(first||wasMounted!=Mounted)){
                 if(first){yaw=pose.Angle;pitch=pose.Pitch;}
                 else if(Mounted){yaw=f.Dino.Angle;pitch=-.22f;}
@@ -202,6 +203,7 @@ public partial class Expedition
         }
         if(first||wasMounted!=Mounted)Dino.Position=f.Dino.Pos.Vec();
         if(first)Dino.Rotation=new(0,f.Dino.Angle,0);
+        ReceiveHerd(f,first);
         Seating();
         Blocked=f.Blocked;
         if(!Finished&&f.Finished&&!first){audio.Call();Tell("Crossing complete");}
@@ -216,6 +218,7 @@ public partial class Expedition
             var target=pos.Vec();
             body.Position=body.Position.DistanceSquaredTo(target)>5?target:body.Position.Lerp(target,alpha);
         }
+        BlendHerd(alpha);
         Blend(Dino,latest.Dino.Pos);
         Dino.Rotation=new(0,Mathf.LerpAngle(Dino.Rotation.Y,latest.Dino.Angle,alpha),0);
         angleGlide=latest.Dino.Speed;

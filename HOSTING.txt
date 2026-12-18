@@ -1,4 +1,4 @@
-FERNSHORE    /    PRIVATE CO-OP                                      P1
+FERNSHORE    /    PRIVATE CO-OP                                      P2
 
 The simplest setup is a player host. Press H, then Tab. Choose Host this
 coast. Friends enter the host computer's reachable IPv4 address and choose
@@ -10,6 +10,21 @@ password, encryption, account verification, matchmaking or online relay.
 Anyone able to connect can join and edit. Keep TCP 27417 private. A host
 can stop sharing from the same menu. Up to ten players may connect in total,
 including the playing host. Capacity and frame rate at ten are unmeasured.
+
+SAVES AND COMPANIONS
+
+All participants must use P2. P1 saves open automatically. P2 writes a
+new version on save and preserves the original as coast-417.json.p1 or
+the equivalent file for that seed. The .p1 copy is separate from the
+rotating .bak file. To go back to P1, copy the .p1 backup to an empty
+save directory under the original .json name and use your old profile.
+P1 cannot open a P2 world. Back up the directory before moving a world.
+
+The host stores the four individual animals, their abilities and orders,
+each player's satchel, the group's recipe discoveries and harvested patches.
+Nothing you collect on a friend's coast changes your own coast. Players can
+share the final watch, but two players watching at once do not speed it up.
+Only one player pays the final cost. A follower waits if its leader leaves.
 
 DEDICATED SERVER
 

@@ -1,14 +1,16 @@
-# Fernshore · Shared coast
+# Fernshore · The meadow herd
 
-**P1 · Persistence and local co-op**  |  18 December 2026  |  Desktop prototype 0.2.0
+**P2 · Gathering and taming**  |  18 December 2026  |  Desktop prototype 0.3.0
 
-Save while riding Bracken, return to the same animal and invite a friend to finish the enclosure. Everyone spends from the same timber stack. The animal, gate, terrain and player identities persist even when the world moves to a different host.
+Walk north through the gate to meet Ochre, Tide, Birch and Sorrel. Look for what the group grazes on. Stop at the edge of the herd and let the animal decide whether to come closer, or make a reed pipe and prepare to watch over a sleeping Parasaur. Both methods work from an empty satchel on foot.
 
-![The updated gate, Bracken and mountain trail](Results/Detail/hero.png)
+![The meadow herd on the coastal trail](Results/P2/herd.png)
 
-Read [the player card](PLAY.txt) for the crossing, controls and stamina changes. Press **F5** to save and **H → Tab** for World & co-op. Use [the hosting guide](HOSTING.txt) for a dedicated process, private-network limitations, backups and world transfer. P0 had no saved game to import.
+In Explore, press **E** to gather or offer food. **B** opens the satchel and the two field notes. **F** asks a tame in view to follow or wait. Bracken still has the starter saddle. **F5** saves. **H → Tab** opens World & co-op.
 
-![The world panel](Results/P1/world.png)
+Read [the player guide](PLAY.txt) for both routes. See [the hosting guide](HOSTING.txt) for trusted LAN play, upgrading P1 saves, backups, dedicated servers and moving a world. Use P2 on every client and host. [Test record](Results/P2/P2.md)
+
+![Material discovery and crafting](Results/P2/satchel.png)
 
 ## Run from source
 
@@ -36,14 +38,20 @@ FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1440x810 --fixed-f
 "$GODOT" -- --seed=932
 ```
 
-The fixed simulation step keeps the route repeatable. Measure rendering speed during normal play with no fixed step. See [the P1 test record](Results/P1/P1.md) for the results and limits.
+The fixed simulation step keeps the route repeatable. Measure rendering speed during normal play with no fixed step. See [the P2 test record](Results/P2/P2.md) for the results and limits.
 
 The process tests run in fresh temporary directories and use loopback connections. Run from Game with GODOT exported as above. Use Python 3.10+ with its standard library. With FERN_EXE set to an absolute path, the same tests launch a packaged game.
 
 ```sh
 python3 -B ../Tools/session_test.py
 python3 -B ../Tools/lan_test.py
+python3 -B ../Tools/acquisition_test.py
+python3 -B ../Tools/herd_lan_test.py
 ```
+
+With both executables available, set `FERN_P1` to the P1 executable and `FERN_EXE` to P2. Run `python3 -B ../Tools/upgrade_test.py` to rehearse an upgrade and check the original backup byte for byte.
+
+The acquisition script copies a fresh save for each method, plays via the game controls, then reopens the result in a new process. The two-client race deliberately starts from staged positions and an already guarded sleeper to isolate the final transaction. To capture three in-engine frames of the herd and satchel, append `--meadow-only` to the screenshot command.
 
 ### Export desktop builds
 
@@ -62,6 +70,8 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 | --- | --- |
 | Game/Expedition.cs and Cape.tscn | Scene setup, movement, sight lines, follow steering, camera, interaction and gate crossing |
 | Game/Session | World records, saves, command receipts, player and server simulation, network transport, guest interpolation and test scenarios |
+| Game/Session/CoastKit.cs | Recipe quantities, names, interaction ranges, durations, recovery rates and save validation |
+| Game/Session/Meadow.cs, Herd.cs and FieldInteraction.cs | Resource sites, discovery, individual persistence, behavior and interaction prompts |
 | Game/World | Shared terrain samples and collision, seeded coast, rocks, forest, water, lighting and brush marker |
 | Game/Build | Placement, snap lattice, support checks, refunds, gate collision and procedural timber meshes |
 | Game/Art | Original articulated low-poly models and procedural gait animation |
@@ -75,4 +85,4 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 
 The [original brief](docs/START-HERE.md) predates this implementation. Use [design sections 11–13](docs/Dinosaur-Survival-Design.md#11-first-playable) for the complete expedition. The first build tests a small part of that scope. Keep the full expedition log blank until those features exist.
 
-**The next milestone is P2.** Add world-bound individuals in a small Parasaur herd, resource discovery on foot and two deliberately different ways to earn a companion. Persist a single matching trait from the method used. Keep the current pre-saddled crossing available as a regression fixture. Equipment progression and the meaningful haul belong to P3. The Utahraptor and rescue run belong to P4.
+**The next milestone is P3.** Earn a harness and saddle on foot. Prove that the animal saves a trip by hauling a meaningful load through the enclosure. Keep Bracken's crossing and both acquisition routes as regression tests. The Utahraptor and rescue run belong to P4. The current tests use prototype pacing, a four-member herd and a finite headland.

@@ -84,8 +84,9 @@ public partial class Expedition : Node3D
     public Vector3 Surface(Vector2 p,float h=0)=>new(p.X, Land.Height(p.X,p.Y)+h,p.Y);
     public void Rebuild(int seed)
     {
-        if(island!=null){RemoveChild(island);island.QueueFree();}
+        if(island!=null){SilenceHerd();RemoveChild(island);island.QueueFree();}
         Seed=seed;
+        herd.Clear();patchArt.Clear();ClearSelection();
         island=new Node3D{Name="Island"};AddChild(island);
         island.AddChild(Land=new Coast {Name="Coast"});Land.Generate(Seed);
         island.AddChild(Trees=new Flora {Name="Flora"});Trees.Populate(Seed,Land.Height,Land.Clear,Land.TrailDistance);
@@ -110,6 +111,7 @@ public partial class Expedition : Node3D
         Starter=Stock.Place(new Site(new(-2,-3),false,Piece.FootGate));
         foreach(int x in new[]{-5,-7,1})Stock.Place(new Site(new(x,-3),false,Piece.Wall));
         if(Starter==null)GD.PushError("Starter gate could not be placed");
+        OpenMeadow();
         previousFoot=Flat(Dino.Position);passedGate=null;SetView(false);UpdateObjective();Hud.QueueRedraw();
         GD.Print($"COAST seed={Seed}  timber={Stock.TimberLeft}  structures={Stock.Parts.Count}");
     }
@@ -123,7 +125,7 @@ public partial class Expedition : Node3D
         actor.Position=Surface(p,.04f);return actor;
     }
     public bool Occupied(Vector2 p,float r) {
-        if(Flat(Dino.Position).DistanceTo(p)<r+DinoRadius)return true;
+        if(HerdAt(p,r)||Flat(Dino.Position).DistanceTo(p)<r+DinoRadius)return true;
         foreach(var u in players.Values)
             if(u.Id!=SeatId && Flat(u.Body.Position).DistanceTo(p)<r+PlayerRadius)return true;
         return false;
@@ -139,6 +141,7 @@ public partial class Expedition : Node3D
         if(shuttingDown)return;
         shuttingDown=true;IsPaused=true;
         SaveAndClose();
+        SilenceHerd();
         audio.StopAll();
         // Allow the sound mixer to release any active samples before unloading.
         ulong until=Time.GetTicksMsec()+150;
@@ -152,7 +155,7 @@ public partial class Expedition : Node3D
     }
     public void SetTool(Tool tool) {
         if(Mounted && tool!=Tool.Explore){Tell("Dismount to build");return;}
-        Mode=tool; heldHeight=null;press=Valid=false; if(ghost!=null)ghost.Visible=false;
+        ClearSelection();Mode=tool; heldHeight=null;press=Valid=false; if(ghost!=null)ghost.Visible=false;
         marker.Visible=false;
     }
     public void SetCamera(float y,float p) {yaw=y;pitch=p;SetView(true);}
@@ -161,6 +164,11 @@ public partial class Expedition : Node3D
         if(shuttingDown||Dedicated||Hud.Typing)return;
         if(input is InputEventKey k && k.Pressed && !k.Echo) {
             var key=k.PhysicalKeycode==Key.None?k.Keycode:k.PhysicalKeycode;
+            if(key==Key.B){
+                if(Hud.SatchelOpen)SetPause(false);
+                else {SetPause(true);Hud.OpenSatchel();}
+                return;
+            }
             if(key==Key.F5){SaveNow();return;}
             if(key==Key.H || key==Key.Escape) {
                 if(!IsPaused && Mode!=Tool.Explore && key==Key.Escape)SetTool(Tool.Explore);
@@ -172,6 +180,8 @@ public partial class Expedition : Node3D
             if(key==Key.M){audio.Muted=!audio.Muted;Tell(audio.Muted?"Sound off":"Sound on");}
             if(key==Key.F11) DisplayServer.WindowSetMode(DisplayServer.WindowGetMode()==DisplayServer.WindowMode.Fullscreen?DisplayServer.WindowMode.Windowed:DisplayServer.WindowMode.Fullscreen);
             if(key==Key.F)Order();
+            if(key==Key.T)MeadowKey(false);
+            if(key==Key.G)MeadowKey(true);
             if(key==Key.E)Use();
             if(key==Key.R) {
                 if(Mode==Tool.Gate){Wide=!Wide;Valid=false;}
@@ -236,7 +246,8 @@ public partial class Expedition : Node3D
     }
     // Followers stage on the near side of an opening before passing its centre.
     // Keeping the chosen direction until clear prevents a left/right oscillation.
-    Vector2 AimFollow(Vector2 pos,Vector2 leader) {
+    Vector2 AimFollow(Vector2 pos,Vector2 leader)=>AimFollow(pos,leader,ref crossing,ref crossingSide);
+    Vector2 AimFollow(Vector2 pos,Vector2 leader,ref Segment crossing,ref float crossingSide) {
         if(crossing!=null) {
             if(!Stock.Parts.Contains(crossing)||crossing.Site.Local(leader).Y*crossingSide<=0||
                 crossing.Site.Local(pos).Y*crossingSide>1.28f) crossing=null;
@@ -282,6 +293,7 @@ public partial class Expedition : Node3D
             Seconds+=delta;
             me.Control=input;me.LastInput=Seconds;
             MoveParty(dt);
+            MoveHerd(dt);
             if(Hosting){
                 frameTime+=dt;
                 if(frameTime>=.05f){frameTime=0;if(peerUsers.Count>0)Broadcast(new Packet("frame",Frame:CaptureFrame()));}
@@ -290,6 +302,7 @@ public partial class Expedition : Node3D
             if(autosave>=30 && !IsTesting && !saveBlocked)SaveWorld();
         }
         if(Dedicated)return;
+        PresentMeadow(dt);
         art.Animate(delta,angleGlide);
         if(!Mounted && (IsGuest||Walker.IsOnFloor())){
             float footspeed=IsGuest?latest.Users.First(u=>u.Id==PlayerId).Speed:Flat(Walker.GetRealVelocity()).Length();
@@ -332,6 +345,7 @@ public partial class Expedition : Node3D
         var uv=site.Local(position);uv.X=Max(0,Abs(uv.X)-site.Width/2);return uv.Length();
     }
     void Target() {
+        ClearSelection();
         Focus=null;canRide=false;Hint="";Tip="";Valid=false;
         marker.Visible=false;
         if(ghost!=null)ghost.Visible=false;
@@ -403,6 +417,7 @@ public partial class Expedition : Node3D
             Tip="Click to dismantle     ·     Right click to exit";
             return;
         }
+        if(TargetMeadow(origin,dir,reach)) {Focus=null;canRide=false;return;}
         if(Focus!=null&&Focus.Site.Kind!=Piece.Wall) {
             Hint=(Focus.Open?"E   Close":"E   Open")+(Focus.Site.Kind==Piece.FootGate?"        R   Widen":"        R   Narrow");
         } else {

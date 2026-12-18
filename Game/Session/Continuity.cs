@@ -64,8 +64,9 @@ public partial class Expedition
             StartHosting();
             if(!Hosting&&Dedicated) RequestExit(3);
         } else if(Option("--join") is string target)JoinHost(target);
-        if(Option("--probe") is string probe && loopback && Option("--save-dir")!=null)
-            ProbeSession(probe);
+        if(Option("--probe") is string probe && loopback && Option("--save-dir")!=null){
+            if(probe.StartsWith("field-"))ProbeField(probe);else ProbeSession(probe);
+        }
     }
     void SaveError(Exception ex,bool protect=false) {
         saveBlocked|=protect;
@@ -93,7 +94,7 @@ public partial class Expedition
         } else if(saveBlocked)Tell(SaveStatus,7);
     }
     void RestoreLand(CoastState state){
-        if(!RecordFormat.Valid(state))throw new InvalidDataException("Invalid world snapshot");
+        if(!(state.Version==1 ? CoastKit.LegacyValid(state) : RecordFormat.Valid(state)))throw new InvalidDataException("Invalid world snapshot");
         WorldId=state.World;DinoId=state.Frame.Dino.Id;Revision=state.Revision;
         Land.RestoreEdits(state.Terrain);
         Land.AlignFlora(Trees);
@@ -101,6 +102,7 @@ public partial class Expedition
         var d=state.Frame.Dino;
         Dino.Position=d.Pos.Vec();Dino.Rotation=new(0,d.Angle,0);
         Dino.Velocity=Vector3.Zero;
+        RestoreMeadow(state);
         previousFoot=Flat(Dino.Position);
         Finished=state.Frame.Finished;Seconds=state.Frame.Seconds;
     }
@@ -114,7 +116,7 @@ public partial class Expedition
         RestoreLand(state);
         PlayerId=UserKey(profile);players.Clear();
         me=new Member(PlayerId,Walker,traveler);
-        foreach(var user in state.Frame.Users)sleeping[user.Id]=user;
+        foreach(var user in state.Frame.Users)sleeping[user.Id]=user.Bag==null ? user with { Bag=new() } : user;
         foreach(var r in source.History)Remember(r);
         if(!Dedicated){
             players[PlayerId]=me;
@@ -129,6 +131,7 @@ public partial class Expedition
             me.Angle=yaw;me.Look=pitch;
             Seating();
         }
+        ReleaseAbsentLeaders();
         SetView(false);UpdateObjective();Hud.QueueRedraw();
         GD.Print($"RESTORE world={WorldId} seed={Seed} rev={Revision} timber={Stock.TimberLeft}");
     }
@@ -137,10 +140,10 @@ public partial class Expedition
         IEnumerable<UserPose> poses=players.Values.Select(u=>u.Pose());
         if(disk)poses=poses.Concat(sleeping.Values);
         var dino=new AnimalPose(DinoId,new Point(Dino.Position),Dino.Rotation.Y,angleGlide,SeatId,LeaderId);
-        return new SceneFrame(dino,poses.ToArray(),Finished,Blocked,Seconds);
+        return new SceneFrame(dino,poses.ToArray(),Finished,Blocked,Seconds,RecordHerd());
     }
     CoastState Snapshot(bool disk=false)=>new(RecordFormat.Version,WorldId,Seed,Revision,Stock.Capture(),
-        Land.CaptureEdits(),CaptureFrame(disk));
+        Land.CaptureEdits(),CaptureFrame(disk),field);
     DiskWorld DiskImage()=>new(Snapshot(true),history.Values.SelectMany(l=>l).ToArray(),DateTime.UtcNow);
     bool SaveWorld(bool reset=false){
         if(IsTesting)return true;
