@@ -1,4 +1,4 @@
-FERNSHORE   /   TOOLS AND MOVEMENT                       P4.2   0.5.2
+FERNSHORE   /   TOOLS AND MOVEMENT                       P4.3   0.5.3
 Solo and local co-op   •   December 18, 2026
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
@@ -102,7 +102,7 @@ SAVING AND CO-OP
     See HOSTING.txt for earlier versions and recovery instructions.
   • Press H, then Tab to open World & co-op. Choose Host this coast.
     A friend on your trusted local network can enter your host address
-    on the same screen and choose Join a host. Use matching P4.2 builds.
+    on the same screen and choose Join a host. Use matching P4.3 builds.
   • The connection uses TCP 27417 with no authentication or encryption.
     Anyone who can reach the listening port can join and change the world.
     Use a private network. Keep the port closed to the public internet.

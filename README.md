@@ -1,16 +1,18 @@
 # Fernshore · Tools and movement
 
-**P4.2 · Desktop prototype 0.5.2**  |  18 December 2026  |  Solo and private LAN co-op
+**P4.3 · Desktop prototype 0.5.3**  |  18 December 2026  |  Solo and private LAN co-op
 
 Can you get a loaded Parasaur home past a Utahraptor? Start on seed **417**, or continue your own coast. Unpack the entire desktop archive and open **Fernshore.exe** on Windows or **Fernshore.app** on an Apple silicon Mac. See [PLAY.txt](PLAY.txt) for the complete route and controls.
 
 ![Reed pipe equipped in slot seven beside the axe in slot eight](Results/P41/hotbar.png)
 
-## Movement in P4.2
+## Movement in P4.3
 
-Press **V** on foot to switch to third person. Run with **W**, then hold **Shift**. The heel now folds behind the body before the foot comes through. Ride Bracken through the same speed change and watch the forefeet lift as the rear legs take over. The hunter has its own longer pursuit stride.
+Bracken now shifts weight through the spine. The shoulder blades slide against the ribcage and the pelvis follows the planted hind leg. The thigh, calf, upper forelimb and belly change shape through the step. The Parasaur uses the same rig in the pasture, under saddle and in the review scene.
 
-[Measurements and test record](Results/P42/Checks.md) cover both gaits for each actor. The earlier inventory and aiming screenshots still show the same controls.
+Press **V** on foot for third person. Run with **W**, then hold **Shift**. The traveler's knee, ankle and boot follow a continuous stride through push-off, and the Utahraptor carries its forelimbs with a slight delay. A separate display camera and pose interpolation let the picture update between simulation ticks.
+
+[Animation and gameplay checks](Results/P43/Checks.md) cover this build. The [previous results](Results/P42/Checks.md) refer to P4.2.
 
 ## Put the reed pipe to work
 
@@ -49,9 +51,9 @@ Bleeding continues out of sight while the world runs. The solo guide pauses the 
 
 ## Saves and co-op
 
-Use P4.2 on the host and all clients. Press **H**, then **Tab** for World & co-op. Keep the session on a trusted network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and moving a coast.
+Use P4.3 on the host and all clients. Press **H**, then **Tab** for World & co-op. Keep the session on a trusted network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and moving a coast.
 
-Back up the save directory before upgrading. P4.2 opens P4.1 coasts directly and uses save and network format 5. On the first save it keeps the original P4 world as a separate `.p4` file. P3 and P3.1 both produce `.p3`. P1 and P2 produce `.p1` and `.p2`. These copies are separate from the rotating `.bak` file.
+Back up the save directory before upgrading. P4.3 opens P4.1 and P4.2 coasts directly and uses save and network format 5. On the first save it keeps the original P4 world as a separate `.p4` file. P3 and P3.1 both produce `.p3`. P1 and P2 produce `.p1` and `.p2`. These copies are separate from the rotating `.bak` file.
 
 Read the [P4.1 test record](Results/P41/Checks.md). Earlier records include [P4 expedition tests](Results/P4/Checks.md), [P3.1 checks](Results/P31/Checks.md), [inventory](Results/P31/packs.png), [crafting](Results/P31/craft.png), [P3 hauling tests](Results/P3/P3.md), [the loaded harness](Results/P3/timber.png) and [the earlier cargo screen](Results/P3/cargo.png).
 
@@ -80,7 +82,7 @@ Run from `Game` after building. The first command checks game logic, including d
 FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1600x900 --fixed-fps 15 -- --shoot --gear-only
 ```
 
-The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.2 executable.
+The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.3 executable.
 
 ```sh
 python3 -B ../Tools/belt_lan_test.py
@@ -104,14 +106,16 @@ For the P4 rescue upgrade, set `FERN_P4` to the prior executable and run `python
 
 ### Review the running animations
 
-Run the following from Game. This optional scene moves the gameplay models down a level strip at the same speeds as normal play. The three sequences use independent cameras. It writes 408 images at 48 fps for review and does not access saved coasts.
+From Game, use the following to check foot support and skin deformation, then capture a nine-second study of Bracken on a level shore. Use an empty output directory for each take. The scene warms up the gait, captures two 3D samples per video frame and writes individual JPEGs. FFmpeg takes the second image of each pair for 60 fps playback with no temporal blending.
 
 ```sh
 "$GODOT" --headless --audio-driver Dummy res://Art/StrideCheck.tscn
-export FERNSHORE_SHOTS="$PWD/../Builds/Stride"
-"$GODOT" --resolution 960x540 --fixed-fps 48 --audio-driver Dummy res://Art/StrideStudy.tscn
-ffmpeg -framerate 48 -i "$FERNSHORE_SHOTS/take-%03d.png" -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart ../Builds/Movement.mp4
+export FERNSHORE_SHOTS="$PWD/../Builds/Bracken"
+"$GODOT" --resolution 960x540 --fixed-fps 120 --audio-driver Dummy --disable-vsync res://Art/CoastStudy.tscn
+ffmpeg -framerate 120 -i "$FERNSHORE_SHOTS/view-%04d.jpg" -vf "select='mod(n,2)',setpts=N/(60*TB),fps=60,scale=in_range=full:out_range=limited:out_color_matrix=bt709,format=yuv420p" -c:v libx264 -crf 15 -preset fast -colorspace bt709 -color_trc bt709 -color_primaries bt709 -movflags +faststart ../Builds/Bracken.mp4
 ```
+
+Set `FERN_TRACK` to 0 for the full Parasaur stride, 1 for the closer study, 2 for the player or 3 for the Utahraptor. By default the first two play in sequence. For a faster capture use `FERN_SHARP=1` and encode at 60 fps without selecting every second frame. The older `StrideStudy.tscn` scene remains available for comparisons. Both scenes are independent of player saves.
 
 ### Export desktop builds
 
@@ -144,7 +148,10 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 | Game/World | Shared terrain samples and collision, seeded coast, rocks, forest, water, lighting and brush marker |
 | Game/Build | Placement, snap lattice, support checks, refunds, gate collision and procedural timber meshes |
 | Game/Art/StrideSkin.cs | Shared weighted meshes, joint bends, tail movement and the traveler’s cape |
-| Game/Art/StrideCheck.cs and StrideStudy.cs | Movement checks and the rendered review scene |
+| Game/Art/ParasaurAnatomy.cs and ParasaurVisual.cs | Contact, movement through the spine and surface deformation under load |
+| Game/Art/RunCycle.cs and Tools/fit_run.py | Traveler stride controls and optional NumPy and SciPy generator |
+| Game/Art/LiveLens.cs and LivePose.cs | Camera and skeleton interpolation for interactive play |
+| Game/Art/StrideCheck.cs, CoastStudy.cs and Studio.cs | Movement checks, the review camera and the test shore |
 | Game/Art | Original models, pose curves, terrain contact, materials and gear |
 | Game/UI and Game/Audio | Field guide, compass, tool hints and environmental and action sounds |
 | Game/FieldCheck.cs and Game/Session/GridChecks.cs | Reproducible physics, gameplay and input checks, plus frame captures |

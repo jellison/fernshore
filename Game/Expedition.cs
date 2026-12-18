@@ -68,6 +68,13 @@ public partial class Expedition : Node3D
         DiscoverInputs();
         var args=OS.GetCmdlineUserArgs();
         IsTesting=args.Contains("--verify")||args.Contains("--shoot");
+        // Interpolate live actors only. Keep the simulation, test fixtures,
+        // procedural coast and independent art review on their own timelines.
+        if (!IsTesting && !args.Contains("--dedicated") && DisplayServer.GetName()!="headless")
+        {
+            PhysicsInterpolationMode=PhysicsInterpolationModeEnum.Off;
+            GetTree().PhysicsInterpolation=true;
+        }
         StartSession(args);
         if(!IsTesting&&!Dedicated)Input.MouseMode=Input.MouseModeEnum.Captured;
         if(IsTesting)AddChild(new FieldCheck {Game=this});
@@ -108,7 +115,7 @@ public partial class Expedition : Node3D
             ((MeshInstance3D)node).Layers=3;
         island.AddChild(Camera=new Camera3D{Name="View",Near=.07f,Far=700,Fov=66,Current=true});
         pitch=-.075f; yaw=.065f;aimHeld=false;lastSwing=-10;handGear=null;
-        if(!Dedicated)Camera.AddChild(handGear=new HandGear{Visible=false});
+        if(!Dedicated)LiveLens.Attach(this,Camera).AddChild(handGear=new HandGear{Visible=false});
         ResetMembers();
         Stock=new Camp(island,Land,Trees,Occupied);
         Starter=Stock.Place(new Site(new(-2,-3),false,Piece.FootGate));
@@ -259,12 +266,17 @@ public partial class Expedition : Node3D
         actor.MoveAndSlide();
         if(actor.Position.Y < -2.8f) { actor.Position=Surface(Flat(actor.Position),.15f);actor.Velocity=Vector3.Zero; }
     }
-    private void SetView(bool check) {
+    internal (Node3D Actor, Vector3 Eye, int View) CameraAnchor() {
         var actor=RideBody(me)??Walker;
         Vector3 eye=actor.Position+Vector3.Up*(Mounted?2.68f:1.65f);
-        bool chase=Mounted||shoulder;
-        float camPitch=chase?Math.Clamp(pitch,-1.18f,.5f):pitch;
-        Camera.Rotation=new(camPitch,yaw+(lookBack&&Mounted?Mathf.Pi:0),0);
+        return (actor,eye,Mounted?(lookBack?3:2):(shoulder?1:0));
+    }
+    internal Vector3 CameraLook(int view) => new(
+        view!=0?Math.Clamp(pitch,-1.18f,.5f):pitch, yaw+(view==3?Mathf.Pi:0),0);
+    private void SetView(bool check) {
+        var (actor,eye,view)=CameraAnchor();
+        bool chase=view!=0;
+        Camera.Rotation=CameraLook(view);
         Vector3 desired=eye;
         if(chase){
             desired+=Camera.Basis.Z*(Mounted?7.85f:3.85f)+Camera.Basis.X*(Mounted?.68f:.91f);

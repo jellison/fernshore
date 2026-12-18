@@ -162,9 +162,48 @@ def sections(g,rows,c,n=18,count=2,axis='z',sm=.82):
     # Spend extra geometry on the silhouette, keeping painted details local.
     rings = 12 if g.name in ('Body','Neck') else 10
     loft(g,out,c,n+rings,axis,sm=max(sm,.9),grain=.014)
-sections(body,[(-1.22,1.72,.19,.31),(-1.09,1.695,.335,.423),(-.90,1.64,.427,.535),(-.61,1.60,.51,.60),(-.28,1.57,.564,.648),(.02,1.57,.574,.64),(.30,1.62,.562,.63),(.56,1.68,.517,.596),(.80,1.70,.453,.515),(1.01,1.725,.391,.415),(1.27,1.718,.315,.347),(1.47,1.693,.21,.231)],surface,22,3)
+def skin(segments, rings, steps, sculpt):
+    """One open series of rings across several drivers. Compute normals
+    before splitting triangles at the shared edge, and never put end caps
+    inside the knees, elbows, shoulder girdle or root of the tail."""
+    controls=[segments[0][1][0]]
+    owner=[]
+    for group,rail in segments:
+        assert controls[-1]==rail[0]
+        controls.extend(rail[1:])
+        owner.extend([group]*(steps*(len(rail)-1)))
+    points=[]; faces=[]; colors=[]; parts=[]
+    for i,q in enumerate(soften(controls,steps)):
+        for j in range(rings):
+            u=sin(2*pi*j/rings)
+            v=cos(2*pi*j/rings)
+            p,c=sculpt(*q,u,v)
+            points.append(p);colors.append(c)
+            k=i*rings+j; following=i*rings+(j+1)%rings
+            if i:
+                a,b,d,e=k-rings,k,following,following-rings
+                faces.extend(((a,b,d),(a,d,e)) if (i+j)%2 else ((a,b,e),(b,d,e)))
+                parts.extend([owner[i-1].index]*2)
+    for last,start,group in [(False,0,owner[0]),(True,len(points)-rings,owner[-1])]:
+        ix=len(points)
+        points.append(np.mean(points[start:start+rings],axis=0))
+        colors.append(np.mean(colors[start:start+rings],axis=0))
+        for j in range(rings):
+            a,b=start+j,start+(j+1)%rings
+            faces.append((ix,b,a) if last else (ix,a,b))
+            parts.append(group.index)
+    pts=V(points); f=V(faces); tri=pts[f]
+    faces_n=normal(np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0]))
+    vn=np.zeros_like(pts)
+    for j in range(3): np.add.at(vn,f[:,j],faces_n)
+    vn=normal(.966*normal(vn)[f]+.034*faces_n[:,None,:])
+    paint=V(colors)[f]*(1+rng.uniform(-.009,.009,(len(f),1,1)))
+    for g,rows in segments:
+        ix=(V(parts)==g.index)
+        g.tris.setdefault(0,[]).append((tri[ix]-g.origin,vn[ix],paint[ix]))
+
+def bell(t):return math.exp(-t*t)
 tail=Group('Tail',(0,1.73,1.15),body)
-sections(tail,[(1.01,1.725,.347,.38),(1.21,1.72,.341,.367),(1.46,1.69,.296,.318),(1.78,1.646,.242,.268),(2.12,1.569,.194,.223),(2.42,1.478,.15,.177),(2.75,1.385,.11,.135),(3.05,1.308,.084,.102),(3.385,1.25,.053,.068),(3.66,1.244,.032,.038),(3.88,1.274,.003,.004)],surface,16,3)
 def neckcolor(i,u,v,p):
     x,y,z=p
     j=v+.08*sin(y*33+z*9)
@@ -178,18 +217,46 @@ def neckcolor(i,u,v,p):
     a=mix(a,'d4ba69',clamp((stroke-.05)*2)*clamp(1-abs(j+.08)*7.2)*.8)
     return mix(a,gold,(v-.936)*16)
 neck=Group('Neck',(0,1.70,-.85),body)
-sections(neck,[(-1.975,2.412,.137,.117),(-1.84,2.361,.22,.217),(-1.693,2.252,.24,.294),(-1.51,2.094,.261,.347),(-1.329,1.93,.295,.38),(-1.135,1.814,.357,.444),(-.95,1.715,.398,.483),(-.72,1.64,.41,.447)],neckcolor,20,3)
+# The trapezius and throat flow into the barrel, and the dorsal keel
+# narrows gradually into a high, laterally compressed tail.
+def back(z,y,w,h,u,v):
+    tension=bell((z+.94)/.46)+.68*bell((z-.472)/.371)+.82*bell((z-1.4)/.55)
+    keel=bell(u/.19)*max(0,v)
+    y+=h*v
+    y+=.048*tension*keel
+    y-=.041*bell(u/.41)*max(0,-v)*bell((z+1.41)/.32)
+    y+=.006*bell((z+1.41)/.41)*sin(62*z+5*u)*max(0,-v)**2
+    plate=.076*bell((v-.30)/.29)*bell((z-.57)/.4)
+    rib=.022*bell((v+.28)/.42)*bell((z+.55)/.37)*sin(25*z+5*v)
+    x=w*u*(1+.039*max(v,0)-.069*v*v+plate+rib)
+    p=(x,y,z)
+    c=mix(neckcolor(0,u,v,p),surface(0,u,v,p),clamp((z+1.26)/.51))
+    c=mix(c,'e7ad60',.42*keel*clamp((3.48-z)*2))
+    return p,c
+chest=(-.85,1.665,.453,.536)
+tailbase=(1.15,1.734,.357,.393)
+skin([(neck,[(-1.973,2.407,.126,.106),(-1.81,2.362,.21,.194),
+    (-1.677,2.267,.231,.264),(-1.536,2.129,.25,.302),
+    (-1.351,1.96,.289,.339),(-1.19,1.845,.344,.389),
+    (-1.037,1.738,.403,.461),chest]),
+    (body,[chest,(-.61,1.597,.501,.592),(-.28,1.575,.552,.641),
+    (.02,1.566,.566,.643),(.31,1.618,.571,.638),(.57,1.676,.533,.612),
+    (.796,1.73,.462,.533),(.991,1.745,.404,.447),tailbase]),
+    (tail,[tailbase,(1.397,1.70,.307,.349),(1.701,1.683,.243,.288),
+    (2.03,1.65,.182,.234),(2.36,1.607,.133,.190),(2.708,1.561,.096,.149),
+    (3.045,1.53,.067,.111),(3.344,1.527,.045,.071),(3.63,1.55,.024,.037),
+    (3.88,1.618,.005,.007)])],34,5,back)
 # The nuchal ridge tapers into rows of low, overlapping scutes at the shoulders.
 for j in range(11):
     u=j/10
     z=-1.63+u*.62
-    y=np.interp(z,[-1.63,-1.51,-1.329,-1.135,-1.01],[2.48,2.441,2.31,2.258,2.214])
+    y=np.interp(z,[-1.63,-1.51,-1.329,-1.135,-1.01],[2.49,2.429,2.316,2.228,2.192])
     for side in (-1,1):
         orb(neck,(side*.057,y-.012,z),(.025,.018+.011*sin(u*pi),.046),
             '996236' if j%3 else 'b17a42',8,.89)
 # Small dorsal scales catching the light.
 for z,y,h in [(-1.51,2.427,.052),(-1.424,2.356,.067),(-1.33,2.295,.07),(-1.23,2.25,.061),(-1.12,2.225,.05)]:
-    loft(neck,[(0,y-.035,z,.036,.083),(0,y+h*.69,z+.032,.022,.05),(0,y+h,z+.071,.004,.004)],'b4642e',7,'up')
+    loft(neck,[(0,y-.063,z,.036,.078),(0,y+h*.69,z+.032,.022,.05),(0,y+h,z+.071,.004,.004)],'b4642e',7,'up')
 head=Group('Head',(0,2.34,-1.83),neck)
 def headcolor(i,u,v,p):
     x,y,z=p
@@ -219,21 +286,29 @@ def crestcolor(i,u,v,p):
     a=mix(a,'ffca65',.72*clamp(1-abs(v+.20)*7.3)*clamp((-z-1.3)*4))
     if z>-1.14: a=mix(a,'503037',(z+1.14)*11)
     return a
-sections(head,[(-2.325,2.486,.09,.076),(-2.224,2.575,.126,.123),(-2.108,2.652,.141,.15),(-1.98,2.721,.126,.18),(-1.805,2.843,.099,.163),(-1.62,2.971,.089,.151),(-1.431,3.081,.078,.136),(-1.251,3.165,.073,.123),(-1.064,3.225,.068,.108),(-.933,3.248,.054,.081),(-.878,3.25,.031,.049),(-.858,3.24,.006,.015)],crestcolor,16,3)
+# Widen the nasal root over the eye line, then sweep the hollow crest
+# back along the nape. Give the trailing edge a clipped, narrow profile.
+sections(head,[(-2.44,2.342,.052,.074),(-2.346,2.415,.091,.122),
+    (-2.23,2.515,.112,.146),(-2.111,2.615,.136,.149),
+    (-1.998,2.703,.142,.176),(-1.866,2.775,.122,.186),
+    (-1.756,2.84,.110,.17),(-1.607,2.945,.095,.141),
+    (-1.446,3.025,.081,.126),(-1.241,3.089,.076,.118),
+    (-1.087,3.126,.066,.099),(-.949,3.138,.053,.080),
+    (-.881,3.133,.034,.059),(-.846,3.119,.006,.011)],crestcolor,16,3)
 for side in (-1,1):
     # Eye socket, limbal ring, amber iris, pupil and small catchlight.
     def sp(x,y,z): return(side*x,y,z)
-    orb(head,sp(.208,2.469,-2.076),(.046,.103,.119),'294543',18)
-    orb(head,sp(.232,2.46,-2.088),(.034,.059,.072),'202920',18)
+    orb(head,sp(.208,2.469,-2.076),(.046,.094,.109),'294543',18)
+    orb(head,sp(.232,2.46,-2.088),(.034,.050,.061),'202920',18)
     eye=Group('Eye'+('L' if side<0 else 'R'),sp(.253,2.46,-2.088),head)
-    orb(eye,sp(.256,2.46,-2.092),(.022,.045,.05),'f9bb50',20,.92,1)
-    orb(eye,sp(.273,2.461,-2.098),(.013,.038,.029),'211d16',14,.92,1)
-    orb(eye,sp(.284,2.476,-2.106),(.004,.007,.007),'fbf9e3',8,.72,1)
+    orb(eye,sp(.256,2.46,-2.092),(.020,.037,.042),'f9bb50',20,.92,1)
+    orb(eye,sp(.273,2.461,-2.098),(.012,.031,.024),'211d16',14,.92,1)
+    orb(eye,sp(.284,2.471,-2.102),(.004,.007,.007),'fbf9e3',8,.72,1)
     # Sloped upper lid and lower fold sit close over the eyeball.
     for sign,r,painted in [(1,.009,'685238'),(-1,.006,'547b67')]:
         rim=[]
         for t in np.linspace(-1,1,15):
-            rim.append(sp(.249+.018*(1-t*t),2.460+sign*.052*(1-t*t)**.72+.007*t,-2.09+.074*t))
+            rim.append(sp(.249+.018*(1-t*t),2.460+sign*.044*(1-t*t)**.72+.007*t,-2.09+.074*t))
         loft(head,[(*pt,r*.74,r) for pt in rim],painted,8,'follow')
     for x,y,z,r in [(.236,2.502,-2.153,.009),(.231,2.491,-2.169,.009),
         (.208,2.463,-2.22,.007),(.193,2.439,-2.25,.008),(.155,2.378,-2.366,.008),
@@ -267,31 +342,72 @@ def limbcolor(i,u,v,p):
     return a*(.81+.34*clamp((m-.31)*2.5))
 for side in (-1,1):
     suffix='L' if side<0 else 'R'
-    def limb(g,rows,c=limbcolor,n=14):
-        loft(g,[(side*x,y,z,w,h) for x,y,z,w,h in soften(rows,3 if g.name.startswith(('Thigh','Shoulder')) else 2)],c,n+8,'down',.91,grain=.014)
     thigh=Group('Thigh'+suffix,sp(.442,1.688,.491),root)
-    limb(thigh,[(.346,2.069,.535,.061,.124),(.388,2.002,.539,.157,.253),(.42,1.886,.521,.211,.346),(.432,1.742,.492,.241,.382),(.445,1.598,.436,.253,.4),(.452,1.468,.384,.253,.402),(.46,1.339,.295,.248,.379),(.469,1.198,.211,.229,.34),(.477,1.076,.174,.210,.295),(.486,.98,.181,.189,.235),(.49,.9,.217,.133,.157),(.49,.859,.24,.066,.083),(.49,.849,.25,.024,.029)],n=16)
     drum=Group('Shin'+suffix,sp(.477,1.07,.158),thigh)
-    limb(drum,[(.479,1.25,.198,.074,.115),(.48,1.181,.224,.144,.176),(.49,1.091,.268,.187,.241),(.495,.947,.375,.18,.282),(.502,.811,.495,.161,.225),(.524,.684,.599,.135,.184),(.53,.571,.701,.109,.146),(.535,.501,.765,.101,.124),(.535,.442,.785,.083,.07)])
-    # Surface of the calf tapers into a visible Achilles tendon above the heel.
-    loft(drum,[(*sp(x,y,z),w,d) for x,y,z,w,d in [
-        (.604,.97,.545,.015,.015),(.611,.847,.619,.024,.033),
-        (.589,.754,.706,.022,.029),(.57,.623,.787,.019,.026),(.551,.551,.84,.015,.021)]],
-        limbcolor,10,'down',.93)
     ankle=Group('Hock'+suffix,sp(.535,.513,.753),drum)
-    limb(ankle,[(.535,.637,.725,.029,.027),(.535,.612,.74,.072,.078),(.535,.554,.735,.106,.12),(.54,.473,.723,.105,.122),(.545,.386,.644,.101,.109),(.548,.298,.585,.105,.115),(.549,.223,.531,.124,.14),(.55,.12,.511,.141,.139),(.552,.072,.496,.121,.104)])
+    feet=Group('Heel'+suffix,sp(.549,.167,.51),ankle)
+    shoulder=Group('Shoulder'+suffix,sp(.353,1.62,-.857),root)
+    elbow=Group('Elbow'+suffix,sp(.407,.914,-.608),shoulder)
+    wrist=Group('Wrist'+suffix,sp(.443,.21,-.95),elbow)
+
+    def muscle(x,y,z,w,h,u,v):
+        hip=bell((y-1.54)/.38)
+        calf=bell((y-.799)/.174)
+        upper=1 if z>.0 else 0
+        track=v+.22+.85*(y-1.55)
+        # Raised muscle bellies, a shallow diagonal fascial groove and the
+        # paired tendons on either side of the lower leg.
+        rake=hip*(.049*bell((track+.32)/.43)-.062*bell(track/.17)+.055*bell((track-.45)/.35))
+        rake+=calf*(.092*bell((v+.13)/.51)-.058*bell((v-.47)/.18))
+        rake+=.048*bell((y-.47)/.18)*bell((v+.44)/.27)
+        if upper: x+=(.032*hip-.021*calf)*v
+        x=side*x+w*u*(1+rake)
+        z+=h*v
+        p=(x,y,z)
+        shade=limbcolor(0,u,v,p)
+        # Continue the color of the flank over the iliac crest. The first
+        # pale cross-stripe is below the crease where the thigh folds.
+        if y>1.21:
+            l=clamp((y-1.21)/.60)
+            j=clamp(.5+(y-(1.68 if upper else 1.66))/.99)-.5
+            shade=mix(shade,surface(0,u,j*1.68,p),l*l*(3-2*l))
+        shade*=1+1.1*rake
+        if y<.23:shade=mix(shade,'77603d',clamp((.23-y)*5))
+        return p,shade
+    knee=(.478,1.07,.216,.18,.252)
+    hock=(.535,.513,.746,.098,.127)
+    ball=(.553,.189,.474,.158,.173)
+    skin([(thigh,[
+        (.316,2.08,.531,.041,.064),(.348,2.014,.522,.083,.16),
+        (.369,1.92,.517,.138,.231),(.403,1.836,.524,.166,.305),
+        (.419,1.735,.482,.196,.354),(.431,1.607,.435,.221,.381),
+        (.442,1.458,.359,.234,.37),(.462,1.317,.281,.219,.324),
+        (.472,1.196,.228,.19,.277),knee]),
+        (drum,[knee,(.485,.976,.274,.166,.252),(.50,.889,.374,.164,.243),
+        (.511,.795,.492,.159,.219),(.518,.69,.607,.129,.181),
+        (.531,.60,.694,.103,.155),hock]),
+        (ankle,[hock,(.537,.455,.716,.10,.134),(.543,.398,.661,.098,.126),
+        (.546,.324,.595,.096,.114),(.551,.254,.539,.116,.133),ball]),
+        (feet,[ball,(.555,.151,.431,.19,.203),(.556,.105,.399,.201,.24),
+        (.555,.04,.395,.177,.214),(.555,.001,.385,.164,.193)])],
+        24,3,muscle)
     # Raised plates over the shank follow its contour into the toes.
-    for j,(y,z) in enumerate([(.434,.568),(.38,.535),(.324,.491),(.265,.445)]):
+    for j,(y,z) in enumerate([(.434,.568),(.38,.521),(.324,.476),(.265,.413)]):
         loft(ankle,[(*sp(.546+.094*t,y+.008*t*t,z+.072*t*t),.012,.027*(1-.45*t*t))
                    for t in np.linspace(-1,1,9)],'8f8057' if j%2 else '96865e',7,'follow',.84)
-    feet=Group('Heel'+suffix,sp(.549,.167,.51),ankle)
-    limb(feet,[(.552,.241,.493,.073,.116),(.552,.21,.476,.146,.139),(.555,.17,.432,.19,.201),(.556,.111,.399,.201,.24),(.555,.04,.395,.177,.214),(.555,0,.385,.164,.193)],'72623e')
-    shoulder=Group('Shoulder'+suffix,sp(.353,1.62,-.857),root)
-    limb(shoulder,[(.281,1.918,-.859,.096,.124),(.353,1.807,-.867,.112,.183),(.36,1.679,-.85,.14,.195),(.368,1.551,-.827,.144,.193),(.373,1.424,-.78,.14,.191),(.38,1.314,-.736,.133,.177),(.396,1.198,-.695,.119,.16),(.40,1.078,-.64,.114,.151),(.405,.955,-.606,.114,.14),(.409,.858,-.606,.104,.103),(.414,.815,-.605,.073,.069),(.414,.79,-.605,.03,.027)],n=12)
-    elbow=Group('Elbow'+suffix,sp(.407,.914,-.608),shoulder)
-    limb(elbow,[(.406,1.032,-.621,.026,.026),(.406,.997,-.62,.083,.082),(.407,.93,-.621,.117,.126),(.41,.81,-.652,.107,.143),(.414,.69,-.716,.094,.134),(.424,.566,-.783,.079,.107),(.435,.435,-.842,.074,.103),(.44,.32,-.899,.074,.093),(.442,.217,-.95,.08,.096),(.443,.158,-.958,.068,.072),(.443,.127,-.967,.02,.022)],n=12)
-    wrist=Group('Wrist'+suffix,sp(.443,.21,-.95),elbow)
-    limb(wrist,[(.443,.296,-.927,.029,.033),(.444,.259,-.939,.065,.075),(.445,.211,-.955,.083,.101),(.446,.16,-.959,.106,.106),(.45,.095,-.989,.118,.128),(.452,.036,-1,.118,.113),(.452,0,-1.01,.095,.095)],'846c41',12)
+    hinge=(.407,.914,-.607,.114,.133)
+    palm=(.443,.210,-.95,.077,.094)
+    skin([(shoulder,[(.259,1.96,-.88,.044,.062),(.288,1.83,-.864,.109,.153),
+        (.334,1.69,-.841,.132,.196),(.369,1.57,-.795,.139,.188),
+        (.381,1.45,-.765,.143,.180),(.384,1.335,-.739,.137,.173),
+        (.395,1.212,-.691,.116,.148),(.399,1.094,-.638,.104,.131),
+        (.403,.991,-.612,.101,.123),hinge]),
+        (elbow,[hinge,(.412,.817,-.647,.109,.15),(.419,.713,-.7,.097,.131),
+        (.426,.584,-.77,.081,.112),(.437,.448,-.824,.067,.097),
+        (.441,.32,-.891,.071,.095),palm]),
+        (wrist,[palm,(.446,.158,-.964,.106,.111),
+        (.45,.095,-.989,.118,.128),(.452,.036,-1,.118,.113),(.452,.001,-1.01,.095,.095)])],
+        20,3,muscle)
     for g,cen,scale in [(feet,sp(.552,0,.37),1),(wrist,sp(.451,0,-1.015),.594)]:
         for j in (-1,0,1):
             x,y,z=cen

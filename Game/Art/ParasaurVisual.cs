@@ -4,7 +4,7 @@ using Godot;
 public partial class ParasaurVisual : Node3D
 {
     private Node3D _body, _tail, _neck, _head, _leftEye, _rightEye, _rider, _saddle;
-    private Vector3 _bodyRest, _spineRest;
+    private Vector3 _bodyRest, _spineRest, _tailRest, _neckRest;
     private Node3D _model;
     private MeshInstance3D _cuts, _wrap;
     private MeshInstance3D _drop;
@@ -97,6 +97,8 @@ public partial class ParasaurVisual : Node3D
         _neck = Part("Neck");
         _head = Part("Head");
         _tail = Part("Tail");
+        _tailRest = _tail.Position;
+        _neckRest = _neck.Position;
         _leftEye = Part("EyeL");
         _rightEye = Part("EyeR");
         var iris = new StandardMaterial3D {
@@ -243,18 +245,25 @@ public partial class ParasaurVisual : Node3D
         float pitch = .007f * breath + _grade + .158f * run
             + .013f * _trot * (load-chestLoad) - .007f * chestLoad;
         float roll = _bank*.72f + (.029f-.012f*_trot)*sway;
-        float yaw = -(.043f+.019f*run) * turn;
+        float yaw = -(.017f+.008f*run) * turn;
         _body.Position = _bodyRest + new Vector3(-sway * (.043f-.022f*_trot),
             settle - compression, -.015f*_trot*chestLoad);
         _body.Rotation = new Vector3(pitch, yaw, roll);
         var body = _body.Transform;
-        _hindL.Plant(_cycle, stance, spread, lift, run, rest, body, ground, reset);
-        _hindR.Plant((_cycle+.5f)%1f, stance, spread, lift, run, rest, body, ground, reset);
-        // A hind foot makes contact just before the opposite forefoot.
+        // The shoulder girdle responds to front support independently of
+        // the sacrum. Resolve the feet against these frames, not the saddle.
         float fore = _cycle + Mathf.Lerp(.746f,.465f,_trot);
-        _frontL.Plant(fore%1f, stance, spread, lift, run, rest, body, ground, reset);
-        _frontR.Plant((fore+.5f)%1f, stance, spread, lift, run, rest, body, ground, reset);
+        var back = _skin.Anatomy;
+        back.Load(dt,_cycle,fore,stance,_moving,run,_trot,_time,rest);
+        var hips=back.Hips(body);
+        var chest=back.Shoulders(body);
+        _hindL.Plant(_cycle, stance, spread, lift, run, rest, hips, ground, reset);
+        _hindR.Plant((_cycle+.5f)%1f, stance, spread, lift, run, rest, hips, ground, reset);
+        _frontL.Plant(fore%1f, stance, spread, lift*.81f, run, rest, chest, ground, reset);
+        _frontR.Plant((fore+.5f)%1f, stance, spread, lift*.81f, run, rest, chest, ground, reset);
 
+        _tail.Transform = new Transform3D(Basis.Identity,_tailRest);
+        _neck.Transform = new Transform3D(Basis.Identity,_neckRest);
         float tailWave = Mathf.Sin(beat - .92f) * _moving;
         _tail.Rotation = new Vector3(.01f*breath - .179f*run + .012f*chestLoad - .32f*_grade,
             .071f*Mathf.Sin(_time*1.15f)*(1-.88f*_moving) - .089f*tailWave, -.42f*roll);
@@ -262,7 +271,7 @@ public partial class ParasaurVisual : Node3D
         // the line of sight stable while the chest yields to the ground.
         float nod = .016f*breath - .063f*_moving - .266f*run
             + compression*.52f - .38f*_grade + .02f*_trot*chestLoad;
-        _neck.Rotation = new Vector3(nod, -1.52f*yaw - .025f*sway, -.63f*roll);
+        _neck.Rotation = new Vector3(nod - .57f*back.NeckAnchor.Basis.GetEuler().X, -1.52f*yaw - .025f*sway - 1.58f*back.NeckAnchor.Basis.GetEuler().Y, -.63f*roll);
         _head.Rotation = new Vector3(.028f * Mathf.Sin(_time * .97f) - .013f*chestLoad + .078f*run,
             .076f * Mathf.Sin(_time * .72f) * (1f - .8f * _moving) + .41f*yaw, -.31f*roll);
         // The pelvis stays in the saddle. The rider braces through the
@@ -294,6 +303,9 @@ public partial class ParasaurVisual : Node3D
             blink = Mathf.Lerp(blink, .035f, rest);
         }
         _leftEye.Scale = _rightEye.Scale = new Vector3(1f, blink, 1f);
+        _tail.Transform = back.TailAnchor * _tail.Transform;
+        _neck.Transform = back.NeckAnchor * _neck.Transform;
+        _head.Quaternion = back.NeckAnchor.Basis.GetRotationQuaternion().Inverse() * _head.Quaternion;
         _skin.Pose(dt);
     }
 
@@ -439,40 +451,44 @@ public partial class ParasaurVisual : Node3D
             _bend = Mathf.Sign(u.Cross(v));
         }
 
+        static float Bell(float x)
+        {
+            float t=Mathf.Max(0,1-x*x);
+            return t*t*t*t;
+        }
+
         public void Plant(float phase, float stance, float step, float lift, float run, float rest,
                           Transform3D body, Ground ground, bool reset)
         {
             float u = Mathf.Clamp((phase-stance)/(1f-stance), 0f, 1f);
-            float press = Mathf.Min(1f, phase/stance);
             float moving = Mathf.SmoothStep(0,.421f,step);
             // The leading arm comes off the ground first as the animal
             // rises into a sprint, and is the last to resume taking weight.
             float tuck = _hind ? 0f : run - .94f*run*(1f-run)*Mathf.Cos(phase*Mathf.Tau);
             float swing = Mathf.SmoothStep(0f,1f,u);
-            // At push-off the toe travels backwards at ground speed, then
-            // reaches its furthest trailing position. Fold the ankle well
-            // before the knee comes past the hip. The forward reach is shorter
-            // than the rear extension, with a quick sweep back into contact.
-            float speed = 2f*step*(1f-stance)/stance;
-            float trail = step + speed*.075f;
-            float reach = step + speed*.056f;
-            float z = step * (2f*press-1f);
-            if (u > 0f)
-            {
-                if (u < .16f) z = Track(u, 0, .16f, step, trail, speed, 0);
-                else if (u < .86f) z = Track(u, .16f, .86f, trail, -reach, 0, 0);
-                else z = Track(u, .86f, 1f, -reach, -step, 0, speed);
-            }
-            float clearance = u < .37f ? Track(u, 0, .37f, 0, 1, 0, 0)
-                : u < .76f ? Track(u, .37f, .76f, 1, .54f, 0, -1.25f)
-                : Track(u, .76f, 1, .54f, 0, -1.25f, 0);
+            // The foot keeps its ground speed at both ends of the swing.
+            // This integrated periodic velocity profile is flat through
+            // second derivative at push-off and landing, including at speed.
+            float w = Mathf.Tau*u;
+            float c = Mathf.Cos(w);
+            float gait = _hind ? run : 0;
+            float round = _hind ? Mathf.Lerp(.273f+.104f*c+.067f*c*c, .428f+.254f*c+.158f*c*c,gait)
+                                : .38f+.17f*c+.105f*c*c;
+            // The long sprint uses a wider rear arc. Start the recovery
+            // with the hock folded and unfold it late into the front reach.
+            float offset = _hind ? -.01f*gait*(1-c)*(1-c)*(.605f+.4f*c) : 0f;
+            float forward = u - Mathf.Sin(w)*(1+(c-1)*round)/Mathf.Tau+offset;
+            float z = step*(2*phase/stance-1) - 2*step/stance*forward;
+            float envelope = 4*u*(1-u);
+            float arc=.5f-u;
+            float clearance = envelope*envelope*(1+(.79f-.95f*gait)*arc+(.46f+2.76f*gait)*arc*arc);
             float y = lift * clearance * (_hind ? 1f : .83f);
             var root = body * (_root - new Vector3(0,1.65f,0));
             if (!_hind)
             {
                 // The shoulder blade glides with the front foot. This keeps
                 // the elbow soft without stretching the arm at full reach.
-                root.Z += z * .225f * (1f-tuck);
+                root.Z += z * .29f * (1f-tuck);
                 root.Y -= .054f * moving * (1f-tuck);
             }
             float track = Mathf.SmoothStep(.084f,.144f,lift) * (1f-run);
@@ -505,26 +521,23 @@ public partial class ParasaurVisual : Node3D
 
             // Peel off the toe. While the heel folds the toe stays near
             // the trail, then the ankle unwinds before the next contact.
-            float pitch;
-            if (u == 0) pitch = -.232f * Mathf.SmoothStep(.53f,1.12f,press);
-            else if (u < .21f) pitch = Track(u,0,.21f,-.207f,-.524f,-.88f,0);
-            else if (u < .80f) pitch = Track(u,.21f,.80f,-.524f,.112f,0,0);
-            else pitch = Track(u,.8f,1,.112f,0,0,0);
-            pitch *= moving * (_hind ? 1f : 1.22f);
-            float contactPoint = Mathf.Lerp(toe, back, Mathf.SmoothStep(-.025f,.025f,pitch));
+            // Roll over the toe and allow the heel to rise before
+            // lifting the whole foot. Foot and metatarsus have different
+            // phases. Support changes between pivots only in the air.
+            float widthRoll = Mathf.Min(.44f*(1-stance),stance+.16f*(1-stance));
+            float rolling = (phase-stance-.16f*(1-stance))/widthRoll;
+            float landing = (u-.818f)/.182f;
+            float pitch = moving*(_hind ? 1f : 1.22f) *
+                (-.518f*Bell(rolling)+(.071f+.047f*gait)*Bell(landing));
+            float contactPoint = Mathf.Lerp(toe,back,Mathf.SmoothStep(.555f,.654f,u)*(1-Mathf.SmoothStep(.955f,1,u)));
             sole.Y += y + Mathf.Lerp(ballY,heelY,(contactPoint-toe)/(back-toe));
             pitch += slope;
             float hock = pitch;
             if (_hind)
             {
-                // The shank and foot articulate separately. The hock yields
-                // as weight lands, extends during drive and folds behind the
-                // pelvis before the toe swings through.
-                if (u == 0) hock = Track(press,0,1,.243f,-.466f,-.48f,-.25f);
-                else if (u < .265f) hock = Track(u,0,.265f,-.466f,-.74f,-.65f,0);
-                else if (u < .845f) hock = Track(u,.265f,.845f,-.74f,.304f,0,0);
-                else hock = Track(u,.845f,1,.304f,.243f,0,-.78f);
-                hock = moving*hock + .25f*slope;
+                float angle = Mathf.Tau * (phase-.48f*stance);
+                hock = moving*(-.222f-.075f*gait-(.524f-.026f*gait)*Mathf.Sin(angle)
+                    +(.027f-.061f*gait)*Mathf.Sin(2*angle)-gait*(.074f*Mathf.Cos(angle)+.042f*Mathf.Cos(2*angle))) + .25f*slope;
             }
             var pivot = new Vector3(0,-_end.Y,contactPoint);
             var heel = sole + pivot - pivot.Rotated(Vector3.Right,pitch);

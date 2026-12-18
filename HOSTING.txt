@@ -1,4 +1,4 @@
-FERNSHORE    /    PRIVATE CO-OP                            P4.2   0.5.2
+FERNSHORE    /    PRIVATE CO-OP                            P4.3   0.5.3
 
 The simplest setup is a player host. Press H, then Tab. Choose Host this
 coast. Friends enter the host computer's reachable IPv4 address and choose
@@ -13,7 +13,7 @@ including the playing host. Capacity and frame rate at ten are unmeasured.
 
 SAVES AND COMPANIONS
 
-Use P4.2 on the host and every client. This build uses save format 5
+Use P4.3 on the host and every client. This build uses save format 5
 and network protocol 5. Back up the save directory before upgrading
 or transferring a coast.
 

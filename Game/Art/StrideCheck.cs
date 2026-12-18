@@ -72,6 +72,71 @@ public partial class StrideCheck : Node3D
         }
     }
 
+    // Sample the rendered skin's actual four-weight vertices. A rigid
+    // movement of the entire actor cannot change the measured distances.
+    sealed class SurfaceCheck
+    {
+        readonly Skeleton3D rig;
+        readonly Skin skin;
+        readonly int[] ids;
+        readonly float[] weights;
+        readonly Vector3[] points;
+        readonly int shoulder,haunch,flank,opposite;
+        float shortest=float.MaxValue, longest, narrow=float.MaxValue, wide;
+        public SurfaceCheck(Skeleton3D skeleton,MeshInstance3D mesh)
+        {
+            rig=skeleton;
+            skin=mesh.Skin;
+            using var a=mesh.Mesh.SurfaceGetArrays(0);
+            ids=a[(int)Mesh.ArrayType.Bones].AsInt32Array();
+            weights=a[(int)Mesh.ArrayType.Weights].AsFloat32Array();
+            points=a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            shoulder=Point("ScapulaL");
+            haunch=Point("HipFanL");
+            flank=Point("Ribs",-1);
+            opposite=Point("Ribs",1);
+            foreach(string name in new[]{"Cervical","Thorax","Lumbar","Sacrum","Abdomen",
+                    "FlexorR","ExtensorR","CalfL","TricepsL","ScapulaR","HipFanR"})
+                Point(name);
+        }
+        int Point(string name, int side=0)
+        {
+            int id=rig.FindBone(name),sample=-1;
+            float strongest=.1f;
+            for(int j=0;j<ids.Length;j++)
+            {
+                if(ids[j]!=id || weights[j]<=strongest || side*points[j/4].X<.0f) continue;
+                if(side!=0 && Abs(points[j/4].X)<.43f) continue;
+                strongest=weights[j];sample=j/4;
+            }
+            return sample<0?throw new Exception("Missing skin influence "+name):sample;
+        }
+        Vector3 Pose(int v)
+        {
+            var result=Vector3.Zero;
+            for(int j=4*v;j<4*v+4;j++)
+            {
+                int id=ids[j];
+                result+=weights[j]*(rig.GetBonePose(id)*(skin.GetBindPose(id)*points[v]));
+            }
+            if(!result.IsFinite()) throw new Exception("Non-finite skin sample");
+            return result;
+        }
+        public void Read()
+        {
+            float span=Pose(shoulder).DistanceTo(Pose(haunch));
+            float width=Pose(flank).DistanceTo(Pose(opposite));
+            shortest=Min(shortest,span); longest=Max(longest,span);
+            narrow=Min(narrow,width); wide=Max(wide,width);
+        }
+        public void Check()
+        {
+            GD.Print($"  Skin   shoulder-to-haunch span change {100*(longest-shortest):0.0} cm   rib width change {100*(wide-narrow):0.0} cm");
+            if(longest-shortest<.025f || wide-narrow<.006f)
+                throw new Exception("Trunk moving as a rigid unit");
+        }
+    }
+
     void Measure(Node3D model,float speed,string body,string foot,float front,float rear)
     {
         var mover=new CharacterBody3D();
@@ -88,11 +153,12 @@ public partial class StrideCheck : Node3D
             int blended=0;
             for (int v=0;v<weights.Length;v+=4)
             {
-                if (Abs(weights[v]+weights[v+1]-1)>.001f) throw new Exception("Invalid joint weights");
+                if (Abs(weights[v]+weights[v+1]+weights[v+2]+weights[v+3]-1)>.001f) throw new Exception("Invalid joint weights");
                 if (weights[v]>.05f && weights[v+1]>.05f) blended++;
             }
             if (blended<100) throw new Exception("No flexible joints");
         }
+        var surface=model is ParasaurVisual?new SurfaceCheck(rig,skin):null;
         var trunk=(Node3D)model.FindChild(body,true,false);
         var head=(Node3D)model.FindChild("Head",true,false);
         var feet=new[]{new Foot(model,"L",foot,front,rear),new Foot(model,"R",foot,front,rear)};
@@ -109,6 +175,7 @@ public partial class StrideCheck : Node3D
                 case RaptorVisual predator: predator.Pose(dt,speed,"chase",0); break;
             }
             if(i<0) continue;
+            surface?.Read();
             low=Min(low,trunk.GlobalPosition.Y);
             high=Max(high,trunk.GlobalPosition.Y);
             eyeLow=Min(eyeLow,head.GlobalPosition.Y);
@@ -140,6 +207,7 @@ public partial class StrideCheck : Node3D
             if (f.Landings<2 || f.Contact<samples*.08f || f.Highest<.04f || f.Lowest<-.05f || !float.IsFinite(drift) || drift>.025f)
                 throw new Exception($"{gait} {f.Shoe.Name} failed support or swing check.");
         }
+        surface?.Check();
         mover.Free();
     }
 }

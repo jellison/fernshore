@@ -9,7 +9,7 @@ using Slot = Godot.Mesh.ArrayType;
 /// surfaces into a single deforming mesh per animal, once per species.
 /// Clothing, eyes, equipment, the jaw and the rider retain their own nodes.
 /// </summary>
-internal sealed class StrideSkin
+internal sealed partial class StrideSkin
 {
     internal enum Form { Walker, Parasaur, Hunter }
     static readonly Dictionary<Form, ArrayMesh> cache = new();
@@ -18,6 +18,7 @@ internal sealed class StrideSkin
     readonly List<Seam> seams = new();
     readonly Dictionary<string, int> ids = new();
     readonly Node3D root;
+    readonly LivePose display;
     readonly Form form;
     readonly int drivers;
     int cape = -1, hem;
@@ -119,11 +120,12 @@ internal sealed class StrideSkin
             for (int k=0; k<lag.Length; k++)
             {
                 var pivot = joints[tail].Rest;
-                pivot.Origin += new Vector3(0,large?-.19f:-.018f,1) * ((k+1)*segment);
+                pivot.Origin += new Vector3(0,large?-.056f:-.018f,1) * ((k+1)*segment);
                 Add($"Caudal{k}",pivot);
             }
         }
 
+        if (large) back=new ParasaurBack(this);
         var surface = (MeshInstance3D)joints[0].Driver;
         var material = surface.GetActiveMaterial(0);
         if (!cache.TryGetValue(form,out var mesh))
@@ -137,6 +139,7 @@ internal sealed class StrideSkin
             Layers=surface.Layers, ExtraCullMargin=1.2f, Skeleton=new NodePath("..")
         };
         skeleton.AddChild(hide);
+        display=LivePose.Attach(art,skeleton);
         // Preserve the complete transform hierarchy for gear and game code.
         for (int i=0;i<drivers;i++) ((MeshInstance3D)joints[i].Driver).Mesh=null;
     }
@@ -206,8 +209,13 @@ internal sealed class StrideSkin
                         b=t<1?seam.Bend:seam.Distal;
                         mix=t<1?t:t-1;
                     }
-                    bones.Add(a); bones.Add(b); bones.Add(0); bones.Add(0);
-                    weights.Add(1-mix); weights.Add(mix); weights.Add(0); weights.Add(0);
+                    int c=0,extra=0;
+                    float wc=0,wd=0;
+                    back?.Paint(part,p,ref a,ref b,ref mix,out c,out wc,out extra,out wd);
+                    float baseWeight=1-wc-wd;
+                    bones.Add(a); bones.Add(b); bones.Add(c); bones.Add(extra);
+                    weights.Add(baseWeight*(1-mix)); weights.Add(baseWeight*mix);
+                    weights.Add(wc); weights.Add(wd);
                 }
                 if (indices.Length>0) foreach (int i in indices) triangles.Add(start+i);
                 else for (int i=0;i<pos.Length;i++) triangles.Add(start+i);
@@ -230,6 +238,7 @@ internal sealed class StrideSkin
 
     public void Pose(float delta)
     {
+        display?.Mark();
         // Flat bones are already in model space. Keep gameplay and camera
         // transforms out of skinning, including during turns and teleports.
         var inv=root.GlobalTransform.AffineInverse();
@@ -243,9 +252,10 @@ internal sealed class StrideSkin
         {
             var baseFrame=poses[s.Proximal];
             var joint=poses[s.Distal];
-            var mid=baseFrame.Basis.Slerp(joint.Basis,.5f);
+            var mid=baseFrame.Basis.Orthonormalized().Slerp(joint.Basis.Orthonormalized(),.5f);
             skeleton.SetBonePose(s.Bend,new Transform3D(mid,joint.Origin));
         }
+        back?.Apply(poses);
         if (cape>=0)
         {
             // Lag only the free end, keeping the collar on the shoulders.
