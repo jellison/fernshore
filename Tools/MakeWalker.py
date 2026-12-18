@@ -1,6 +1,6 @@
 """Create the hand-authored on-foot traveler in Art/Walker.glb.
 Run with Python 3 and NumPy. No downloaded models, textures or generated raster assets.
-Coordinates are in meters, Y up and the snout points toward -Z.
+Coordinates are in metres, +Y up and -Z forward.
 """
 import json, math, struct, functools
 from pathlib import Path
@@ -45,7 +45,7 @@ class Group:
         self.node=dict(name=name,translation=(self.origin-(parent.origin if parent else 0)).tolist())
         doc['nodes'].append(self.node); groups.append(self)
         if parent: parent.node.setdefault('children',[]).append(self.index)
-    def geom(self,p,f,c,smooth=.5,grain=.05,mat=0):
+    def geom(self,p,f,c,smooth=.69,grain=.033,mat=0):
         p=V(p); f=V(f); c=V(c)
         tri=p[f]
         n=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
@@ -67,7 +67,7 @@ class Group:
         doc['meshes'].append(dict(name=self.name,primitives=primitives))
         return count
 groups=[]
-def loft(g,rows,c,n=14,axis='z',sm=.46,grain=.058,mat=0,square=1.0):
+def loft(g,rows,c,n=14,axis='z',sm=.76,grain=.026,mat=0,square=1.0):
     # Rows specify the world-space center, side radius and second radius.
     p=[]; f=[]; colors=[]
     xyz=vec([r[:3] for r in rows])
@@ -97,20 +97,20 @@ def loft(g,rows,c,n=14,axis='z',sm=.46,grain=.058,mat=0,square=1.0):
             u=end*n+j; v=end*n+(j+1)%n
             f.append((ix,u,v) if not end else (ix,v,u))
     g.geom(p,f,colors,sm,grain,mat)
-def orb(g,p,rad,c,n=12,sm=.50,mat=0):
+def orb(g,p,rad,c,n=14,sm=.80,mat=0):
     x,y,z=p; w,h,d=rad
     rows=[]
     for q in np.linspace(-pi*.497,pi*.497,n//2+1):
         rows.append((x,y,z+d*sin(q),w*cos(q),h*cos(q)))
     loft(g,rows,c,n,sm=sm,mat=mat)
-def rod(g,a,b,w,c,n=8,w2=None,sm=.25,mat=0):
+def rod(g,a,b,w,c,n=8,w2=None,sm=.48,mat=0):
     d=unit(vec(b)-vec(a))
     w2=w if w2 is None else w2
     loft(g,[(*a,w,w),(*b,w2,w2)],c,n,tuple(d),sm=sm,mat=mat)
 def pack(g,p,rad,c,roundness=.33):
     x,y,z=p; w,h,d=rad
     rows=[(x,y,z+d*t,w*r,h*r) for t,r in [(-1,.78),(-.83,.99),(.73,1),(1,.85)]]
-    loft(g,rows,c,12,sm=.20,square=roundness)
+    loft(g,rows,c,16,sm=.44,square=roundness)
 def cord(g,pts,r,c,n=7,mat=0):
     for a,b in zip(pts,pts[1:]): rod(g,a,b,r,c,n,mat=mat)
 def strip(g,points,c,sm=.3):
@@ -147,15 +147,22 @@ for side in (-1,1):
     thigh=Group('Thigh'+suf,hip,base)
     shin=Group('Shin'+suf,knee,thigh)
     foot=Group('Boot'+suf,ankle,shin)
-    loft(thigh,[(*hip,.106,.124),(*sp(.102,2.321,-.174),.115,.126),(*sp(.11,2.15,-.208),.09,.094),(*knee,.073,.079)],cloth,12,'down')
+    loft(thigh,[(*hip,.106,.124),(*sp(.102,2.321,-.174),.115,.126),(*sp(.11,2.15,-.208),.09,.094),(*knee,.073,.079)],cloth,16,'down')
     orb(shin,knee,(.077,.076,.08),cloth)
-    loft(shin,[(*knee,.073,.08),(*sp(.117,1.91,-.192),.087,.085),(*sp(.122,1.833,-.165),.076,.084),(*ankle,.052,.054)],cloth,12,'down')
-    loft(shin,[(*sp(.117,1.919,-.194),.095,.098),(*sp(.122,1.852,-.172),.09,.096),(*sp(.125,1.7,-.16),.056,.063),(*ankle,.068,.07)],boot,12,'down')
+    loft(shin,[(*knee,.073,.08),(*sp(.117,1.91,-.192),.087,.085),(*sp(.122,1.833,-.165),.076,.084),(*ankle,.052,.054)],cloth,16,'down')
+    loft(shin,[(*sp(.117,1.919,-.194),.095,.098),(*sp(.122,1.852,-.172),.09,.096),(*sp(.125,1.7,-.16),.056,.063),(*ankle,.068,.07)],boot,16,'down')
     rod(shin,sp(.117,1.924,-.194),sp(.119,1.879,-.186),.10,'bc8353',12,.096)
     rod(shin,sp(.124,1.706,-.156),sp(.124,1.682,-.156),.067,leatherlit,12)
     pack(foot,sp(.124,1.614,-.206),(.068,.059,.127),boot)
     pack(foot,sp(.124,1.562,-.206),(.071,.020,.129),'342922')
     orb(foot,ankle,(.068,.066,.071),boot)
+    for i in range(3):
+        # Cross-laced gaiters and narrow back seam.
+        y=1.746+i*.038
+        z=-.23-.021*i
+        for way in (-1,1):
+            rod(shin,sp(.12+.033*way,y,z),sp(.12-.033*way,y+.036,z-.01),.005,'c78952',6)
+    cord(shin,[sp(.124,1.703,-.09),sp(.12,1.782,-.086),sp(.117,1.873,-.076)],.006,'926144',6)
     # Layer short sleeves and hand wraps over articulated arms.
     top=sp(.214,2.846,-.215); elbow=sp(.287,2.564,-.172); wrist=sp(.297,2.342,-.259)
     arm=Group('Arm'+suf,top,rider)
@@ -167,6 +174,10 @@ for side in (-1,1):
     rod(fore,elbow,wrist,.068,skin,12,.042)
     rod(fore,sp(.292,2.47,-.21),wrist,.064,leather,10,.05)
     rod(fore,sp(.292,2.476,-.207),sp(.292,2.45,-.218),.067,'b47343',10)
+    for i in range(2):
+        d=vec(wrist)-vec(elbow)
+        start=vec(elbow)+d*(.647+i*.171)
+        rod(fore,start,start+d*.044,.063-.005*i,'c89759',12)
     orb(fore,sp(.297,2.306,-.27),(.048,.076,.055),boot)
     orb(fore,sp(.269,2.32,-.299),(.024,.049,.025),leather)
     # The rider is mostly seen from behind. A woven motif remains visible at
@@ -179,18 +190,26 @@ for side in (-1,1):
     rows=[0,.29,.47,.69,.78,.83,.885,.923,1]
     palette=['ba5029','aa4824','a44425','a64323','eba860','26625c','efb861','793620']
     for start,end,shade in zip(rows,rows[1:],palette):
-        strip(cloak,[(shawl(u,start),shawl(u,end)) for u in np.linspace(0,1,9)],shade)
+        strip(cloak,[(shawl(u,start),shawl(u,end)) for u in np.linspace(0,1,15)],shade)
     cord(cloak,[shawl(1,t) for t in rows],.007,'dda057')
     strip(cloak,[(shawl(0,.265,.012),shawl(0,.36,.012)),
                  (shawl(.295,.462,.012),shawl(.182,.462,.012)),
                  (shawl(0,.67,.012),shawl(0,.563,.012))],'f6b460')
-orb(rider,(0,3.097,-.223),(.112,.142,.113),skin,14)
-orb(rider,(0,3.129,-.189),(.132,.151,.119),hair)
+    # Split chevron motifs and hemstitching follow the cape's curved surface.
+    for u0 in (.49,.78):
+        strip(cloak,[(shawl(u0-.120,.522,.008),shawl(u0-.074,.522,.008)),
+                       (shawl(u0,.693,.008),shawl(u0,.61,.008)),
+                       (shawl(u0+.120,.522,.008),shawl(u0+.074,.522,.008))],'e8aa52')
+    for k in range(8):
+        u=.025+.122*k
+        rod(cloak,shawl(u,.956,.005),shawl(u+.058,.956,.005),.0032,'f0b164',5)
+orb(rider,(0,3.097,-.223),(.112,.142,.113),skin,18)
+orb(rider,(0,3.129,-.189),(.132,.151,.119),hair,18)
 orb(rider,(0,3.204,-.223),(.111,.069,.104),hair)
-orb(rider,(0,3.246,-.112),(.086,.086,.098),hair)
+orb(rider,(0,3.246,-.112),(.086,.086,.098),hair,18)
 loft(rider,[(0,2.839,-.212,.292,.177),(0,2.91,-.228,.256,.172),(0,2.997,-.226,.146,.122)],lambda i,u,v,p:mix('ac572a','d08238',v*.32+.44),12,'up')
-loft(rider,[(0,3.136,-.197,.139,.144),(0,3.176,-.197,.137,.137),(0,3.185,-.198,.13,.134)],'417775',14,'up')
-loft(rider,[(0,2.863,-.217,.286,.179),(0,2.879,-.222,.281,.18)],'de943e',12,'up')
+loft(rider,[(0,3.136,-.197,.139,.144),(0,3.176,-.197,.137,.137),(0,3.185,-.198,.13,.134)],'417775',18,'up')
+loft(rider,[(0,2.863,-.217,.286,.179),(0,2.879,-.222,.281,.18)],'de943e',18,'up')
 orb(rider,(.168,2.884,-.357),(.031,.031,.013),bronze,10,mat=2)
 orb(rider,(.168,2.884,-.368),(.017,.017,.007),'477575',9)
 for side in (-1,1):
@@ -199,6 +218,20 @@ for side in (-1,1):
     rod(rider,sp(.031,3.115,-.329),sp(.066,3.121,-.312),.005,hair,7)
     rod(rider,sp(.006,3.031,-.324),sp(.023,3.034,-.322),.002,'7b3e27',7)
     orb(rider,sp(.112,3.077,-.215),(.025,.03,.021),skin,8)
+# Shaped side locks, cap seam, ear rings and the narrow wrap around the bun.
+for side in (-1,1):
+    loft(rider,[(*sp(x,y,z),r,r*.85) for x,y,z,r in [(.103,3.158,-.271,.026),
+          (.109,3.122,-.261,.023),(.109,3.092,-.247,.012),(.11,3.066,-.25,.003)]],
+          '452b21',8,'down')
+    orb(rider,sp(.126,3.055,-.222),(.011,.014,.008),bronze,8,mat=2)
+    pts=[sp(.134*sin(t),3.172+.003*cos(6*t),-.197+.14*cos(t)) for t in np.linspace(0,pi,11)]
+    cord(rider,pts,.005,'df9446',6)
+    for dx in (.032,.058):
+        r=.084 if dx<.04 else .068
+        pts=[sp(dx,3.246+r*sin(t),-.112+r*1.120*cos(t)) for t in np.linspace(-1.14,1.66,9)]
+        cord(rider,pts,.008 if dx<.04 else .007,'573827',7)
+rod(rider,(0,3.191,-.118),(0,3.205,-.117),.089,'b87442',16)
+orb(rider,(0,3.056,-.327),(.015,.023,.015),'b47346',10)
 # Emit one merged vertex-painted mesh per transform with a material slot per finish.
 n=sum(g.finalize() for g in groups)
 doc['buffers']=[{'byteLength':len(binary)}]

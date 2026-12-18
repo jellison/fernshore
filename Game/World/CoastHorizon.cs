@@ -52,16 +52,13 @@ public partial class Coast
                 CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,
                 MaterialOverride=new StandardMaterial3D {
                     VertexColorUseAsAlbedo=true, VertexColorIsSrgb=true,
-                    ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded, DisableFog=true,
                     CullMode=BaseMaterial3D.CullModeEnum.Disabled
                 }
             };
             _shoal=new MeshInstance3D {
                 Name="TidalRocks",
-                MaterialOverride=new StandardMaterial3D {
-                    VertexColorUseAsAlbedo=true, VertexColorIsSrgb=true,
-                    Roughness=1, CullMode=BaseMaterial3D.CullModeEnum.Disabled
-                }
+                MaterialOverride=new ShaderMaterial {Shader=GD.Load<Shader>("res://World/CoastStone.gdshader")}
             };
             AddChild(_sea);
             AddChild(_backdrop);
@@ -83,66 +80,90 @@ public partial class Coast
             normals.Add(normal); normals.Add(normal); normals.Add(normal);
         }
 
-        // Painted distant ridges: asymmetrical summits, side spurs, dipping snow field.
+        // Paint mountain folds on nested ridgelines. Bending each crest progressively
+        // downslope creates hanging valleys, fluting and broken snow pockets.
         void Mountains(float radius,bool far)
         {
-            int slices=far?163:192;
-            float[] band={0f,.29f,.58f,.83f,1f};
-            Color[] shadow=far ?
-                new Color[] {new("7994a5"),new("7392a5"),new("687f9e"),new("818bad"),new("b0b4c9")} :
-                new Color[] {new("4c727c"),new("587a88"),new("547381"),new("677e97"),new("7d89a4")};
-            Color[] light=far ?
-                new Color[] {new("879dab"),new("8c9cb1"),new("a7a4b6"),new("c9b5b4"),new("ffe0c5")} :
-                new Color[] {new("567973"),new("65897a"),new("859681"),new("ad9f8f"),new("dda881")};
-            var rock=new Vector3[slices,band.Length];
-            Vector3 sun = new Vector3(-.91f,.12f,.4f).Normalized();
+            const int slices=536, levels=12;
+            var ridge=new Vector3[slices,levels+1];
+            var sun=new Vector3(-.81f,.41f,.17f).Normalized();
             for(int j=0;j<slices;j++)
             {
-                float ang=Mathf.Tau*j/slices;
-                float openWater=Ease(.48f,.91f,-MathF.Sin(ang));
-                float broad=Noise(2+MathF.Cos(ang)*4,MathF.Sin(ang)*4);
-                float fringe=Noise(MathF.Cos(ang)*21,12+MathF.Sin(ang)*21);
-                float peak=(far ? 83f : 41f) + broad*(far?29f:20f) + fringe*(far?23f:13f) + Rand(-8f,8f);
-                float a=ang>MathF.PI?ang-Mathf.Tau:ang;
-                // Staged skyline above the inland trail.
-                if (far && MathF.Abs(a)<.85f)
+                float a=Mathf.Tau*j/slices;
+                float ax=MathF.Cos(a),az=MathF.Sin(a);
+                float openWater=Ease(.51f,.94f,-az);
+                float relief=Noise(2+ax*4,az*4);
+                float folds=Noise(ax*23,12+az*23);
+                float spine=Noise(ax*38+16,az*38)*5+Noise(ax*59,az*59)*3.5f;
+                float peak=(far?88:34)+relief*(far?30:13)+folds*(far?19:9);
+                if (a>MathF.PI) a-=Mathf.Tau;
+                if (far)
                 {
-                    float hero=Math.Max(0f,1f-MathF.Abs(a+.185f)/.375f);
-                    float shoulder=Math.Max(0f,1f-MathF.Abs(a-.42f)/.25f);
-                    peak=Mix(peak,66f+71f*hero+51f*shoulder+Rand(-8,8),Ease(.85f,.58f,MathF.Abs(a)));
+                    float hero=Math.Max(0f,1f-MathF.Abs(a+.205f)/.435f);
+                    float tooth=Math.Max(0f,1f-MathF.Abs(a-.37f)/.305f);
+                    peak=Mix(peak,64f+69*hero+52*tooth+folds*9,Ease(.83f,.55f,MathF.Abs(a)));
                 }
-                peak=Mix(peak,far?Rand(0,8):Rand(-8,4),openWater);
-                float spur=Rand(-15,16);
-                for(int k=0;k<band.Length;k++)
+                peak=Mix(peak+(far?1:.55f)*spine+Rand(-1.75f,1.75f),far?-3:-5,openWater);
+                for(int k=0;k<=levels;k++)
                 {
-                    float blend=band[k];
-                    float h=Mix(-4f,peak,blend);
-                    if (k>0 && k<band.Length-1) h+=Rand(-6,6);
-                    float theta=ang+Rand(-.012f,.012f)+blend*.075f;
-                    float r=radius+(far?72:36)*blend+spur+Rand(-9,9);
-                    rock[j,k]=new Vector3(MathF.Sin(theta)*r,h,-MathF.Cos(theta)*r);
+                    float t=k/(float)levels;
+                    float stretch=Noise(12+ax*14+t*2,az*14+t);
+                    float detail=Noise(ax*45+t*1.7f,az*45+t*2.6f);
+                    float drape=t*(1-t)*3.6f;
+                    float drift=.07f*t+drape*(.057f*Noise(ax*6+11,az*6)+.009f*stretch) + Rand(-.003f,.003f);
+                    float r=radius+(far?78f:46f)*t+stretch*13+folds*7+detail*3+Rand(-1.3f,1.3f);
+                    float h=Mix(-5,peak,t)+drape*(stretch*10+detail*5+Rand(-2.1f,2.1f));
+                    ridge[j,k]=new Vector3(MathF.Sin(a+drift)*r,h,-MathF.Cos(a+drift)*r);
                 }
             }
-            void Face(Vector3 a,Vector3 b,Vector3 c,int ai,int bi,int ci)
+            var low=new Color(far?"adb6ca":"aabad0");
+            var high=new Color(far?"7686a5":"567488");
+            var blush=new Color(far?"dbaf9d":"d0b98b");
+            var frostGrey=new Color("b8c5db");
+            var frostGold=new Color("ffdfba");
+            void Face(Vector3 a,Vector3 b,Vector3 c)
             {
-                Vector3 n=(c-a).Cross(b-a).Normalized();
-                float factor=Ease(-.05f,.95f,n.Dot(sun)) * Rand(.67f,1);
-                float tint=Rand(.95f,1.04f);
-                Color Dye(int k, float y)
+                var n=(c-a).Cross(b-a).Normalized();
+                float lambert=Ease(.02f,.95f,n.Dot(sun));
+                float light=(far?.32f:.16f)*lambert;
+                var snow=frostGrey.Lerp(frostGold,lambert);
+                float tint=Rand(.974f,1.019f);
+                Color Dye(Vector3 p)
                 {
-                    Color color=shadow[k].Lerp(light[k],factor);
-                    float snow=far?Ease(88,103,y+Rand(-8,8)):0;
-                    color=color.Lerp(new Color("aebdcd").Lerp(new Color("ffe2bf"),factor),snow);
+                    float altitude=Ease(5f,far?104f:60,p.Y);
+                    var color=low.Lerp(high,altitude).Lerp(blush,light*altitude);
+                    if(far)
+                    {
+                        float drift=Noise(p.X*.19f,p.Z*.19f)*13f;
+                        float frost=Ease(96,102,p.Y+drift+17*(MathF.Abs(n.Y)-.65f));
+                        color=color.Lerp(snow,frost*.8f);
+                    }
                     return new Color(color.R*tint,color.G*tint,color.B*tint);
                 }
-                Tri(a,b,c,Dye(ai,a.Y),Dye(bi,b.Y),Dye(ci,c.Y));
+                Tri(a,b,c,Dye(a),Dye(b),Dye(c));
             }
-            for (int j=0;j<slices;j++)
-            for (int k=1;k<band.Length;k++)
+            for(int j=0;j<slices;j++)
             {
                 int next=(j+1)%slices;
-                var a=rock[j,k-1];var b=rock[j,k];var c=rock[next,k];var d=rock[next,k-1];
-                Face(a,b,c,k-1,k,k); Face(a,c,d,k-1,k,k-1);
+                for(int k=1;k<=levels;k++)
+                {
+                    var a=ridge[j,k-1];var b=ridge[j,k];
+                    var c=ridge[next,k];var d=ridge[next,k-1];
+                    Face(a,b,c);Face(a,c,d);
+                }
+                if(far||ridge[j,levels].Y<7)continue;
+                var top=ridge[j,levels];
+                // The last pines beyond the playable shore overlap the blue saddle.
+                var right=new Vector3(-top.Z,0,top.X).Normalized();
+                for(int i=0;i<3;i++)
+                {
+                    var p=top.Lerp(ridge[next,levels],(i+Rand(0,.8f))/3f);
+                    p-=new Vector3(p.X,0,p.Z).Normalized()*1.4f;
+                    float h=Rand(2.5f,5.1f);
+                    var w=right*(h*.21f);
+                    var color=new Color("657e90").Lerp(new Color("aabad0"),Ease(52,5,p.Y)*.92f);
+                    Tri(p-w-Vector3.Up*2,p+Vector3.Up*(h-2),p+w-Vector3.Up*2,color,color,color);
+                }
             }
         }
         Mountains(265,true);
@@ -157,10 +178,12 @@ public partial class Coast
             while (x>-52 && (Height(x+w*1.4f,z)>-.95f || Height(x+w,z-w)>-.95f || Height(x+w,z+w)>-.95f))
                 x-=1;
             _stacks.Add((x,z,w));
-            int sides=7;
+            int sides=12;
             float lean=Rand(-.25f,.24f)*w, angle=Rand(0,1);
             var bottom=new Vector3[sides];
             var ledge=new Vector3[sides];
+            var belt=new Vector3[sides];
+            var shelf=new Vector3[sides];
             var crown=new Vector3[sides];
             var black=new Color("3d5255");
             var mid=new Color("455661").Lerp(new Color("82786c"),Rand(.05f,.9f));
@@ -171,7 +194,9 @@ public partial class Coast
                 float a=angle+i*Mathf.Tau/sides;
                 var d=new Vector3(MathF.Sin(a),0,MathF.Cos(a))*w*Rand(.85f,1.2f);
                 bottom[i]=new Vector3(x,-1f,z)+d*1.18f;
-                ledge[i]=new Vector3(x,.23f*h,z)+d*Rand(.74f,.93f);
+                ledge[i]=new Vector3(x,.07f*h,z)+d*Rand(.9f,1.05f);
+                belt[i]=new Vector3(x+lean*.26f,Rand(.19f,.26f)*h,z)+d*Rand(.71f,.89f);
+                shelf[i]=new Vector3(x+lean*.69f,Rand(.58f,.68f)*h,z)+d*Rand(.64f,.77f);
                 crown[i]=new Vector3(x+lean*.87f,Rand(.69f,.96f)*h,z)+d*Rand(.31f,.65f);
             }
             for (int i=0;i<sides;i++)
@@ -179,8 +204,13 @@ public partial class Coast
                 int k=(i+1)%sides;
                 Tri(bottom[i],ledge[i],ledge[k],black,mid,mid);
                 Tri(bottom[i],ledge[k],bottom[k],black,mid,black);
-                Tri(ledge[i],crown[i],crown[k],mid,mid,cap);
-                Tri(ledge[i],crown[k],ledge[k],mid,cap,mid);
+                var stratum=mid.Lerp(black,Rand(.03f,.38f));
+                Tri(ledge[i],belt[i],belt[k],black,mid,mid);
+                Tri(ledge[i],belt[k],ledge[k],black,mid,black);
+                Tri(belt[i],shelf[i],shelf[k],mid,stratum,stratum);
+                Tri(belt[i],shelf[k],belt[k],mid,stratum,mid);
+                Tri(shelf[i],crown[i],crown[k],stratum,mid,cap);
+                Tri(shelf[i],crown[k],shelf[k],stratum,cap,stratum);
                 Tri(crown[i],tip,crown[k],cap,cap,cap);
             }
         }

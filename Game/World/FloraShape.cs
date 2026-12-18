@@ -82,18 +82,18 @@ internal sealed class FloraShape
             var root = Dir(i * Tau / 5) * Rand(.38f,.72f);
             Branch(Up * .56f, root - Up * .16f, .13f,.07f, Bark, 4);
         }
-        const int tiers = 6;
+        const int tiers = 8;
         for (int tier = 0; tier < tiers; ++tier)
         {
             float f = tier / (tiers - 1f);
-            float rad = width * (1 - .64f * f) * Rand(.94f,1.09f);
+            float rad = width * (1 - .79f * f) * Rand(.86f,1.04f);
             float y = height * (.205f + f * .596f);
-            float h = height * (.318f - .119f * f);
+            float h = height * (.257f - .056f * f);
             var tip = Up * (y + h) + Dir(tier) * .08f;
             var edge = shaded.Lerp(bright, .14f + f * .76f);
             var crest = shaded.Lerp(bright, .38f + f * .62f);
             var shadow = shaded.Darkened(.21f);
-            int sides = tier < 3 ? 18 : 14;
+            int sides = tier < 4 ? 18 : 12;
             var foot = new Vector3[sides];
             var rib = new Vector3[sides];
             float twist = Rand(0,Tau);
@@ -102,9 +102,9 @@ internal sealed class FloraShape
                 bool spike = i%2==0;
                 Vector3 d = Dir(i * Tau / sides + twist);
                 float w = Rand(.88f,1.11f);
-                foot[i] = Up * (y + h * (spike ? Rand(-.19f,.04f) : Rand(.06f,.17f)))
-                        + d * rad * w * (spike ? 1 : .78f);
-                rib[i] = Up * (y + h * Rand(.38f,.58f)) + d * rad * (spike ? .63f : .50f);
+                foot[i] = Up * (y + h * (spike ? Rand(-.13f,.025f) : Rand(.02f,.10f)))
+                        + d * rad * w * (spike ? .94f : .65f);
+                rib[i] = Up * (y + h * Rand(.33f,.48f)) + d * rad * (spike ? .63f : .50f);
                 if (tier == 0 && spike)
                     Branch(Up * (y + h * .16f), foot[i] * .93f, .073f, .019f, Bark.Darkened(.24f), 4);
             }
@@ -120,6 +120,23 @@ internal sealed class FloraShape
                 Tri(foot[i],rib[i],foot[j],hem,mid,hem,outDir);
                 Tri(foot[j],rib[i],rib[j],hem,mid,mid,outDir);
                 Tri(rib[i],rib[j],tip,mid,mid,high,outDir);
+                if (i%2==1) continue;
+                // A lifted ridge and split ends break the silhouette of each branch.
+                var radial = (foot[i] * new Vector3(1,0,1)).Normalized();
+                var tangent = radial.Cross(Up);
+                var root = rib[i] - radial * rad * .10f;
+                var knee = foot[i].Lerp(rib[i],.34f) + radial * (.17f*rad);
+                var end = foot[i]+radial*Rand(.08f,.22f)*rad + Up*Rand(.02f,.14f)*h;
+                var glint = Shade(hem,Rand(.97f,1.18f));
+                for(int sign=-1;sign<=1;sign+=2){
+                    var side=tangent*sign;
+                    var shoulder = knee+side*rad*.21f-radial*.13f*rad-Up*.12f*h;
+                    var prong = end+side*rad*Rand(.08f,.17f)-radial*.07f*rad+Up*Rand(-.04f,.08f)*h;
+                    Tri(root,knee,shoulder,shaded,mid,hem,radial+Up);
+                    Tri(shoulder,knee,prong,shaded,mid,glint,radial+Up);
+                    Tri(knee,prong,end,mid,hem,glint,radial+Up);
+                    Tri(shoulder,prong,end,shadow,hem,shadow,-Up);
+                }
             }
         }
     }
@@ -127,7 +144,7 @@ internal sealed class FloraShape
     // Irregular volumes with broad bevels. Rocks are squat with a sloping top.
     public void Blob(Vector3 center, Vector3 radius, Color dark, Color light, bool stone = false)
     {
-        const int n = 7;
+        int n = stone ? 9 : 11;
         float yaw = Rand(0,Tau);
         var lo = new Vector3[n];
         var belt = new Vector3[n];
@@ -158,6 +175,20 @@ internal sealed class FloraShape
             Tri(belt[i],belt[j],hi[i],m,m,l,dir);
             Tri(hi[i],belt[j],hi[j],l,m,l,dir);
             Tri(hi[i],hi[j],peak,l,l,light,Up);
+            if(stone) continue;
+            // Terminal leaf fans catch small patches of light at the canopy edge.
+            var outwards=(belt[i]-center).Normalized();
+            var across=outwards.Cross(Up).Normalized();
+            var shoulder=belt[i].Lerp(hi[i],Rand(.23f,.68f));
+            var fan=shoulder+radius*(outwards*.17f+Up*.045f);
+            var glow=Shade(light,Rand(.76f,1.0f));
+            for(int sign=-1;sign<=1;sign+=2){
+                var corner=shoulder+radius*(across*(.23f*sign)-Up*.12f);
+                var end=fan+radius*(across*(.13f*sign)-Up*Rand(.09f,.27f));
+                Tri(hi[i],corner,fan,l,m,glow,outwards);
+                Tri(fan,corner,end,glow,m,glow,Up+outwards);
+                Tri(shoulder,corner,end,d,d,m,-Up);
+            }
         }
     }
 
@@ -205,16 +236,16 @@ internal sealed class FloraShape
 
     public void Grass(Color shade, Color light, float length)
     {
-        for (int i = 0; i < 14; ++i)
+        for (int i = 0; i < 20; ++i)
         {
-            var d = Dir(i * 2.4f);
-            var p = d * Rand(.035f,.303f);
-            var w = d.Cross(Up) * Rand(.014f,.036f);
-            var h = Up * (length * Rand(.55f,1.22f));
-            var elbow = p + h * .56f + d * .043f;
-            var tip = p + h + d * Rand(.04f,.20f);
+            var d = Dir(i * 2.4f + Rand(-.36f,.36f));
+            var p = d * Rand(.015f,.36f);
+            var w = d.Cross(Up) * Rand(.009f,.024f);
+            var h = Up * (length * Rand(.49f,1.25f));
+            var elbow = p + h * .58f + d * .039f;
+            var tip = p + h + d * Rand(.043f,.25f) + new Vector3(.056f,0,.013f);
             var mid = shade.Lerp(light, Rand(.16f,.54f));
-            var baseCol = shade.Darkened(.24f);
+            var baseCol = shade.Darkened(.41f);
             var high = Shade(light,Rand(.91f,1.05f));
             var low = p - Up * .105f;
             Tri(low - w,low + w,elbow - w * .69f,baseCol,baseCol,mid,d);

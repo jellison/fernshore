@@ -24,6 +24,13 @@ public partial class ParasaurVisual : Node3D
         _rightEye = Part("EyeR");
         _saddle = Part("Saddle");
         _rider = Part("Traveler");
+        var hide = new ShaderMaterial { Shader = GD.Load<Shader>("res://Art/ScaleHide.gdshader") };
+        foreach (Node node in art.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is not MeshInstance3D part || node == _saddle || node == _rider ||
+                node == _leftEye || node == _rightEye) continue;
+            part.SetSurfaceOverrideMaterial(0, hide);
+        }
         _hindL = new Leg(Part("ThighL"), Part("ShinL"), Part("HockL"));
         _hindR = new Leg(Part("ThighR"), Part("ShinR"), Part("HockR"));
         _frontL = new Leg(Part("ShoulderL"), Part("ElbowL"), Part("WristL"));

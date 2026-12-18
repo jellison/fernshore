@@ -100,6 +100,9 @@ public partial class Coast : Node3D
         for (int x=-Half; x<=Half; x++)
             _surface[(z+Half)*Side+x+Half] = Sample(x,z);
 
+        Array.Copy(_surface,_generated,_surface.Length);
+        _edits.Clear();
+
         if (!_built)
         {
             _ground = new ShaderMaterial { Shader=GD.Load<Shader>("res://World/CoastGround.gdshader") };
@@ -118,6 +121,7 @@ public partial class Coast : Node3D
             BuildTile(tx,tz);
 
         BuildHorizon(seed);
+        Verge();
         _built=true;
     }
 
@@ -135,7 +139,7 @@ public partial class Coast : Node3D
 
     public void Level(Vector2 xz,float radius,float target)
     {
-        if (!OnMap(xz.X,xz.Y) || radius<=0 || !float.IsFinite(target)) return;
+        if (!OnMap(xz.X,xz.Y) || radius<=0 || !float.IsFinite(radius) || !ValidHeight(target)) return;
         int x0=Math.Max(-Half,(int)MathF.Floor(xz.X-radius));
         int z0=Math.Max(-Half,(int)MathF.Floor(xz.Y-radius));
         int x1=Math.Min(Half,(int)MathF.Ceiling(xz.X+radius));
@@ -147,6 +151,7 @@ public partial class Coast : Node3D
             if (d >= radius) continue;
             int i=(z+Half)*Side+x+Half;
             _surface[i]=Mix(target,_surface[i],Ease(radius*.65f,radius,d));
+            TrackEdit(i);
         }
         int tx0=Math.Max(0,(x0+Half-2)/Tile), tx1=Math.Min(TileCount-1,(x1+Half+1)/Tile);
         int tz0=Math.Max(0,(z0+Half-2)/Tile), tz1=Math.Min(TileCount-1,(z1+Half+1)/Tile);
@@ -154,6 +159,7 @@ public partial class Coast : Node3D
         for (int tx=tx0; tx<=tx1; tx++)
             BuildTile(tx,tz);
         RefreshSeabed();
+        Verge(xz.Y-radius,xz.Y+radius);
     }
 
     private static readonly Color Moss=new("677e45"), Clover=new("97a349"), Straw=new("c8ae63"),

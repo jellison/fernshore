@@ -19,7 +19,7 @@ public partial class FieldCheck : Node
             if (verify)
             {
                 await Verify();
-                GD.Print($"PASS  Fernshore P0: {checkedCount} checks");
+                GD.Print($"PASS  Fernshore P1: {checkedCount} checks");
             }
             else
             {
@@ -133,6 +133,8 @@ public partial class FieldCheck : Node
             $"Bracken crossed the widened doorway under follow control (offset {far})");
         foreach (var part in camp.Parts.ToArray()) camp.Remove(part);
         Check(camp.TimberLeft == 64 && camp.Parts.Count == 0, "Full dismantle restores all 64 timber");
+        await CheckExhaustion(false);
+        await CheckExhaustion(true);
         await WalkRoute(417);
         await WalkRoute(932);
         Tap(Key.H);
@@ -144,7 +146,7 @@ public partial class FieldCheck : Node
         Tap(Key.N);
         await Advance(3);
         Check(!Game.IsPaused && Game.Seed==417 && !Game.Finished && Game.Stock.TimberLeft==44,
-            "Guide resets to a clean initial state on the other seed");
+            "Guide opens the other seed in an isolated test");
     }
 
     private static void KeyEvent(Key key, bool pressed)
@@ -164,6 +166,34 @@ public partial class FieldCheck : Node
     }
 
     // Use the same input dispatch as a player, with fixed look angles for repeatability.
+    private async Task CheckExhaustion(bool riding)
+    {
+        Game.Rebuild(417);
+        await Advance(5);
+        if(riding)Game.Ride(true);
+        var actor=riding?Game.Dino:Game.Walker;
+        var label=riding?"Riding":"On foot";
+        Game.SetCamera(Mathf.Pi,-.12f);
+        Game.Stamina=.055f;
+        Input.ActionPress("run");
+        Input.ActionPress("walk_w");
+        await Advance(25);
+        float pace=riding?5.7f:4.7f;
+        Check(Expedition.Flat(actor.Velocity).Length()>pace+1f,label+" accelerates into a sprint");
+        await Advance(19);
+        Check(Game.Exhausted && Expedition.Flat(actor.Velocity).Length()<=pace+.1f,label+" slows at depletion");
+        await Advance(90);
+        Check(Game.Stamina>.25f && Game.Exhausted && Expedition.Flat(actor.Velocity).Length()<=pace+.1f,
+            label+" stays at normal speed with Shift held through recovery");
+        Input.ActionRelease("run");
+        await Advance(3);
+        Input.ActionPress("run");
+        await Advance(11);
+        Check(!Game.Exhausted && Expedition.Flat(actor.Velocity).Length()>pace+1f,label+" can sprint again after Shift release");
+        Input.ActionRelease("run");Input.ActionRelease("walk_w");
+        await Advance(2);
+    }
+
     private async Task WalkRoute(int seed)
     {
         Game.Rebuild(seed);
@@ -269,7 +299,13 @@ public partial class FieldCheck : Node
         folder = ProjectSettings.GlobalizePath(folder);
         System.IO.Directory.CreateDirectory(folder);
         Game.ShowHud = true;
+        if(OS.GetCmdlineUserArgs().Contains("--guide-only")){
+            Game.SetPause(true);Tap(Key.Tab);
+            await Capture(folder,"world.png");
+            return;
+        }
         await Capture(folder, "hero.png");
+        if(OS.GetCmdlineUserArgs().Contains("--hero-only"))return;
         Tap(Key.C);
         Game.SetCamera(.1f,-.155f);
         await Capture(folder, "trail.png");
@@ -284,11 +320,12 @@ public partial class FieldCheck : Node
         await Capture(folder, "build.png");
         Game.SetPause(true);
         await Capture(folder, "guide.png");
+        Tap(Key.Tab);await Capture(folder,"world.png");
     }
 
     private async Task Capture(string folder, string name)
     {
-        await Advance(3);
+        await Advance(OS.GetCmdlineUserArgs().Contains("--hero-only") ? 2 : 3);
         for (int i = 0; i < 2; i++)
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         using var image = GetViewport().GetTexture().GetImage();

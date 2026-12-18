@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+
+// One writer owns this directory. Only coast-<seed>.json travels between hosts.
+// The local profile remains here even when a different host's world is loaded.
+public sealed class WorldStore : IDisposable
+{
+    const int MaxBytes = 16 * 1024 * 1024;
+    static readonly UTF8Encoding Utf8 = new(false, true);
+    readonly string root;
+    readonly FileStream lease;
+    bool disposed;
+
+    public string Profile { get; }
+    public int LastSeed { get; private set; } = 417;
+
+    public WorldStore(string root)
+    {
+        this.root = Path.GetFullPath(root);
+        Directory.CreateDirectory(this.root);
+        try
+        {
+            lease = File.Open(Path.Combine(this.root, "world.lock"), FileMode.OpenOrCreate,
+                              FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException ex) { throw new IOException("Cannot lock saves. Is another game running?", ex); }
+
+        try
+        {
+            string file = Path.Combine(this.root, "profile.txt");
+            Profile = ReadText(file, 128)?.Trim().ToLowerInvariant();
+            if (Profile == null)
+            {
+                Profile = RecordFormat.Id();
+                Commit(file, Profile, false);
+            }
+            if (!RecordFormat.IsId(Profile)) throw new InvalidDataException("Invalid local profile.");
+            if (int.TryParse(ReadText(SeedPath, 64), NumberStyles.Integer,
+                             CultureInfo.InvariantCulture, out int seed)) LastSeed = seed;
+        }
+        catch { Dispose(); throw; }
+    }
+
+    string SeedPath => Path.Combine(root, "last-seed.txt");
+    string CoastPath(int seed) => Path.Combine(root, "coast-" + seed.ToString(CultureInfo.InvariantCulture) + ".json");
+
+    static string ReadText(string path, int limit)
+    {
+        try
+        {
+            using var stream = File.OpenRead(path);
+            if (stream.Length > limit) throw new InvalidDataException("Save file too large.");
+            var bytes = new byte[(int)stream.Length];
+            stream.ReadExactly(bytes);
+            return Utf8.GetString(bytes);
+        }
+        catch (FileNotFoundException) { return null; }
+        catch (DecoderFallbackException ex) { throw new InvalidDataException("Invalid save text.", ex); }
+    }
+
+    static void Validate(DiskWorld save)
+    {
+        if (save?.State == null || save.SavedUtc == default || save.History == null)
+            throw new InvalidDataException("Incomplete coast save.");
+        if (save.State.Version != RecordFormat.Version)
+            throw new InvalidDataException("Unsupported coast save version.");
+        if (!RecordFormat.Valid(save.State)) throw new InvalidDataException("Invalid coast save.");
+        var keys = new HashSet<(string, long)>();
+        foreach (var r in save.History)
+        {
+            if (r == null || !RecordFormat.IsId(r.Player) || r.Seq < 1 || !keys.Add((r.Player, r.Seq))
+                || string.IsNullOrWhiteSpace(r.Op) || r.Op.Length > 64 || r.Note?.Length > 1024)
+                throw new InvalidDataException("Invalid action history.");
+        }
+    }
+
+    public DiskWorld Read(int seed)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        string text = ReadText(CoastPath(seed), MaxBytes);
+        if (text == null) return null;
+        DiskWorld save;
+        try { save = RecordFormat.Decode<DiskWorld>(text); }
+        catch (JsonException ex) { throw new InvalidDataException("Unreadable coast save.", ex); }
+        Validate(save);
+        if (save.State.Seed != seed) throw new InvalidDataException("Coast seed mismatch.");
+        return save;
+    }
+
+    public void Write(DiskWorld saved) => Save(saved, false);
+    public void Reset(DiskWorld fresh) => Save(fresh, true);
+
+    void Save(DiskWorld saved, bool reset)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        Validate(saved);
+        int seed = saved.State.Seed;
+        var previous = Read(seed)?.State; // Refuse corrupt or incompatible files even on reset.
+        if (!reset && previous != null &&
+            (previous.World != saved.State.World || previous.Revision > saved.State.Revision))
+            throw new InvalidDataException("The saved coast has changed.");
+        Commit(CoastPath(seed), RecordFormat.Encode(saved), previous != null, keepBackup:true);
+        if (LastSeed != seed || !File.Exists(SeedPath))
+            Commit(SeedPath, seed.ToString(CultureInfo.InvariantCulture), File.Exists(SeedPath));
+        LastSeed = seed;
+    }
+
+    // Flush the complete replacement on the same volume before switching names.
+    static void Commit(string path, string text, bool replace, bool keepBackup=false)
+    {
+        var bytes = Utf8.GetBytes(text);
+        if (bytes.Length > MaxBytes) throw new InvalidDataException("Save file too large.");
+        string temp = path + "." + RecordFormat.Id() + ".tmp";
+        try
+        {
+            using (var writer = File.Open(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                writer.Write(bytes);
+                writer.Flush(true);
+            }
+            if (replace) File.Replace(temp, path, keepBackup ? path + ".bak" : null);
+            else File.Move(temp, path);
+        }
+        finally { if (File.Exists(temp)) File.Delete(temp); }
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        lease.Dispose();
+    }
+}

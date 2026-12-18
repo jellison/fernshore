@@ -1,11 +1,28 @@
-FERNSHORE   /   FIRST CROSSING                                      P0
-Coastal scale test   •   December 18, 2026
+FERNSHORE   /   SHARED COAST                                        P1
+Solo and local co-op   •   December 18, 2026
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
 and keep the .pck and data folder beside it. On an Apple silicon Mac, open
 Fernshore.app. These are private development builds. Windows is unsigned.
 The Mac build has an ad hoc signature and is not notarized. If macOS
 blocks it, the source package can also run from Godot .NET on your Mac.
+
+SAVING AND CO-OP
+
+  • F5 saves. The host also saves on normal exit, after a world edit and
+    about every 30 seconds of active play. The game opens your last seed.
+    Each seed has its own progress. P0 had no save file to import.
+  • Press H, then Tab to open World & co-op. Choose Host this coast.
+    A friend on your trusted local network can enter your host address
+    on the same screen and choose Join a host. Use matching P1 builds.
+  • The connection uses TCP 27417 with no authentication or encryption.
+    Anyone who can reach the listening port can join and change the world.
+    Use a private network. Keep the port closed to the public internet.
+  • Local play pauses in the guide. Co-op stays live. Everyone shares
+    the gate, Bracken and the timber. Only one person can ride at a time.
+    A guest who disconnects returns to their separate private coast.
+  • The host saves and disconnects guests on normal exit. A dedicated
+    host is also available. See HOSTING.txt for details.
 
 TRY THE GATE
 
@@ -36,17 +53,19 @@ CONTROLS
   H / Esc    Field guide and pause       M          Toggle sound
   F11        Fullscreen                  F1         Toggle interface
 
-In the guide, R twice restarts this seed, N twice switches between 417
-and 932, and X quits. Escape first puts away an active construction tool.
+In the guide, R twice replaces this seed and clears its progress.
+N twice switches between 417 and 932. Switch back to reopen your build.
+Both actions are available offline. X quits. Escape puts away a tool first.
+
+If you run out of stamina, release Shift and wait until the bar reaches
+a quarter. Holding Shift continuously leaves you at normal speed.
 
 WHAT TO EXPECT
 
-This is a solo test of scale, movement, camera, terrain and construction.
 Bracken starts friendly and saddled. A wall costs 4 timber, a narrow gate
 8 and a wide gate 12. The starter enclosure uses 20 of your 64 timber.
-Salvaging returns the full cost. There's no resource gathering yet.
+Salvaging returns the full cost. Gathering and taming come later.
 
-There are no saved games. Resetting, changing seeds or quitting discards
-the session. The headland has boundaries and the mountains are scenery.
-If Bracken gets caught on a rock, go back and guide him around it, or ride
-him clear. Home returns the controlled character to the clearing.
+The headland has boundaries and the mountains are scenery. If Bracken
+gets caught on a rock, guide him around it, or ride him clear. Home returns
+the controlled character to the clearing.

@@ -1,12 +1,14 @@
-# Fernshore · First crossing
+# Fernshore · Shared coast
 
-**P0 · Ground and scale**  |  18 December 2026  |  Solo desktop prototype
+**P1 · Persistence and local co-op**  |  18 December 2026  |  Desktop prototype 0.2.0
 
-Bracken, a saddled Parasaurolophus, waits beside a timber fence. You can walk through its open gate. Can he? Change the width, lead him onto the trail and take a ride inland. The design question is how an animal's size affects the way you build.
+Save while riding Bracken, return to the same animal and invite a friend to finish the enclosure. Everyone spends from the same timber stack. The animal, gate, terrain and player identities persist even when the world moves to a different host.
 
-![Seed 417, facing the gate](Results/hero.png)
+![The updated gate, Bracken and mountain trail](Results/Detail/hero.png)
 
-**Start playing.** See [PLAY.txt](PLAY.txt) for the short route and controls. Press H in the clearing for the guide. The session begins on seed 417. In the guide, press N twice for 932, or R twice to reset your current seed. Exiting discards the session. Fernshore and Bracken are working names.
+Read [the player card](PLAY.txt) for the crossing, controls and stamina changes. Press **F5** to save and **H → Tab** for World & co-op. Use [the hosting guide](HOSTING.txt) for a dedicated process, private-network limitations, backups and world transfer. P0 had no saved game to import.
+
+![The world panel](Results/P1/world.png)
 
 ## Run from source
 
@@ -26,19 +28,26 @@ dotnet build Fernshore.sln
 
 ### Reproduce the checks
 
-From Game, run these separately. The first runs automated assertions with an exit status. The second renders in a window on a machine with graphics support. It saves five actual frames to the specified folder. The last opens a different seed for manual play.
+From Game, run these separately. The first runs automated assertions with an exit status. The second renders in a window on a machine with graphics support. It saves six actual frames to the specified folder. The last opens a different seed for manual play.
 
 ```sh
 "$GODOT" --headless --fixed-fps 60 -- --verify
-FERNSHORE_SHOTS="$PWD/../Results" "$GODOT" --resolution 1440x810 --fixed-fps 60 -- --shoot
+FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1440x810 --fixed-fps 60 -- --shoot
 "$GODOT" -- --seed=932
 ```
 
-The fixed simulation step keeps the route repeatable. Measure rendering speed during normal play with no fixed step. See [the test record](Results/P0.md) for the results and limits.
+The fixed simulation step keeps the route repeatable. Measure rendering speed during normal play with no fixed step. See [the P1 test record](Results/P1/P1.md) for the results and limits.
+
+The process tests run in fresh temporary directories and use loopback connections. Run from Game with GODOT exported as above. Use Python 3.10+ with its standard library. With FERN_EXE set to an absolute path, the same tests launch a packaged game.
+
+```sh
+python3 -B ../Tools/session_test.py
+python3 -B ../Tools/lan_test.py
+```
 
 ### Export desktop builds
 
-Install the matching Godot .NET export templates. From Game, use the presets below. Each Windows and Linux export needs its launcher, PCK and complete data directory. Keep the macOS bundle intact. Include PLAY.txt and the Notices directory alongside each build.
+Install the matching Godot .NET export templates. From Game, use the presets below. Each Windows and Linux export needs its launcher, PCK and complete data directory. Keep the macOS bundle intact. Include PLAY.txt, HOSTING.txt and the Notices directory alongside each build.
 
 ```sh
 mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
@@ -52,6 +61,7 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 | Folder or file | Responsibility |
 | --- | --- |
 | Game/Expedition.cs and Cape.tscn | Scene setup, movement, sight lines, follow steering, camera, interaction and gate crossing |
+| Game/Session | World records, saves, command receipts, player and server simulation, network transport, guest interpolation and test scenarios |
 | Game/World | Shared terrain samples and collision, seeded coast, rocks, forest, water, lighting and brush marker |
 | Game/Build | Placement, snap lattice, support checks, refunds, gate collision and procedural timber meshes |
 | Game/Art | Original articulated low-poly models and procedural gait animation |
@@ -65,4 +75,4 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 
 The [original brief](docs/START-HERE.md) predates this implementation. Use [design sections 11–13](docs/Dinosaur-Survival-Design.md#11-first-playable) for the complete expedition. The first build tests a small part of that scope. Keep the full expedition log blank until those features exist.
 
-**The next milestone is P1.** Start with a world ID and stable identities for Bracken, the player and the gate. Record a terrain edit and a refit, save, reload into a newly generated base and check that IDs, heights, gate state and timber agree. Use the same authoritative commands for the playing host and dedicated process. Exercise a late join, simultaneous spending of the final timber, and a repeated request. Preserve the 48 local checks. Taming, equipment progression, cargo and the Utahraptor encounter follow in P2–P4.
+**The next milestone is P2.** Add world-bound individuals in a small Parasaur herd, resource discovery on foot and two deliberately different ways to earn a companion. Persist a single matching trait from the method used. Keep the current pre-saddled crossing available as a regression fixture. Equipment progression and the meaningful haul belong to P3. The Utahraptor and rescue run belong to P4.

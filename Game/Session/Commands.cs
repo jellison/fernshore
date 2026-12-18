@@ -1,0 +1,147 @@
+using Godot;
+using System;
+using System.Linq;
+using System.Collections.Generic;
+
+public partial class Expedition
+{
+    // All irreversible actions use this one game-thread authority, in every mode.
+    // Save a bounded receipt window per player. Earlier sequence numbers remain
+    // spent even after their receipts expire.
+    long LastSeq(string id)=>history.TryGetValue(id,out var list)?list[^1].Seq:0;
+    void Remember(Receipt r){
+        if(!history.TryGetValue(r.Player,out var list))history[r.Player]=list=new();
+        list.Add(r);
+        if(list.Count>64)list.RemoveAt(0);
+    }
+    void Issue(Operation intent){
+        if(Connecting||Dedicated||shuttingDown)return;
+        var op=intent with {Seq=++localSeq};
+        if(IsGuest)Send(0,new Packet("act",Action:op));
+        else Feedback(ApplyCommand(me,op));
+    }
+    void Feedback(Receipt r){
+        if(!string.IsNullOrWhiteSpace(r.Note))Tell(r.Note,1.75f);
+        if(!r.Ok)return;
+        switch(r.Op){
+            case "place":case "refit":audio.Place();break;
+            case "remove":audio.RemovePiece();break;
+            case "level":audio.Level();break;
+            case "gate":audio.Gate();break;
+            case "follow":audio.Call();break;
+        }
+    }
+    Receipt ApplyCommand(Member u,Operation op){
+        if(history.TryGetValue(u.Id,out var previous)){
+            var known=previous.FirstOrDefault(r=>r.Seq==op.Seq);
+            if(known!=null)return known;
+        }
+        if(op.Seq!=LastSeq(u.Id)+1)return new Receipt(u.Id,op.Seq,false,"Action out of order",op.Op);
+        var error=Execute(u,op,out var note);
+        var result=new Receipt(u.Id,op.Seq,error==null,error??note,op.Op);
+        Remember(result);
+        if(error==null)autosave=Math.Max(autosave,29);
+        return result;
+    }
+    void Changed(Stroke brush=null){
+        Revision++;
+        if(Hosting) Broadcast(new Packet("edit",Change:new Edit(Revision,brush==null?Stock.Capture():null,brush)));
+    }
+    void ShapeLand(Stroke stroke){
+        var center=new Vector2(stroke.X,stroke.Z);
+        Land.Level(center,BrushRadius,stroke.Height);Trees.GroundChanged(center,BrushRadius);
+    }
+    string Execute(Member u,Operation op,out string note){
+        note=null;
+        bool riding=SeatId==u.Id;
+        var pos=Flat(u.Body.Position);
+        var point=new Vector2(op.X,op.Z);
+        if(!point.IsFinite()||!Enum.IsDefined(op.Kind))return "Invalid location";
+        if(op.Op=="dismount")return Seat(u,false);
+        if(op.Op=="home"){
+            for(int ring=0;ring<10;ring++)for(int i=0;i<24;i++){
+                var p=new Vector2(0,8)+Vector2.FromAngle(i*Mathf.Tau/24)*ring;
+                if(Occupied(p,1.2f)||!Stock.Passable(p,1.2f)||!Dry(p)||Trees.Blocked(p.X,p.Y,1.2f))continue;
+                var a=riding?Dino:u.Body;
+                a.Position=Surface(p,.08f);a.Velocity=Vector3.Zero;
+                if(riding){previousFoot=p;seenPass=false;}
+                note="Back at the clearing";return null;
+            }
+            return "Clearing is full";
+        }
+        if(riding)return "Dismount first";
+        switch(op.Op){
+            case "place":
+                var site=new Site(point,op.Turned,op.Kind);
+                if(point.DistanceTo(pos)>11.2f||Stock.Snap(point,op.Turned,op.Kind)!=site)return "Aim closer to your feet";
+                var problem=Stock.Check(site);
+                if(problem!=null)return problem;
+                if(Stock.Place(site)==null)return "Site unavailable";
+                Changed();return null;
+            case "remove":
+            case "gate":
+            case "refit":
+                var part=Stock.Parts.FirstOrDefault(p=>p.Id==op.Id);
+                if(part==null || part.Site.Kind!=op.Kind || part.Open!=op.Open)return "That piece changed";
+                if(EdgeDistance(part.Site,pos)>(op.Op=="remove"?11f:7.2f))return "Move closer to the piece";
+                if(op.Op=="remove"){
+                    note="Recovered "+part.Site.Cost+" timber";
+                    Stock.Remove(part);
+                    if(part==Starter)Starter=null;
+                } else{
+                    var reason=op.Op=="gate"?Stock.Toggle(part):Stock.Refit(part);
+                    if(reason!=null)return reason;
+                    if(op.Op=="refit")note=part.Site.Kind==Piece.StockGate?"Wide opening   ·   −4 timber":"Narrow opening   ·   +4 timber";
+                }
+                Changed();return null;
+            case "level":
+                if(pos.DistanceTo(point)>10.3f)return "Move closer to the slope";
+                string blocked=Stock.CanLevel(point,BrushRadius);
+                if(blocked!=null)return blocked;
+                float height=Land.Height(point.X,point.Y);
+                if(op.Height is float h && (!float.IsFinite(h)||h<.5f||h>64||Math.Abs(h-height)>3f))return "Choose a nearer height";
+                var brush=new Stroke(point.X,point.Y,op.Height??height);
+                ShapeLand(brush);Changed(brush);return null;
+            case "mount":
+                if(op.Id!=DinoId||u.Body.Position.DistanceTo(Dino.Position)>4.9f)return "Approach Bracken";
+                using(var q=PhysicsRayQueryParameters3D.Create(u.Body.Position+Vector3.Up*1.5f,Dino.Position+Vector3.Up*1.7f,7)){
+                    if(GetWorld3D().DirectSpaceState.IntersectRay(q).Count>0)return "The saddle is blocked";
+                }
+                return Seat(u,true);
+            case "wait":
+            case "follow":
+                if(op.Id!=DinoId)return "Animal unavailable";
+                if(SeatId!=null)return "Bracken has a rider";
+                LeaderId=op.Op=="follow"?u.Id:null;
+                crossing=null;Blocked=false;blockedTime=0;
+                note=LeaderId!=null?"Bracken is following":"Bracken will wait here";
+                return null;
+            default:return "Unknown action";
+        }
+    }
+    static Operation ForPiece(string op,Segment s)=>new(op,Id:s.Id,Kind:s.Site.Kind,Open:s.Open);
+    public void Order()=>Issue(new Operation(Following?"wait":"follow",DinoId));
+    public void Widen(Segment gate)=>Issue(ForPiece("refit",gate));
+    public void Use(){
+        if(Mounted)Issue(new Operation("dismount",DinoId));
+        else if(Focus!=null&&Focus.Site.Kind!=Piece.Wall)Issue(ForPiece("gate",Focus));
+        else if(canRide)Issue(new Operation("mount",DinoId));
+        else Tell("Approach Bracken or a gate",1.4f);
+    }
+    // FieldCheck stages the rider before testing camera clearance.
+    public void Ride(bool on){ if(IsTesting && on!=Mounted)Seat(me,on); }
+    void Act(){
+        if(Mounted)return;
+        if(Mode==Tool.Explore){Use();return;}
+        if(Mode==Tool.Level)strokeDelay=.14f;
+        if(!Valid){Tell(Hint,1);return;}
+        if(Mode==Tool.Level){
+            heldHeight??=Land.Height(Aim.X,Aim.Y);
+            Issue(new Operation("level",X:Aim.X,Z:Aim.Y,Height:heldHeight.Value));
+        }else if(Mode==Tool.Salvage){
+            if(Focus!=null)Issue(ForPiece("remove",Focus));
+            Focus=null;
+        }else Issue(new Operation("place",X:Proposal.Xz.X,Z:Proposal.Xz.Y,Kind:Proposal.Kind,Turned:Proposal.Turned));
+        Valid=false;
+    }
+}

@@ -1,0 +1,64 @@
+FERNSHORE    /    PRIVATE CO-OP                                      P1
+
+The simplest setup is a player host. Press H, then Tab. Choose Host this
+coast. Friends enter the host computer's reachable IPv4 address and choose
+Join a host. A computer with several network adapters may display a
+different adapter's address. Use the address for your shared network.
+
+This prototype trusts everyone on the local network. There is no lobby,
+password, encryption, account verification, matchmaking or online relay.
+Anyone able to connect can join and edit. Keep TCP 27417 private. A host
+can stop sharing from the same menu. Up to ten players may connect in total,
+including the playing host. Capacity and frame rate at ten are unmeasured.
+
+DEDICATED SERVER
+
+Use a separate save directory for a dedicated process. It starts empty on
+seed 417 unless the selected directory already contains that world. Example
+commands assume the current directory contains the extracted executable
+or .app. Make sure the stop file does not exist before starting.
+
+Windows PowerShell
+
+  .\Fernshore.exe --headless -- --dedicated --seed=417 "--save-dir=$HOME\FernshoreServer" "--stop-file=$HOME\FernshoreServer.stop"
+
+To stop the server from another PowerShell window, use
+
+  New-Item -ItemType File -Path "$HOME\FernshoreServer.stop"
+
+macOS Terminal
+
+  ./Fernshore.app/Contents/MacOS/Fernshore --headless -- --dedicated --seed=417 --save-dir="$HOME/FernshoreServer" --stop-file="$HOME/FernshoreServer.stop"
+
+To stop the server in a second terminal, use
+
+  touch "$HOME/FernshoreServer.stop"
+
+Remove the stop file after shutdown before starting again. While empty,
+the dedicated world is frozen. Active guests can build and ride without
+a player host present. Crops are a later milestone.
+
+WORLD TRANSFER
+
+For an explicit save location, add -- --save-dir=<absolute-directory> to
+a normal launch. If you are already passing game arguments, use just one
+-- separator. Godot's default player folder is user://coasts and the
+default for a dedicated host is user://server. In the editor, use the
+project's user data folder. The folder includes one coast file per seed,
+profile.txt for the local identity, last-seed.txt and a writer lock.
+
+1. Save the game and shut down the old host and destination game.
+2. Back up your files. Copy the desired coast-417.json or other seed file
+   into a separate directory on the new host. Preserve any existing files
+   by choosing an empty destination. Keep profile.txt on the original
+   computer. The world file already contains the players' world records.
+3. Launch the new host with that directory and matching seed. Returning
+   players should connect from their original profiles. A new profile
+   receives a new character. There is no live migration or merging.
+4. To roll back, close the game and back up both files. Copy the .json.bak
+   file to the matching .json filename. This goes back one save. A damaged
+   or incompatible primary file is left intact until you recover it.
+
+The game ignores older duplicate commands after their receipt expires.
+A save includes the last 64 results per player. An unexpected crash may
+lose activity since the most recent save.

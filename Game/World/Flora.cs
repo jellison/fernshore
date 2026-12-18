@@ -209,7 +209,13 @@ public partial class Flora : Node3D
         batch.Items.Add(new Plant(pose, hit));
     }
 
-    public void GroundChanged(Vector2 center, float radius)
+    public void GroundChanged(Vector2 center, float radius) => GroundChanged(center,radius,null);
+
+    // Full snapshots can touch thousands of samples. Inspect the batch list
+    // once instead of applying one brush per restored vertex.
+    internal void GroundChanged(Func<Vector3,bool> affected) => GroundChanged(default,0,affected);
+
+    private void GroundChanged(Vector2 center,float radius,Func<Vector3,bool> affected)
     {
         foreach (var pair in _batches)
         {
@@ -217,8 +223,8 @@ public partial class Flora : Node3D
             // A modified vertex affects every triangle sharing it, up to
             // a full one-meter grid diagonal outside the brush.
             var margin = radius + 1.42f;
-            if (center.X < cx * Cell - margin || center.X > (cx + 1) * Cell + margin ||
-                center.Y < cz * Cell - margin || center.Y > (cz + 1) * Cell + margin)
+            if (affected == null && (center.X < cx * Cell - margin || center.X > (cx + 1) * Cell + margin ||
+                center.Y < cz * Cell - margin || center.Y > (cz + 1) * Cell + margin))
                 continue;
 
             var batch = pair.Value;
@@ -226,8 +232,16 @@ public partial class Flora : Node3D
             {
                 var item = batch.Items[i];
                 var position = item.Pose.Origin;
-                float distance2 = center.DistanceSquaredTo(new Vector2(position.X,position.Z));
-                if (distance2 > margin * margin) continue;
+                float distance2 = 0;
+                if (affected != null)
+                {
+                    if (!affected(position)) continue;
+                }
+                else
+                {
+                    distance2 = center.DistanceSquaredTo(new Vector2(position.X,position.Z));
+                    if (distance2 > margin * margin) continue;
+                }
                 float dy = _height(position.X, position.Z) - position.Y;
                 if (distance2 > (radius + .25f) * (radius + .25f) && Abs(dy) < .001f) continue;
                 if (item.Hit != null)
@@ -260,6 +274,7 @@ public partial class Flora : Node3D
             VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true,
             Roughness = .95f, MetallicSpecular = .09f
         };
+        var stone = new ShaderMaterial { Shader = GD.Load<Shader>("res://World/CoastStone.gdshader") };
         var soft = new ShaderMaterial { Shader = GD.Load<Shader>("res://World/FloraGrass.gdshader") };
         foreach (Form form in Enum.GetValues<Form>())
         {
@@ -267,9 +282,9 @@ public partial class Flora : Node3D
             var shape = new FloraShape(1177 + 139 * (int)form);
             switch (form)
             {
-                case Form.Pine: shape.Pine(new("315c50"),new("67945c"), 9.7f, 1.76f); break;
-                case Form.Spruce: shape.Pine(new("224948"),new("557b65"), 11.8f, 1.63f); break;
-                case Form.Fir: shape.Pine(new("395e46"),new("86a55c"), 7.8f, 1.53f); break;
+                case Form.Pine: shape.Pine(new("245248"),new("638954"), 9.7f, 1.76f); break;
+                case Form.Spruce: shape.Pine(new("193e42"),new("44745f"), 11.8f, 1.63f); break;
+                case Form.Fir: shape.Pine(new("355d43"),new("779953"), 7.8f, 1.53f); break;
                 case Form.Oak: shape.Broadleaf(new("456b3c"),new("b0b84d")); break;
                 case Form.Birch: shape.Broadleaf(new("755c31"),new("e9ac40")); break;
                 case Form.Boulder: shape.Blob(new Vector3(0,.25f,0),new(1.14f,.76f,.84f), new("615f64"),new("b8ad91"), true); break;
@@ -284,7 +299,8 @@ public partial class Flora : Node3D
                 case Form.Daisy: shape.Flowers(new("fff1b8")); break;
                 case Form.Bellflower: shape.Flowers(new("a0a1ef")); break;
             }
-            _library.Add(form, shape.Create(form >= Form.Grass ? soft : solid));
+            bool rock = form is Form.Boulder or Form.Granite or Form.Pebbles;
+            _library.Add(form, shape.Create(rock ? stone : form >= Form.Grass ? soft : solid));
         }
     }
 }

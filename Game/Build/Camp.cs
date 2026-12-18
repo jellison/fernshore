@@ -24,17 +24,25 @@ public readonly record struct Site(Vector2 Xz, bool Turned, Piece Kind) {
                Math.Abs(q.Y)<other.Width/2-.01f && Math.Abs(q.X)<Width/2+.1f;
     }
 }
+// Plain save/replication values. A gate retains the same ID when its opening changes.
+public sealed record PartData(string Id, float X, float Z, bool Turned, Piece Kind, bool Open, float Y);
+public sealed record CampData(string StackId, int TimberLeft, PartData[] Parts);
+
 public sealed class Segment {
+    public string Id { get; }
     public Site Site;
     public bool Open;
     public StaticBody3D Body;
     public float Y;
-    public Segment(Site site, float y) {Site=site; Y=y;}
+    public Segment(Site site, float y) : this(Guid.NewGuid().ToString("N"),site,y) { }
+    internal Segment(string id, Site site, float y) { Id=id; Site=site; Y=y; }
     public float Gap => !Open ? 0 : Site.Kind==Piece.FootGate ? 1.46f : 3.46f;
 }
 public sealed class Camp {
+    private const int InitialTimber = 64;
     public readonly List<Segment> Parts = new();
-    public int TimberLeft { get; private set; } = 64;
+    public string StackId { get; private set; } = Guid.NewGuid().ToString("N");
+    public int TimberLeft { get; private set; } = InitialTimber;
     public readonly Node3D Root;
     readonly Coast ground;
     readonly Flora flora;
@@ -42,6 +50,70 @@ public sealed class Camp {
     public Camp(Node3D parent,Coast terrain,Flora vegetation,Func<Vector2,float,bool> actorAt) {
         ground=terrain; flora=vegetation; occupied=actorAt;
         Root=new Node3D{Name="Camp"}; parent.AddChild(Root);
+    }
+    public CampData Capture() {
+        var snapshot = new PartData[Parts.Count];
+        for (int i=0; i<Parts.Count; i++) {
+            var part=Parts[i];
+            var site=part.Site;
+            snapshot[i]=new PartData(part.Id,site.Xz.X,site.Xz.Y,site.Turned,site.Kind,part.Open,part.Y);
+        }
+        return new CampData(StackId,TimberLeft,snapshot);
+    }
+
+    private static Site SiteOf(PartData part) => new(new Vector2(part.X,part.Z),part.Turned,part.Kind);
+
+    // Check the entire message before changing either bodies or timber. All legal
+    // sites have both endpoints on the 2 m lattice and inside the playable coast.
+    public static bool Valid(CampData data) {
+        if (data?.Parts==null || data.Parts.Length>InitialTimber/4 ||
+            data.TimberLeft<0 || data.TimberLeft>InitialTimber) return false;
+        var ids=new HashSet<Guid>();
+        bool Unique(string id) => id?.Length==32 && Guid.TryParseExact(id,"N",out var value)
+                                   && value!=Guid.Empty && ids.Add(value);
+        if (!Unique(data.StackId)) return false;
+        int total=data.TimberLeft;
+        for (int i=0; i<data.Parts.Length; i++) {
+            PartData part=data.Parts[i];
+            if (part==null || !Unique(part.Id) || !Enum.IsDefined(part.Kind) ||
+                (part.Open && part.Kind==Piece.Wall) ||
+                !float.IsFinite(part.Y) || part.Y<.35f || part.Y>64f) return false;
+            var site=SiteOf(part);
+            if (!site.Xz.IsFinite() || !Inside(site.End(-1)) || !Inside(site.End(1)) ||
+                site!=Grid(site.Xz,site.Turned,site.Kind)) return false;
+            for (int j=0; j<i; j++) if (site.Intersects(SiteOf(data.Parts[j]))) return false;
+            total+=site.Cost;
+        }
+        return total==InitialTimber;
+
+        static bool Inside(Vector2 p) => MathF.Abs(p.X)<=110f && MathF.Abs(p.Y)<=110f;
+    }
+
+    // Reconcile by stable ID, without replaying construction costs or testing
+    // occupancy. A rider may already be passing through a saved open doorway.
+    public void Restore(CampData data) {
+        if (!Valid(data)) throw new ArgumentException("Invalid camp snapshot.",nameof(data));
+        var remaining=new Dictionary<string,Segment>(Parts.Count,StringComparer.Ordinal);
+        foreach (var part in Parts) remaining.Add(part.Id,part);
+        Parts.Clear();
+        foreach (var saved in data.Parts) {
+            Site site=SiteOf(saved);
+            if (!remaining.Remove(saved.Id,out var part))
+                part=new Segment(saved.Id,site,saved.Y);
+            if (part.Body==null || part.Site!=site || part.Open!=saved.Open || part.Y!=saved.Y) {
+                part.Site=site;
+                part.Open=saved.Open;
+                part.Y=saved.Y;
+                DrawPart(part);
+            }
+            Parts.Add(part);
+        }
+        foreach (var old in remaining.Values) {
+            Root.RemoveChild(old.Body);
+            old.Body.QueueFree();
+        }
+        StackId=data.StackId;
+        TimberLeft=data.TimberLeft;
     }
     public float HeightAt(Site s) => ground.Height(s.Xz.X,s.Xz.Y);
     public static Node3D Model(Piece kind,bool open,Color? tint=null) {
@@ -58,7 +130,8 @@ public sealed class Camp {
         model.Position=new(s.Xz.X,y,s.Xz.Y);
         model.Rotation=new(0,s.Turned?-Mathf.Pi/2:0,0);
     }
-    public Site Snap(Vector2 hit,bool turn,Piece kind) {
+    public Site Snap(Vector2 hit,bool turn,Piece kind) => Grid(hit,turn,kind);
+    private static Site Grid(Vector2 hit,bool turn,Piece kind) {
         // Anchor cells are 2 m. Adjacent wall/gate end points lie on the same lattice.
         Vector2 r=turn?Vector2.Down:Vector2.Right;
         var origin=new Vector2(0,-3)+(kind==Piece.Wall?r:Vector2.Zero);
@@ -89,6 +162,7 @@ public sealed class Camp {
         return false;
     }
     public string Check(Site s) {
+        if (!s.Xz.IsFinite() || !Enum.IsDefined(s.Kind)) return "Invalid building site";
         float y=HeightAt(s);
         foreach(var other in Parts) if(s.Intersects(other.Site))return "Overlaps another piece";
         for(float d=-s.Width*.5f;d<=s.Width*.5f;d+=.25f) {
@@ -98,6 +172,7 @@ public sealed class Camp {
             if(Math.Abs(h-y)>.32f)return "Level the ground first";
             if(flora.Blocked(p.X,p.Y,.23f))return "Rock or tree in the way";
         }
+        if(s!=Grid(s.Xz,s.Turned,s.Kind))return "Align to the build grid";
         if(Occupied(s))return "Make room here";
         return TimberLeft<s.Cost ? "More timber needed" : null;
     }
@@ -112,11 +187,13 @@ public sealed class Camp {
         TimberLeft+=part.Site.Cost; Root.RemoveChild(part.Body); part.Body.QueueFree();
     }
     public string Toggle(Segment part) {
+        if(!Parts.Contains(part))return "Gate no longer present";
         if(part.Site.Kind==Piece.Wall)return "Aim at a gate";
         if(part.Open && Occupied(part.Site))return "Clear the doorway first";
         part.Open=!part.Open;DrawPart(part);return null;
     }
     public string Refit(Segment part) {
+        if(!Parts.Contains(part))return "Gate no longer present";
         if(part.Site.Kind==Piece.Wall)return "Aim at a gate";
         var next=part.Site with { Kind=part.Site.Kind==Piece.FootGate ? Piece.StockGate : Piece.FootGate };
         if(next.Cost > TimberLeft+part.Site.Cost)return "Need four more timber";

@@ -1,6 +1,6 @@
 """Create the hand-authored Parasaurolophus, tack and optional rider in Art/Parasaur.glb.
 Run with Python 3 and NumPy. No downloaded models, textures or generated raster assets.
-Coordinates are in meters, Y up and the snout points toward -Z.
+Coordinates are in metres, +Y up and -Z forward.
 """
 import json, math, struct, functools
 from pathlib import Path
@@ -45,7 +45,7 @@ class Group:
         self.node=dict(name=name,translation=(self.origin-(parent.origin if parent else 0)).tolist())
         doc['nodes'].append(self.node); groups.append(self)
         if parent: parent.node.setdefault('children',[]).append(self.index)
-    def geom(self,p,f,c,smooth=.5,grain=.05,mat=0):
+    def geom(self,p,f,c,smooth=.69,grain=.033,mat=0):
         p=V(p); f=V(f); c=V(c)
         tri=p[f]
         n=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
@@ -67,7 +67,7 @@ class Group:
         doc['meshes'].append(dict(name=self.name,primitives=primitives))
         return count
 groups=[]
-def loft(g,rows,c,n=14,axis='z',sm=.46,grain=.058,mat=0,square=1.0):
+def loft(g,rows,c,n=14,axis='z',sm=.76,grain=.026,mat=0,square=1.0):
     # Rows specify the world-space center, side radius and second radius.
     p=[]; f=[]; colors=[]
     xyz=vec([r[:3] for r in rows])
@@ -97,20 +97,20 @@ def loft(g,rows,c,n=14,axis='z',sm=.46,grain=.058,mat=0,square=1.0):
             u=end*n+j; v=end*n+(j+1)%n
             f.append((ix,u,v) if not end else (ix,v,u))
     g.geom(p,f,colors,sm,grain,mat)
-def orb(g,p,rad,c,n=12,sm=.50,mat=0):
+def orb(g,p,rad,c,n=14,sm=.80,mat=0):
     x,y,z=p; w,h,d=rad
     rows=[]
     for q in np.linspace(-pi*.497,pi*.497,n//2+1):
         rows.append((x,y,z+d*sin(q),w*cos(q),h*cos(q)))
     loft(g,rows,c,n,sm=sm,mat=mat)
-def rod(g,a,b,w,c,n=8,w2=None,sm=.25,mat=0):
+def rod(g,a,b,w,c,n=8,w2=None,sm=.48,mat=0):
     d=unit(vec(b)-vec(a))
     w2=w if w2 is None else w2
     loft(g,[(*a,w,w),(*b,w2,w2)],c,n,tuple(d),sm=sm,mat=mat)
 def pack(g,p,rad,c,roundness=.33):
     x,y,z=p; w,h,d=rad
     rows=[(x,y,z+d*t,w*r,h*r) for t,r in [(-1,.78),(-.83,.99),(.73,1),(1,.85)]]
-    loft(g,rows,c,12,sm=.20,square=roundness)
+    loft(g,rows,c,16,sm=.44,square=roundness)
 def cord(g,pts,r,c,n=7,mat=0):
     for a,b in zip(pts,pts[1:]): rod(g,a,b,r,c,n,mat=mat)
 def strip(g,points,c,sm=.3):
@@ -122,7 +122,7 @@ def strip(g,points,c,sm=.3):
     g.geom(p,f,cols,sm)
     g.geom(p,V(f)[:,::-1],cols,sm)
 # Organic longitudinal sections. Split broad surfaces into small painted planes.
-cream='eac484'; tan='bb904e'; moss='7a8d58'; teal='397572'; dark='1e4953'; deep='153748'
+cream='fad598'; tan='c59e5a'; moss='8e9c64'; teal='41847e'; dark='24545e'; deep='183841'
 ochre='dd7430'; gold='faac4b'; socket='14262a'; horn='463327'; leather='773725'; leatherlit='a5562e'; edge='502823'; bronze='dc9f54'
 root=Group('Animal')
 body=Group('Body',(0,1.65,0),root)
@@ -140,15 +140,26 @@ def surface(i,u,v,p):
         color=mix(color,ochre,(-stripe-.55)*3.1*clamp((j-.03)*3.8))
         color=mix(color,gold,(j-.83)*6)
     else: color*=.90+.09*sin(y*20+z*4)
-    return color*(1+rng.uniform(-.065,.065))
-def sections(g,rows,c,n=18,count=2,axis='z',sm=.48):
+    pale=sin(24*z-2.9*j)*.40+sin(57*z+6*j)*.17
+    color=mix(color,'c4b96a',clamp((pale-.07)*2.0)*clamp(1-abs(j+.12)*7.6)*.65)
+    return color*(1+rng.uniform(-.045,.045))
+def soften(rows,steps):
+    # A cubic rail through the anatomical landmarks. Clamp small terminal
+    # radii to avoid an inversion at the taper of the tail or bill.
+    data=vec(rows)
     out=[]
-    for a,b in zip(rows,rows[1:]):
-        for j in range(count):
-            z,y,w,h=vec(a)+(vec(b)-vec(a))*j/count
-            out.append((0,y,z,w,h))
-    z,y,w,h=rows[-1];out.append((0,y,z,w,h))
-    loft(g,out,c,n,axis,sm=sm)
+    for i in range(len(rows)-1):
+        a,b,c,d=data[max(0,i-1)],data[i],data[i+1],data[min(i+2,len(rows)-1)]
+        for j in range(steps):
+            t=j/steps
+            p=b+(c-b)*(3-2*t)*t*t+.5*t*(1-t)*((c-a)*(1-t)-(d-b)*t)
+            p[-2:]=np.maximum(p[-2:],.002)
+            out.append(p)
+    return out+[data[-1]]
+def sections(g,rows,c,n=18,count=2,axis='z',sm=.82):
+    detail=2 if count==1 else 8 if g.name=='Head' and len(rows)>10 else 5 if g.name=='Head' else 4
+    out=[(0,y,z,w,h) for z,y,w,h in soften(rows,detail)]
+    loft(g,out,c,n+8,axis,sm=sm)
 sections(body,[(-1.22,1.72,.19,.31),(-1.09,1.695,.335,.423),(-.90,1.64,.427,.535),(-.61,1.60,.51,.60),(-.28,1.57,.564,.648),(.02,1.57,.574,.64),(.30,1.62,.562,.63),(.56,1.68,.517,.596),(.80,1.70,.453,.515),(1.01,1.725,.391,.415),(1.27,1.718,.315,.347),(1.47,1.693,.21,.231)],surface,22,3)
 tail=Group('Tail',(0,1.73,1.15),body)
 sections(tail,[(1.01,1.725,.347,.38),(1.21,1.72,.341,.367),(1.46,1.69,.296,.318),(1.78,1.646,.242,.268),(2.12,1.569,.194,.223),(2.42,1.478,.15,.177),(2.75,1.385,.11,.135),(3.05,1.308,.084,.102),(3.385,1.25,.053,.068),(3.66,1.244,.032,.038),(3.88,1.274,.003,.004)],surface,16,3)
@@ -160,6 +171,9 @@ def neckcolor(i,u,v,p):
     a=mix(a,teal,(j+.15)*2.5)
     a=mix(a,dark,(j-.4)*3)
     a=mix(a,ochre,clamp((j-.04)*3)*clamp((-sin(z*23+j*1.65)-.35)*1.9))
+    # A ragged band of smaller flank markings under the bright bars.
+    stroke=sin(38*z-3.1*j)*.52+.35*cos(47*z+4*j)
+    a=mix(a,'d4ba69',clamp((stroke-.05)*2)*clamp(1-abs(j+.08)*7.2)*.8)
     return mix(a,gold,(v-.936)*16)
 neck=Group('Neck',(0,1.70,-.85),body)
 sections(neck,[(-1.975,2.412,.137,.117),(-1.84,2.361,.22,.217),(-1.693,2.252,.24,.294),(-1.51,2.094,.261,.347),(-1.329,1.93,.295,.38),(-1.135,1.814,.357,.444),(-.95,1.715,.398,.483),(-.72,1.64,.41,.447)],neckcolor,20,3)
@@ -173,7 +187,9 @@ def headcolor(i,u,v,p):
     k=mix(cream,tan,(q+.77)*3)
     k=mix(k,moss,(q+.38)*5)
     k=mix(k,dark,(q+.16)*6)
-    return mix(k,teal,(q-.46)*2.1)
+    k=mix(k,teal,(q-.46)*2.1)
+    k=mix(k,'c9813d',.69*clamp(1-abs(q-.13+.10*cos(19*z))*8.2))
+    return k
 sections(head,[(-2.638,2.153,.114,.069),(-2.54,2.20,.153,.125),(-2.41,2.256,.153,.168),(-2.279,2.335,.174,.207),(-2.148,2.398,.216,.245),(-2.015,2.436,.251,.284),(-1.88,2.441,.251,.262),(-1.766,2.426,.22,.211),(-1.676,2.40,.123,.109)],headcolor,18,3)
 sections(head,[(-2.682,2.071,.106,.017),(-2.588,2.077,.146,.044),(-2.416,2.12,.138,.057),(-2.209,2.174,.164,.085),(-2.04,2.204,.207,.092),(-1.92,2.238,.188,.07),(-1.86,2.25,.126,.034)],lambda i,u,v,p:mix(cream,tan,(v+.28)*1.4),14,1)
 # Duck bill with curved two-tone edge.
@@ -186,19 +202,34 @@ def crestcolor(i,u,v,p):
     a=mix(a,'eb6e21',(v+.37)*2.8);a=mix(a,'ffb438',(v-.287)*2.74)
     a=mix(a,'ffe19a',(v-.805)*5.2)
     if z>-1.31: a=mix(a,'963222',(z+1.31)*4)
-    if -1.48<z<-1.42: a=mix(a,'883020',.69)
+    # Melanin bands curve around the crest instead of cutting across it.
+    v1=z+.045*v-.015*cos(5*v)
+    for center,width,opacity in [(-1.49,.048,.8),(-1.365,.026,.71),(-1.208,.042,.91)]:
+        a=mix(a,'722832',opacity*clamp((width-abs(center-v1))/.027))
+    a=mix(a,'ffca65',.72*clamp(1-abs(v+.20)*7.3)*clamp((-z-1.3)*4))
     if z>-1.14: a=mix(a,'503037',(z+1.14)*11)
     return a
 sections(head,[(-2.325,2.486,.09,.076),(-2.224,2.575,.126,.123),(-2.108,2.652,.141,.15),(-1.98,2.721,.126,.18),(-1.805,2.843,.099,.163),(-1.62,2.971,.089,.151),(-1.431,3.081,.078,.136),(-1.251,3.165,.073,.123),(-1.064,3.225,.068,.108),(-.933,3.248,.054,.081),(-.878,3.25,.031,.049),(-.858,3.24,.006,.015)],crestcolor,16,3)
 for side in (-1,1):
     # Eye socket, limbal ring, amber iris, pupil and small catchlight.
     def sp(x,y,z): return(side*x,y,z)
-    orb(head,sp(.216,2.466,-2.076),(.061,.122,.133),'304747',14)
-    orb(head,sp(.256,2.46,-2.088),(.04,.078,.092),'152330',14)
+    orb(head,sp(.216,2.466,-2.076),(.061,.122,.133),'2f5353',18)
+    orb(head,sp(.256,2.46,-2.088),(.04,.078,.092),'152330',18)
     eye=Group('Eye'+('L' if side<0 else 'R'),sp(.264,2.46,-2.088),head)
-    orb(eye,sp(.278,2.46,-2.096),(.03,.061,.064),'e89129',16,.72,1)
+    orb(eye,sp(.278,2.46,-2.096),(.03,.061,.064),'ffab30',20,.86,1)
     orb(eye,sp(.297,2.461,-2.106),(.021,.051,.036),'1e1b19',12,.8,1)
     orb(eye,sp(.315,2.487,-2.119),(.005,.012,.011),'fff8e9',8,.52,1)
+    # Curved lid rims and an offset cluster of small cheek scales.
+    for sign,r,painted in [(1,.008,'a37347'),(-1,.007,'547b67')]:
+        rim=[]
+        for t in np.linspace(-1,1,10):
+            rim.append(sp(.278+.009*(1-t*t),2.459+sign*.076*(1-t*t)**.63,-2.09+.092*t))
+        loft(head,[(*pt,r*.74,r) for pt in rim],painted,7,'follow')
+    for x,y,z,r in [(.236,2.502,-2.153,.009),(.231,2.491,-2.169,.009),
+        (.208,2.463,-2.22,.007),(.193,2.439,-2.25,.008),(.155,2.378,-2.366,.008),
+        (.25,2.48,-1.966,.011),(.242,2.457,-1.927,.012),(.229,2.44,-1.835,.012),
+        (.221,2.404,-1.813,.009),(.222,2.365,-1.825,.008)]:
+        orb(head,sp(x,y,z),(.007,r,r*1.22),'cbaa67',7)
     # Supraorbital ridge and jaw.
     loft(head,[(*sp(x,y,z),w,h) for x,y,z,w,h in [(.13,2.494,-2.278,.014,.014),(.20,2.55,-2.197,.04,.032),(.24,2.569,-2.095,.04,.043),(.237,2.559,-1.992,.042,.035),(.217,2.49,-1.872,.012,.021)]],lambda i,u,v,p:mix('223b39','66816d',(v+.09)*1.75),9)
     loft(head,[(*sp(x,y,z),w,h) for x,y,z,w,h in [(.122,2.169,-2.439,.012,.015),(.157,2.22,-2.29,.024,.022),(.19,2.28,-2.138,.034,.044),(.202,2.287,-2.028,.045,.078),(.186,2.282,-1.925,.032,.065),(.177,2.294,-1.892,.009,.012)]],lambda i,u,v,p: mix('92603b','e4bb71',v+.44),10)
@@ -220,11 +251,14 @@ def limbcolor(i,u,v,p):
     q=sin(17*y+14*z)
     a=mix(a,dark,(q-.54)*1.91*clamp((y-.45)*3.9))
     a=mix(a,'c4a259',(-q-.82)*4.9*clamp((y-.45)*3.9))
-    return a*(.75+.33*clamp((m-.31)*2.5))
+    if y<.69:
+        scute=.5+.5*sin(68*y+9*z+1.4*u)
+        a=mix(a,'c9a567',.25*scute*scute)
+    return a*(.81+.34*clamp((m-.31)*2.5))
 for side in (-1,1):
     suffix='L' if side<0 else 'R'
     def limb(g,rows,c=limbcolor,n=14):
-        loft(g,[(side*x,y,z,w,h) for x,y,z,w,h in rows],c,n,'down',.49)
+        loft(g,[(side*x,y,z,w,h) for x,y,z,w,h in soften(rows,2)],c,n+6,'down',.82)
     thigh=Group('Thigh'+suffix,sp(.442,1.688,.491),root)
     limb(thigh,[(.346,2.069,.535,.061,.124),(.388,2.002,.539,.157,.253),(.42,1.886,.521,.211,.346),(.432,1.742,.492,.241,.382),(.445,1.598,.436,.253,.4),(.452,1.468,.384,.253,.402),(.46,1.339,.295,.241,.38),(.469,1.198,.211,.222,.351),(.477,1.076,.174,.203,.307),(.486,.98,.181,.191,.264),(.49,.9,.217,.147,.184),(.49,.849,.25,.076,.095)],n=16)
     drum=Group('Shin'+suffix,sp(.477,1.07,.158),thigh)
@@ -246,14 +280,14 @@ for side in (-1,1):
             front=(.352 if j==0 else .276)*scale
             rows=[(x+side*j*w*.125,h*w,z-front*t,w*rw,w*rd) for t,rw,rd,h in
                   [(1,.064,.048,.063),(.82,.077,.061,.066),(.58,.081,.07,.073),(.25,.079,.084,.09),(-.17,.063,.05,.075)]]
-            loft(g,rows,lambda i,u,v,p:mix('55462f','8c7244',v+.38),10)
+            loft(g,rows,lambda i,u,v,p:mix('5b4830','a68e58' if i%2 else '8a734d',v+.41),14)
             x+=side*j*w*.137
             loft(g,[(x+side*j*f*w,h*w,z-front+ste*w,ww*w,hh*w) for f,ste,h,ww,hh in
-                    [(.027,-.089,.027,.049,.021),(.022,-.066,.039,.062,.036),(.009,-.014,.055,.063,.05),(0,.039,.056,.055,.041)]],lambda i,u,v,p:mix('2b2722','63513d',v*.76),9)
+                    [(.027,-.089,.027,.049,.021),(.022,-.066,.039,.062,.036),(.009,-.014,.055,.063,.05),(0,.039,.056,.055,.041)]],lambda i,u,v,p:mix('2b2722','957958',v*.81),12)
 # Tack. Ochre-piped saddlecloth and two yoke straps wrap the ribcage.
 tack=Group('Saddle',(0,2.23,-.15),body)
-def wrap(g,z,y,w,h,depth,shade,detail=.16):
-    loft(g,[(0,y,z+delta*depth,w+inc,h+inc) for delta,inc in [(-.5,-.013),(-.41,0),(.41,0),(.5,-.013)]],shade,28,sm=detail)
+def wrap(g,z,y,w,h,depth,shade,detail=.45):
+    loft(g,[(0,y,z+delta*depth,w+inc,h+inc) for delta,inc in [(-.5,-.019),(-.41,0),(.41,0),(.5,-.019)]],shade,36,sm=detail)
 wrap(tack,-.48,1.593,.569,.669,.128,edge)
 wrap(tack,-.48,1.593,.584,.681,.092,leatherlit)
 wrap(tack,.004,1.574,.596,.675,.108,edge)
@@ -272,10 +306,14 @@ for side in (-1,1):
         y=1.693+max(0,z-.095)*.26
         rod(tack,sp(.632,y,z),sp(.632,y+.024,z+.028),.007,'ddb375',6)
     # Chest yoke scoops from the side to the chest under the throat.
-    pts=[sp(.522,1.885,-.514),sp(.477,1.834,-.76),sp(.414,1.772,-.993),sp(.354,1.686,-1.148),sp(.249,1.601,-1.321),sp(.113,1.549,-1.41),sp(0,1.538,-1.43)]
+    pts=[sp(.522,1.885,-.514),sp(.502,1.827,-.76),sp(.499,1.773,-.925),sp(.463,1.722,-1.063),sp(.37,1.686,-1.148),sp(.249,1.601,-1.321),sp(.113,1.549,-1.41),sp(0,1.538,-1.43)]
     strip(tack,[(vec(pt)+vec((0,.059,0)),vec(pt)-vec((0,.059,0))) for pt in pts],leatherlit)
     for offset in (-.047,.047): cord(tack,[vec(pt)+vec((0,offset,0)) for pt in pts],.011,edge,6)
-    for p in (pts[1],pts[3]): orb(tack,p,(.025,.027,.027),bronze,8,.4,2)
+    for p in (pts[1],pts[4]): orb(tack,p,(.025,.027,.027),bronze,8,.4,2)
+    for a,b in zip(pts[1:],pts[2:]):
+        for t in (.16,.41,.68):
+            o=V((side*.012,.024,-.012))
+            rod(tack,mix(vec(a),vec(b),t)+o,mix(vec(a),vec(b),t+.107)+o,.0045,'f1b766',5)
     # Hand-sewn flank bags, with a fold-over flap and brass hardware.
     pack(tack,sp(.623,1.755,.107),(.145,.224,.281),'4a291e')
     pack(tack,sp(.674,1.746,.11),(.157,.198,.259),'92502b')
@@ -290,6 +328,16 @@ for side in (-1,1):
     for z in (-.21,.47):
         for y in [1.84,1.933,1.717]:
             orb(tack,sp(.63 if z<0 else .571,y,z),(.013,.014,.014),bronze,7,.24,2)
+    # Fine saddlecloth edge above the packs and a stitched flap on each bag.
+    for cut,shade in [(.006,'efa752'),(.029,'4b7d74')]:
+        cord(tack,[sp(.486,2.017+cut,-.565),sp(.486,2.019+cut,-.296),
+                   sp(.482,2.039+cut,.147),sp(.486,2.1+cut,.368)],.009,shade,6)
+    for k in range(7):
+        z=-.077+k*.054
+        rod(tack,sp(.863,1.795,z),sp(.868,1.795,z+.024),.005,'edbc78',5)
+    pack(tack,sp(.864,1.872,.107),(.003,.056,.055),'713b24')
+    cord(tack,[sp(.87,1.877+y,.107+z) for y,z in [(.048,0),(0,.05),(-.048,0),(0,-.05),(.048,0)]],.005,'d99547',6)
+    orb(tack,sp(.871,1.877,.107),(.006,.014,.014),'efa452',8,mat=2)
     # Leg straps and iron stirrups.
     cord(tack,[sp(.256,2.271,-.333),sp(.436,2.148,-.33),sp(.557,1.983,-.341),sp(.694,1.74,-.422),sp(.748,1.582,-.45)],.04,leather)
     cord(tack,[sp(.747,y,z) for y,z in [(1.598,-.445),(1.506,-.535),(1.451,-.522),(1.451,-.363),(1.506,-.351),(1.598,-.445)]],.016,bronze,7,2)
@@ -299,9 +347,9 @@ for z,h in [(-.593,2.333),(.179,2.351)]:
     rod(tack,(-.283,h,z),(.283,h,z),.084,leatherlit,12)
     for side in (-1,1): orb(tack,sp(.295,h,z),(.036,.059,.059),bronze,9,.2,2)
 # Blanket roll behind the cantle
-rod(tack,(-.467,2.327,.411),(.467,2.327,.411),.138,'7e9a86',14)
+rod(tack,(-.467,2.327,.411),(.467,2.327,.411),.138,'7e9a86',22)
 for side in (-1,1):
-    for x in (.273,.304): rod(tack,sp(x-.015,2.327,.411),sp(x+.015,2.327,.411),.147,edge,13)
+    for x in (.273,.304): rod(tack,sp(x-.015,2.327,.411),sp(x+.015,2.327,.411),.147,edge,18)
     for x,r,c in [(.471,.115,'3d574e'),(.475,.094,'849785'),(.478,.071,'344b43'),(.483,.048,'a7ae86')]:
         rod(tack,sp(x-.004,2.327,.411),sp(x,2.327,.411),r,c,14)
 # Optional traveler. Hand-built from low-poly tapered volumes with a shawl.
@@ -337,19 +385,48 @@ for side in (-1,1):
     rows=[0,.29,.47,.69,.78,.83,.885,.923,1]
     palette=['ba5029','aa4824','a44425','a64323','eba860','26625c','efb861','793620']
     for start,end,shade in zip(rows,rows[1:],palette):
-        strip(rider,[(shawl(u,start),shawl(u,end)) for u in np.linspace(0,1,9)],shade)
+        strip(rider,[(shawl(u,start),shawl(u,end)) for u in np.linspace(0,1,15)],shade)
     cord(rider,[shawl(1,t) for t in rows],.007,'dda057')
     strip(rider,[(shawl(0,.265,.012),shawl(0,.36,.012)),
                  (shawl(.295,.462,.012),shawl(.182,.462,.012)),
                  (shawl(0,.67,.012),shawl(0,.563,.012))],'f6b460')
-orb(rider,(0,3.097,-.223),(.112,.142,.113),skin,14)
-orb(rider,(0,3.129,-.189),(.132,.151,.119),hair)
-orb(rider,(0,3.246,-.112),(.086,.086,.098),hair)
+    # Split chevron motifs and hemstitching follow the cape's curved surface.
+    for u0 in (.49,.78):
+        strip(rider,[(shawl(u0-.120,.522,.008),shawl(u0-.074,.522,.008)),
+                       (shawl(u0,.693,.008),shawl(u0,.61,.008)),
+                       (shawl(u0+.120,.522,.008),shawl(u0+.074,.522,.008))],'e8aa52')
+    for k in range(8):
+        u=.025+.122*k
+        rod(rider,shawl(u,.956,.005),shawl(u+.058,.956,.005),.0032,'f0b164',5)
+orb(rider,(0,3.097,-.223),(.112,.142,.113),skin,18)
+orb(rider,(0,3.129,-.189),(.132,.151,.119),hair,18)
+orb(rider,(0,3.204,-.223),(.111,.069,.104),hair)
+orb(rider,(0,3.246,-.112),(.086,.086,.098),hair,18)
 loft(rider,[(0,2.839,-.212,.292,.177),(0,2.91,-.228,.256,.172),(0,2.997,-.226,.146,.122)],lambda i,u,v,p:mix('ac572a','d08238',v*.32+.44),12,'up')
-loft(rider,[(0,3.136,-.229,.137,.14),(0,3.19,-.224,.134,.132)],'417775',12,'up')
+loft(rider,[(0,3.136,-.197,.139,.144),(0,3.176,-.197,.137,.137),(0,3.185,-.198,.13,.134)],'417775',18,'up')
+loft(rider,[(0,2.863,-.217,.286,.179),(0,2.879,-.222,.281,.18)],'de943e',18,'up')
+orb(rider,(.168,2.884,-.357),(.031,.031,.013),bronze,10,mat=2)
+orb(rider,(.168,2.884,-.368),(.017,.017,.007),'477575',9)
 for side in (-1,1):
-    orb(rider,sp(.046,3.09,-.324),(.017,.011,.01),hair,8)
+    orb(rider,sp(.046,3.09,-.324),(.012,.015,.009),'2f1e18',10,mat=1)
+    orb(rider,sp(.045,3.095,-.333),(.003,.004,.002),'fff0bc',7)
+    rod(rider,sp(.031,3.115,-.329),sp(.066,3.121,-.312),.005,hair,7)
+    rod(rider,sp(.006,3.031,-.324),sp(.023,3.034,-.322),.002,'7b3e27',7)
     orb(rider,sp(.112,3.077,-.215),(.025,.03,.021),skin,8)
+# Shaped side locks, cap seam, ear rings and the narrow wrap around the bun.
+for side in (-1,1):
+    loft(rider,[(*sp(x,y,z),r,r*.85) for x,y,z,r in [(.103,3.158,-.271,.026),
+          (.109,3.122,-.261,.023),(.109,3.092,-.247,.012),(.11,3.066,-.25,.003)]],
+          '452b21',8,'down')
+    orb(rider,sp(.126,3.055,-.222),(.011,.014,.008),bronze,8,mat=2)
+    pts=[sp(.134*sin(t),3.172+.003*cos(6*t),-.197+.14*cos(t)) for t in np.linspace(0,pi,11)]
+    cord(rider,pts,.005,'df9446',6)
+    for dx in (.032,.058):
+        r=.084 if dx<.04 else .068
+        pts=[sp(dx,3.246+r*sin(t),-.112+r*1.120*cos(t)) for t in np.linspace(-1.14,1.66,9)]
+        cord(rider,pts,.008 if dx<.04 else .007,'573827',7)
+rod(rider,(0,3.191,-.118),(0,3.205,-.117),.089,'b87442',16)
+orb(rider,(0,3.056,-.327),(.015,.023,.015),'b47346',10)
 # Emit one merged vertex-painted mesh per transform with a material slot per finish.
 n=sum(g.finalize() for g in groups)
 doc['buffers']=[{'byteLength':len(binary)}]

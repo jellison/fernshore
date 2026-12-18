@@ -10,8 +10,6 @@ public partial class Expedition : Node3D
     public int Seed {get; private set;}=417;
     public Tool Mode {get; private set;}
     public Camp Stock {get; private set;}
-    public bool Mounted {get; private set;}
-    public bool Following {get; private set;}
     public bool IsPaused {get; private set;}
     public bool ShowHud=true;
     public bool Finished {get; private set;}
@@ -51,12 +49,17 @@ public partial class Expedition : Node3D
     float? heldHeight;
     Segment crossing;
     float crossingSide;
-    public float Stamina=1f;
     public bool IsTesting {get;private set;}
     public override void _Ready()
     {
         GetTree().AutoAcceptQuit=false;
         Day.Create(this);
+        // A little soft light from the shore keeps hide, eyes and straps
+        // readable against the brighter sky without washing out the trail.
+        var bounce=new DirectionalLight3D {Name="ShoreBounce",LightColor=new Color("ffeddb"),
+            LightEnergy=.20f, LightCullMask=2, LightSpecular=.34f};
+        AddChild(bounce);
+        bounce.LookAt(new Vector3(.18f,-.40f,-.88f),Vector3.Up);
         AddChild(audio=new CoastAudio());
         var layer=new CanvasLayer();AddChild(layer);
         layer.AddChild(Hud=new FieldGuide {Game=this});
@@ -64,9 +67,8 @@ public partial class Expedition : Node3D
         DiscoverInputs();
         var args=OS.GetCmdlineUserArgs();
         IsTesting=args.Contains("--verify")||args.Contains("--shoot");
-        foreach(string a in args) if(a.StartsWith("--seed=")&&int.TryParse(a[7..],out int testseed)) Seed=testseed;
-        Rebuild(Seed);
-        if(!IsTesting) Input.MouseMode=Input.MouseModeEnum.Captured;
+        StartSession(args);
+        if(!IsTesting&&!Dedicated)Input.MouseMode=Input.MouseModeEnum.Captured;
         if(IsTesting)AddChild(new FieldCheck {Game=this});
     }
 
@@ -88,17 +90,22 @@ public partial class Expedition : Node3D
         island.AddChild(Land=new Coast {Name="Coast"});Land.Generate(Seed);
         island.AddChild(Trees=new Flora {Name="Flora"});Trees.Populate(Seed,Land.Height,Land.Clear,Land.TrailDistance);
         island.AddChild(marker=new Marker {Visible=false});
-        Mounted=Following=Finished=Blocked=seenPass=canRide=rotate=press=jump=shoulder=lookBack=false;
+        Finished=Blocked=seenPass=canRide=rotate=press=jump=shoulder=lookBack=false;
         crossing=null; crossingSide=0; ghost=null;ghostKind=null;Focus=null;
-        Stamina=1f;stepDino=stepWalk=noticeLife=strokeDelay=blockedTime=angleGlide=0;
+        stepDino=stepWalk=noticeLife=strokeDelay=blockedTime=angleGlide=0;
         Notice=Hint=Tip=""; Mode=Tool.Explore;Wide=false; heldHeight=null;
         Walker=Person("Walker",PlayerRadius,1.79f,8,23,new(0,8.3f));
         Walker.AddChild(traveler=new WalkerVisual{Visible=false});
         Dino=Person("Bracken",DinoRadius,2.38f,16,15,new(2.25f,1.6f));
         Dino.Rotation=new(0,1.94f,0);
         Dino.AddChild(art=new ParasaurVisual());
+        foreach(var node in art.FindChildren("*","MeshInstance3D",true,false))
+            ((MeshInstance3D)node).Layers=3;
+        foreach(var node in traveler.FindChildren("*","MeshInstance3D",true,false))
+            ((MeshInstance3D)node).Layers=3;
         island.AddChild(Camera=new Camera3D{Name="View",Near=.07f,Far=700,Fov=66,Current=true});
         pitch=-.075f; yaw=.065f;
+        ResetMembers();
         Stock=new Camp(island,Land,Trees,Occupied);
         Starter=Stock.Place(new Site(new(-2,-3),false,Piece.FootGate));
         foreach(int x in new[]{-5,-7,1})Stock.Place(new Site(new(x,-3),false,Piece.Wall));
@@ -116,12 +123,14 @@ public partial class Expedition : Node3D
         actor.Position=Surface(p,.04f);return actor;
     }
     public bool Occupied(Vector2 p,float r) {
-        return (!Mounted && Flat(Walker.Position).DistanceTo(p)<r+PlayerRadius)
-             || Flat(Dino.Position).DistanceTo(p)<r+DinoRadius;
+        if(Flat(Dino.Position).DistanceTo(p)<r+DinoRadius)return true;
+        foreach(var u in players.Values)
+            if(u.Id!=SeatId && Flat(u.Body.Position).DistanceTo(p)<r+PlayerRadius)return true;
+        return false;
     }
     public void Tell(string msg,float life=2.3f) {Notice=msg;noticeLife=life;}
     public void SetPause(bool pause) {
-        IsPaused=pause; press=false;heldHeight=null;jump=false;Hud.Clearing=false;
+        IsPaused=pause; press=false;heldHeight=null;jump=false;Hud.ResetPage();
         Input.MouseMode=pause?Input.MouseModeEnum.Visible:Input.MouseModeEnum.Captured;
         Hud.QueueRedraw();
     }
@@ -129,6 +138,7 @@ public partial class Expedition : Node3D
     public async void RequestExit(int status=0) {
         if(shuttingDown)return;
         shuttingDown=true;IsPaused=true;
+        SaveAndClose();
         audio.StopAll();
         // Allow the sound mixer to release any active samples before unloading.
         ulong until=Time.GetTicksMsec()+150;
@@ -138,7 +148,7 @@ public partial class Expedition : Node3D
     }
     public override void _Notification(int what) {
         if(what==NotificationWMCloseRequest && IsNodeReady()) RequestExit();
-        if(what==NotificationApplicationFocusOut && !IsTesting && IsNodeReady()) SetPause(true);
+        if(what==NotificationApplicationFocusOut && !IsTesting && !Dedicated && IsNodeReady()) SetPause(true);
     }
     public void SetTool(Tool tool) {
         if(Mounted && tool!=Tool.Explore){Tell("Dismount to build");return;}
@@ -148,9 +158,10 @@ public partial class Expedition : Node3D
     public void SetCamera(float y,float p) {yaw=y;pitch=p;SetView(true);}
     public override void _Input(InputEvent input)
     {
-        if(shuttingDown)return;
+        if(shuttingDown||Dedicated||Hud.Typing)return;
         if(input is InputEventKey k && k.Pressed && !k.Echo) {
             var key=k.PhysicalKeycode==Key.None?k.Keycode:k.PhysicalKeycode;
+            if(key==Key.F5){SaveNow();return;}
             if(key==Key.H || key==Key.Escape) {
                 if(!IsPaused && Mode!=Tool.Explore && key==Key.Escape)SetTool(Tool.Explore);
                 else SetPause(!IsPaused);
@@ -171,7 +182,7 @@ public partial class Expedition : Node3D
             if(key==Key.Space)jump=true;
             if(key==Key.Q && (Mode==Tool.Gate||Mode==Tool.Wall)){rotate=!rotate;Valid=false;}
             if(key>=Key.Key1 && key<=Key.Key5)SetTool((Tool)((int)key-(int)Key.Key1));
-            if(key==Key.Home)Recall();
+            if(key==Key.Home)Issue(new Operation("home"));
         }
         if(IsPaused)return;
         if(input is InputEventMouseMotion motion && Input.MouseMode==Input.MouseModeEnum.Captured){
@@ -188,59 +199,7 @@ public partial class Expedition : Node3D
                 SetTool((Tool)(((int)Mode+(b.ButtonIndex==MouseButton.WheelDown?1:4))%5));
         }
     }
-    public void Order() {
-        if(Mounted){Tell("Dismount to give an order");return;}
-        Following=!Following;crossing=null;Blocked=false;blockedTime=0;
-        if(Following)audio.Call();
-        Tell(Following?"Bracken is following":"Bracken will wait here",1.6f);
-    }
-    public void Widen(Segment gate) {
-        var reason=Stock.Refit(gate);
-        if(reason!=null){Tell(reason);return;}
-        audio.Place(); Tell(gate.Site.Kind==Piece.StockGate?"Wide opening   ·   −4 timber":"Narrow opening   ·   +4 timber");
-    }
-    public void Use() {
-        if(Mounted){Ride(false);return;}
-        if(Focus!=null&&Focus.Site.Kind!=Piece.Wall) {
-            var error=Stock.Toggle(Focus);
-            if(error!=null) Tell(error);else audio.Gate();
-        } else if(canRide)Ride(true);
-        else Tell("Approach Bracken or a gate",1.4f);
-    }
-    public void Ride(bool on) {
-        if(on==Mounted)return;
-        if(on){
-            Mounted=true; Walker.CollisionLayer=0;Walker.CollisionMask=0;
-            Walker.Velocity=Vector3.Zero;
-            Following=Blocked=false;crossing=null; angleGlide=0;
-            SetTool(Tool.Explore); yaw=Dino.Rotation.Y; pitch=-.22f;lookBack=false;Notice="";
-        } else {
-            Vector3? spot=null;
-            for(int i=0;i<12;i++) {
-                Vector2 p=Flat(Dino.Position)+Vector2.FromAngle(-Dino.Rotation.Y+i*Mathf.Tau/12)*2.1f;
-                if(Dry(p)&&Stock.Passable(p,.45f)&&!Trees.Blocked(p.X,p.Y,.5f)&&Abs(Land.Height(p.X,p.Y)-Dino.Position.Y)<1.3f){
-                    spot=Surface(p,.08f);break;
-                }
-            }
-            if(spot==null){Tell("Find space to dismount");return;}
-            Mounted=false; Walker.Position=spot.Value;Walker.CollisionLayer=8;Walker.CollisionMask=23;
-            var facing=Walker.Position-Dino.Position;
-            yaw=Atan2(facing.X,facing.Z);pitch=-.08f;lookBack=false;Notice="";
-        }
-        art.SetRider(on);SetView(true);
-    }
     public bool Dry(Vector2 p) => Land.OnMap(p.X,p.Y)&&Land.Height(p.X,p.Y)>-.50f;
-    void Recall() {
-        Vector2? spot=null;
-        for(int ring=0;ring<10 && !spot.HasValue;ring++) for(int i=0;i<24;i++) {
-            var p=new Vector2(0,8)+Vector2.FromAngle(i*Mathf.Tau/24)*ring;
-            if(!Occupied(p,1.2f)&&Stock.Passable(p,1.2f)&&Dry(p)&&!Trees.Blocked(p.X,p.Y,1.2f)){spot=p;break;}
-        }
-        if(spot==null)return;
-        var a=Mounted?Dino:Walker;
-        a.Position=Surface(spot.Value,.1f);a.Velocity=Vector3.Zero;pitch=-.06f;yaw=0;
-        Tell("Back at the clearing");
-    }
     void Drive(CharacterBody3D actor,Vector3 target,float dt,bool leap) {
         var velocity=actor.Velocity;
         var planar=new Vector3(velocity.X,0,velocity.Z).MoveToward(target,27*dt);
@@ -304,59 +263,51 @@ public partial class Expedition : Node3D
         return g.Xz+normal*(crossing.Gap>2*DinoRadius?1.66f:-1.14f);
     }
     public override void _PhysicsProcess(double delta) {
-        if(IsPaused)return;
+        if(shuttingDown)return;
+        if(quitSignal || (stopPath!=null && Engine.GetPhysicsFrames()%10==0 && System.IO.File.Exists(stopPath))){
+            RequestExit();return;
+        }
+        PollNetwork();
+        if(Connecting || (IsPaused&&!Hosting&&!IsGuest) || (Dedicated&&players.Count==0))return;
         float dt=(float)delta;
         noticeLife-=dt;if(noticeLife<=0)Notice="";
-        var move=Input.GetVector("walk_a","walk_d","walk_w","walk_s");
+        var move=IsPaused||Dedicated?Vector2.Zero:Input.GetVector("walk_a","walk_d","walk_w","walk_s");
         var wish=Facing*(-move.Y)+Facing.Cross(Vector3.Up)*move.X;
-        bool running=Input.IsActionPressed("run") && move.Length()>.05f && Stamina>.018f;
-        Stamina=Math.Clamp(Stamina+(running?-.11f:.18f)*dt,0,1);
-        if(!Mounted)Drive(Walker,wish*(running?7.5f:4.7f),dt,jump);
+        var input=new InputState(wish.X,wish.Z,!IsPaused && Input.IsActionPressed("run"),jump,yaw,pitch);
         jump=false;
-        Vector3 drive=Vector3.Zero;
-        if(Mounted){
-            if(wish.Length()>.05f){
-                Dino.Rotation=new(0,Mathf.LerpAngle(Dino.Rotation.Y,Atan2(-wish.X,-wish.Z),1-Exp(-6*dt)),0);
-                drive=wish*(running?10:5.7f);
+        if(IsGuest){
+            SendControl(input,dt);
+            Interpolate(dt);
+        } else {
+            Seconds+=delta;
+            me.Control=input;me.LastInput=Seconds;
+            MoveParty(dt);
+            if(Hosting){
+                frameTime+=dt;
+                if(frameTime>=.05f){frameTime=0;if(peerUsers.Count>0)Broadcast(new Packet("frame",Frame:CaptureFrame()));}
             }
-        }else if(Following) {
-            Vector2 dest=AimFollow(Flat(Dino.Position),Flat(Walker.Position));
-            Vector2 diff=dest-Flat(Dino.Position);
-            float dist=diff.Length();
-            float speed= Math.Clamp((dist-(crossing!=null?.08f:3.05f))*2.0f,0,crossing!=null?3.1f:7.8f);
-            if(crossing!=null&&crossing.Gap<DinoRadius*2 && dist<.36f) {speed=0;Blocked=true;}
-            else Blocked=blockedTime>.76f;
-            if(speed>.08f){
-                var d=diff.Normalized();drive=new(d.X*speed,0,d.Y*speed);
-                Dino.Rotation=new(0,Mathf.LerpAngle(Dino.Rotation.Y,Atan2(-d.X,-d.Y),1-Exp(-5*dt)),0);
-            }
+            autosave+=delta;
+            if(autosave>=30 && !IsTesting && !saveBlocked)SaveWorld();
         }
-        Drive(Dino,drive,dt,false);
-        float dinoSpeed=Flat(Dino.GetRealVelocity()).Length();
-        blockedTime=drive.Length()>1&&dinoSpeed<.25f?blockedTime+dt:0;
-        angleGlide=Mathf.Lerp(angleGlide,dinoSpeed,1-Exp(-10*dt));
+        if(Dedicated)return;
         art.Animate(delta,angleGlide);
-        if(shoulder && !Mounted){
-            Vector2 stride=Flat(Walker.GetRealVelocity());
-            float head=Mode==Tool.Explore && stride.Length()>.15f?Atan2(-stride.X,-stride.Y):yaw;
-            traveler.Rotation=new Vector3(0,Mathf.LerpAngle(traveler.Rotation.Y,head,1-Exp(-16*dt)),0);
-            traveler.Animate(delta, Walker.IsOnFloor()?stride.Length():0);
+        if(!Mounted && (IsGuest||Walker.IsOnFloor())){
+            float footspeed=IsGuest?latest.Users.First(u=>u.Id==PlayerId).Speed:Flat(Walker.GetRealVelocity()).Length();
+            stepWalk+=footspeed*dt;
+            if(stepWalk>1.78f){stepWalk=0;audio.Step(false);}
         }
-        if(Walker.IsOnFloor()&&!Mounted){
-            stepWalk+=Flat(Walker.GetRealVelocity()).Length()*dt;
-            if(stepWalk>1.78f){stepWalk=0; audio.Step(false);}
-        }
-        stepDino+=dt*dinoSpeed;
+        stepDino+=dt*angleGlide;
         if(stepDino>2.65f){stepDino=0;if(Mounted||DinoDistance<14)audio.Step(true);}
-        if(Mounted)Walker.Position=Dino.Position+Vector3.Up*2;
         SetView(true);
-        Target(); UpdateObjective();
-        strokeDelay-=dt;
-        if(press && Mode==Tool.Level && strokeDelay<=0)Act();
+        if(!IsPaused){
+            Target();
+            strokeDelay-=dt;
+            if(press && Mode==Tool.Level && strokeDelay<=0)Act();
+        }
         Hud.QueueRedraw();
     }
     void UpdateObjective() {
-        foreach(var part in Stock.Parts)if(part.Site.Kind==Piece.StockGate&&part.Open) {
+        if(!IsGuest)foreach(var part in Stock.Parts)if(part.Site.Kind==Piece.StockGate&&part.Open) {
             var offset=part.Site.Local(Flat(Dino.Position));
             var before=part.Site.Local(previousFoot);
             if(Abs(offset.X)<.96f && before.Y*offset.Y<=0 && before.Y!=offset.Y && !seenPass){
@@ -460,25 +411,8 @@ public partial class Expedition : Node3D
                 using var check=PhysicsRayQueryParameters3D.Create(Walker.Position+Vector3.Up*1.5f,Dino.Position+Vector3.Up*1.7f,7);
                 canRide=GetWorld3D().DirectSpaceState.IntersectRay(check).Count==0;
             }
-            if(canRide)Hint="E   Ride Bracken";
+            if(canRide)Hint=SeatId!=null?"Bracken has a rider":"E   Ride Bracken";
             else if(Blocked)Hint=crossing!=null&&crossing.Gap<DinoRadius*2?"Bracken needs a wider opening":"Bracken is blocked";
         }
-    }
-    void Act() {
-        if(Mounted)return;
-        if(Mode==Tool.Explore){Use();return;}
-        if(Mode==Tool.Level)strokeDelay=.14f;
-        if(!Valid){Tell(Hint,1);return;}
-        if(Mode==Tool.Level){
-            heldHeight??=Land.Height(Aim.X,Aim.Y);
-            Land.Level(Aim,BrushRadius,heldHeight.Value);
-            Trees.GroundChanged(Aim,BrushRadius);
-            audio.Level();
-        } else if(Mode==Tool.Salvage) {
-            if(Focus==null)return;
-            Tell("Recovered "+Focus.Site.Cost+" timber",1.25f);
-            Stock.Remove(Focus);Focus=null;audio.RemovePiece();
-        } else if(Stock.Place(Proposal)!=null)audio.Place();
-        Valid=false;
     }
 }

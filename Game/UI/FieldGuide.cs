@@ -22,6 +22,7 @@ public partial class FieldGuide : Control {
         bold=GD.Load<Font>("res://UI/DMSans_700Bold.ttf");
         title=GD.Load<Font>("res://UI/Lora_700Bold.ttf");
         crest=GD.Load<Texture2D>("res://UI/Crest.svg");
+        BuildAddressEntry();
     }
     void Ink(string text,Font face,int size,float x,float y,Color color,bool center=false,bool shadow=true){
         var pos=new Vector2(Mathf.Round(x-(center?Width(text,face,size)/2:0)),Mathf.Round(y));
@@ -102,6 +103,13 @@ public partial class FieldGuide : Control {
         Ink(Game.Stock.TimberLeft.ToString(),bold,21,w-158,57,parchment,false,false);
         Stroke(new(w-119,38),new(w-119,61),new Color(1,1,1,.34f),1);
         Ink("H",bold,17,w-105,56,amber,false,false);Ink("Guide",body,17,w-85,56,parchment,false,false);
+        if(Online || Disconnected){
+            string mode=SessionState;
+            float span=Width(mode,bold,15)+40;
+            Box(w-span-29,80,span,31,Shade(.77f));
+            Diamond(w-span-13,95.5f,4,Game.Connecting || Disconnected?amber:mint);
+            Ink(mode,bold,15,w-span-2,101,parchment,false,false);
+        }
         if(!Game.Mounted){
             var aim=new Vector2(cx,cy);
             DrawCircle(aim,4,Shade(.68f));DrawCircle(aim,2.5f,parchment);
@@ -124,61 +132,20 @@ public partial class FieldGuide : Control {
         Message(Game.Notice,h-134,amber);
         DrawTextureRect(crest,new Rect2(32,h-92,58,58),false);
         Ink("Bracken",title,23,105,h-67,parchment);
-        string state=Game.Mounted?"Riding":(Game.Blocked?"Blocked":Game.Following?"Following":"Waiting")+"   ·   "+Mathf.RoundToInt(Game.DinoDistance)+" m";
+        string state=Game.Mounted?"Riding":(Game.SeatId!=null?"Ridden":Game.Blocked?"Blocked":Game.Following?"Following":Game.LeaderId!=null?"With a friend":"Waiting")+"   ·   "+Mathf.RoundToInt(Game.DinoDistance)+" m";
         Ink(state,bold,16,105,h-42,Game.Blocked?amber:parchment);
-        if(!Game.Mounted) {
+        if(Game.SeatId==null) {
             string call=Game.Following?"F   Wait":"F   Follow";
             Box(251,h-78,94,33,Shade(.84f));
             Ink(call,bold,16,298,h-56,amber,true,false);
         }
-        if(Game.Stamina<.999f){
+        if(Game.Stamina<.999f || Game.Exhausted){
             DrawRect(new Rect2(34,h-23,220,5),Shade(.73f));
-            DrawRect(new Rect2(34,h-23,220*Game.Stamina,5),amber);
+            DrawRect(new Rect2(34,h-23,220*Game.Stamina,5),Game.Exhausted?new Color("ff946c"):amber);
+            if(Game.Exhausted)Ink(Game.Stamina>=.25f?"Release Shift":"Recovering",bold,14,267,h-16,parchment);
         }
         string instructions=Game.Tip.Length==0?"WASD   Move     ·     Shift   Sprint":Game.Tip;
         Ink(instructions,bold,17,w-36-Width(instructions,bold,17),h-50,parchment);
     }
 
-    Rect2 ActionRect(int slot)=>new(cx-375+190*slot,cy+237,180,44);
-    public override void _Input(InputEvent e){
-        if(!Game.IsPaused||e is not InputEventMouseButton m||!m.Pressed||m.ButtonIndex!=MouseButton.Left)return;
-        for(int i=0;i<4;i++)if(ActionRect(i).HasPoint(m.Position)){
-            GetViewport().SetInputAsHandled();
-            HandleKey(new Key[]{Key.Escape,Key.R,Key.N,Key.X}[i]);break;
-        }
-    }
-    public void HandleKey(Key key) {
-        if(key==Key.X)Game.RequestExit();
-        if(key==Key.Escape||key==Key.Enter){Game.SetPause(false);return;}
-        if(key==Key.R||key==Key.N) {
-            int seed=key==Key.R?Game.Seed:(Game.Seed==417?932:417);
-            if(Clearing&&seed==nextSeed){
-                Game.Rebuild(seed);Game.SetPause(false);
-                Game.Tell("Coast regenerated   ·   Seed "+seed);
-            } else { Clearing=true;nextSeed=seed;QueueRedraw();}
-        }
-    }
-    void Guide(){
-        DrawRect(new Rect2(Vector2.Zero,Size),Shade(.57f));
-        Box(cx-410,cy-314,820,628,Shade(.97f),12);
-        DrawTextureRect(crest,new Rect2(cx-375,cy-278,58,58),false);
-        Ink("Fernshore",title,33,cx-298,cy-237,parchment);
-        Ink("FIELD GUIDE     /     P0      ·      SEED "+Game.Seed,bold,15,cx+92,cy-243,amber);
-        Stroke(new(cx-375,cy-202),new(cx+375,cy-202),new Color(1,1,1,.23f),1);
-        Ink("Face the gate at close range. Press R to widen it and E to open it.",body,20,cx-375,cy-165,parchment);
-        Ink("Walk through, go a few paces up the trail, then press F to call Bracken.",body,20,cx-375,cy-137,parchment);
-        for(int i=0;i<keys.Length;i++){
-            float x=cx-375+395*(i/8),y=cy-89+34*(i%8);
-            Ink(keys[i].Item1,bold,17,x,y,amber);
-            Ink(keys[i].Item2,body,17,x+105,y,parchment);
-        }
-        Ink(Clearing?"Repeat the highlighted action to discard changes and load seed "+nextSeed+".":"This test session ends when you quit or change the seed. Nothing is saved.",body,17,cx,cy+209,Clearing?amber:mint,true);
-        string[] buttons={"Esc   Resume","R   Reset","N   Other seed","X   Quit"};
-        for(int i=0;i<4;i++){
-            var r=ActionRect(i);
-            bool active=Clearing?i==(nextSeed==Game.Seed?1:2):i==0;
-            Box(r.Position.X,r.Position.Y,r.Size.X,r.Size.Y,active?amber:new Color("294745"));
-            Ink(buttons[i],bold,17,r.GetCenter().X,r.Position.Y+28,active?night:parchment,true,false);
-        }
-    }
 }
