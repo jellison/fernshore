@@ -178,8 +178,8 @@ public partial class Expedition {
         var patch=field.Spots[at];string kind=patch.Kind;
         var root=Surface(Xz(patch),.35f);
         if(root.DistanceTo(u.Body.Position)>Reach||!Sight(u,root))return "Move closer to gather";
-        if(kind=="timber"&&bag.GetValueOrDefault("axe")==0)return "B   Craft a flint axe to cut timber";
-        if(kind=="poppy"&&bag.GetValueOrDefault("knife")==0)return "Cut Duskbell with a flint knife   ·   B   Satchel";
+        if(kind=="timber"&&bag.GetValueOrDefault("axe")==0)return "C   Craft a flint axe to cut timber";
+        if(kind=="poppy"&&bag.GetValueOrDefault("knife")==0)return "Cut Duskbell with a flint knife   ·   C   Crafting";
         var material=Materials[kind];
         if(bag.GetValueOrDefault(kind)>99999-material.Yield)return "Satchel is full";
         var before=Plans.Keys.Where(Known).ToArray();
@@ -188,8 +188,8 @@ public partial class Expedition {
         bool first=!Known(kind);
         if(first)field=field with {Discoveries=field.Discoveries.Append(kind).ToArray()};
         string unlock=Plans.Keys.FirstOrDefault(k=>Known(k)&&!before.Contains(k));
-        note="+"+material.Yield+" "+material.Label+(unlock!=null?"     ·     B   New plan   "+Plans[unlock].Label:first?"     ·     Discovered for everyone":"");
-        if(kind=="timber")note="+6 timber   ·   24 kg    ·    X   Load a nearby pack";
+        note="+"+material.Yield+" "+material.Label+(unlock!=null?"     ·     C   New plan   "+Plans[unlock].Label:first?"     ·     Discovered for everyone":"");
+        if(kind=="timber")note="+6 timber   ·   24 kg    ·    F   Load a nearby pack";
         FieldChanged();return null;
     }
 }

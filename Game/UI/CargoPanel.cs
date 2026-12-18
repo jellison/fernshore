@@ -1,129 +1,194 @@
-using System;
 using Godot;
+using System;
 
 public partial class FieldGuide {
-    private static readonly string[] packOrder={
-        "timber","wood","stone","reed","bloom","poppy","knife","axe","pipe","dart","harness","saddle"
+    static readonly Color pine=new("102825f7"), jade=new("345850"), coral=new("ffa581");
+    static readonly string[] fittings={"harness","saddle",null};
+    Rect2 TabBox(bool craft)=>Local(false,craft?180:Pad,6,craft?150:157,48);
+    Rect2 CloseBox(bool pack)=>Local(pack,PanelWidth-50,9,36,36);
+    Rect2 StoreBox(bool put)=>Local(false,put?228:326,284,92,34);
+    public Rect2 GearBox(string gear)=>gear switch {
+        "harness"=>Local(true,Pad,246,150,38),"saddle"=>Local(true,174,246,143,38),
+        _=>Local(true,325,246,93,38)
     };
-    // Each button takes its item and direction from the visible selection.
-    // The host rechecks the bound animal, distance, cargo and equipment on click.
-    private string CargoPanel(){
-        string name=Game.CargoName,gear=Game.Gear,key=selectedItem;
-        bool near=name!=null,canAct=!Game.Connecting&&!Game.Mounted;
-        bool busy=near&&Game.PackBusy;
-        bool pack=near&&gear!=null,ready=canAct&&pack&&!busy;
-        bool store=canAct&&Game.AtStockpile;
-        int weight=pack?Game.PackWeight:0,limit=pack?Game.PackCapacity(gear):0;
-        int count=Game.Have(key),loaded=pack?Game.PackCount(key):0;
-        int timber=pack?Game.PackCount("timber"):0;
-        string help=Game.Mounted?"Dismount to change equipment or move cargo.":
-            busy?"Wait for the rider to dismount.":
-            !near?"Face a tame up close and reopen Cargo with X.":
-            !pack?"Craft a pack harness or saddle, then fit it here.":
-            Game.BagWeight>Cargo.Limit?"You’re overloaded. Move supplies to the pack or stockpile.":
-            gear=="saddle"?"Your satchel also counts toward the saddle limit while riding.":
-            "Lead a harnessed animal with F. Fit a saddle to ride.";
-        var mouse=GetLocalMousePosition();
-        void Rule(float y)=>Stroke(new(Left+412,Top+y),new(Left+830,Top+y),rule,1);
-        void ActionButton(float x,float y,float w,string label,Action handler,bool enabled,
-                          string hoverTip=null,bool highlight=false){
-            Rect2 r=new(Left+x,Top+y,w,37);
-            bool hover=r.HasPoint(mouse);
-            if(enabled)targets.Add((r,()=>{
-                handler();
-                actionUntil=Time.GetTicksMsec()+2800;
-            }));
-            if(hover && hoverTip!=null)help=hoverTip;
-            var fill=highlight?amber:panelButton;
-            if(hover)fill=highlight?fill.Lightened(.14f):hoverButton;
-            Box(r.Position.X,r.Position.Y,w,r.Size.Y,enabled?fill:new Color("162c2b"));
-            Ink(label,bold,16,r.GetCenter().X,r.Position.Y+24,!enabled?new Color("8aa59f"):highlight?night:parchment,true,false);
-        }
-
-        Label("Supplies",title,21,34,195,parchment);
-        RightLabel("Satchel",bold,15,278,194,mint);
-        RightLabel("Pack",bold,15,357,194,mint);
-        VLine(387,178,558);
-        for(int i=0;i<packOrder.Length;i++){
-            var item=packOrder[i];
-            int mine=Game.Have(item),theirs=pack?Game.PackCount(item):0;
-            float y=222+29*i;
-            Rect2 r=new(Left+34,Top+y-14,337,28);
-            bool hover=r.HasPoint(mouse),selected=key==item;
-            targets.Add((r,()=>{selectedItem=item;actionUntil=0;}));
-            if(selected||hover)Box(r.Position.X,r.Position.Y,r.Size.X,r.Size.Y,selected?panelButton:hoverButton,4);
-            if(selected)Diamond(Left+46,Top+y,4,amber);
-            Label(Cargo.Label(item),selected?bold:body,16,59,y+5,selected?amber:mine+theirs>0?parchment:muted);
-            RightLabel(mine.ToString(),bold,16,278,y+5,mine>0?mint:muted);
-            RightLabel(pack?theirs.ToString():"–",bold,16,357,y+5,theirs>0?mint:muted);
-        }
-        Label(name??"Animal pack",title,21,412,195,parchment);
-        string fitted=gear=="saddle"?"Saddle":"Harness";
-        RightLabel(!near?"No tame in reach":!pack?"No gear":fitted+"    "+Cargo.Kg(weight)+" / "+Cargo.Kg(limit),
-            bold,15,830,194,busy?amber:mint);
-        WeightBar(412,207,418,weight,limit);
-        if(near){
-            string message=busy?"A friend is riding "+name+".":
-                !pack?"Fit a harness for cargo or a saddle to ride.":
-                gear=="saddle"?"Riding load with satchel    "+Cargo.Kg(weight+Game.BagWeight)+" / "+Cargo.Kg(limit):
-                weight>Game.PackCapacity("saddle")?"Unload "+Cargo.Kg(weight-Game.PackCapacity("saddle"))+" before fitting a saddle.":
-                "A harness carries cargo. A saddle lets you ride.";
-            void Fit(float x,float w,string next,string caption){
-                string issue=Game.GearIssue(next);
-                bool active=next==gear;
-                string action=next==null?"Remove":active?"Fitted":"Fit "+caption;
-                string preview=next==null?"Return the equipment to your satchel.":
-                    caption+" after fitting    "+Cargo.Kg(weight)+" / "+Cargo.Kg(Game.PackCapacity(next));
-                ActionButton(x,226,w,action,()=>Game.Equip(next),canAct&&!busy&&!active&&issue==null,
-                    active?"Currently fitted":issue??preview,!active&&issue==null);
-                if(next!=null){
-                    int capacity=Game.PackCapacity(next);
-                    string sub=caption+"   "+Cargo.Kg(capacity);
-                    Ink(sub,body,14,Left+x+w/2,Top+281,weight>capacity?amber:muted,true,false);
-                }
+    public Rect2 UnloadBox=>Local(true,Pad,325,402,36);
+    void Fit(string gear){
+        var why=Game.GearIssue(gear);
+        if(why!=null)Game.Tell(why);
+        else Game.Equip(gear);
+        RefreshContents();
+    }
+    bool ClickControl(bool shift){
+        if(CloseBox(false).HasPoint(cursor)){CloseInventory();return true;}
+        foreach(bool craft in new[]{false,true})if(TabBox(craft).HasPoint(cursor)){ChooseCrafting(craft);return true;}
+        if(!Crafting&&Game.AtStockpile){
+            foreach(bool put in new[]{false,true})if(StoreBox(put).HasPoint(cursor)){
+                if((put?Game.Have("timber"):Game.Stock.TimberLeft)>0)Game.Store(put,!shift);
+                return true;
             }
-            Fit(412,145,"harness","Harness");
-            Fit(565,145,"saddle","Saddle");
-            Fit(718,112,null,"");
-            TextRow(message,306,418,gear=="saddle"&&weight+Game.BagWeight>limit?amber:muted,412,15);
-        }else{
-            TextRow(Game.Mounted?"Dismount before moving supplies.":"Stand beside a tame and open Cargo with X.",251,418,parchment,412);
-            TextRow("A harness lets your tame haul a heavier load.",277,418,muted,412,16);
-            TextRow("Fit a saddle to ride with a lighter pack.",300,418,muted,412,16);
         }
+        if(!PackOpen)return false;
+        if(CloseBox(true).HasPoint(cursor)){DropPack();return true;}
+        foreach(string next in fittings)if(GearBox(next).HasPoint(cursor)){Fit(next);return true;}
+        if(Game.UnloadReady && UnloadBox.HasPoint(cursor)){Game.Unload();return true;}
+        return false;
+    }
 
-        Rule(320);
-        SupplyGlyph(key,Left+427,Top+344,amber);
-        Label(Cargo.Label(key),bold,18,454,350,parchment);
-        RightLabel(Cargo.Kg(Cargo.Mass(key))+" each",body,15,830,349,muted);
-        string loadNote="Move "+Cargo.Label(key)+" from your satchel to the pack.";
-        string takeNote="Move "+Cargo.Label(key)+" from the pack to your satchel.";
-        ActionButton(412,364,96,"Load 1",()=>Game.Transfer(key,true,false),ready&&count>0,ready?loadNote:null);
-        ActionButton(514,364,96,"Load all",()=>Game.Transfer(key,true,true),ready&&count>0,ready?loadNote:null);
-        ActionButton(632,364,96,"Take 1",()=>Game.Transfer(key,false,false),ready&&loaded>0,ready?takeNote:null);
-        ActionButton(734,364,96,"Take all",()=>Game.Transfer(key,false,true),ready&&loaded>0,ready?takeNote:null);
-
-        Rule(419);
-        Label("Camp stockpile",title,20,412,448,parchment);
-        RightLabel(Game.Stock.TimberLeft+" timber",bold,16,830,448,store?mint:muted);
-        if(store){
-            bool carried=Game.Have("timber")>0,available=Game.Stock.TimberLeft>0;
-            const string put="Store timber from your satchel for building.";
-            const string get="Take timber from camp into your satchel.";
-            ActionButton(412,461,96,"Store 1",()=>Game.Store(true,false),carried,put);
-            ActionButton(514,461,96,"Store all",()=>Game.Store(true,true),carried,put);
-            ActionButton(632,461,96,"Take 1",()=>Game.Store(false,false),available,get);
-            ActionButton(734,461,96,"Take all",()=>Game.Store(false,true),available,get);
-            bool unload=ready&&timber>0&&Game.UnloadReady;
-            string unloadLabel=unload?"Unload "+timber+" timber from "+name:
-                busy?"Wait for the rider":timber>0?"Bring "+name+" closer to camp":"No timber in the animal pack";
-            ActionButton(412,511,418,unloadLabel,Game.Unload,unload,
-                unload?"Transfer the whole timber load to camp in one step.":null,unload);
+    void RightText(string text,Font face,int size,float x,float y,Color c)=>
+        Ink(text,face,size,x-Width(text,face,size),y,c,false,false);
+    void Plate(float x,float y,float w,float h,Color outline){
+        Box(x-2,y+4,w+4,h+2,Shade(.29f),10);
+        Box(x,y,w,h,outline,9);
+        Box(x+1,y+1,w-2,h-2,pine,8);
+    }
+    void DrawItem(string key,Vector2 center,float size){
+        Vector2 side=Vector2.One*size;
+        var tex=artItems[key];
+        var pos=(center-side*.5f).Round();
+        DrawTextureRect(tex,new Rect2(pos+new Vector2(0,2),side),false,new Color(0,0,0,.33f));
+        DrawTextureRect(tex,new Rect2(pos,side),false);
+    }
+    void ActionChip(Rect2 r,string text,bool enabled,bool active=false,string icon=null){
+        var p=r.Position;
+        bool hot=r.HasPoint(cursor);
+        Color fill=active?jade:enabled?(hot?hoverButton:panelButton):new("192f2d");
+        Box(p.X,p.Y,r.Size.X,r.Size.Y,active?mint:hot?amber:enabled?jade:rule,4);
+        Box(p.X+1,p.Y+1,r.Size.X-2,r.Size.Y-2,fill,3);
+        if(icon!=null)DrawItem(icon,new(p.X+21,r.GetCenter().Y),31);
+        Ink(text,bold,15,r.GetCenter().X+(icon!=null?15:0),r.GetCenter().Y+5,
+            active?mint:enabled?hot?amber:parchment:muted,true,false);
+    }
+    int InventoryHeight(bool pack)=>pack?(Game.UnloadReady?377:325):Crafting?209:Game.AtStockpile?333:276;
+    void PanelHeader(bool pack){
+        int height=InventoryHeight(pack);
+        float x=Start(pack),y=Margin;
+        Plate(x,y,PanelWidth,height,new Color("709486"));
+        Stroke(new(x+Pad,y+54),new(x+PanelWidth-Pad,y+54),rule,1);
+        if(pack){
+            DrawTextureRect(crest,new Rect2(x+16,y+9,37,37),false);
+            Ink(Game.CargoName??"Pack",title,24,x+64,y+36,parchment,false,false);
+            RightText(Game.Mounted?"RIDING":Game.PackBusy?"IN USE":Game.Gear?.ToUpperInvariant()??"NO GEAR",
+                bold,13,x+PanelWidth-60,y+33,amber);
         }else{
-            TextRow("Bring timber to the stockpile at camp.",488,418,muted,412,17);
-            TextRow("You can unload a pack there in one step.",515,418,muted,412,17);
-            TextRow("Building nearby draws from the stockpile.",542,418,muted,412,17);
+            foreach(bool craft in new[]{false,true}){
+                var r=TabBox(craft);
+                bool active=craft==Crafting;
+                Color accent=active?amber:r.HasPoint(cursor)?parchment:muted;
+                float xx=r.Position.X;
+                float keyWidth=craft?24:39;
+                Box(xx,y+17,keyWidth,23,active?amber:panelButton,4);
+                Ink(craft?"C":"Tab",bold,14,xx+keyWidth/2,y+33,active?night:accent,true,false);
+                Ink(craft?"Crafting":"Inventory",title,20,xx+keyWidth+9,y+36,accent,false,false);
+                if(active)DrawRect(new Rect2(xx,y+53,r.Size.X-9,3),amber);
+            }
         }
-        return help;
+        var close=CloseBox(pack);
+        var center=close.GetCenter();
+        foreach(int d in new[]{-1,1}){
+            var edge=new Vector2(6,6*d);
+            Stroke(center-edge,center+edge,close.HasPoint(cursor)?amber:muted);
+        }
+    }
+    void Capacity(bool pack){
+        int mass=pack?Game.PackWeight:Game.BagWeight;
+        int limit=pack?Game.PackCapacity(Game.Gear):Cargo.Limit;
+        int load=mass+(pack&&Game.Mounted?Game.BagWeight:0);
+        var c=load>limit?coral:mint;
+        float x=Start(pack)+Pad,y=Margin;
+        var heading=pack?(Game.Mounted?"Riding load":"Pack weight"):mass>limit?"Overloaded":"Carry weight";
+        Ink(heading,bold,15,x,y+79,muted,false,false);
+        RightText(limit>0?Cargo.Kg(load)+"  /  "+Cargo.Kg(limit):"Fit equipment to carry supplies",bold,15,x+402,y+79,c);
+        DrawRect(new Rect2(x,y+88,402,4),jade);
+        if(load>0&&limit>0)DrawRect(new Rect2(x,y+88,402*Math.Min(1f,(float)load/limit),4),c);
+    }
+    void Grid(bool pack){
+        bool plan=Crafting&&!pack;
+        var order=pack?freight:bag;
+        bool drop=Dragging&&!plan&&PackOpen&&held.Source.Pack!=pack&&GridBounds(pack).Grow(5).HasPoint(cursor);
+        if(drop)DrawRect(GridBounds(pack).Grow(4),Game.Transferable(held.Source.Key,pack)>0?mint:coral,false,2);
+        for(int i=0;i<(plan?Cols:order.Length);i++){
+            string key=plan?(i<discovered.Count?discovered[i]:null):order[i];
+            var r=Cell(pack,i);var p=r.Position;
+            bool over=r.HasPoint(cursor)&&(key!=null||Dragging);
+            bool source=Dragging&&key!=null&&held.Source==new Tile(key,pack,plan);
+            bool ready=key!=null&&plan&&Missing(key)==null;
+            Color line=over?amber:ready?mint:key!=null?new("50736a"):rule;
+            DrawRect(r,line);
+            DrawRect(r.Grow(over?-2:-1),over?new Color("425448"):key!=null?new Color("223f3c"):new Color("142e2b"));
+            if(key==null)continue;
+            DrawItem(key,r.GetCenter()+new Vector2(0,plan?0:-3),51);
+            if(plan){
+                int n=Array.IndexOf(shortcuts,key)+1;
+                Box(p.X+2,p.Y+2,17,18,Shade(.9f),3);
+                Ink(n.ToString(),bold,13,p.X+10,p.Y+16,parchment,true,false);
+                if(ready)Diamond(r.End.X-9,r.End.Y-9,5,mint);
+                else if(!over)DrawRect(r.Grow(-1),Shade(.35f));
+            }else{
+                string count=Amount(key,pack).ToString();
+                float width=Width(count,bold,15)+9;
+                Box(r.End.X-width-3,r.End.Y-21,width,18,Shade(.86f),3);
+                RightText(count,bold,15,r.End.X-7,r.End.Y-7,parchment);
+            }
+            if(source)DrawRect(r.Grow(-1),Shade(.64f));
+        }
+    }
+    void DrawSatchel(){
+        bool camp=!Crafting&&Game.AtStockpile;
+        float x=Start(false)+Pad,y=Margin;
+        PanelHeader(false);
+        if(Crafting){
+            int ready=discovered.FindAll(k=>Missing(k)==null).Count;
+            Ink("Known recipes",bold,15,x,y+82,muted,false,false);
+            RightText(Game.Mounted?"Dismount to craft":ready+" ready  /  "+discovered.Count+" known",bold,15,x+402,y+82,mint);
+            Grid(false);
+            Ink(discovered.Count==0?"Gather materials to discover your first recipe.":"Double-click to craft    ·    Hover for requirements",
+                body,16,x,y+191,parchment,false,false);
+            return;
+        }
+        Capacity(false);Grid(false);
+        bool stock=camp&&(StoreBox(true).HasPoint(cursor)||StoreBox(false).HasPoint(cursor));
+        string tip=stock?"Click for all timber    ·    Shift-click for one":
+            PackOpen?"Drag or T to transfer    ·    Shift + T for one":
+            Game.BagWeight==0?"Gather supplies with E to fill your inventory.":
+            "Hover for details    ·    F to open a tame’s pack";
+        Ink(tip,body,16,x,y+259,parchment,false,false);
+        if(!camp)return;
+        Stroke(new(x,y+270),new(x+402,y+270),rule,1);
+        DrawItem("timber",new(x+16,y+301),34);
+        Ink("Camp stockpile",bold,15,x+42,y+298,parchment,false,false);
+        Ink(Game.Stock.TimberLeft+" timber",body,14,x+42,y+315,mint,false,false);
+        ActionChip(StoreBox(true),"Store",Game.Have("timber")>0);
+        ActionChip(StoreBox(false),"Take",Game.Stock.TimberLeft>0);
+    }
+    void DrawPack(){
+        bool unload=Game.UnloadReady;
+        PanelHeader(true);
+        Capacity(true);Grid(true);
+        string gear=Game.Gear;
+        int mass=Game.BagWeight+Game.PackWeight,limit=Game.PackCapacity("saddle");
+        string tip=Game.PackBusy?"Another player is riding this tame.":
+            Game.Mounted?"Riding load includes your inventory.":
+            gear==null?"Fit a harness for cargo or a saddle to ride.":
+            gear=="harness"?"Harness fitted    ·    Lead with Q in Explore":
+            "Riding load with gear    "+Cargo.Kg(mass)+" / "+Cargo.Kg(limit);
+        foreach(var next in fittings){
+            bool active=next!=null&&next==gear;
+            var r=GearBox(next);
+            string issue=Game.GearIssue(next);
+            string label=next==null?"Remove":next=="saddle"?"Saddle":"Harness";
+            ActionChip(r,label,issue==null,active,next);
+            if(r.HasPoint(cursor)){
+                var preview=next==null?"Return gear to inventory":label+" capacity    "+Cargo.Kg(Game.PackCapacity(next));
+                tip=active?preview:Game.PackBusy?tip:issue??preview;
+            }
+        }
+        Ink(tip,body,16,Start(true)+Pad,Margin+309,!Game.Mounted&&gear=="saddle"&&mass>limit?coral:parchment,false,false);
+        if(unload)ActionChip(UnloadBox,"Unload "+Game.PackCount("timber")+" timber to camp",true);
+    }
+    void DrawInventory(){
+        DrawSatchel();
+        if(PackOpen)DrawPack();
+        if(Dragging)DrawDrag();
+        else if(HoverDetail!=null)DrawDetails(hover);
     }
 }

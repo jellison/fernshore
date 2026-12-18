@@ -66,8 +66,11 @@ public partial class Expedition {
                     if(alone){
                         Expect(BagWeight<=Cargo.Limit&&BagWeight+2*Cargo.Mass("timber")>Cargo.Limit,"Carrying one bundle at normal speed");
                         await HomeTrail();
-                        Tap(Key.X);Store(true,true);Tap(Key.X);
-                        Expect(!IsPaused&&Have("timber")==0&&Stock.TimberLeft==40+6*(i+1),"On-foot delivery "+(i+1));
+                        Tap(Key.Tab);
+                        Expect(Hud.SatchelOpen&&!Hud.PackOpen&&!Hud.Crafting&&!IsPaused&&AtStockpile,
+                            "Tab opens personal inventory by the stockpile without pausing");
+                        Store(true,true);Tap(Key.Tab);
+                        Expect(!Hud.SatchelOpen&&!IsPaused&&Have("timber")==0&&Stock.TimberLeft==40+6*(i+1),"On-foot delivery "+(i+1));
                         if(i<3)await Walk(new(-2,3));
                     }else{
                         await OpenPack();
@@ -79,7 +82,7 @@ public partial class Expedition {
                             Expect(Gear=="harness"&&PackCount("timber")==24&&Have("saddle")==1&&Have("harness")==0,
                                 "Neither an over-capacity swap nor stripping a loaded harness loses equipment or cargo");
                         }
-                        Tap(Key.X);
+                        Tap(Key.Tab);
                     }
                 }
             }
@@ -92,8 +95,9 @@ public partial class Expedition {
             }
             async Task OpenPack(){
                 await AimAt(b.Body.Position+Vector3.Up*1.35f);
-                Tap(Key.X);await Step(2);
-                Expect(Hud.SatchelOpen&&CargoName==b.Name,"Cargo panel selected "+b.Name);
+                Tap(Key.F);await Step(2);
+                Expect(Hud.SatchelOpen&&Hud.PackOpen&&!Hud.Crafting&&!IsPaused&&CargoName==b.Name,
+                    "F opens both inventories for "+b.Name+" without pausing");
             }
             if(mode=="field-new"){
                 Expect(herd.Count==4 && TameCount==0 && me.Bag.Count==0 && field.Discoveries.Length==0,"Four distinct wild animals and empty hands");
@@ -105,7 +109,7 @@ public partial class Expedition {
                 await OpenPack();
                 Expect(Gear=="harness"&&PackCount("timber")==24&&a.Leader==PlayerId&&Stock.TimberLeft==40,
                     "Restart kept the loaded harness, follower and distant camp balances");
-                Tap(Key.X);await Step(3);
+                Tap(Key.Tab);await Step(3);
                 // Step to the side of the follower before turning back.
                 var here=Flat(Walker.Position);
                 await Walk(here+new Vector2(here.X>=b.Pos.X?2.4f:-2.4f,0));
@@ -116,18 +120,28 @@ public partial class Expedition {
                 Expect(Stock.TimberLeft==64&&PackCount("timber")==0&&Have("timber")==0,"One pack delivery added all 24 timber to nearby storage");
                 Equip("saddle");
                 Expect(Gear=="saddle"&&Have("harness")==1&&Have("saddle")==0,"Switching equipment returns the harness to the satchel");
-                Tap(Key.X);await Step(3);
+                Tap(Key.Tab);await Step(3);
                 await AimAt(b.Body.Position+Vector3.Up*1.35f);
                 Tap(Key.E);await Step(4);
                 Expect(Mounted&&a.Rider==PlayerId&&a.Leader==null,"Mounted the same newly saddled animal");
                 var start=b.Pos;SetCamera(Mathf.Pi,-.22f);
+                Tap(Key.F);await Step(2);
+                Expect(Hud.PackOpen&&CargoName==b.Name&&!IsPaused,"F targets the earned mount while riding");
                 Input.ActionPress("walk_w");await Step(40);Input.ActionRelease("walk_w");await Step(20);
-                Expect(b.Pos.DistanceTo(start)>2.5f&&Flat(Walker.Position).DistanceTo(b.Pos)<.1f,"Direct control moves animal and rider together");
+                Expect(Hud.PackOpen&&CargoName==b.Name&&b.Pos.DistanceTo(start)>2.5f&&Flat(Walker.Position).DistanceTo(b.Pos)<.1f,
+                    "Direct control moves animal and rider together with both inventories open");
+                Tap(Key.Tab);
+                Expect(!Hud.SatchelOpen&&!Hud.PackOpen&&Mounted,"Tab closes both inventories without dismounting");
             }else if(mode=="field-foot"){
                 await Pick(0);await Walk(new(-4,5.3f));await Pick(1);
-                Tap(Key.B);Tap(Key.Key6);Tap(Key.B);await Step(2);
+                Tap(Key.C);Tap(Key.Key6);Tap(Key.Tab);await Step(2);
                 Expect(Have("axe")==1,"Crafted axe on foot");
-                await Walk(new(-2.45f,2.25f));await AimAt(Surface(new(-2,-3),1.65f));
+                var start=Flat(Walker.Position);
+                Tap(Key.Tab);
+                await Walk(new(-2.45f,2.25f));
+                Expect(Hud.SatchelOpen&&!Hud.PackOpen&&!IsPaused&&Flat(Walker.Position).DistanceTo(start)>1,
+                    "A player can walk with the inventory open");
+                Tap(Key.Tab);await AimAt(Surface(new(-2,-3),1.65f));
                 Tap(Key.R);await Step(4);Tap(Key.E);await Step(16);
                 await TimberRun(true);
             }else if(mode=="field-retry"){
@@ -139,7 +153,7 @@ public partial class Expedition {
             }else if(mode=="field-reload"){
                 Expect(a.Trait!=null&&a.Bonus.Sum()==6&&a.Leader==PlayerId&&a.Quality==100,"Full bonus, trait and follow order restored");
                 await AimAt(b.Body.Position+Vector3.Up*1.3f);
-                Tap(Key.F);await Step(4);
+                Tap(Key.Q);await Step(4);
                 Expect(a.Leader==null&&a.Mood=="wait","Returning player can stop the same follower");
             }else{
                 bool prepared=mode=="field-dart", haul=mode=="field-haul";
@@ -148,13 +162,15 @@ public partial class Expedition {
                     await Walk(new(-4,5.3f));await Pick(1);
                     if(haul)await Pick(48);
                     await Walk(new(-5.4f,3.3f));await Pick(2);
-                    Tap(Key.B);await Step();
-                    Expect(IsPaused&&Hud.SatchelOpen&&Known("knife")&&Known("pipe")&&!Known("dart"),"Satchel reflects material discovery");
+                    var beforeCraft=Seconds;
+                    Tap(Key.C);await Step(2);
+                    Expect(!IsPaused&&Seconds>beforeCraft&&Hud.SatchelOpen&&Hud.Crafting&&Known("knife")&&Known("pipe")&&!Known("dart"),
+                        "C opens live crafting with discovered recipes");
                     if(haul){
-                        Tap(Key.Key1);Tap(Key.Key4);Tap(Key.Key6);Tap(Key.B);await Step(2);
+                        Tap(Key.Key1);Tap(Key.Key4);Tap(Key.Key6);Tap(Key.Tab);await Step(2);
                         Expect(Have("knife")==1&&Have("axe")==1&&Have("harness")==1,"Made a knife, axe and pack harness on foot");
                     }else{
-                        Tap(Key.Key1);Tap(Key.Key2);Tap(Key.Key1);Tap(Key.B);await Step(2);
+                        Tap(Key.Key1);Tap(Key.Key2);Tap(Key.Key1);Tap(Key.Tab);await Step(2);
                         Expect(Have("knife")==1&&Have("pipe")==1&&Have("wood")==0&&Have("reed")==1,"Knife and pipe paid once, duplicate tool prevented");
                     }
                 }
@@ -165,12 +181,12 @@ public partial class Expedition {
                 await Walk(new(-2,-6.25f));
                 if(haul){
                     await Walk(new(-5.8f,-7.8f));await Pick(7);
-                    Tap(Key.B);Tap(Key.Key5);Tap(Key.B);await Step(2);
+                    Tap(Key.C);Tap(Key.Key5);Tap(Key.Tab);await Step(2);
                     Expect(Have("saddle")==1&&Have("wood")==0&&Have("reed")==0,"Crafted a saddle without a starting mount");
                 }
                 if(prepared){
                     await Walk(new(-3.6f,-6.4f));await Pick(5);
-                    Tap(Key.B);Tap(Key.Key3);Tap(Key.B);await Step(4);
+                    Tap(Key.C);Tap(Key.Key3);Tap(Key.Tab);await Step(4);
                     Expect(Have("dart")==1 && Have("reed")==0 && Have("poppy")==1,"Field-crafted one sleep dart");
                     await Walk(b.Pos+Vector2.Down*8.5f);
                     await AimAt(b.Body.Position+Vector3.Up*1.35f);
@@ -212,12 +228,12 @@ public partial class Expedition {
                 await AimAt(b.Body.Position+Vector3.Up*1.32f);
                 Tap(Key.E);await Step(4);
                 Expect(!Mounted&&Notice.Contains("saddle"),"No bareback riding after earning a companion");
-                Tap(Key.F);await Step(3);
+                Tap(Key.Q);await Step(3);
                 Expect(a.Leader==PlayerId,"Follow order uses the newly tamed animal");
                 if(haul){
                     await OpenPack();Equip("harness");
                     Expect(Gear=="harness"&&Have("harness")==0,"Fitted harness to newly earned companion");
-                    Tap(Key.X);await Step(3);Tap(Key.E);await Step(4);
+                    Tap(Key.Tab);await Step(3);Tap(Key.E);await Step(4);
                     Expect(!Mounted&&Notice.Contains("saddle"),"Pack harness does not grant riding");
                     await TimberRun(false);
                 }else{

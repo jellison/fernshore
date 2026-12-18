@@ -1,4 +1,4 @@
-FERNSHORE   /   THE TIMBER RUN                                   P3
+FERNSHORE   /   THE TIMBER RUN                                 P3.1
 Solo and local co-op   •   December 18, 2026
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
@@ -11,11 +11,11 @@ SAVING AND CO-OP
 
   • F5 saves. The host also saves on normal exit, after a world edit and
     about every 30 seconds of active play. The game opens your last seed.
-    Each seed has its own progress. P3 opens your P1 or P2 coast. Its
-    first save preserves the older file as .p1 or .p2. See HOSTING.txt.
+    P3.1 reads P3 saves directly. When you save a P1 or P2 coast for the
+    first time, it keeps the old file as .p1 or .p2. See HOSTING.txt.
   • Press H, then Tab to open World & co-op. Choose Host this coast.
     A friend on your trusted local network can enter your host address
-    on the same screen and choose Join a host. Use matching P3 builds.
+    on the same screen and choose Join a host. Use matching P3.1 builds.
   • The connection uses TCP 27417 with no authentication or encryption.
     Anyone who can reach the listening port can join and change the world.
     Use a private network. Keep the port closed to the public internet.
@@ -25,48 +25,79 @@ SAVING AND CO-OP
   • The host saves and disconnects guests on normal exit. A dedicated
     host is also available. See HOSTING.txt for details.
 
+INVENTORY AND CRAFTING
+
+  Tab opens your inventory at the upper left. Keep moving with WASD.
+  The mouse now controls the panels. Hover briefly over an icon to see
+  item details. Drag within a grid to rearrange it until you close it.
+  Tab or Esc closes the panels and returns the mouse to the camera.
+  The world keeps running, even in solo play.
+
+  C opens Crafting. You can also click the tabs to switch views. Hover
+  over a known recipe to see its costs. Double-click it on foot to craft
+  one item using supplies from your own satchel. Number keys also work
+  while Crafting is open.
+
+    1   Flint knife       2   Reed pipe       3   Sleep dart
+    4   Pack harness      5   Saddle          6   Flint axe
+
+  Face a nearby tame and press F. Its pack opens on the right. While
+  riding, F opens your mount's pack. On foot, moving out of reach closes
+  the pack. Check the name when several animals are close together.
+
+  • Drag a stack across to the other grid or hover over it and press T.
+    This moves as much as fits, in either direction.
+  • Shift-drag or Shift-T moves one item. Right-click cancels a drag.
+  • On foot, click Harness, Saddle or Remove below the pack to change
+    gear. You can also drag gear onto its matching button to fit it.
+  • At camp, stand beside the stockpile on foot and press Tab. Use Store
+    or Take to move all your timber or the camp supply. Shift-click to
+    move one piece. To unload a tame directly, bring it alongside the
+    stockpile, face it, press F and click the timber unload button.
+
 THE TIMBER RUN
 
-  You can go straight to a Parasaur you tamed in P2. To start on foot
+  You can go straight to a Parasaur you tamed in P2 or P3. To start on foot
   with no tame or equipment, use a fresh seed or follow Find the herd.
 
   1   Walk the west side of camp for flint, driftwood and blue reeds.
-      Gather with E. In the B satchel, press 4 to make a pack harness
+      Gather with E. Press C, then 4 to make a pack harness
       (3 fiber) and 6 for a flint axe (1 driftwood and 1 flint).
       For the riding option, also make a knife with 1, then a saddle
       with 5. The saddle uses 2 driftwood and 3 fiber. Keep the knife.
+      Close Crafting with Tab.
 
-  2   Face a tame up close. Press X, check the name, then click
-      Fit Harness. X closes Cargo. Press F to lead it. The pack lets
-      it carry a heavier load than the saddle. Press R facing the gate
+  2   Face a tame up close. Press F, check the name, then click
+      Harness. Close with Tab. Press Q in Explore to lead it. The harness
+      carries more than the saddle. Press R facing the gate
       to widen it if needed. Use E to open it. Make sure your follower
       comes through before heading north past the herd.
 
   3   The path bends inland. Look for four fallen trunks beside the
       upper stretch of trail. Each gives 6 timber weighing 24 kg. Walk
-      up with the axe in your satchel, aim down and press E. Then press
-      X near your tame, select Timber and click Load all. Repeat until
-      your pack holds 24 timber. F5 can save a trip halfway through.
+      up with the axe in your satchel, aim down and press E. Face your
+      tame and press F. Hover over timber on the left and press T to
+      load it. Close with Tab. Repeat until the pack holds 24 timber.
+      F5 can save a trip halfway through.
 
   4   Walk the same path south. Lead the animal all the way through the
       open gate and approach the timber stack and chest on the south
-      side of camp. Face your tame, press X and click Unload. Check
-      that all 24 timber reach the stack. They can pay for six new wall
-      sections. The stockpile buttons can also move timber to or from
-      your satchel, one piece or the whole stack at a time.
+      side of camp. On foot, face your tame, press F and click the
+      timber unload button. Check that all 24 timber reach the stack.
+      They can pay for six new wall sections.
 
-  5   Try Fit Saddle on the same animal. Your old gear goes back into
+  5   Click Saddle on the same animal. Your old gear goes back into
       your satchel. You can swap a loaded pack if the new gear can
       hold everything. If it cannot, unload some first. Removing gear
-      completely requires an empty pack. Face your saddled animal and
-      press E to ride. E dismounts where there is space.
+      completely requires an empty pack. Close with Tab, face your
+      saddled animal and press E to ride. E dismounts in a clear spot.
 
   Movement stays at full speed through 30 kg on foot. Above that you
   walk very slowly and cannot sprint or jump. The harness can take the
   full 96 kg haul in one trip. Each tame's weight stat adds to capacity.
   A saddle counts the rider's satchel and all packed goods together.
-  A friend can use your tame, but gear and cargo stay locked while ridden.
-  If several tames stand together, face the one you want before pressing X.
+  Only the rider can transfer items while mounted.
+  Moving items between them leaves the total riding load unchanged.
 
 FIND THE HERD
 
@@ -79,7 +110,7 @@ FIND THE HERD
   step back and wait for it to lower. Running through the herd can scatter
   the group. Each individual keeps its markings, stats and progress.
 
-  Press B for the satchel, crafting costs and both taming methods.
+  Press H, then J for notes on both taming methods and the timber run.
   The group shares plans. Supplies stay with the character who picked
   them up. Each spot recovers after 150 seconds on the active world clock.
   A building piece can cover a spot until you move the piece.
@@ -100,9 +131,10 @@ GENTLE FEEDING   /   CONTENTED
 SLEEP DART   /   RESILIENT
 
   Gather fallen driftwood, dark flint and fiber from blue reeds around
-  the western edge of camp. In the satchel, press 1 for a flint knife
-  and 2 for a reed pipe. Cut purple Duskbells beyond the gate with E.
-  In the satchel, press 3 for a sleep dart. Bring a Sunbloom.
+  the western edge of camp. Press C, then 1 for a flint knife and 2 for
+  a reed pipe. Close with Tab. Cut purple Duskbells beyond the gate
+  with E. Press C, then 3 for a sleep dart. Close with Tab and bring
+  a Sunbloom.
 
   Aim at a wild Parasaur from 5–14 m and press T. The animal sleeps
   for 40 seconds. Walk up to within 4 m and keep watch for 8 seconds.
@@ -113,7 +145,7 @@ SLEEP DART   /   RESILIENT
 BRING IT HOME
 
   Both routes can earn six bonus levels. Face your new companion and
-  press F to follow or wait. Anyone in the group can take the lead.
+  press Q in Explore to follow or wait. Any player can take the lead.
   Widen and open the gate before leading it back. If a follower gets
   stuck, walk around the obstacle in short stages.
 
@@ -124,12 +156,12 @@ BRACKEN'S GATE
 
   1   Start on seed 417. Walk up to the closed gate and look at the doors.
       Press E to open them. The first opening is only wide enough for you.
-  2   Walk through and continue about seven metres along the path. Press F
+  2   Walk through and continue about seven metres along the path. Press Q
       to call Bracken. He should stop on the other side of the opening.
   3   Turn back and approach the doorway until you see the Widen prompt.
       Press R. Back away along the trail to give Bracken room to follow.
       You can also widen the gate before calling him.
-  4   Press F to stop him. Stand beside him, face the saddle and press E.
+  4   Press Q to stop him. Stand beside him, face the saddle and press E.
       Follow the path inland. Try sprinting and switching the camera.
   5   Dismount. Press 2 and hold the left mouse button on a clear slope.
       Drag across it to spread the starting height. Use 3 and 4 to snap
@@ -139,23 +171,25 @@ CONTROLS
 
   Mouse      Look around                 WASD       Move
   Shift      Sprint                      Space      Jump on foot
-  E          Interact or gather          F          Follow or wait
-  B          Open or close satchel       T          Fire sleep dart
-  X          Gear and cargo              1–6        Craft inside satchel
+  E          Interact or gather          Q          Follow/wait in Explore
+  Tab        Inventory or close panels   C          Crafting
+  F          Tame or mount pack          1–6        Recipe shortcuts
+  T          Fire dart in Explore        T          Transfer with pack open
   G          End feeding attempt         F5         Save this coast
-  C          Change view                 Home       Return to clearing
+  V          Change view                 Home       Return to clearing
   1          Explore                     2          Level terrain
   3          Wall                        4          Gate
   5          Salvage                     Wheel      Cycle tools
   Q          Rotate piece                R          Change gate width
   Left click Use current tool            Right click  Return to Explore
-  H / Esc    Field guide and pause       M          Toggle sound
+  H / Esc    Field guide                 M          Toggle sound
+  H then J   Field notes                 H then Tab World and co-op
   F11        Fullscreen                  F1         Toggle interface
 
 In the guide, R twice replaces this seed and clears its progress.
 N twice switches between 417 and 932. Switch back to reopen your build.
-Both actions are available offline. Use Quit game to exit. Escape puts
-away a tool first.
+Both actions are available offline. Use Quit game to exit. Escape closes
+open panels or puts away a tool before opening the guide.
 
 If you run out of stamina, release Shift and wait until the bar reaches
 a quarter. Holding Shift continuously leaves you at normal speed.

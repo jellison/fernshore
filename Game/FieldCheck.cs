@@ -19,7 +19,7 @@ public partial class FieldCheck : Node
             if (verify)
             {
                 await Verify();
-                GD.Print($"PASS  Fernshore P3: {checkedCount} checks");
+                GD.Print($"PASS  Fernshore P3.1: {checkedCount} checks");
             }
             else
             {
@@ -148,6 +148,7 @@ public partial class FieldCheck : Node
         Check(!Game.IsPaused && Game.Seed==417 && !Game.Finished && Game.Stock.TimberLeft==44,
             "Guide opens the other seed in an isolated test");
         await Game.CheckSeats();checkedCount+=Game.SeatChecksPassed;
+        checkedCount+=await Game.CheckInventory();
     }
 
     private static void KeyEvent(Key key, bool pressed)
@@ -199,10 +200,10 @@ public partial class FieldCheck : Node
     {
         Game.Rebuild(seed);
         await Advance(5);
-        Tap(Key.C);
+        Tap(Key.V);
         await Advance(4);
-        Check(Game.Camera.Position.DistanceTo(Game.Walker.Position)>3.0f,"C reveals the on-foot chase view");
-        Tap(Key.C);
+        Check(Game.Camera.Position.DistanceTo(Game.Walker.Position)>3.0f,"V reveals the on-foot chase view");
+        Tap(Key.V);
         await Advance(3);
         Game.SetCamera(.53f,-.29f);
         Tap(Key.Key3);
@@ -236,16 +237,16 @@ public partial class FieldCheck : Node
         KeyEvent(Key.W,false);
         await Advance(15);
         Check(Game.Walker.Position.Z < -8 && !Game.Finished, "The player walks through before calling the animal");
-        Tap(Key.F);
+        Tap(Key.Q);
         await Advance(365);
         Check(Game.Following && Game.Finished && Game.Dino.Position.Z < -5 && !Game.Blocked,
             $"Call from trail completes the initial route on seed {seed}, Bracken at {Game.Dino.Position}");
-        Tap(Key.F);
+        Tap(Key.Q);
         await Advance(2);
         Tap(Key.E);
         await Advance(4);
         Check(Game.Mounted && !Game.Following && Game.Camera.Position.DistanceTo(Game.Dino.Position)>3f,
-            "F stops follow and E mounts with room for the camera");
+            "Q stops follow and E mounts with room for the camera");
         Tap(Key.E);
         await Advance(4);
         Check(!Game.Mounted, "E safely dismounts on the trail");
@@ -306,40 +307,58 @@ public partial class FieldCheck : Node
             Check(Game.Hint.Contains("axe"),"Windfall prompts an unequipped walker to craft an axe");
             return;
         }
-        if(OS.GetCmdlineUserArgs().Contains("--haul-only")){
-            async Task Push(int x,int y){
-                using var click=new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,
-                    Position=Game.Hud.Size*.5f-new Vector2(432,329)+new Vector2(x,y)};
-                Game.Hud._Input(click);
-                await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
-                await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+        if(OS.GetCmdlineUserArgs().Any(a=>a is "--inventory-only" or "--haul-only")){
+            void PointAt(Vector2 p){
+                using var motion=new InputEventMouseMotion{Position=p};
+                Game._Input(motion);
+            }
+            void Push(Rect2 rect,bool twice=false){
+                foreach(bool down in new[]{true,false}){
+                    using var click=new InputEventMouseButton{Pressed=down,ButtonIndex=MouseButton.Left,
+                        Position=rect.GetCenter(),DoubleClick=down&&twice};
+                    Game._Input(click);
+                }
+            }
+            void MoveStack(string key){
+                PointAt(Game.Hud.GridItem(key).GetCenter());Tap(Key.T);
             }
             Game.StagePack();await Advance(6);
-            Tap(Key.X);await Advance(4);
-            Check(Game.CargoName=="Ochre","X opens the correct tame");
-            await Push(485,244);
+            Tap(Key.F);await Advance(4);
+            Check(Game.CargoName=="Ochre","F opens the correct tame");
+            Push(Game.Hud.GearBox("harness"));
             Check(Game.Gear=="harness","Harness fits by mouse");
-            await Push(562,382);
-            Check(Game.PackWeight==960 && Game.Have("timber")==0,"Load all puts all 24 timber on Ochre");
-            await Push(638,244);
-            Check(Game.Gear=="harness" && Game.PackWeight==960,"Disabled swap does not affect cargo");
-            Tap(Key.X);await Advance(4);
-            Game.FramePack();await Capture(folder,"timber.png");
-            Game.ShowHud=true;
-            await Capture(folder,"inspect.png");
+            MoveStack("timber");await Advance(2);
+            Check(Game.PackWeight==960 && Game.Have("timber")==0,"T loads all 24 timber on Ochre");
+            MoveStack("bloom");MoveStack("stone");MoveStack("poppy");
+            Tap(Key.Tab);Game.FramePack();Game.ShowHud=true;await Advance(5);
+            Tap(Key.F);Game.Tell("",0);PointAt(Game.Hud.Size*.5f);await Advance(3);
+            Check(Game.Hud.PackOpen && Game.PackCount("bloom")==7 && Game.PackCount("stone")==4 &&
+                Game.PackCount("poppy")==2,"Reopened pack shows the transferred cargo");
+            await Capture(folder,"packs.png");
+            Tap(Key.Tab);Tap(Key.C);await Advance(9);
+            var saddle=Game.Hud.GridItem("saddle");
+            GetViewport().WarpMouse(saddle.GetCenter());PointAt(saddle.GetCenter());await Advance(32);
+            Check(Game.Hud.HoverDetail=="saddle","Saddle recipe displays after a hover");
+            await Capture(folder,"craft.png");
+            Push(saddle,true);await Advance(2);
+            Check(Game.Have("saddle")==1 && Game.Have("knife")==1 && Game.Have("reed")==5 &&
+                Game.Have("wood")==3,"Saddle double-click charges materials and keeps the knife");
+            Tap(Key.Tab);Tap(Key.F);await Advance(2);
+            Push(Game.Hud.GearBox("saddle"));
+            Check(Game.Gear=="harness" && Game.PackWeight>=960,"Disabled swap does not affect cargo");
             Game.Walker.Position=Game.Surface(new(-.5f,6.9f),.04f);
-            Game.SetCamera(.13f,-.04f);
-            await Advance(4);
-            Check(Game.AtStockpile,"Approached the camp stack");
-            Tap(Key.X);await Capture(folder,"cargo.png");
-            await Push(621,530);
-            Check(Game.Stock.TimberLeft==64 && Game.PackWeight==0,"Mouse unloads to the nearby stockpile");
-            await Push(638,244);
+            Game.SetCamera(.13f,-.04f);await Advance(5);
+            Check(Game.AtStockpile && Game.UnloadReady,"Approached the camp stack with the pack open");
+            Game.Tell("",0);
+            var cargo=Game.Hud.GridItem("timber",true).GetCenter();
+            GetViewport().WarpMouse(cargo);PointAt(cargo);await Advance(32);
+            Check(Game.Hud.HoverDetail=="timber","Timber tooltip appears over pack cargo");
+            await Capture(folder,"cargo.png");
+            Push(Game.Hud.UnloadBox);
+            Check(Game.Stock.TimberLeft==64 && Game.PackCount("timber")==0,"Mouse unloads to the nearby stockpile");
+            Push(Game.Hud.GearBox("saddle"));
             Check(Game.Gear=="saddle" && Game.Have("harness")==1,"Mouse swaps gear and keeps harness");
-            await Push(88,135);await Capture(folder,"craft.png");
-            await Push(351,135);await Capture(folder,"notes.png");
-            Tap(Key.B);Game.FrameTrail();await Capture(folder,"windfall.png");
-            Check(Game.Hint.Contains("Cut 6 timber"),"Walker with an axe can harvest the targeted windfall");
+            Tap(Key.Tab);Tap(Key.H);Tap(Key.J);await Capture(folder,"notes.png");
             return;
         }
         if(OS.GetCmdlineUserArgs().Contains("--meadow-only")){
@@ -351,7 +370,7 @@ public partial class FieldCheck : Node
             Game.Walker.Position=Game.Surface(new(-4.62f,-13.47f),.05f);
             Game.SetCamera(-.51f,-.134f);
             await Capture(folder,"herd.png");
-            Game.ShowHud=true;Tap(Key.B);await Capture(folder,"satchel.png");return;
+            Game.ShowHud=true;Tap(Key.Tab);await Capture(folder,"satchel.png");return;
         }
         if(OS.GetCmdlineUserArgs().Contains("--guide-only")){
             Game.SetPause(true);Tap(Key.Tab);
@@ -360,10 +379,10 @@ public partial class FieldCheck : Node
         }
         await Capture(folder, "hero.png");
         if(OS.GetCmdlineUserArgs().Contains("--hero-only"))return;
-        Tap(Key.C);
+        Tap(Key.V);
         Game.SetCamera(.1f,-.155f);
         await Capture(folder, "trail.png");
-        Tap(Key.C);
+        Tap(Key.V);
         Game.Ride(true);
         Game.SetCamera(.3f, -.27f);
         await Capture(folder, "ride.png");

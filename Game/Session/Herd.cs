@@ -84,7 +84,7 @@ public partial class Expedition {
             a.Leader=follow?u.Id:null;a.Mood=follow?"follow":"wait";b.Portal=null;
             note=b.Name+(follow?" is following":" will wait here");return null;
         }
-        if(a.Trait!=null)return "Already tame   ·   F   Follow or wait";
+        if(a.Trait!=null)return "Already tame   ·   Q   Follow or wait";
         if(op.Op=="abandon"){
             if(a.Mood=="resting")return "Give it time to wake";
             if(a.Trust==0&&a.Visitor==null)return "No feeding in progress";
@@ -95,7 +95,7 @@ public partial class Expedition {
             if(a.Trust>0||a.Visitor!=null)return "Feeding in progress   ·   G   End feeding";
             if(a.Mood=="resting")return "Already asleep";
             if(d<ShotMin||d>ShotMax)return "Aim from 5–14 m away";
-            if(u.Bag.GetValueOrDefault("pipe")==0 || u.Bag.GetValueOrDefault("dart")==0)return "B   Make a reed pipe and a sleep dart";
+            if(u.Bag.GetValueOrDefault("pipe")==0 || u.Bag.GetValueOrDefault("dart")==0)return "C   Make a reed pipe and a sleep dart";
             float facing=op.AimYaw??u.Angle;
             if(!float.IsFinite(facing))return "Face the animal to aim";
             Vector2 front=new(-Sin(facing),-Cos(facing));

@@ -78,7 +78,7 @@ public partial class Expedition
             }
             return "Clearing is full";
         }
-        if(riding)return "Dismount first";
+        if(riding && op.Op!="transfer")return "Dismount first";
         switch(op.Op){
             case "store":case "unload":case "transfer":case "equip":return CargoAction(u,op,out note);
             case "gather":case "craft":return KitAction(u,op,out note);

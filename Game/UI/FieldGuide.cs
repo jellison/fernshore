@@ -14,7 +14,7 @@ public partial class FieldGuide : Control {
     private static readonly string[] tools={"Explore","Level","Wall","Gate","Salvage"};
     private static readonly string[] dirs={"N","NE","E","SE","S","SW","W","NW"};
     private static readonly (string,string)[] keys={
-        ("W A S D","Move"),("Mouse","Look"),("Shift","Sprint"),("Space","Jump on foot"),("E","Gather, offer, ride or use gate"),("F","Ask a tame to follow or wait"),("C","Change view"),("Home","Return without timber"),
+        ("W A S D","Move"),("Mouse","Look"),("Shift","Sprint"),("Space","Jump on foot"),("E","Gather, offer, ride or use gate"),("Q","Follow or wait in Explore"),("V","Change view / look behind"),("Home","Return without timber"),
         ("1 – 5","Choose tool"),("Left click","Use tool · drag to level"),("Right click","Return to Explore"),("Q","Rotate piece"),("R","Widen or narrow gate"),("M","Toggle sound"),("F1","Toggle interface"),("F11","Toggle fullscreen")};
     public override void _Ready(){
         MouseFilter=MouseFilterEnum.Ignore;
@@ -23,6 +23,7 @@ public partial class FieldGuide : Control {
         title=GD.Load<Font>("res://UI/Lora_700Bold.ttf");
         crest=GD.Load<Texture2D>("res://UI/Crest.svg");
         BuildAddressEntry();
+        LoadItemArt();
     }
     void Ink(string text,Font face,int size,float x,float y,Color color,bool center=false,bool shadow=true){
         var pos=new Vector2(Mathf.Round(x-(center?Width(text,face,size)/2:0)),Mathf.Round(y));
@@ -89,6 +90,12 @@ public partial class FieldGuide : Control {
     public override void _Draw(){
         if(Game?.Stock==null)return;
         if(Game.IsPaused){Guide();return;}
+        if(SatchelOpen){
+            Compass();
+            DrawInventory();
+            Message(Game.Notice,Size.Y-75,amber);
+            return;
+        }
         if(!Game.ShowHud)return;
         Backdrop(true,135);Backdrop(false,178);
         float h=Size.Y,w=Size.X;
@@ -137,7 +144,7 @@ public partial class FieldGuide : Control {
         Ink(Game.ActiveName,title,23,105,h-67,parchment);
         Ink(Game.ActiveStatus,bold,16,105,h-42,Game.ActiveBlocked?amber:parchment);
         if(Game.ShowBrackenCall) {
-            string call=Game.Following?"F   Wait":"F   Follow";
+            string call=Game.Following?"Q   Wait":"Q   Follow";
             Box(251,h-78,94,33,Shade(.84f));
             Ink(call,bold,16,298,h-56,amber,true,false);
         }

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // commands and editing work on both macOS and Windows.
 public partial class FieldGuide
 {
-    private bool sessionPage, wasOnline;
+    private bool sessionPage, notesPage, wasOnline;
     private ulong disconnectedUntil;
     private LineEdit address;
     private string entryHint="";
@@ -53,14 +53,14 @@ public partial class FieldGuide
     public void ResetPage(){
         if(Typing)address.ReleaseFocus();
         if(address!=null)address.Visible=false;
-        sessionPage=SatchelOpen=Clearing=false;
+        sessionPage=notesPage=Clearing=false;
         entryHint="";
         targets.Clear();
         QueueRedraw();
     }
-    private void Page(bool world){
+    private void Page(bool world,bool notes=false){
         sessionPage=world;
-        SatchelOpen=false;
+        notesPage=notes;
         Clearing=false;
         entryHint="";
         if(Typing)address.ReleaseFocus();
@@ -68,6 +68,7 @@ public partial class FieldGuide
     }
     public override void _Process(double delta){
         if(Game==null || address==null)return;
+        if(SatchelOpen)InventoryTick(delta);
         if(wasOnline && !Online){
             disconnectedUntil=Time.GetTicksMsec()+6000;
             entryHint="";
@@ -135,23 +136,10 @@ public partial class FieldGuide
     }
     public void HandleKey(Key key) {
         if(Typing)return;
-        if(key==Key.Tab){
-            if(sessionPage)OpenSatchel();
-            else Page(!SatchelOpen);
-            return;
-        }
-        if(SatchelOpen && satchelPage==SatchelPage.Craft && key is >= Key.Key1 and <= Key.Key6){
-            Make((int)key-(int)Key.Key1);
-            return;
-        }
-        if(key==Key.X){
-            if(!SatchelOpen)OpenSatchel(true);
-            else if(satchelPage==SatchelPage.Cargo)Game.SetPause(false);
-            else ChoosePage(SatchelPage.Cargo);
-            return;
-        }
+        if(key==Key.Tab){Page(!sessionPage);return;}
+        if(key==Key.J){Page(false,!notesPage);return;}
         if(key is Key.Escape or Key.Enter or Key.KpEnter){Game.SetPause(false);return;}
-        if(!SatchelOpen && !Online && (key is Key.R or Key.N)){
+        if(!Online && (key is Key.R or Key.N)){
             int seed=key==Key.R?Game.Seed:(Game.Seed==417?932:417);
             if(Clearing && seed==nextSeed){
                 Clearing=false;
@@ -186,22 +174,22 @@ public partial class FieldGuide
         Box(Left,Top,864,658,Shade(.97f),13);
         DrawTextureRect(crest,new Rect2(Left+34,Top+25,57,57),false);
         Ink("Fernshore",title,31,Left+106,Top+53,parchment,false,false);
-        Ink("P3     ·     SEED "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
+        Ink("P3.1   ·     SEED "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
         var stateColor=Game.Connecting || Disconnected?amber:Online?mint:muted;
         Diamond(Left+278,Top+54,4,stateColor);
         Ink(SessionState,bold,15,Left+291,Top+60,stateColor,false,false);
-        Button(424,31,123,"Field guide",()=>Page(false),!sessionPage&&!SatchelOpen);
+        Button(424,31,123,"Field guide",()=>Page(false),!sessionPage&&!notesPage);
         Button(556,31,150,"World & co-op",()=>Page(true),sessionPage);
-        Button(715,31,115,"B   Satchel",()=>OpenSatchel(),SatchelOpen);
+        Button(715,31,115,"J   Notes",()=>Page(false,true),notesPage);
         Separator(104);
-        if(SatchelOpen){SatchelPanel();return;}
+        if(notesPage){FieldNotes();Separator(564);Button(34,579,190,"Esc   Resume",()=>Game.SetPause(false),true);return;}
         if(sessionPage)WorldPanel();else ControlPanel();
         Separator(510);
         Footer();
     }
     private void ControlPanel(){
-        Ink("E   Gather or offer food.    B   Craft tools and read the field notes.",body,20,Left+34,Top+148,parchment);
-        Ink("X   Fit gear and move cargo beside a tame or the camp stockpile.",body,20,Left+34,Top+177,parchment);
+        Ink("Tab   Inventory      C   Crafting      F   Tame inventory      J   Field notes",body,20,Left+34,Top+148,parchment);
+        Ink("Drag between packs or hover and press T. Double-click a recipe to craft.",body,20,Left+34,Top+177,parchment);
         for(int i=0;i<keys.Length;i++){
             float x=Left+34+413*(i/8), y=Top+226+35*(i%8);
             Ink(keys[i].Item1,bold,17,x,y,amber,false,false);

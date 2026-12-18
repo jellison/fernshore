@@ -1,4 +1,4 @@
-FERNSHORE    /    PRIVATE CO-OP                                      P3
+FERNSHORE    /    PRIVATE CO-OP                                    P3.1
 
 The simplest setup is a player host. Press H, then Tab. Choose Host this
 coast. Friends enter the host computer's reachable IPv4 address and choose
@@ -13,10 +13,10 @@ including the playing host. Capacity and frame rate at ten are unmeasured.
 
 SAVES AND COMPANIONS
 
-Use P3 on every computer in the session. P1 and P2 worlds upgrade when
-saved. P3 keeps a copy of the original named coast-417.json.p1 or
+Use P3.1 on every computer in the session. P3 saves open directly. On
+the first save of a P1 or P2 world, the game keeps coast-417.json.p1 or
 coast-417.json.p2 (using the actual seed). These copies are separate
-from the rotating .bak file. Older builds cannot read the P3 save.
+from the rotating .bak file. P1 and P2 cannot read a P3 save.
 To go back, close the game and copy the old backup under its original
 .json name to a separate directory with your original profile.txt.
 Back up the directory before transferring a world.
@@ -27,6 +27,10 @@ on foot with all their supplies. Mounts can carry one person each.
 Guests can ride different animals at the same time. A departing guest
 releases their saddle and follower. Materials stored on animals remain
 in the host's world along with the equipment on each tame.
+
+Inventory and Crafting stay live during play. A rider can press F to
+transfer items between their satchel and their mount. Other players must
+wait for the rider to dismount. Change gear or unload at camp on foot.
 
 The host stores the four individual animals, their abilities and orders,
 each player's satchel, the group's recipe discoveries and harvested patches.

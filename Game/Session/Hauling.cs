@@ -10,9 +10,12 @@ public partial class Expedition {
     readonly record struct Carrier(string Id,string Name,CharacterBody3D Body,HerdPose Animal,string Rider,PackData Pack);
     Carrier Bracken=>new(DinoId,"Bracken",Dino,null,SeatId,brackenPack);
     Carrier CompanionPack(Beast b)=>new(b.State.Id,b.Name,b.Body,b.State,b.State.Rider,b.State.Pack);
-    bool Accessible(Member u,Carrier c)=>c.Body!=null && !Riding(u) &&
-        u.Body.Position.DistanceSquaredTo(c.Body.Position)<=PackReach*PackReach &&
-        Sight(u,c.Body.Position+Vector3.Up*1.3f);
+    bool Accessible(Member u,Carrier c){
+        if(c.Body==null)return false;
+        if(Riding(u))return c.Rider==u.Id && c.Body==RideBody(u);
+        return u.Body.Position.DistanceSquaredTo(c.Body.Position)<=PackReach*PackReach &&
+            Sight(u,c.Body.Position+Vector3.Up*1.3f);
+    }
     Carrier FindPack(string id){
         if(id==DinoId)return Bracken;
         foreach(var b in herd)if(b.State.Id==id && b.State.Trait!=null)return CompanionPack(b);
@@ -20,18 +23,38 @@ public partial class Expedition {
     }
     // Lock one identity for the whole menu. A follower walking past an open
     // cargo screen can never redirect a transfer intended for a different tame.
-    public void SelectCargo(){
-        cargoId=null;preview=default;
-        if(Mounted)return;
-        if(subject?.State.Trait!=null && Accessible(me,CompanionPack(subject))){cargoId=subject.State.Id;return;}
+    public string CargoId=>cargoId;
+    public bool CanAccessCargo=>Selected.Body!=null;
+    public void ClearCargo(){cargoId=null;preview=default;}
+    public bool SelectCargo(){
+        ClearCargo();
+        bool Choose(Carrier c){
+            if(!Accessible(me,c))return false;
+            cargoId=c.Id;return true;
+        }
+        if(Mounted)return Choose(RideHerd(me) is {} mount?CompanionPack(mount):Bracken);
+        // A direct hit wins even when a closer companion is following us.
+        // canRide alone also matches Bracken behind the camera.
+        using var ray=PhysicsRayQueryParameters3D.Create(Camera.Position,
+            Camera.Position-Camera.Basis.Z*17,23);
+        var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
+        if(hit.Count!=0){
+            var body=hit["collider"].AsGodotObject();
+            if(body==Dino)return Choose(Bracken);
+            foreach(var b in herd)if(body==b.Body)
+                return b.State.Trait!=null && Choose(CompanionPack(b));
+        }
+        // The inspection system also catches a head outside the collision capsule.
+        if(subject!=null)return subject.State.Trait!=null && Choose(CompanionPack(subject));
         float best=float.PositiveInfinity;
         void Consider(Carrier c){
-            float dist=Walker.Position.DistanceTo(c.Body.Position);
-            if(dist>=best||!Accessible(me,c))return;
-            best=dist;cargoId=c.Id;
+            var offset=c.Body.Position-Walker.Position;
+            if(offset.LengthSquared()>=best || Flat(offset).Normalized().Dot(Flat(Facing))<.5f)return;
+            if(Choose(c))best=offset.LengthSquared();
         }
         Consider(Bracken);
         foreach(var b in herd)if(b.State.Trait!=null)Consider(CompanionPack(b));
+        return cargoId!=null;
     }
     // The HUD can query a dozen items in the same draw. Test sight once, then
     // recheck independently on the authority for every actual transaction.
@@ -52,7 +75,7 @@ public partial class Expedition {
     public bool AtStockpile=>NearStack(me);
     public bool UnloadReady=>CanUnload(me,Selected);
     public string CargoName=>Selected.Name;
-    public bool PackBusy=>Selected.Rider!=null;
+    public bool PackBusy=>Selected.Rider is {} rider && rider!=PlayerId;
     public string Gear=>Selected.Pack?.Gear;
     public int PackCount(string key)=>Selected.Pack?.Items.GetValueOrDefault(key)??0;
     public int PackWeight=>Selected.Pack is {} pack?Cargo.Weight(pack.Items):0;
@@ -77,8 +100,32 @@ public partial class Expedition {
     }
     public string GearIssue(string gear)=>GearProblem(me,Selected,gear);
     public void Equip(string gear)=>Issue(new Operation("equip",cargoId,Item:gear,Expected:Gear));
-    public void Transfer(string kind,bool toPack,bool all)=>Issue(new Operation("transfer",cargoId,Item:kind,
-        Incoming:toPack,Count:!all?1:toPack?Have(kind):PackCount(kind)));
+    // A mounted rider's bag already counts towards saddle capacity. Shifting
+    // items between those two containers keeps the total mass constant.
+    static int TransferLimit(Member u,Carrier c,string item,bool toPack){
+        if(item==null || c.Pack?.Gear==null || c.Rider!=null && c.Rider!=u.Id)return 0;
+        var items=c.Pack.Items;
+        var from=toPack?u.Bag:items;
+        var to=toPack?items:u.Bag;
+        int count=Math.Min(from.GetValueOrDefault(item),Cargo.MaxStack-to.GetValueOrDefault(item));
+        if(count<=0)return 0;
+        int free=Cargo.Capacity(c.Pack.Gear,c.Animal)-Cargo.Weight(items);
+        if(c.Rider!=null)return c.Pack.Gear=="saddle" && Cargo.Weight(u.Bag)<=free ? count:0;
+        return toPack?Math.Min(count,Math.Max(0,free)/Cargo.Mass(item)):count;
+    }
+    public int Transferable(string item,bool toPack)=>TransferLimit(me,Selected,item,toPack);
+    // Bind requests to the gear, rider and two stack counts shown at issue time.
+    // This uses the existing command field so v3 save files stay compatible.
+    static string StackStamp(Member u,Carrier c,string item)=>
+        FormattableString.Invariant($"{c.Pack.Gear}|{c.Rider}|{u.Bag.GetValueOrDefault(item)}|{c.Pack.Items.GetValueOrDefault(item)}");
+    public void TransferAmount(string kind,bool toPack,int count){
+        var c=Selected;
+        if(c.Body==null || kind==null){Tell("Stand within reach of the tame");return;}
+        Issue(new Operation("transfer",c.Id,Item:kind,Incoming:toPack,Count:count,
+            Expected:StackStamp(me,c,kind)));
+    }
+    public void Transfer(string kind,bool toPack,bool all)=>TransferAmount(kind,toPack,
+        !all?1:toPack?Have(kind):PackCount(kind));
     public void Store(bool deposit,bool all)=>Issue(new Operation("store",Stock.StackId,Incoming:deposit,
         Count:!all?1:deposit?Have("timber"):Stock.TimberLeft));
     public void Unload()=>Issue(new Operation("unload",cargoId,Count:PackCount("timber")));
@@ -108,7 +155,7 @@ public partial class Expedition {
         }
         var target=FindPack(op.Id);
         if(!Accessible(u,target))return "Stand within reach of the tame";
-        if(target.Rider!=null)return "Wait until the rider dismounts";
+        if(target.Rider!=null && target.Rider!=u.Id)return "Wait until the rider dismounts";
         var pack=target.Pack;
         if(op.Op=="equip"){
             if(op.Expected!=pack.Gear)return "Equipment changed   ·   Check the pack";
@@ -133,10 +180,11 @@ public partial class Expedition {
         if(op.Op!="transfer"||op.Item==null||op.Count is <=0 or >Cargo.MaxStack)return "Choose a stack";
         var source=op.Incoming?u.Bag:pack.Items;
         var dest=op.Incoming?pack.Items:u.Bag;
-        if(source.GetValueOrDefault(op.Item)<op.Count)return "Stack changed   ·   Check the pack";
+        if(source.GetValueOrDefault(op.Item)<op.Count ||
+           op.Expected!=null && op.Expected!=StackStamp(u,target,op.Item))
+            return "Stack changed   ·   Check the pack";
         if(!Cargo.HasRoom(dest,op.Item,op.Count))return "Stack full";
-        if(op.Incoming && Cargo.Weight(pack.Items)+Cargo.Mass(op.Item)*op.Count>Cargo.Capacity(pack.Gear,target.Animal))
-            return "Over capacity   ·   Try moving one";
+        if(op.Count>TransferLimit(u,target,op.Item,op.Incoming))return "Over capacity   ·   Check the load";
         Cargo.Add(source,op.Item,-op.Count);
         Cargo.Add(dest,op.Item,op.Count);
         note=(op.Incoming?"Loaded ":"Took ")+op.Count+" "+Cargo.Label(op.Item);

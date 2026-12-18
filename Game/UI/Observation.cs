@@ -5,10 +5,10 @@ public partial class FieldGuide {
     void DrawObservation(){
         Box(29,114,329,42,Shade(.79f));
         string load=Cargo.Kg(Game.BagWeight)+" / 30 kg";
-        Ink("B",bold,16,47,141,amber,false,false);
-        Ink(load,bold,16,68,141,Game.BagWeight>Cargo.Limit?new Color("ffa688"):parchment,false,false);
-        Ink("X",bold,16,258,141,amber,false,false);
-        Ink("Cargo",body,16,279,141,parchment,false,false);
+        Ink("Tab",bold,16,43,141,amber,false,false);
+        Ink(load,bold,16,81,141,Game.BagWeight>Cargo.Limit?new Color("ffa688"):parchment,false,false);
+        Ink("C",bold,16,243,141,amber,false,false);
+        Ink("Crafting",body,16,263,141,parchment,false,false);
         if(Game.Mounted)return;
         var a=Game.Inspected;if(a==null)return;
         float x=Size.X-332, y=(Online||Disconnected)?121:82;
@@ -38,7 +38,7 @@ public partial class FieldGuide {
             Text(a.Trait=="Resilient"?"Shorter exhaustion":"Faster recovery at rest",body,15,18,131,mint);
             Text("Stamina   "+Mathf.RoundToInt(100*a.Energy)+"%     ·     "+a.Quality+"% quality",body,14,18,151,parchment);
             string gear=a.Pack.Gear;
-            string label=gear==null?"No gear   ·   X   Fit harness or saddle":(gear=="saddle"?"Saddle":"Harness")+"   ·   "+
+            string label=gear==null?"No gear   ·   F   Fit harness or saddle":(gear=="saddle"?"Saddle":"Harness")+"   ·   "+
                 Cargo.Kg(Cargo.Weight(a.Pack.Items))+" / "+Cargo.Kg(Cargo.Capacity(gear,a));
             Text(label,bold,15,18,176,amber);
         }else Text(sleeping?"Feed before it wakes":"Walk quietly near the herd",body,14,18,129,muted);

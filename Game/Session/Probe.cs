@@ -59,15 +59,23 @@ public partial class Expedition {
                 await Tick(3);
                 KeyPress(Key.E);
                 await Until(()=>Starter.Open,"Opened widened gate");
-                KeyPress(Key.F);
+                KeyPress(Key.Q);
                 await Until(()=>Following,"Bracken follows the right player");
                 await Until(()=>DinoDistance<4.1f,"Follower reaches player");
-                KeyPress(Key.F);
+                KeyPress(Key.Q);
                 await Until(()=>!Following,"Stopped follow order");
                 SetCamera(-Mathf.Pi*.5f,-.05f);
                 await Tick(6);KeyPress(Key.E);
                 await Until(()=>Mounted && Walker.CollisionLayer==0,"Rider, camera and collision change together");
                 if(guest) {
+                    KeyPress(Key.F);
+                    await Until(()=>Hud.PackOpen&&CargoName=="Bracken"&&!IsPaused,"Guest accessed Bracken's pack while riding");
+                    TransferAmount("wood",true,2);
+                    await Until(()=>Have("wood")==0&&PackCount("wood")==2,"Guest moved both driftwood to the mounted pack");
+                    TransferAmount("wood",false,2);
+                    await Until(()=>Have("wood")==2&&PackCount("wood")==0,"Guest recovered both driftwood from the mounted pack");
+                    KeyPress(Key.Tab);
+                    await Until(()=>!Hud.SatchelOpen&&Mounted,"Closing the guest inventory leaves the rider in place");
                     Input.ActionPress("walk_s");await Tick(20);Input.ActionRelease("walk_s");
                     await Tick(8);KeyPress(Key.E);await Until(()=>!Mounted,"Dismounted from the guest client");
                     var shared=WorldId;

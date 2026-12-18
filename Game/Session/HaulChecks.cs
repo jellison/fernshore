@@ -15,14 +15,15 @@ public partial class Expedition {
         b.State.Angle=1.97f;
         Dino.Position=Surface(new(5.8f,-7),.03f);
         Walker.Position=Surface(new(-2.8f,7.22f),.04f);
-        me.Bag=new(){{"timber",24},{"harness",1},{"saddle",1},{"knife",1},{"axe",1},{"bloom",2}};
+        me.Bag=new(){{"timber",24},{"harness",1},{"knife",1},{"axe",1},{"bloom",7},
+            {"stone",4},{"reed",8},{"wood",5},{"pipe",1},{"dart",3},{"poppy",2}};
         field=field with {Discoveries=CoastKit.Materials.Keys.ToArray()};
         SetCamera(-.345f,-.025f);
     }
     public void FramePack(){
         if(!IsTesting)throw new InvalidOperationException();
         Walker.Position=Surface(new(-3.65f,7.25f),.04f);
-        SetCamera(-.445f,-.046f);
+        SetCamera(-.36f,-.016f);
         ShowHud=false;
     }
     public void FrameTrail(){

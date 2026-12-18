@@ -13,21 +13,21 @@ public partial class Expedition {
     public string FieldGoal {
         get{
             if(Mounted)return "E   Dismount to load or unload";
-            if(BagWeight>Cargo.Limit)return "Heavy load   ·   X   Move cargo";
-            if(subject?.State.Trait!=null)return subject.State.Pack.Gear==null?"X   Fit "+subject.Name+" with gear":"F   Ask "+subject.Name+" to follow or wait";
+            if(BagWeight>Cargo.Limit)return "Heavy load   ·   F   Move cargo";
+            if(subject?.State.Trait!=null)return subject.State.Pack.Gear==null?"F   Fit "+subject.Name+" with gear":"Q   Ask "+subject.Name+" to follow or wait";
             var watching=subject??herd.Find(b=>b.Body.Position.DistanceSquaredTo(Walker.Position)<100 &&
                 (b.State.Mood=="resting"||b.State.Visitor==PlayerId||b.State.BackOff));
             if(watching?.State.Mood=="resting")return "Stay near the sleeping Parasaur";
             if(watching?.State.Visitor==PlayerId)return "Let "+watching.Name+" come to you";
             if(watching?.State.BackOff==true)return "Step back and give it space";
             if(Stock.Delivered>=Cargo.Haul)return "Timber delivered   ·   3   Build";
-            if(Have("timber")>0)return AtStockpile?"X   Store your timber":"X   Load a pack or walk home";
+            if(Have("timber")>0)return AtStockpile?"Tab   Store your timber":"F   Load a pack or walk home";
             if(herd.Any(b=>b.State.Pack.Items.GetValueOrDefault("timber")>=Cargo.Haul)||
-               brackenPack.Items.GetValueOrDefault("timber")>=Cargo.Haul)return AtStockpile?"X   Unload at the timber stack":"Lead the load south to camp";
+               brackenPack.Items.GetValueOrDefault("timber")>=Cargo.Haul)return AtStockpile?"F   Unload at the timber stack":"Lead the load south to camp";
             if(TameCount!=0){
-                if(Have("axe")==0)return "B   Make a flint axe for timber";
-                if(!herd.Any(b=>b.State.Pack.Gear!=null))return "X   Fit gear beside a tame";
-                return Walker.Position.Z>-39?"Follow the trail north for timber":"Use E on fallen logs   ·   X   Load";
+                if(Have("axe")==0)return "C   Make a flint axe for timber";
+                if(!herd.Any(b=>b.State.Pack.Gear!=null))return "F   Fit gear beside a tame";
+                return Walker.Position.Z>-39?"Follow the trail north for timber":"Use E on fallen logs   ·   F   Load";
             }
             if(Have("bloom")==0)return "Gather yellow Sunblooms with E";
             if(Walker.Position.Z>-3)return "Follow the trail north past camp";
@@ -84,11 +84,11 @@ public partial class Expedition {
         if(plant!=null){
             var item=Materials[plant.Kind];
             if(plant.Kind=="timber"){
-                Hint=Have("axe")==0?"Windfall   ·   B   Make a flint axe":"E   Cut 6 timber   ·   24 kg";
-                Tip="X   Load a nearby pack";return true;
+                Hint=Have("axe")==0?"Windfall   ·   C   Make a flint axe":"E   Cut 6 timber   ·   24 kg";
+                Tip="F   Load a nearby pack";return true;
             }
-            Hint=plant.Kind=="poppy"&&Have("knife")==0?"Duskbell   ·   B   Make a flint knife":"E   Gather "+item.Label+"   × "+item.Yield;
-            Tip="B   Satchel and recipes";return true;
+            Hint=plant.Kind=="poppy"&&Have("knife")==0?"Duskbell   ·   C   Make a flint knife":"E   Gather "+item.Label+"   × "+item.Yield;
+            Tip="Tab   Inventory     ·     C   Crafting";return true;
         }
         if(subject==null)return false;
         var s=subject.State;
@@ -96,9 +96,9 @@ public partial class Expedition {
         float d=Flat(Walker.Position).DistanceTo(subject.Pos);
         if(s.Trait!=null){
             if(s.Rider!=null){Hint=subject.Name+" has a rider";return true;}
-            Hint=s.Leader==PlayerId?"F   Wait here":"F   Follow me";
+            Hint=s.Leader==PlayerId?"Q   Wait here":"Q   Follow me";
             if(d<4.9f&&s.Pack.Gear=="saddle")Hint="E   Ride     ·     "+Hint;
-            Tip=d>PackReach?"Approach for gear and cargo":"X   Gear and cargo";
+            Tip=d>PackReach?"Approach for gear and cargo":"F   Gear and cargo";
             return true;
         }
         if(s.Mood=="resting"){
@@ -117,7 +117,7 @@ public partial class Expedition {
             if(s.Trust>0||s.Visitor!=null)Tip="G   End feeding";
             else if(Have("pipe")>0&&Have("dart")>0)Tip=d is >=ShotMin and <=ShotMax?"T   Fire sleep dart":"Dart range   ·   5–14 m";
         }
-        if(Tip.Length==0)Tip="B   Taming notes";
+        if(Tip.Length==0)Tip="H   Field notes";
         return true;
     }
 }
