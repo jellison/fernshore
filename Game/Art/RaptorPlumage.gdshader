@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 varying vec3 coat;
 void vertex(){
-    coat=VERTEX;
+    coat=UV2.y > .5 ? vec3(UV,UV2.x) : VERTEX;
 }
 // Feather grain follows local geometry through all joint rotations.
 // Fade it before it can shimmer at a distance.

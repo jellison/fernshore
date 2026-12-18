@@ -11,7 +11,7 @@ public partial class StrideStudy : Node3D {
     WalkerVisual person;
     RaptorVisual hunter;
     ParasaurVisual mount;
-    const int Rate=24;
+    const int Rate=48;
     void Course(){
         Day.Create(this);
         RenderingServer.DirectionalShadowAtlasSetSize(1536,true);
@@ -67,16 +67,18 @@ ROUGHNESS=.99;
             bool small=OS.GetEnvironment("FERN_SAMPLE")=="1";
             var start=Time.GetTicksMsec();
             int i=0;
+            string track=OS.GetEnvironment("FERN_TRACK");
             foreach(int which in new[]{0,1,2}){
                 person.Visible=which==0;mount.Visible=which==1;hunter.Visible=which==2;
-                int frames=which==1?84:60;
+                int frames=which==1?168:120;
+                if (track.Length>0 && track!=which.ToString()) { i+=frames; continue; }
                 float z=which==1?15:9;
-                for(int k=-12;k<frames;k++){
+                for(int k=-24;k<frames;k++){
                     float progress=k/(float)(frames-1);
                     float weight=Mathf.SmoothStep(.15f,.47f,progress);
                     float speed=which switch {0=>Mathf.Lerp(4.7f,7.5f,weight),1=>Mathf.Lerp(5.7f,10,weight),_=>6.65f};
-                    for(int sub=0;sub<3;sub++){
-                        const float dt=1f/(Rate*3);
+                    for(int sub=0;sub<2;sub++){
+                        const float dt=1f/(Rate*2);
                         z-=dt*speed;
                         origin.Position=new(0,.004f,z);
                         if(which==0)person.Animate(dt,speed);
@@ -93,7 +95,7 @@ ROUGHNESS=.99;
                     await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
                     using var frame=GetViewport().GetTexture().GetImage();
                     if(frame.SavePng(Path.Combine(directory,$"take-{i:000}.png"))!=Error.Ok)throw new IOException();
-                    if(i++%12==0||small)GD.Print($"Frame {i} in {(Time.GetTicksMsec()-start)/1000.0:0.0}s");
+                    if(i++%24==0||small)GD.Print($"Frame {i} in {(Time.GetTicksMsec()-start)/1000.0:0.0}s");
                 }
             }
             GetTree().Quit();

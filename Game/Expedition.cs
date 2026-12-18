@@ -355,7 +355,7 @@ public partial class Expedition : Node3D
             }
         }
         float footfall=RideHerd(me)?.State.Speed??angleGlide;
-        stepDino+=2*dt*footfall/(.78f+.445f*footfall+.42f*Mathf.SmoothStep(0,1.55f,footfall));
+        stepDino+=2*dt*footfall/ParasaurVisual.StrideLength(footfall);
         if(stepDino>=1){stepDino-=1;if(Mounted||DinoDistance<14)audio.Step(true);}
         SetView(true);
         ShowGear(dt);

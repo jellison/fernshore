@@ -1,10 +1,16 @@
 # Fernshore · Tools and movement
 
-**P4.1 · Desktop prototype 0.5.1**  |  18 December 2026  |  Solo and private LAN co-op
+**P4.2 · Desktop prototype 0.5.2**  |  18 December 2026  |  Solo and private LAN co-op
 
 Can you get a loaded Parasaur home past a Utahraptor? Start on seed **417**, or continue your own coast. Unpack the entire desktop archive and open **Fernshore.exe** on Windows or **Fernshore.app** on an Apple silicon Mac. See [PLAY.txt](PLAY.txt) for the complete route and controls.
 
 ![Reed pipe equipped in slot seven beside the axe in slot eight](Results/P41/hotbar.png)
+
+## Movement in P4.2
+
+Press **V** on foot to switch to third person. Run with **W**, then hold **Shift**. The heel now folds behind the body before the foot comes through. Ride Bracken through the same speed change and watch the forefeet lift as the rear legs take over. The hunter has its own longer pursuit stride.
+
+[Measurements and test record](Results/P42/Checks.md) cover both gaits for each actor. The earlier inventory and aiming screenshots still show the same controls.
 
 ## Put the reed pipe to work
 
@@ -43,9 +49,9 @@ Bleeding continues out of sight while the world runs. The solo guide pauses the 
 
 ## Saves and co-op
 
-Use P4.1 on the host and all clients. Press **H**, then **Tab** for World & co-op. Keep the session on a trusted network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and moving a coast.
+Use P4.2 on the host and all clients. Press **H**, then **Tab** for World & co-op. Keep the session on a trusted network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and moving a coast.
 
-Back up the save directory before upgrading. P4.1 uses save and network format 5. On the first save it keeps the original P4 world as a separate `.p4` file. P3 and P3.1 both produce `.p3`. P1 and P2 produce `.p1` and `.p2`. These copies are separate from the rotating `.bak` file.
+Back up the save directory before upgrading. P4.2 opens P4.1 coasts directly and uses save and network format 5. On the first save it keeps the original P4 world as a separate `.p4` file. P3 and P3.1 both produce `.p3`. P1 and P2 produce `.p1` and `.p2`. These copies are separate from the rotating `.bak` file.
 
 Read the [P4.1 test record](Results/P41/Checks.md). Earlier records include [P4 expedition tests](Results/P4/Checks.md), [P3.1 checks](Results/P31/Checks.md), [inventory](Results/P31/packs.png), [crafting](Results/P31/craft.png), [P3 hauling tests](Results/P3/P3.md), [the loaded harness](Results/P3/timber.png) and [the earlier cargo screen](Results/P3/cargo.png).
 
@@ -74,7 +80,7 @@ Run from `Game` after building. The first command checks game logic, including d
 FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1600x900 --fixed-fps 15 -- --shoot --gear-only
 ```
 
-The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.1 executable.
+The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.2 executable.
 
 ```sh
 python3 -B ../Tools/belt_lan_test.py
@@ -98,12 +104,13 @@ For the P4 rescue upgrade, set `FERN_P4` to the prior executable and run `python
 
 ### Review the running animations
 
-Run the following from Game. This optional scene moves the gameplay models down a level strip at the same speeds as normal play. The three sequences use independent cameras. It writes 204 images at 24 fps for review and does not access saved coasts.
+Run the following from Game. This optional scene moves the gameplay models down a level strip at the same speeds as normal play. The three sequences use independent cameras. It writes 408 images at 48 fps for review and does not access saved coasts.
 
 ```sh
+"$GODOT" --headless --audio-driver Dummy res://Art/StrideCheck.tscn
 export FERNSHORE_SHOTS="$PWD/../Builds/Stride"
-"$GODOT" --resolution 960x540 --fixed-fps 24 --audio-driver Dummy res://Art/StrideStudy.tscn
-ffmpeg -framerate 24 -i "$FERNSHORE_SHOTS/take-%03d.png" -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart ../Builds/Movement.mp4
+"$GODOT" --resolution 960x540 --fixed-fps 48 --audio-driver Dummy res://Art/StrideStudy.tscn
+ffmpeg -framerate 48 -i "$FERNSHORE_SHOTS/take-%03d.png" -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart ../Builds/Movement.mp4
 ```
 
 ### Export desktop builds
@@ -136,7 +143,9 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 | Game/UI/Items, ItemDetails.cs and FieldNotes.cs | Item icons, hover details and journal instructions |
 | Game/World | Shared terrain samples and collision, seeded coast, rocks, forest, water, lighting and brush marker |
 | Game/Build | Placement, snap lattice, support checks, refunds, gate collision and procedural timber meshes |
-| Game/Art | Original articulated low-poly models and procedural gait animation |
+| Game/Art/StrideSkin.cs | Shared weighted meshes, joint bends, tail movement and the traveler’s cape |
+| Game/Art/StrideCheck.cs and StrideStudy.cs | Movement checks and the rendered review scene |
+| Game/Art | Original models, pose curves, terrain contact, materials and gear |
 | Game/UI and Game/Audio | Field guide, compass, tool hints and environmental and action sounds |
 | Game/FieldCheck.cs and Game/Session/GridChecks.cs | Reproducible physics, gameplay and input checks, plus frame captures |
 | Tools | Optional asset generators. The Python model scripts use NumPy. Audio synthesis also uses SciPy. Running them replaces the corresponding source assets. |

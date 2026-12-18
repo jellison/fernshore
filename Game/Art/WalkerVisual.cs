@@ -11,6 +11,7 @@ public partial class WalkerVisual : Node3D
     bool _moving, _held, _aim;
     Vector3 _direction = Vector3.Forward;
 
+    private StrideSkin _skin;
     public override void _Ready()
     {
         var art = GD.Load<PackedScene>("res://Art/Walker.glb").Instantiate<Node3D>();
@@ -27,6 +28,7 @@ public partial class WalkerVisual : Node3D
         _left = new Side(art, "L", -1);
         _right = new Side(art, "R", 1);
         _previous = GlobalPosition;
+        _skin = new StrideSkin(art, StrideSkin.Form.Walker);
     }
 
     public void HoldPipe(bool held, bool aim, float kick, float pitch = 0)
@@ -65,31 +67,35 @@ public partial class WalkerVisual : Node3D
         // A running cycle has two short contacts separated by flight. Keep a
         // consistent distance per contact, lengthening the swing at a sprint.
         float cadence = .62f + Min(_pace, 2) * .22f + run * .49f + dash * .27f;
-        float stance = Clamp((.63f + .11f * run + .07f * dash) * cadence / Max(.1f, _pace), .175f, .62f);
+        float stance = Clamp((.605f + .115f * run + .075f * dash) * cadence / Max(.1f, _pace), .175f, .62f);
         float span = _pace * stance / cadence;
         if (_moving || weight > 0)
             _phase = (_phase + delta * cadence * (1 - .84f * _air)) % 1;
         _moving = weight > 0;
-        float beat = Cos(_phase * Tau * 2);
-        float sway = Cos(_phase * Tau);
-        float reach = Sin(_phase * Tau);
+        // Phase zero is left touchdown. Settle into the loaded leg early,
+        // then rise gradually into flight. Shoulders trail the hip turn.
+        float step = (_phase * 2 + .82f) % 1;
+        float sway = Cos((_phase - .115f) * Tau);
         float footed = weight * (1 - _air);
         float breath = Sin(_clock * 2.3f);
-        float bob = Lerp(-.044f + .024f * beat, -.094f - (.041f + .011f * dash) * beat, run);
-        Vector3 offset = new(-sway * (.034f - .02f * run) * footed,
-            bob * footed + .003f * breath - .058f * _air, 0);
+        float load = step < .51f ? 1 - SmoothStep(0, .51f, step) : SmoothStep(.51f, 1, step);
+        float walk = -.032f - .018f * Cos((_phase - .042f) * Tau * 2);
+        float sink = Lerp(walk, -.034f - .051f * load, run);
+        Vector3 offset = new(-sway * (.032f - .019f * run) * footed,
+            sink * footed + .003f * breath - .058f * _air, 0);
         _pelvis.Position = _spine.Position = _rest + offset;
-        float twist = reach * weight * -_direction.Z;
-        _pelvis.Rotation = new(.03f * weight, .119f * twist, -.044f * sway * footed);
-        float lean = (.036f + .118f * run + .067f * dash) * weight;
-        _spine.Rotation = new(.011f * breath + lean * _direction.Z + .024f * beat * footed - _air * .12f,
-            -twist * (.135f + .058f * run) * (1 - .72f * _grip),
-            .033f * sway * footed - lean * _direction.X);
+        float twist = Sin((_phase - .059f) * Tau) * weight * -_direction.Z;
+        _pelvis.Rotation = new(.033f * weight, .119f * twist, -.052f * sway * footed);
+        float lean = (.039f + .124f * run + .054f * dash) * weight * (.53f + .47f * Max(0, -_direction.Z));
+        _spine.Rotation = new(.011f * breath + lean * _direction.Z
+            - .012f * footed * Cos((_phase - .136f) * Tau * 2) - _air * .12f,
+            -Sin((_phase - .125f) * Tau) * (.13f + .04f * run) * footed * -_direction.Z * (1 - .77f * _grip),
+            .034f * sway * footed - lean * _direction.X);
         // Counter-rotate the neck so the eyes stay level through each stride.
         _head.Quaternion = Quaternion.Identity.Slerp(_spine.Quaternion.Inverse(), .84f + .16f * _grip)
             * new Quaternion(Vector3.Right, _raise * Clamp(_pitch, -.65f, .65f) + .016f * breath);
-        _cape.Rotation = new(-.19f * weight - .39f * run - .092f * dash
-            + .082f * footed * Sin(_phase * Tau * 2 - .7f) + .016f * breath - .24f * _air,
+        _cape.Rotation = new(-.14f * weight - .20f * run - .094f * dash
+            + .044f * footed * Sin(_phase * Tau * 2 - 1.42f) + .016f * breath - .24f * _air,
             .08f * twist, .04f * sway * footed);
         _pipe.Visible = _held;
         _pipe.Position = _mouth + (1 - _raise) * new Vector3(.076f, -.188f, -.09f);
@@ -105,6 +111,7 @@ public partial class WalkerVisual : Node3D
                 root, tracking, uphill);
             side.Arm(phase, weight, run, dash, _air, _grip, _pipe);
         }
+        _skin.Pose((float)dt);
     }
 
     private sealed class Side
@@ -147,44 +154,81 @@ public partial class WalkerVisual : Node3D
             second = new Quaternion(lower.Normalized(), end.Normalized());
         }
 
+        // Cubic between poses b and c with explicit velocities at each end.
+        static Vector3 Hermite(Vector3 b, Vector3 c, Vector3 vb, Vector3 vc, float t) =>
+            b.Lerp(c, t * t * (3 - 2 * t)) + t * (t - 1) * ((t - 1) * vb + t * vc);
+
+        // X is forward travel, Y is ankle lift above neutral, Z is shoe pitch.
+        // Translate the ankle around a fixed point on the sole during rollout.
+        static Vector3 Roll(float forward, float pitch)
+        {
+            float pivot = pitch < 0 ? -.16f : .068f;
+            return new(forward - pivot * (1 - Cos(pitch)) - .096f * Sin(pitch),
+                .096f * (Cos(pitch) - 1) + pivot * Sin(pitch), pitch);
+        }
+
+        static Vector3 RunSwing(float u, float dash, float span, float stance,
+            float lead, float heel, float toe)
+        {
+            // The heel folds up behind the hip, and is already descending
+            // when the foot passes under the body. Keep the toe trailing
+            // until the shin unfolds. Sweep back at ground speed on approach.
+            System.ReadOnlySpan<Vector3> poses = stackalloc Vector3[] {
+                Roll(lead - span, -toe),
+                new(-.478f - .076f * dash, .229f + .046f * dash, -1.14f),
+                new(-.438f - .031f * dash, .360f + .101f * dash, -1.13f),
+                new(-.249f + .014f * dash, .316f + .078f * dash, -.96f),
+                new(-.074f + .030f * dash, .174f + .037f * dash, -.49f),
+                new( .125f + .048f * dash, .098f + .022f * dash, -.124f),
+                new( .285f + .020f * dash, .067f + .012f * dash, .088f),
+                new( .315f + .018f * dash, .042f + .008f * dash, .126f),
+                Roll(lead, heel)
+            };
+            float cursor = u * 8;
+            int i = Min(7, (int)cursor);
+            float stride = span * (1 - stance) / (8 * stance);
+            var a = i == 0 ? new Vector3(-stride, .104f, -.235f) : (poses[i+1] - poses[i-1]) * .5f;
+            var b = i == 7 ? new Vector3(-stride, 0, -.078f) : (poses[i+2] - poses[i]) * .5f;
+            return Hermite(poses[i], poses[i+1], a, b, cursor - i);
+        }
+
         public void Leg(float phase, float stance, float span, float weight, float run, float dash,
             float air, Vector3 travel, Transform3D root, bool tracking, float uphill)
         {
-            // Mid-stance occurs at phase zero. Roll around the heel and toe
-            // rather than rotating the boot about an ankle buried in the floor.
-            float time = (phase + stance * .5f) % 1;
-            float x = time / stance;
-            float u = Clamp((time - stance) / (1 - stance), 0, 1);
+            float x = phase / stance;
+            float u = Clamp((phase - stance) / (1 - stance), 0, 1);
             float swing = Sin(u * Pi);
-            float heel = (.18f - .1f * run) * weight;
-            float toe = (.48f + .32f * run) * weight;
-            float angle = heel * (1 - SmoothStep(0, .32f, x)) - toe * SmoothStep(.56f, 1, x);
-            float lead = .48f - .077f * run;
-            float along = (lead - x) * span;
-            if (time >= stance)
-            {
-                // Heel folds upward first. The knee then passes the planted
-                // leg, the shoe swings forward and retracts before contact.
-                float pass = SmoothStep(.12f, .88f, u);
-                along = span * (lead - 1 + pass - (.085f + .09f * run) * Sin(Tau * u));
-                angle = Lerp(-toe, heel, SmoothStep(.24f, .87f, u)) - (.13f + .15f * run) * swing;
-            }
-
-            // A side step keeps the feet apart. During reverse motion transfer
-            // weight toe-first, with the heel coming up in the swing.
             float forward = -travel.Z;
+            float running = run * SmoothStep(.05f, .86f, forward);
+            float heel = Lerp(.18f, .115f - .060f * dash, running) * weight;
+            float toe = Lerp(.48f, .75f + .21f * dash, running) * weight;
+            float lead = Lerp(.48f * span, .242f + .012f * dash, running);
+            float along = lead - span * x;
+            float angle = heel * (1 - SmoothStep(0, .34f, x)) - toe * SmoothStep(.49f, 1, x);
+            if (x > 1)
+            {
+                along = lead - span * (1 - SmoothStep(.08f, .92f, u) + .073f * Sin(Tau * u));
+                angle = Lerp(-toe, heel, SmoothStep(.18f, .91f, u)) - .14f * weight * swing;
+            }
+            float lift = swing * weight * (.042f + .039f * run);
+            if (x > 1 && running > 0)
+            {
+                var recovery = RunSwing(u, dash, span, stance, lead, heel, toe);
+                // Convert back to sole position so the pivot also works
+                // while turning and blending to a diagonal or sideways step.
+                var sole = recovery - Roll(0, recovery.Z);
+                along = Lerp(along, sole.X, running);
+                lift = Lerp(lift, sole.Y, running);
+                angle = Lerp(angle, recovery.Z, running);
+            }
             angle *= forward;
+            var roll = Roll(0, angle);
             travel.X *= .53f;
-            float elevation = swing * weight * (.07f + .196f * run + .074f * dash)
-                * (1 + (.25f + .27f * run) * Cos(u * Pi));
-            float pivot = angle < 0 ? -.16f : .068f;
-            float rocker = pivot * (1 - Cos(angle)) + .096f * Sin(angle);
-            float height = .096f * (Cos(angle) - 1) + pivot * Sin(angle);
             var goal = _ankle + travel * along;
             goal.X -= _sign * (.025f + .031f * run) * weight * (1 - .54f * swing) * Abs(forward);
             if (Abs(travel.X) > .05f) goal.X = _sign * Max(.036f, _sign * goal.X);
-            goal.Y += uphill * along;
-            if (tracking && time < stance && air < .01f)
+            goal.Y += uphill * along * (1 - .65f * swing);
+            if (tracking && x < 1 && air < .01f)
             {
                 if (!_locked) _anchor = root * goal;
                 var lockPoint = root.AffineInverse() * _anchor;
@@ -194,8 +238,8 @@ public partial class WalkerVisual : Node3D
                 _locked = true;
             }
             else _locked = false;
-            goal.Z += rocker;
-            goal.Y += elevation + height;
+            goal.Z -= roll.X;
+            goal.Y += lift + roll.Y;
             goal = goal.Lerp(_ankle + new Vector3(0, _sign < 0 ? .19f : .32f, _sign < 0 ? -.34f : .34f), air);
             angle = Lerp(angle, _sign < 0 ? -.09f : -.85f, air);
             var pelvis = _thigh.GetParent<Node3D>().Transform;
@@ -209,18 +253,33 @@ public partial class WalkerVisual : Node3D
 
         public void Arm(float phase, float weight, float run, float dash, float air, float grip, Node3D pipe)
         {
-            float swing = Sin(Tau * phase - .12f);
-            float rotation = (.48f + .27f * run + .12f * dash) * swing - .065f * run;
+            // Arms travel opposite the legs. The elbow opens on the way
+            // back and folds after the hand passes the hip.
+            System.ReadOnlySpan<Vector3> armKeys = stackalloc Vector3[] {
+                new(-.35f, .75f, .08f), new(.065f, .90f, .14f),
+                new( .51f, 1.14f, .21f), new(.67f, 1.25f, .24f),
+                new( .345f, 1.18f, .19f), new(-.13f, .90f, .14f),
+                new(-.55f, .725f, .07f), new(-.61f, .676f, .06f)
+            };
+            float cursor = phase * 8;
+            int i = Min(7, (int)cursor);
+            var a = armKeys[i];
+            var b = armKeys[(i+1)%8];
+            var key = Hermite(a, b, (b - armKeys[(i+7)%8]) * .5f,
+                (armKeys[(i+2)%8] - a) * .5f, cursor - i);
+            float swing = Sin(Tau * (phase - .09f));
+            float rotation = Lerp(.394f * swing, key.X * (.89f + .22f * dash), run);
             var arm = Quaternion.FromEuler(new Vector3(weight * rotation + _sign * .44f * air,
-                _sign * .17f * weight, _sign * (.079f * weight + air * .17f)));
-            var fore = new Quaternion(Vector3.Right, weight * (.13f + .67f * run + .14f * dash + swing * .074f));
+                _sign * key.Z * weight, _sign * (.036f * weight + air * .17f)));
+            var fore = new Quaternion(Vector3.Right, weight * Lerp(.131f + .075f * swing,
+                key.Y + .075f * dash, run));
             if (grip > 0)
             {
                 var handle = pipe.ToGlobal(new Vector3(0, 0, _sign > 0 ? -.114f : -.35f));
                 var target = _arm.GetParent<Node3D>().ToLocal(handle) + _hand - _arm.Position;
-                Solve(_upper, _lower, target, new Vector3(_sign * .57f, -1, .35f), out var a, out var b);
-                arm = arm.Slerp(a, grip);
-                fore = fore.Slerp(b, grip);
+                Solve(_upper, _lower, target, new Vector3(_sign * .57f, -1, .35f), out var shoulder, out var elbow);
+                arm = arm.Slerp(shoulder, grip);
+                fore = fore.Slerp(elbow, grip);
             }
             _arm.Quaternion = arm;
             _fore.Quaternion = fore;

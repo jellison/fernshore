@@ -1,0 +1,145 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using static System.MathF;
+
+// Run the standalone scene headlessly. This exercises the actual pose
+// drivers on a flat course, without loading a world or a player profile.
+public partial class StrideCheck : Node3D
+{
+    const int Hz = 60;
+    public override void _Ready()
+    {
+        try
+        {
+            GD.Print("Steady forward travel at 60 Hz. 1 s warmup, 4 s recorded per gait.");
+            GD.Print("Ranges measure peak-to-peak vertical motion. Knee gap is the minimum vertical distance below the hip.");
+            GD.Print("Rear sweep is the ankle's farthest point behind its hip. Contact uses the rest sole within 2 cm of the plane.");
+            GD.Print("Drift is median horizontal travel per frame at the lowest heel or toe during successive contact samples.");
+            foreach (var speed in new[]{4.7f,7.5f}) Measure(new WalkerVisual(),speed,"Pelvis","Boot",-.16f,.068f);
+            foreach (var speed in new[]{5.7f,10f}) Measure(new ParasaurVisual(),speed,"Body","Heel",-.447f,.09f);
+            foreach (var speed in new[]{2.0f,6.65f}) Measure(new RaptorVisual(),speed,"Body","Foot",-.31f,.035f);
+            GD.Print("PASS  Six forward gaits and both hind feet per gait.");
+            GetTree().Quit();
+        }
+        catch(Exception ex)
+        {
+            GD.PrintErr("FAIL  "+ex);
+            GetTree().Quit(1);
+        }
+    }
+
+    sealed class Foot
+    {
+        public readonly Node3D Shoe, Hip, Knee;
+        readonly Vector3 toe, heel;
+        Vector3 lastToe, lastHeel;
+        bool planted;
+        public int Contact, Landings;
+        public float Highest, Lowest;
+        public readonly List<float> Drift = new();
+
+        public Foot(Node3D model,string side,string foot,float front,float rear)
+        {
+            Node3D Find(string name) => (Node3D)model.FindChild(name+side,true,false);
+            Shoe=Find(foot);
+            Hip=Find("Thigh");
+            Knee=Find("Shin");
+            toe=new(0,-Shoe.GlobalPosition.Y,front);
+            heel=new(0,-Shoe.GlobalPosition.Y,rear);
+        }
+
+        public void Read()
+        {
+            Vector3 a=Shoe.ToGlobal(toe), b=Shoe.ToGlobal(heel);
+            float h=Min(a.Y,b.Y);
+            Highest=Max(Highest,h);
+            Lowest=Min(Lowest,h);
+            bool near=Abs(h)<.02f;
+            if (near)
+            {
+                Contact++;
+                if (!planted) Landings++;
+                else
+                {
+                    Vector3 d=a.Y<b.Y?a-lastToe:b-lastHeel;
+                    Drift.Add(new Vector2(d.X,d.Z).Length());
+                }
+            }
+            planted=near;
+            lastToe=a;
+            lastHeel=b;
+        }
+    }
+
+    void Measure(Node3D model,float speed,string body,string foot,float front,float rear)
+    {
+        var mover=new CharacterBody3D();
+        AddChild(mover);
+        mover.AddChild(model);
+        if (model is ParasaurVisual ride) ride.SetRider(true);
+        var rig = (Skeleton3D)model.FindChild("Skeleton",true,false);
+        var skin = rig.GetNode<MeshInstance3D>("Skin");
+        if (skin.Skin.GetBindCount()!=rig.GetBoneCount() || rig.GetBoneCount()<20)
+            throw new Exception("Missing skin bindings");
+        using (var data=skin.Mesh.SurfaceGetArrays(0))
+        {
+            var weights=data[(int)Mesh.ArrayType.Weights].AsFloat32Array();
+            int blended=0;
+            for (int v=0;v<weights.Length;v+=4)
+            {
+                if (Abs(weights[v]+weights[v+1]-1)>.001f) throw new Exception("Invalid joint weights");
+                if (weights[v]>.05f && weights[v+1]>.05f) blended++;
+            }
+            if (blended<100) throw new Exception("No flexible joints");
+        }
+        var trunk=(Node3D)model.FindChild(body,true,false);
+        var head=(Node3D)model.FindChild("Head",true,false);
+        var feet=new[]{new Foot(model,"L",foot,front,rear),new Foot(model,"R",foot,front,rear)};
+        float low=10,high=0,eyeLow=10,eyeHigh=0,kneeGap=10,kneeY=0,back=0;
+        const float dt=1f/Hz;
+        const int samples=Hz*4;
+        for(int i=-Hz;i<samples;i++)
+        {
+            mover.Position=Vector3.Forward*((i+Hz+1)*speed*dt);
+            switch(model)
+            {
+                case WalkerVisual walk: walk.Animate(dt,speed); break;
+                case ParasaurVisual mount: mount.Animate(dt,speed); break;
+                case RaptorVisual predator: predator.Pose(dt,speed,"chase",0); break;
+            }
+            if(i<0) continue;
+            low=Min(low,trunk.GlobalPosition.Y);
+            high=Max(high,trunk.GlobalPosition.Y);
+            eyeLow=Min(eyeLow,head.GlobalPosition.Y);
+            eyeHigh=Max(eyeHigh,head.GlobalPosition.Y);
+            foreach(var f in feet)
+            {
+                f.Read();
+                kneeGap=Min(kneeGap,f.Hip.GlobalPosition.Y-f.Knee.GlobalPosition.Y);
+                kneeY=Max(kneeY,f.Knee.GlobalPosition.Y);
+                back=Max(back,f.Shoe.GlobalPosition.Z-f.Hip.GlobalPosition.Z);
+                if(!f.Shoe.GlobalTransform.IsFinite() || !head.GlobalTransform.IsFinite() || !trunk.GlobalTransform.IsFinite())
+                    throw new Exception("Non-finite pose");
+            }
+        }
+
+        string gait=$"{model.GetType().Name} {speed:0.00} m/s";
+        GD.Print($"{gait}   body range {(high-low)*100:0.0} cm   head range {(eyeHigh-eyeLow)*100:0.0} cm   peak knee {100*kneeY:0.0} cm   knee gap {100*kneeGap:0.0} cm   rear sweep {100*back:0.0} cm");
+        // Guard against the high-knee recovery and vertical oscillation
+        // that made the old running poses read like marching.
+        if (high-low>.095f || eyeHigh-eyeLow>.13f || kneeGap < (model is WalkerVisual ? .20f : .12f))
+            throw new Exception($"{gait} exceeded the vertical pose envelope.");
+        if (model is WalkerVisual && speed>=7 && back<.51f)
+            throw new Exception("Shortened heel recovery at a sprint.");
+        foreach(var f in feet)
+        {
+            f.Drift.Sort();
+            float drift=f.Drift.Count==0?float.NaN:f.Drift[f.Drift.Count/2];
+            GD.Print($"  {f.Shoe.Name}   landings {f.Landings}   contact {100f*f.Contact/samples:0}%   drift {1000*drift:0.0} mm   sole {100*f.Lowest:0.0} to {100*f.Highest:0.0} cm");
+            if (f.Landings<2 || f.Contact<samples*.08f || f.Highest<.04f || f.Lowest<-.05f || !float.IsFinite(drift) || drift>.025f)
+                throw new Exception($"{gait} {f.Shoe.Name} failed support or swing check.");
+        }
+        mover.Free();
+    }
+}

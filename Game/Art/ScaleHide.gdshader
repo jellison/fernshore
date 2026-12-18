@@ -27,7 +27,7 @@ vec3 dapples(vec3 c) {
 }
 
 void vertex() {
-    hide = VERTEX;
+    hide = UV2.y > .5 ? vec3(UV,UV2.x) : VERTEX;
     crest_mask=0.0;
     if(coat>=0){
         vec3 c=COLOR.rgb;

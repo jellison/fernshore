@@ -10,6 +10,7 @@ public partial class RaptorVisual : Node3D
     private float time, cycle, moving, alert, coil, finish, search, strike, gape;
     private string lastState;
 
+    private StrideSkin _skin;
     public override void _Ready()
     {
         trackMotion = GetParent() is CharacterBody3D;
@@ -33,6 +34,7 @@ public partial class RaptorVisual : Node3D
             if (mesh.Name != "EyeL" && mesh.Name != "EyeR")
                 mesh.MaterialOverride = coat;
         }
+        _skin = new StrideSkin(model, StrideSkin.Form.Hunter);
     }
 
     // A height sampler keeps visual foot placement independent from the
@@ -67,20 +69,25 @@ public partial class RaptorVisual : Node3D
         bank = Approach(bank,turn*(.034f+.165f*running),9.5f);
         float activity = Clamp(strideSpeed*1.6f+.79f*Abs(turn),0,1);
         moving = Approach(moving,activity,20);
-        float rate = .561f+.194f*strideSpeed+.69f*Abs(turn)*(1-running);
+        float rate = .532f+.148f*strideSpeed+.69f*Abs(turn)*(1-running);
         if (!leaping)
             cycle = (cycle + dt * rate * Max(moving,.05f)) % 1;
-        // One cycle covers the complete left and right pair of steps. There
-        // is double support on patrol and a brief flight phase when sprinting.
+        // Walk with overlapping supports. At speed a stride includes two
+        // suspended phases, separated by roughly 1.4 m on each supporting leg.
         float length = strideSpeed / rate;
-        // Keep support travel within reach by shortening contact before
-        // lengthening the airborne section, including at a returning trot.
-        float stance = Min(Lerp(.604f,.299f,running),1.148f / Max(1,length));
+        float stance = Min(Lerp(.607f,.32f,running),Lerp(1.14f,1.4f,running)/Max(1,length));
         stride = Approach(stride,length*stance*.5f,31);
-        float beat = Tau*(cycle-stance*.5f);
-        float weight = moving*Cos(beat);
-        float compress = Cos(2*beat);
-        float hipTwist = Sin(beat)*moving;
+        float beat = Tau*cycle;
+        float weight = moving*Cos(beat-.87f);
+        float hipTwist = -moving*Cos(beat+.14f);
+        // Land, yield quickly under load, then drive out of the step. The
+        // flight apex falls shortly before the other foot begins to load.
+        float halfStep = (cycle*2)%1;
+        float load = halfStep < .29f ? SmoothStep(-.17f,.29f,halfStep)
+            : halfStep < .83f ? 1-SmoothStep(.29f,.83f,halfStep)
+            : SmoothStep(.83f,1.29f,halfStep);
+        float heave = moving*Lerp(-.031f,.068f,running)*(.5f-load);
+        float rock = moving*(.023f*Sin(2*beat-.65f)+.005f*Sin(4*beat+.1f));
         float breath = Sin(time*2.63f);
 
         // The head and mantle advertise the same timing as the combat code.
@@ -103,9 +110,8 @@ public partial class RaptorVisual : Node3D
         lastState = action;
 
         float scan = scanAmount*(.116f+.25f*search)*Sin(time*1.79f);
-        float bob = (.011f-.006f*moving)*breath
-            + moving*(.024f-.091f*running)*compress
-            - .047f*running + .065f*alert - .226f*coil + .188f*air
+        float bob = (.011f-.006f*moving)*breath + heave
+            - .039f*running + .065f*alert - .226f*coil + .188f*air
             - .164f*finish - .055f*Abs(brake);
         if(Ground!=null){
             var ahead = frame.Origin-frame.Basis.Z;
@@ -113,34 +119,42 @@ public partial class RaptorVisual : Node3D
             float grade = (Ground(ahead.X,ahead.Z)-Ground(behind.X,behind.Z))*.5f;
             slope = Approach(slope,Clamp(grade,-.29f,.29f),11);
         }
-        float nod = slope*.74f + .006f*breath - .092f*running + .128f*alert - .163f*coil
-            - .115f*strike -.138f*finish -.042f*brake + .013f*moving*Sin(2*beat);
-        var delta = new Vector3(-weight*(.049f-.03f*running)-.19f*bank,bob,
-            .063f*coil-.101f*strike-.068f*brake);
+        float nod = slope*.74f + .006f*breath - .077f*running + .128f*alert - .163f*coil
+            - .115f*strike -.138f*finish -.042f*brake + rock;
+        float sweep = .082f*hipTwist;
+        var delta = new Vector3(-weight*(.052f-.022f*running)-.19f*bank,bob,
+            .063f*coil-.101f*strike-.068f*brake+.012f*moving*Sin(2*beat+.2f));
         body.Position = rest+delta;
-        body.Rotation = new(nod,-.064f*hipTwist-.091f*turn,.032f*weight+bank);
-        tail.Rotation = new(-.935f*nod+.71f*slope+.018f*breath-.027f*moving*compress,
-            .15f*moving*Sin(beat-.42f)+.038f*Sin(time*1.66f)-.30f*turn,-.45f*bank);
-        tip.Rotation = new(.032f*moving*Sin(2*beat-1.12f),
-            .049f*Sin(time*1.66f-.69f)+.09f*moving*Sin(beat-1.71f)-.31f*tailLag,0);
-        // Stabilise the gaze as the trunk rolls underneath it.
-        float headLift = -.038f*breath - .75f*moving*(.024f-.091f*running)*compress;
-        neck.Rotation = new(.021f*breath-.102f*running+.062f*alert-.284f*coil
+        body.Rotation = new(nod,sweep-.091f*turn,.045f*weight+bank);
+        // A long counterweight. Delay the distal response to the hip and
+        // suppress vertical oscillation at the root as the trunk pitches.
+        tail.Rotation = new(-.99f*nod+.71f*slope+.018f*breath+.36f*heave,
+            -.121f*hipTwist+.032f*Sin(time*1.66f)-.30f*turn,-.45f*bank);
+        tip.Rotation = new(.029f*moving*Sin(2*beat-1.12f),
+            .039f*Sin(time*1.66f-.69f)+.055f*moving*Sin(beat-1.05f)-.31f*tailLag,0);
+
+        // Both trunk and neck pitch move the eyes. Compensate at the base
+        // of the neck using its 72 cm horizontal reach, then hold the skull
+        // level independently. Preserve the large intentional attack cues.
+        float headLift = -.018f*breath - 1.18f*heave - 1.66f*rock;
+        float pan = -1.81f*sweep-.036f*weight;
+        neck.Rotation = new(.021f*breath-.116f*running+.062f*alert-.284f*coil
             -.16f*strike-.188f*finish-.18f*search+headLift,
-            scan+.064f*hipTwist+.155f*turn,-.039f*weight-.48f*bank);
-        head.Rotation = new(-.01f*breath+.153f*running-.162f*alert+.245f*coil
-            +.049f*strike+.142f*finish+.074f*Sin(time*2.94f)*search-.89f*headLift,
-            scan*.57f+.048f*turn,-.43f*bank);
+            scan+pan+.155f*turn,-.047f*weight-.48f*bank);
+        head.Rotation = new(-.01f*breath+.15f*running-.162f*alert+.245f*coil
+            +.049f*strike+.142f*finish+.074f*Sin(time*2.94f)*search-headLift-rock,
+            scan*.57f+.048f*turn-pan-sweep,-.43f*bank);
         jaw.Rotation = new(-gape,0,0);
         float blink = Clamp(Abs((time % 4.81f)-3.78f)*17,.065f,1);
-        var step = new Gait(frame,Ground,trackMotion,stance,stride,running,moving,delta,
+        var step = new Gait(frame,Ground,trackMotion,pace<.05f&&air==0,stance,stride,running,moving,delta,
             hipTwist,weight,blink,alert,coil,strike,air,finish,bank,leaping?t:1,dt);
         left.Pose(cycle,in step);
         right.Pose((cycle+.5f)%1,in step);
+        _skin.Pose(dt);
     }
 
     private readonly record struct Gait(Transform3D Frame,System.Func<float,float,float> Ground,
-        bool Track,float Stance,float Reach,float Run,float Moving,Vector3 Delta,
+        bool Track,bool Stopping,float Stance,float Reach,float Run,float Moving,Vector3 Delta,
         float Twist,float Weight,float Blink,float Alert,float Coil,float Strike,
         float Air,float Finish,float Bank,float Progress,float Dt);
 
@@ -177,22 +191,57 @@ public partial class RaptorVisual : Node3D
         private bool planted;
         private Vector3 contact,correction;
 
+        // Poses in the free part of a stride. Z is in half-strides, Y
+        // is clearance above the rolling claw, angles in degrees from
+        // horizontal for the toes and from vertical for the metatarsus.
+        private readonly record struct Key(float At, Vector4 Pose);
+        private static readonly Key[] Flight = {
+            new(0,   new(1,     0,      0,  -9)), // Last flat contact
+            new(.08f,new(1.29f, .012f,-17, -21)), // Push through the claws
+            new(.18f,new(1.47f, .048f,-49, -29)), // Trail the body
+            new(.30f,new(1.25f, .133f,-75, -28)),
+            new(.43f,new(.69f,  .175f,-73, -11)), // Fold and lead with the knee
+            new(.54f,new(.057f, .137f,-54,  25)),
+            new(.66f,new(-.588f,.103f,-22,  49)),
+            new(.78f,new(-1.126f,.135f, 6,  52)), // Unfold ahead of the hip
+            new(.89f,new(-1.26f,.063f, 11,  46)),
+            new(1,   new(-1,    0,      0,  40))  // Pull back into contact
+        };
+
+        private static Vector4 Swing(float u,float stance)
+        {
+            int i=0;
+            while (i<Flight.Length-2 && u>Flight[i+1].At) i++;
+            var a=Flight[i]; var b=Flight[i+1];
+            // Hermite tangents at both contacts match the ground velocity.
+            Vector4 Velocity(int j) {
+                if(j==0 || j==Flight.Length-1)
+                    return new(2*(1-stance)/stance,0,0,(j==0?-84:11)*(1-stance)/stance);
+                var l=Flight[j-1]; var r=Flight[j+1];
+                return (r.Pose-l.Pose)/(r.At-l.At);
+            }
+            float span=b.At-a.At;
+            float t=(u-a.At)/span;
+            return a.Pose.Lerp(b.Pose,t*t*(3-2*t)) +
+                span*t*(1-t)*((1-t)*Velocity(i)-t*Velocity(i+1));
+        }
+
         public void Pose(float phase,in Gait g)
         {
             float s = g.Stance;
+            float supportPhase = Min(1,phase/s);
             float swing = Clamp((phase-s)/(1-s),0,1);
-            // Match toe velocity across both boundaries of the swing. The
-            // ankle first trails, then tucks high and reaches past the catch
-            // before drawing the claws back to the ground.
-            float d = phase<=s ? 2*phase/s-1
-                : 1 - 2*SmoothStep(0,1,swing)
-                  + Min(3.7f,2*(1-s)/s)*swing*(1-swing)*(1-2*swing);
-            float arc = Sin(Pi*swing);
-            float lift = arc*(.42f+.58f*arc)*g.Moving;
-            float height = lift*(.157f+.263f*g.Run)*(1+.28f*Cos(Pi*swing));
+            var key = Swing(swing,s);
+            float d = phase<=s ? 2*supportPhase-1 : key.X;
+            float lift = g.Moving*Sin(Pi*swing);
             float travel = d*g.Reach+sign*(.129f+.113f*g.Coil+.089f*g.Finish)*(1-g.Moving);
-            float footAngle = lift*(-.29f-.31f*g.Run-.29f*Cos(Pi*swing))
-                + .139f*g.Moving*Sin(Pi*SmoothStep(.63f,1,swing));
+            // Leave clearance for the long claws even while the heel curls
+            // forward. Articulate through the ball instead of lifting a flat
+            // foot straight up under the belly.
+            float footAngle = DegToRad(key.Z)*Lerp(.33f,1,g.Run)*g.Moving;
+            float rise = Max(0,-.35f*Sin(footAngle)+.068f*(Cos(footAngle)-1));
+            float height = rise + Max(0,key.Y)*Lerp(.43f,1,g.Run)*g.Moving;
+            float hock = phase<=s ? 40+supportPhase*(11+supportPhase*(-85+25*supportPhase)) : key.W;
             if(g.Air>0 || g.Strike>.001f){
                 bool lead = sign<0;
                 float extension = SmoothStep(.05f,.72f,g.Progress);
@@ -203,12 +252,12 @@ public partial class RaptorVisual : Node3D
             }
             Vector3 offset = g.Delta;
             offset.Y += sign*(.195f*g.Bank+.012f*g.Weight);
-            offset.Z += sign*.017f*g.Twist;
+            offset.Z -= sign*.020f*g.Twist;
             var baseHip = hip+offset;
             var ball = hip + new Vector3(-sign*.091f*g.Moving,restToe.X,restToe.Y+travel);
             // Anchor the toe to a point on the coast during support. Never
             // drag a previous anchor through a teleport or a sharp pivot.
-            bool settled = g.Moving<.79f && height<.01f;
+            bool settled = (g.Stopping||g.Moving<.79f) && height<.01f;
             bool support = g.Track && (settled||phase<=s) && g.Air==0;
             if(support && planted){
                 var diff = g.Frame.Inverse()*contact-ball;
@@ -216,10 +265,18 @@ public partial class RaptorVisual : Node3D
                 // Release a strained plant during a pivot rather than
                 // allowing the legs to cross or snapping to a new position.
                 float limit = settled ? .1444f : .035f;
-                if(diff.LengthSquared()<limit)correction=diff;
+                // An interrupted chase can leave a foot well behind the hip.
+                // Let the animal brace there through its windup instead of
+                // sliding that foot back into a symmetrical standing pose.
+                bool brace = g.Stopping && Abs(diff.X)<.12f &&
+                    Abs(ball.Z+diff.Z)<.81f && Abs(diff.Z)<1.15f;
+                if(brace || diff.LengthSquared()<limit)correction=diff;
                 else support=false;
             }
-            if(!support||!planted)correction*=Exp(-23*g.Dt);
+            if(!support||!planted) {
+                float release = g.Air>0 ? Lerp(7,23,SmoothStep(0,.35f,g.Progress)) : 23;
+                correction *= Exp(-release*g.Dt);
+            }
             ball+=correction;
             if(support&&!planted)contact=g.Frame*ball;
             planted=support;
@@ -232,7 +289,8 @@ public partial class RaptorVisual : Node3D
                 footAngle += tilt*(1-lift);
             }
             ball.Y += height;
-            float pitch = -.59f*(ball.Z-restToe.Y)+.17f*lift+.13f*g.Coil;
+            float pitch = Lerp(-.59f*(ball.Z-restToe.Y)+.17f*lift,
+                DegToRad(hock)-.5424f,g.Run*g.Moving*(1-g.Strike))+.13f*g.Coil;
             // Rotate the entire sagittal plane toward the planted foot before
             // solving the two long bones from the desired hock position.
             float roll = Atan2(ball.X-baseHip.X, Max(.16f,baseHip.Y-ball.Y));
@@ -249,10 +307,14 @@ public partial class RaptorVisual : Node3D
             foot.Basis = new Basis(Vector3.Right,-pitch) * new Basis(Vector3.Back,-roll)
                 * new Basis(Vector3.Right,footAngle);
             eye.Scale = new(1,g.Blink,1);
+            // Tuck the wrists on the drive, letting the outer feathers
+            // follow the shoulder instead of swinging the arm as a unit.
+            float drive = g.Moving*Cos(Tau*(phase+.019f));
+            float wrist = g.Moving*Cos(Tau*(phase-.10f));
             float fan = .94f*g.Alert+.285f*g.Coil+.65f*g.Strike+.34f*g.Finish;
-            arm.Rotation = new(.135f*sign*g.Twist+1.10f*g.Strike-.151f*g.Coil-.131f*g.Run,
-                -.13f*sign*fan,.884f*sign*fan+.34f*g.Bank+.074f*sign*g.Run);
-            fore.Rotation = new(.072f*sign*g.Weight+.174f*g.Alert+.244f*g.Coil-.36f*g.Strike,
+            arm.Rotation = new(-Lerp(.14f,.285f,g.Run)*drive+1.10f*g.Strike-.151f*g.Coil-.09f*g.Run,
+                -sign*(.13f*fan+.095f*g.Run),.884f*sign*fan+.34f*g.Bank+sign*(.245f+.112f*wrist)*g.Run);
+            fore.Rotation = new(.185f*g.Run+.17f*wrist+.174f*g.Alert+.244f*g.Coil-.36f*g.Strike,
                 -sign*fan*.47f,0);
         }
     }
