@@ -17,8 +17,18 @@ public partial class Expedition
         public int Deaths;
         public void SetVitals(UserPose p){
             Hp=p.Health;LastHurt=p.LastHurt;NextDodge=p.NextDodge;NextCall=p.NextCall;Deaths=p.Deaths;
+            Belt=p.Belt?.ToArray()??new string[8];Selected=p.Selected;LastShot=p.LastShot;Focus=p.Focus;
         }
         public bool Tired,Released;
+        public string[] Belt=new string[8];
+        public int Selected=-1;
+        public double LastShot=-30;
+        public bool Focus;
+        public string Held=>Selected is >=0 and <8 && Belt[Selected] is string k && Bag.GetValueOrDefault(k)>0?k:null;
+        public void PruneBelt(){
+            for(int i=0;i<8;i++)if(Belt[i]!=null&&Bag.GetValueOrDefault(Belt[i])<=0)Belt[i]=null;
+            if(Held==null)Selected=-1;
+        }
         public Dictionary<string,int> Bag=new();
         public InputState Control=new();
         public double LastInput=-10;
@@ -28,7 +38,7 @@ public partial class Expedition
             SetVitals(user);Bag=user.Bag??new();
             Angle=user.Angle;Look=user.Pitch;Energy=user.Energy;Tired=user.Tired;Released=false;
         }
-        public UserPose Pose()=>new(Id,new Point(Body.Position),Angle,Look,Energy,Tired,Flat(Body.Velocity).Length(),Bag,Hp,LastHurt,NextDodge,NextCall,Deaths);
+        public UserPose Pose()=>new(Id,new Point(Body.Position),Angle,Look,Energy,Tired,Flat(Body.Velocity).Length(),Bag,Hp,LastHurt,NextDodge,NextCall,Deaths,Belt.ToArray(),Selected,LastShot,Focus);
         public bool Sprint(float dt,bool moving,bool held,HerdPose animal){
             float left=animal?.Energy??Energy;
             if(animal!=null)animal.Winded=Max(0,animal.Winded-dt);
@@ -129,6 +139,7 @@ public partial class Expedition
             if(pack?.Gear!="saddle")return "Equip a Parasaur saddle first";
             if(Cargo.Weight(u.Bag)+Cargo.Weight(pack.Items)>Cargo.Capacity(pack.Gear,b?.State))
                 return "Too heavy to ride   ·   Unload cargo or lighten your satchel";
+            u.Selected=-1;u.Focus=false;
             if(b==null){
                 LeaderId=null;SeatId=u.Id;Blocked=false;crossing=null;blockedTime=angleGlide=0;
             } else {
@@ -161,7 +172,7 @@ public partial class Expedition
         Vector3 drive=Vector3.Zero;
         foreach(var u in players.Values){
             var input=Seconds-u.LastInput>.5 ? new InputState(Angle:u.Angle,Pitch:u.Look) : u.Control;
-            u.Angle=input.Angle;u.Look=input.Pitch;
+            u.Angle=input.Angle;u.Look=input.Pitch;u.Focus=input.Focus&&u.Held=="pipe";
             var wish=new Vector3(input.X,0,input.Z).LimitLength(1);
             var ridden=RideHerd(u);
             var mount=ridden?.Body??(SeatId==u.Id?Dino:null);
@@ -188,8 +199,8 @@ public partial class Expedition
                 Drive(u.Body,wish*(heavy?.95f:running?7.5f:4.7f),dt,input.Jump&&!heavy);
                 if(u!=me || shoulder){
                     var stride=Flat(u.Body.GetRealVelocity());
-                    float head=(u!=me||Mode==Tool.Explore)&&stride.Length()>.15f?Atan2(-stride.X,-stride.Y):u.Angle;
-                    AnimateVisitor(u,head,u.Body.IsOnFloor()?stride.Length():0,dt);
+                    float head=u.Held!="pipe"&&(u!=me||Mode==Tool.Explore)&&stride.Length()>.15f?Atan2(-stride.X,-stride.Y):u.Angle;
+                    AnimateVisitor(u,head,stride.Length(),dt);
                 }
             }
             if(input.Jump)u.Control=input with {Jump=false};
@@ -216,6 +227,7 @@ public partial class Expedition
     }
     void AnimateVisitor(Member u,float head,float speed,float dt){
         u.Skin.Rotation=new Vector3(0,Mathf.LerpAngle(u.Skin.Rotation.Y,head,1-Exp(-16*dt)),0);
-        u.Skin.Animate(dt,speed);
+        u.Skin.HoldPipe(u.Held=="pipe",u.Focus,Recoil(u),u.Look);
+        u.Skin.Animate(dt,speed,!IsGuest&&!u.Body.IsOnFloor());
     }
 }

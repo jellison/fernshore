@@ -83,6 +83,7 @@ public partial class CoastAudio : Node
         Cue("dodge", -7f, 18f);
         Cue("hurt", -3f, 28f);
         Cue("lure", -6f, 56f);
+        Cue("pipe", -2f, 23f);
         for (int i = 0; i < _spatial.Length; ++i)
         {
             _spatial[i] = new AudioStreamPlayer3D

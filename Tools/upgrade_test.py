@@ -48,7 +48,7 @@ def heavy_rider(folder, old):
     initial = json.dumps(doc).encode()
     (branch / "coast-417.json").write_bytes(initial)
     after = play(branch, os.environ.get("FERN_EXE"), None)["State"]
-    assert after["Version"] == 4 and (branch / "coast-417.json.p2").read_bytes() == initial
+    assert after["Version"] == 5 and (branch / "coast-417.json.p2").read_bytes() == initial
     mount = after["Frame"]["Dino"]
     current = after["Frame"]["Users"][0]
     assert not mount.get("Rider") and mount["Pack"]["Gear"] == "saddle"
@@ -65,7 +65,7 @@ def exercise(version, create, reopen):
         old = save.read_bytes()
         upgrade = play(folder, os.environ.get("FERN_EXE"), reopen)
         before, after = original["State"], upgrade["State"]
-        assert (before["Version"], after["Version"]) == (version, 4)
+        assert (before["Version"], after["Version"]) == (version, 5)
         assert (folder / f"coast-417.json.p{version}").read_bytes() == old
         assert all(before[k] == after[k] for k in ("Seed", "World", "Terrain"))
         assert all(after["Camp"][k] == value for k, value in before["Camp"].items())
@@ -91,7 +91,7 @@ def exercise(version, create, reopen):
                 assert not restored.get("Rider") and not restored["Pack"].get("Gear")
                 assert restored["Pack"]["Items"] == {}
             heavy_rider(folder, old)
-        print(f"PASS  P{version} → P4 keeps the original bytes, player, world, history, terrain, "
+        print(f"PASS  P{version} → P4.1 keeps the original bytes, player, world, history, terrain, "
               "camp and Bracken" + (" plus all prior patches, supplies and tame data." if version == 2 else "."),
               flush=True)
 

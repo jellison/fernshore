@@ -19,6 +19,15 @@ def unit(a): return a/max(1e-7,np.linalg.norm(a))
 def vec(t): return V(t,dtype=float)
 def normal(a):
     return a/np.maximum(1e-8,np.linalg.norm(a,axis=-1,keepdims=True))
+def proportion(v):
+    # Shape the head, hips and shoulders in bind space. Applying the same
+    # change to every joint preserves limb lengths measured by the runtime.
+    a=vec(v)
+    crown=np.clip((a[...,1]-2.94)/.09,0,1)
+    a[...,0]*=.875-.17*crown
+    a[...,2]=-.21+(a[...,2]+.21)*(.934-.082*crown)
+    a[...,1]-=.028*np.clip((a[...,1]-2.944)/.34,0,1)
+    return a
 doc={"asset":{"version":"2.0","generator":"Cape / original field model"},"scene":0,
      "scenes":[{"nodes":[0]}],"nodes":[],"materials":[],"meshes":[],"accessors":[],"bufferViews":[]}
 binary=bytearray()
@@ -41,12 +50,13 @@ for name,rough,metal in [('Stonepaint',.88,0),('Polished',.21,0),('Brass',.42,.4
     doc["materials"].append(dict(name=name,pbrMetallicRoughness=dict(roughnessFactor=rough,metallicFactor=metal)))
 class Group:
     def __init__(self,name,origin=(0,0,0),parent=None):
-        self.name=name; self.origin=vec(origin); self.index=len(doc['nodes']); self.tris={}
+        self.name=name; self.origin=proportion(origin); self.index=len(doc['nodes']); self.tris={}
         self.node=dict(name=name,translation=(self.origin-(parent.origin if parent else 0)).tolist())
         doc['nodes'].append(self.node); groups.append(self)
         if parent: parent.node.setdefault('children',[]).append(self.index)
     def geom(self,p,f,c,smooth=.69,grain=.033,mat=0):
-        p=V(p); f=V(f); c=V(c)
+        p=proportion(p); f=V(f); c=V(c)
+        grain*=.6; smooth=min(.94,smooth+.084)
         tri=p[f]
         n=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
         valid=np.linalg.norm(n,axis=1)>1e-9
@@ -127,16 +137,20 @@ base=Group('Walker',(0,1.542,-.21))
 base.node['translation']=[0,0,0]
 rider=Group('Spine',(0,2.437,-.17),base)
 cloak=Group('Cape',(0,2.88,-.068),rider)
-skin='b97448'; hair='3b2924'; wool='346263'; cloth='253c44'; boot='523328'
-leather='773725'; leatherlit='a5562e'; bronze='dc9f54'
-orb(rider,(0,2.437,-.17),(.212,.139,.14),cloth)
-loft(rider,[(0,2.4,-.174,.201,.151),(0,2.59,-.166,.165,.13),(0,2.812,-.202,.207,.133),(0,2.892,-.223,.209,.127),(0,2.942,-.225,.084,.082)],wool,12,'up')
-loft(rider,[(0,2.484,-.169,.199,.154),(0,2.558,-.17,.181,.148)],leather,12,'up')
-pack(rider,(0,2.522,-.32),(.048,.036,.013),bronze)
+skin='af7556'; hair='362923'; wool='395b5b'; cloth='263b42'; boot='53392e'
+leather='6d3f2b'; leatherlit='93593a'; bronze='cc9354'
+pelvis=Group('Pelvis',(0,2.437,-.17),base)
+orb(pelvis,(0,2.437,-.17),(.212,.139,.14),cloth)
+loft(rider,[(0,2.4,-.174,.201,.151),(0,2.542,-.168,.175,.134),(0,2.575,-.17,.19,.149),
+  (0,2.587,-.17,.163,.135),(0,2.616,-.17,.172,.136),(0,2.735,-.203,.201,.147),
+  (0,2.812,-.202,.207,.144),(0,2.892,-.223,.209,.127),(0,2.942,-.225,.084,.082)],
+  lambda i,u,v,p:mix('2d494a','487374',(.58+.32*sin(u*15))*(i!=3)),18,'up')
+loft(pelvis,[(0,2.484,-.169,.199,.154),(0,2.558,-.17,.181,.148)],leather,12,'up')
+pack(pelvis,(0,2.522,-.32),(.048,.036,.013),bronze)
 rod(rider,(0,2.851,-.225),(0,3.032,-.224),.077,skin,10)
-pack(rider,(.175,2.492,-.258),(.067,.061,.063),leather)
-pack(rider,(.175,2.52,-.27),(.073,.038,.063),leatherlit)
-orb(rider,(.175,2.51,-.337),(.011,.011,.005),bronze,8)
+pack(pelvis,(.175,2.492,-.258),(.067,.061,.063),leather)
+pack(pelvis,(.175,2.52,-.27),(.073,.038,.063),leatherlit)
+orb(pelvis,(.175,2.51,-.337),(.011,.011,.005),bronze,8)
 for side in (-1,1):
     def sp(x,y,z): return(side*x,y,z)
     suf='L' if side<0 else 'R'
@@ -144,16 +158,24 @@ for side in (-1,1):
     hip=sp(.096,2.437,-.171)
     knee=sp(.115,2.031,-.227)
     ankle=sp(.124,1.638,-.156)
-    thigh=Group('Thigh'+suf,hip,base)
+    thigh=Group('Thigh'+suf,hip,pelvis)
     shin=Group('Shin'+suf,knee,thigh)
     foot=Group('Boot'+suf,ankle,shin)
-    loft(thigh,[(*hip,.106,.124),(*sp(.102,2.321,-.174),.115,.126),(*sp(.11,2.15,-.208),.09,.094),(*knee,.073,.079)],cloth,16,'down')
+    loft(thigh,[(*hip,.106,.116),(*sp(.102,2.352,-.174),.116,.131),(*sp(.104,2.292,-.187),.113,.119),
+      (*sp(.11,2.15,-.208),.09,.094),(*sp(.11,2.125,-.208),.093,.088),
+      (*sp(.11,2.107,-.218),.081,.085),(*sp(.11,2.08,-.218),.087,.092),(*knee,.073,.079)],
+      lambda i,u,v,p:mix('20323a','314953',.54+.25*sin(12*u+2*v)+(-.28 if i in (3,5) else 0)),16,'down')
+    cord(thigh,[sp(.211,2.347,-.174), sp(.218,2.292,-.187),sp(.20,2.151,-.206),sp(.186,2.054,-.219)],.004,'71614f',5)
     orb(shin,knee,(.077,.076,.08),cloth)
     loft(shin,[(*knee,.073,.08),(*sp(.117,1.91,-.192),.087,.085),(*sp(.122,1.833,-.165),.076,.084),(*ankle,.052,.054)],cloth,16,'down')
     loft(shin,[(*sp(.117,1.919,-.194),.095,.098),(*sp(.122,1.852,-.172),.09,.096),(*sp(.125,1.7,-.16),.056,.063),(*ankle,.068,.07)],boot,16,'down')
     rod(shin,sp(.117,1.924,-.194),sp(.119,1.879,-.186),.10,'bc8353',12,.096)
     rod(shin,sp(.124,1.706,-.156),sp(.124,1.682,-.156),.067,leatherlit,12)
-    pack(foot,sp(.124,1.614,-.206),(.068,.059,.127),boot)
+    loft(foot,[(*sp(.124,1.595,-.331),.044,.019),(*sp(.124,1.603,-.305),.072,.032),
+      (*sp(.124,1.605,-.262),.073,.036),(*sp(.124,1.625,-.186),.07,.054),
+      (*sp(.124,1.625,-.121),.066,.057),(*sp(.124,1.618,-.078),.056,.047)],boot,12,square=.65)
+    rod(foot,sp(.055,1.63,-.269),sp(.193,1.63,-.269),.006,'744e34',8)
+    pack(foot,sp(.124,1.582,-.206),(.072,.008,.128),'845839')
     pack(foot,sp(.124,1.562,-.206),(.071,.020,.129),'342922')
     orb(foot,ankle,(.068,.066,.071),boot)
     for i in range(3):
@@ -168,10 +190,11 @@ for side in (-1,1):
     arm=Group('Arm'+suf,top,rider)
     fore=Group('Fore'+suf,elbow,arm)
     orb(arm,top,(.087,.093,.101),wool)
-    rod(arm,top,elbow,.094,wool,12,.065)
+    loft(arm,[(*top,.094,.089),(*sp(.25,2.75,-.196),.09,.084),(*sp(.26,2.676,-.186),.072,.074),
+        (*sp(.268,2.644,-.186),.081,.081),(*elbow,.067,.063)],wool,14,'follow')
     rod(arm,sp(.274,2.617,-.18),elbow,.076,'497578',10)
     orb(fore,elbow,(.065,.065,.066),skin,10)
-    rod(fore,elbow,wrist,.068,skin,12,.042)
+    loft(fore,[(*elbow,.062,.062),(*sp(.29,2.508,-.188),.073,.069),(*wrist,.041,.039)],skin,14,'follow')
     rod(fore,sp(.292,2.47,-.21),wrist,.064,leather,10,.05)
     rod(fore,sp(.292,2.476,-.207),sp(.292,2.45,-.218),.067,'b47343',10)
     for i in range(2):
@@ -180,15 +203,17 @@ for side in (-1,1):
         rod(fore,start,start+d*.044,.063-.005*i,'c89759',12)
     orb(fore,sp(.297,2.306,-.27),(.048,.076,.055),boot)
     orb(fore,sp(.269,2.32,-.299),(.024,.049,.025),leather)
+    for k in range(4):
+        orb(fore,sp(.29,2.266+.015*k,-.302+.018*k),(.043,.028,.021),leather,8)
     # The rider is mostly seen from behind. A woven motif remains visible at
     # chase-camera distance, even when the rider's upper body is in shadow.
     def shawl(u, t, relief=0):
         x=(.208+.064*t)*u
         y=2.91-.43*t-.049*u+.048*u*t
-        z=-.055+.184*t**1.5+.021*sin(7*u+t*.6)-.045*u+relief
+        z=-.055+.166*t**1.5+.026*sin(7*u+t*.6)-.045*u+.012*cos(21*u-t*1.8)*t+relief
         return sp(x,y,z)
     rows=[0,.29,.47,.69,.78,.83,.885,.923,1]
-    palette=['ba5029','aa4824','a44425','a64323','eba860','26625c','efb861','793620']
+    palette=['984e32','994c30','92472c','92432b','cd955d','305553','d19d60','6e3420']
     for start,end,shade in zip(rows,rows[1:],palette):
         strip(cloak,[(shawl(u,start),shawl(u,end)) for u in np.linspace(0,1,15)],shade)
     cord(cloak,[shawl(1,t) for t in rows],.007,'dda057')
@@ -203,35 +228,54 @@ for side in (-1,1):
     for k in range(8):
         u=.025+.122*k
         rod(cloak,shawl(u,.956,.005),shawl(u+.058,.956,.005),.0032,'f0b164',5)
-orb(rider,(0,3.097,-.223),(.112,.142,.113),skin,18)
-orb(rider,(0,3.129,-.189),(.132,.151,.119),hair,18)
-orb(rider,(0,3.204,-.223),(.111,.069,.104),hair)
-orb(rider,(0,3.246,-.112),(.086,.086,.098),hair,18)
+head=Group('Head',(0,2.999,-.224),rider)
+loft(head,[(0,2.964,-.242,.052,.06),(0,2.992,-.244,.097,.088),(0,3.035,-.236,.117,.098),
+ (0,3.072,-.229,.125,.103),(0,3.1,-.225,.124,.104),(0,3.142,-.22,.124,.115),
+ (0,3.186,-.223,.094,.083),(0,3.218,-.222,.043,.038)],
+ lambda i,u,v,p:mix('885134','c38b67',.52+v*.3+.16*sin(i*2)),20,'up')
+loft(head,[(0,3.09,-.309,.01,.014),(0,3.049,-.342,.017,.014),(0,3.042,-.329,.021,.019)],
+     'b77858',10,'down')
+rod(head,(-.028,3.016,-.33),(.028,3.016,-.33),.003,'7b4634',7)
+rod(head,(-.02,3.008,-.33),(.02,3.008,-.33),.005,'b9715b',8)
+
+orb(head,(0,3.129,-.189),(.132,.151,.119),hair,18)
+orb(head,(0,3.204,-.223),(.111,.069,.104),hair)
+orb(head,(0,3.246,-.112),(.086,.086,.098),hair,18)
 loft(rider,[(0,2.839,-.212,.292,.177),(0,2.91,-.228,.256,.172),(0,2.997,-.226,.146,.122)],lambda i,u,v,p:mix('ac572a','d08238',v*.32+.44),12,'up')
-loft(rider,[(0,3.136,-.197,.139,.144),(0,3.176,-.197,.137,.137),(0,3.185,-.198,.13,.134)],'417775',18,'up')
+loft(head,[(0,3.136,-.197,.139,.144),(0,3.176,-.197,.137,.137),(0,3.185,-.198,.13,.134)],'417775',18,'up')
 loft(rider,[(0,2.863,-.217,.286,.179),(0,2.879,-.222,.281,.18)],'de943e',18,'up')
 orb(rider,(.168,2.884,-.357),(.031,.031,.013),bronze,10,mat=2)
 orb(rider,(.168,2.884,-.368),(.017,.017,.007),'477575',9)
 for side in (-1,1):
-    orb(rider,sp(.046,3.09,-.324),(.012,.015,.009),'2f1e18',10,mat=1)
-    orb(rider,sp(.045,3.095,-.333),(.003,.004,.002),'fff0bc',7)
-    rod(rider,sp(.031,3.115,-.329),sp(.066,3.121,-.312),.005,hair,7)
-    rod(rider,sp(.006,3.031,-.324),sp(.023,3.034,-.322),.002,'7b3e27',7)
-    orb(rider,sp(.112,3.077,-.215),(.025,.03,.021),skin,8)
+    orb(head,sp(.047,3.086,-.32),(.021,.008,.007),'d7b697',10)
+    orb(head,sp(.046,3.086,-.325),(.009,.008,.005),'301e18',10,mat=1)
+    orb(head,sp(.045,3.089,-.330),(.002,.002,.002),'fff0bc',7)
+    rod(head,sp(.028,3.104,-.328),sp(.072,3.111,-.318),.005,hair,7)
+
+    orb(head,sp(.112,3.077,-.215),(.025,.03,.021),skin,8)
 # Shaped side locks, cap seam, ear rings and the narrow wrap around the bun.
 for side in (-1,1):
-    loft(rider,[(*sp(x,y,z),r,r*.85) for x,y,z,r in [(.103,3.158,-.271,.026),
+    loft(head,[(*sp(x,y,z),r,r*.85) for x,y,z,r in [(.103,3.158,-.271,.026),
           (.109,3.122,-.261,.023),(.109,3.092,-.247,.012),(.11,3.066,-.25,.003)]],
           '452b21',8,'down')
-    orb(rider,sp(.126,3.055,-.222),(.011,.014,.008),bronze,8,mat=2)
+    orb(head,sp(.126,3.055,-.222),(.011,.014,.008),bronze,8,mat=2)
     pts=[sp(.134*sin(t),3.172+.003*cos(6*t),-.197+.14*cos(t)) for t in np.linspace(0,pi,11)]
-    cord(rider,pts,.005,'df9446',6)
+    cord(head,pts,.005,'df9446',6)
     for dx in (.032,.058):
         r=.084 if dx<.04 else .068
         pts=[sp(dx,3.246+r*sin(t),-.112+r*1.120*cos(t)) for t in np.linspace(-1.14,1.66,9)]
-        cord(rider,pts,.008 if dx<.04 else .007,'573827',7)
-rod(rider,(0,3.191,-.118),(0,3.205,-.117),.089,'b87442',16)
-orb(rider,(0,3.056,-.327),(.015,.023,.015),'b47346',10)
+        cord(head,pts,.008 if dx<.04 else .007,'573827',7)
+rod(head,(0,3.191,-.118),(0,3.205,-.117),.089,'b87442',16)
+# The mouthpiece is attached to the head. IK positions both hands around the actual grips.
+pipe=Group("ReedPipe",(0,3.019,-.34),head)
+rod(pipe,(0,3.019,-.34),(0,3.019,-1.38),.019,'996535',14,.012)
+for i,r in enumerate((.001,.093,.14,.18,.4,.47,.52,.82,.91)):
+    start=-.34-r
+    radius=.023-r*.006
+    rod(pipe,(0,3.019,start),(0,3.019,start-.047),radius,'60442d' if i%2 else 'ba8147',10)
+    if i in (2,5,8):rod(pipe,(0,3.019,start),(0,3.019,start-.008),radius+.002,'d09d58',12,mat=2)
+rod(pipe,(0,3.019,-1.38),(0,3.019,-1.384),.009,'251b13',10)
+
 # Emit one merged vertex-painted mesh per transform with a material slot per finish.
 n=sum(g.finalize() for g in groups)
 doc['buffers']=[{'byteLength':len(binary)}]

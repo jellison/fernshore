@@ -20,7 +20,7 @@ public partial class Expedition {
         bag.Clear();
     }
     void AfterDeath(){
-        Hud.CloseInventory();SetTool(Tool.Explore);lookBack=false;
+        Hud.CloseInventory();ResetTool(Tool.Explore);lookBack=false;
         pitch=-.075f;yaw=.065f;
         Tell("Back at camp   ·   Recover any dropped gear at the marker",6);
     }
@@ -176,8 +176,9 @@ public partial class Expedition {
             case "recover":
                 var cache=Danger.Caches.Find(c=>c.Id==op.Id);
                 if(cache==null)return "That cache has been taken";
-                var p=Surface(Flat(cache.Pos.Vec()),.45f);
-                if(u.Body.Position.DistanceTo(p)>3.5f||!Sight(u,p))return "Stand beside the gear cache";
+                var p=Surface(Flat(cache.Pos.Vec()),cache.Loose?.25f:.45f);
+                if(u.Body.Position.DistanceTo(p)>3.5f||!Sight(u,p))return cache.Loose?"Move closer to the pouch":"Stand beside the gear cache";
+                string label=cache.Loose?Cargo.Label(cache.Items.First().Key):null;
                 int moved=0;
                 foreach(var (key,n) in cache.Items.ToArray()){
                     int count=Math.Min(n,Cargo.MaxStack-u.Bag.GetValueOrDefault(key));
@@ -186,7 +187,9 @@ public partial class Expedition {
                 }
                 if(moved==0)return "Make room in your inventory";
                 if(cache.Items.Count==0)Danger.Caches.Remove(cache);
-                note=cache.Items.Count==0?"Gear recovered":"Some items remain   ·   Stack limit";return null;
+                note=cache.Items.Count!=0?"Some items remain   ·   Stack limit":
+                    cache.Loose?"Picked up "+label+"   × "+moved:"Gear recovered";
+                return null;
         }
         return "Unknown action";
     }
@@ -201,7 +204,8 @@ public partial class Expedition {
             recoveryTarget=id;
             if(issue==null)return true;
         }
-        foreach(var c in Danger.Caches.OrderBy(c=>c.Pos.Vec().DistanceSquaredTo(Walker.Position))){
+        if(TargetDrop())return true;
+        foreach(var c in Danger.Caches.Where(c=>!c.Loose).OrderBy(c=>c.Pos.Vec().DistanceSquaredTo(Walker.Position))){
             var pos=Surface(Flat(c.Pos.Vec()),.45f);
             if(Walker.Position.DistanceTo(pos)>3.5f||!Sight(me,pos))continue;
             recoveryTarget=c.Id;Hint="E   Recover gear";Tip=Cargo.Kg(Cargo.Weight(c.Items))+"   ·   All available items";return true;

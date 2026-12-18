@@ -19,9 +19,9 @@ public partial class FieldGuide {
             "Press E to offer a Sunbloom. Stand still.",
             "Step back between offers. It takes three.");
         Route(454,"dart",new Color("d3a7ed"),"Resilient   ·   Shorter exhaustion",
-            $"Aim the pipe from {CoastKit.ShotMin}–{CoastKit.ShotMax} m away. Press T.",
-            $"Keep watch within {(int)CoastKit.WatchDistance} m for {CoastKit.WatchSeconds} seconds.",
-            "Press E to offer a Sunbloom before it wakes.");
+            "Drag the reed pipe to slot 7. Close with Tab.",
+            $"Press 7. Aim from {CoastKit.ShotMin}–{CoastKit.ShotMax} m and left-click.",
+            $"Guard within {(int)CoastKit.WatchDistance} m for {CoastKit.WatchSeconds} s. Feed with E.");
         Separator(316);
         Label("The timber run",title,23,34,355,parchment);
         RightLabel("Four windfalls   ·   24 timber",body,16,830,355,muted);
@@ -34,5 +34,6 @@ public partial class FieldGuide {
         Step(1,"axe","Craft an axe with C. Follow the trail north past the herd. Harvest fallen trunks with E.");
         Step(2,"timber","Use T over timber to load the pack. Close with Tab, then use Q to lead your tame.");
         Step(3,"saddle","Press F by the camp stockpile to unload. Tab opens your own inventory.");
+        Label("In inventory, X drops a stack. Shift + X drops one item. Use E to pick it back up.",body,16,34,541,muted);
     }
 }

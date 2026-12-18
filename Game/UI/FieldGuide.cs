@@ -15,7 +15,7 @@ public partial class FieldGuide : Control {
     private static readonly string[] dirs={"N","NE","E","SE","S","SW","W","NW"};
     private static readonly (string,string)[] keys={
         ("W A S D","Move"),("Mouse","Look"),("Shift","Sprint"),("Space","Jump on foot"),("E","Gather, offer, ride or use gate"),("Q","Follow or wait in Explore"),("V","Change view / look behind"),("Home","Return without timber"),
-        ("1 – 6","Choose tool"),("Left click","Use tool · drag to level"),("Right click","Return to Explore"),("Q","Rotate piece"),("R","Widen or narrow gate"),("Ctrl","Dodge in movement direction"),("Z","Whistle to draw a predator away"),("M / F1 / F11","Sound / HUD / fullscreen")};
+        ("1 – 8","Choose hotbar slot"),("Left click","Use tool or fire dart"),("Right click","Focus pipe or exit build mode"),("Q","Rotate piece"),("R","Widen or narrow gate"),("Ctrl","Dodge in movement direction"),("Z","Whistle to draw a predator away"),("M / F1 / F11","Sound / HUD / fullscreen")};
     public override void _Ready(){
         MouseFilter=MouseFilterEnum.Ignore;
         body=GD.Load<Font>("res://UI/DMSans_400Regular.ttf");
@@ -101,7 +101,7 @@ public partial class FieldGuide : Control {
             if(alarm)DrawThreat();
             DrawTrackers();DrawAid();
             if(Game.Danger!=null&&(alarm||Game.Health<100))DrawVitals(alarm);
-            Message(Game.Notice,Size.Y-75,amber);
+            Message(Game.Notice,Size.Y-134,amber);
             return;
         }
         if(!Game.ShowHud)return;
@@ -133,24 +133,10 @@ public partial class FieldGuide : Control {
             Ink(mode,bold,15,w-span-2,101,parchment,false,false);
         }
         if(!Game.Mounted){
-            var aim=new Vector2(cx,cy);
-            DrawCircle(aim,4,Shade(.68f));DrawCircle(aim,2.5f,parchment);
-            for(int i=0;i<4;i++){
-                var dir=Vector2.FromAngle(i*Mathf.Pi*.5f);
-                Stroke(aim+dir*7,aim+dir*11,Shade(.45f),3);Stroke(aim+dir*7,aim+dir*11,parchment,1.25f);
-            }
+            DrawSight();
             if(!DrawAid())
                 Message(Game.Hint,Game.Inspected==null?cy+65:h-193,Game.Mode!=Tool.Explore&&!Game.Valid?new Color("ffb098"):parchment);
-            for(int i=0;i<tools.Length;i++){
-                bool active=i==(int)Game.Mode;
-                float x=cx+68*(i-2.5f), y=h-67-(active?4:0);
-                if(active)Box(x-32,y-32,64,64,amber,8);
-                Box(x-30,y-30,60,60,Shade(active?.96f:.8f),6);
-                var c=active?amber:parchment;
-                Ink((i+1).ToString(),bold,13,x-23,y-11,c,false,false);
-                Glyph(i,x+3,y+3,c);
-            }
-            Ink(tools[(int)Game.Mode],bold,16,cx,h-12,parchment,true);
+            DrawBelt();
         }
         Message(Game.Notice,h-134,amber);
         string brackenStage=null;
@@ -175,7 +161,10 @@ public partial class FieldGuide : Control {
         string instructions=Game.Tip.Length==0?"WASD   Move     ·     Shift   Sprint":Game.Tip;
         if(threat&&!Game.Mounted&&Game.Danger.Hunter.Mode is "warning" or "chase" && Game.Danger.Hunter.Target==Game.PlayerId)
             instructions="Z   Whistle     ·     Shift   Sprint";
-        Ink(instructions,bold,17,w-36-Width(instructions,bold,17),h-50,parchment);
+        float available=Game.Mounted?w-420:cx-325;
+        int size=17;
+        while(size>12 && Width(instructions,bold,size)>available)size--;
+        Ink(instructions,bold,size,w-36-Width(instructions,bold,size),h-50,parchment);
     }
 
 }

@@ -18,8 +18,11 @@ public partial class FieldCheck : Node
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (verify)
             {
-                await Verify();
-                GD.Print($"PASS  Fernshore P4: {checkedCount} checks");
+                if(OS.GetCmdlineUserArgs().Contains("--equipment-only")){
+                    checkedCount+=await Game.CheckBelt();
+                    checkedCount+=await Game.CheckDrops();
+                }else await Verify();
+                GD.Print($"PASS  Fernshore P4.1: {checkedCount} checks");
             }
             else
             {
@@ -152,6 +155,8 @@ public partial class FieldCheck : Node
         checkedCount+=Game.CheckShelter();
         checkedCount+=await Game.CheckDodge();
         checkedCount+=await Game.CheckSafety();
+        checkedCount+=await Game.CheckDrops();
+        checkedCount+=await Game.CheckBelt();
     }
 
     private static void KeyEvent(Key key, bool pressed)
@@ -304,6 +309,13 @@ public partial class FieldCheck : Node
         folder = ProjectSettings.GlobalizePath(folder);
         System.IO.Directory.CreateDirectory(folder);
         Game.ShowHud = true;
+        if(OS.GetCmdlineUserArgs().Contains("--gear-only")){
+            Game.PipeFrame(true);await Advance(20);
+            await Capture(folder,"hotbar.png");
+            Game.PipeFrame(false);await Advance(24);
+            await Capture(folder,"aim.png");
+            return;
+        }
         if(OS.GetCmdlineUserArgs().Contains("--danger-only")){
             Game.PredatorFrame(true);await Advance(18);
             await Capture(folder,"utahraptor.png");

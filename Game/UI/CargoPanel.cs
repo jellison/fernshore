@@ -58,7 +58,8 @@ public partial class FieldGuide {
         Ink(text,bold,15,r.GetCenter().X+(icon!=null?15:0),r.GetCenter().Y+5,
             active?mint:enabled?hot?amber:parchment:muted,true,false);
     }
-    int InventoryHeight(bool pack)=>pack?(Game.UnloadReady?377:325):Crafting?209:Game.AtStockpile?333:276;
+    int InventoryHeight(bool pack)=>pack?(Game.UnloadReady?377:325):
+        Crafting?(PackOpen?253:209):Game.AtStockpile?377:320;
     void PanelHeader(bool pack){
         int height=InventoryHeight(pack);
         float x=Start(pack),y=Margin;
@@ -104,13 +105,13 @@ public partial class FieldGuide {
     void Grid(bool pack){
         bool plan=Crafting&&!pack;
         var order=pack?freight:bag;
-        bool drop=Dragging&&!plan&&PackOpen&&held.Source.Pack!=pack&&GridBounds(pack).Grow(5).HasPoint(cursor);
+        bool drop=Dragging&&held.Slot<0&&!plan&&PackOpen&&held.Source.Pack!=pack&&GridBounds(pack).Grow(5).HasPoint(cursor);
         if(drop)DrawRect(GridBounds(pack).Grow(4),Game.Transferable(held.Source.Key,pack)>0?mint:coral,false,2);
         for(int i=0;i<(plan?Cols:order.Length);i++){
             string key=plan?(i<discovered.Count?discovered[i]:null):order[i];
             var r=Cell(pack,i);var p=r.Position;
             bool over=r.HasPoint(cursor)&&(key!=null||Dragging);
-            bool source=Dragging&&key!=null&&held.Source==new Tile(key,pack,plan);
+            bool source=Dragging&&held.Slot<0&&key!=null&&held.Source==new Tile(key,pack,plan);
             bool ready=key!=null&&plan&&Missing(key)==null;
             Color line=over?amber:ready?mint:key!=null?new("50736a"):rule;
             DrawRect(r,line);
@@ -124,6 +125,11 @@ public partial class FieldGuide {
                 if(ready)Diamond(r.End.X-9,r.End.Y-9,5,mint);
                 else if(!over)DrawRect(r.Grow(-1),Shade(.35f));
             }else{
+                int slot=pack?-1:BoundSlot(key);
+                if(slot>=0){
+                    Box(p.X+2,p.Y+2,17,18,amber,3);
+                    Ink((slot+1).ToString(),bold,13,p.X+10,p.Y+16,night,true,false);
+                }
                 string count=Amount(key,pack).ToString();
                 float width=Width(count,bold,15)+9;
                 Box(r.End.X-width-3,r.End.Y-21,width,18,Shade(.86f),3);
@@ -150,7 +156,7 @@ public partial class FieldGuide {
         string tip=stock?"Click for all timber    ·    Shift-click for one":
             PackOpen?"Drag or T to transfer    ·    Shift + T for one":
             Game.BagWeight==0?"Gather supplies with E to fill your inventory.":
-            "Hover for details    ·    F to open a tame’s pack";
+            "Drag gear to the hotbar    ·    F   Open a tame’s pack";
         Ink(tip,body,16,x,y+259,parchment,false,false);
         if(!camp)return;
         Stroke(new(x,y+270),new(x+402,y+270),rule,1);
@@ -188,6 +194,8 @@ public partial class FieldGuide {
     void DrawInventory(){
         DrawSatchel();
         if(PackOpen)DrawPack();
+        DrawDropZone();
+        DrawBelt();
         if(Dragging)DrawDrag();
         else if(HoverDetail!=null)DrawDetails(hover);
     }

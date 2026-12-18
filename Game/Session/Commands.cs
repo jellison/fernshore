@@ -31,7 +31,7 @@ public partial class Expedition
             case "follow":case "lead":audio.Call();break;
             case "equip":case "unload":case "craft":audio.Place();break;
             case "gather":audio.Level();break;
-            case "dart":audio.RemovePiece();break;
+            case "drop":audio.Level();break;
         }
     }
     Receipt ApplyCommand(Member u,Operation op){
@@ -41,6 +41,7 @@ public partial class Expedition
         }
         if(op.Seq!=LastSeq(u.Id)+1)return new Receipt(u.Id,op.Seq,false,"Action out of order",op.Op);
         var error=Execute(u,op,out var note);
+        u.PruneBelt();
         var result=new Receipt(u.Id,op.Seq,error==null,error??note,op.Op);
         Remember(result);
         if(error==null)autosave=Math.Max(autosave,29);
@@ -79,12 +80,15 @@ public partial class Expedition
             }
             return "Clearing is full";
         }
+        if(op.Op is "bind" or "swap" or "select")return BeltAction(u,op,out note);
         if(riding && op.Op!="transfer")return "Dismount first";
         switch(op.Op){
+            case "drop":return DropFromBag(u,op,out note);
+            case "dart":return FireDart(u,op,out note);
             case "treat":case "recover":case "dodge":case "lure":return RiskAction(u,op,out note);
             case "store":case "unload":case "transfer":case "equip":return CargoAction(u,op,out note);
             case "gather":case "craft":return KitAction(u,op,out note);
-            case "offer":case "dart":case "lead":case "stay":case "abandon":
+            case "offer":case "lead":case "stay":case "abandon":
                 return HerdAction(u,op,out note);
             case "place":
                 var site=new Site(point,op.Turned,op.Kind);
@@ -150,7 +154,7 @@ public partial class Expedition
     public void Ride(bool on){ if(IsTesting && on!=Mounted)Seat(me,on); }
     void Act(){
         if(Mounted)return;
-        if(Mode==Tool.Explore){Use();return;}
+        if(Mode==Tool.Explore){if(HeldItem!=null)UseSlot();else Use();return;}
         if(Mode==Tool.Level)strokeDelay=.14f;
         if(!Valid){Tell(Hint,1);return;}
         if(Mode==Tool.Level){

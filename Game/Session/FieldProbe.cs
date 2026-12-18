@@ -191,7 +191,17 @@ public partial class Expedition {
                     await Walk(b.Pos+Vector2.Down*8.5f);
                     await AimAt(b.Body.Position+Vector3.Up*1.35f);
                     Expect(subject==b,"Aim selects the individual at range");
-                    Tap(Key.T);await Step(3);Tap(Key.T);await Step(2);
+                    Tap(Key.T);await Step(2);
+                    Expect(Have("dart")==1&&a.Mood!="resting","A crafted pipe alone never fires on T");
+                    Tap(Key.Tab);await Step(2);
+                    using(var pointer=new InputEventMouseMotion{Position=Hud.GridItem("pipe").GetCenter()})Hud.InventoryInput(pointer);
+                    Tap(Key.Key7);Tap(Key.Tab);Tap(Key.Key7);await Step(4);
+                    Expect(HeldItem=="pipe" && ShotReady,"Bound and equipped the pipe with a clear line of fire");
+                    foreach(bool down in new[]{true,false}){
+                        using var click=new InputEventMouseButton{ButtonIndex=MouseButton.Left,Pressed=down};
+                        Input.ParseInputEvent(click);Input.FlushBufferedEvents();
+                    }
+                    await Step(3);Tap(Key.Key7);await Step(2);
                     Expect(a.Mood=="resting"&&Have("dart")==0,"One dart sedates one target");
                     await Walk(b.Pos+Vector2.Down*3.25f);
                     await AimAt(b.Body.Position+Vector3.Up);

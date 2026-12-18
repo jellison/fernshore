@@ -97,10 +97,7 @@ public partial class Expedition {
             if(a.Mood=="resting")return "Already asleep";
             if(d<ShotMin||d>ShotMax)return "Aim from 5–14 m away";
             if(u.Bag.GetValueOrDefault("pipe")==0 || u.Bag.GetValueOrDefault("dart")==0)return "C   Make a reed pipe and a sleep dart";
-            float facing=op.AimYaw??u.Angle;
-            if(!float.IsFinite(facing))return "Face the animal to aim";
-            Vector2 front=new(-Sin(facing),-Cos(facing));
-            if(front.Dot((b.Pos-Flat(u.Body.Position)).Normalized())<.89f)return "Face the animal to aim";
+            // FireDart already traced the selected pipe to this animal.
             u.Bag["dart"]--;a.Mood="resting";a.Guard=0;a.Timer=Rest;
             a.BackOff=false;
             Scatter(b,Flat(u.Body.Position),true);

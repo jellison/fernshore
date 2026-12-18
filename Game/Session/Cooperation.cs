@@ -213,7 +213,7 @@ public partial class Expedition
                     var delta=pose.Pos.Vec()-oldMount.Position;
                     yaw=Mathf.Atan2(delta.X,delta.Z);pitch=-.08f;
                 }
-                lookBack=false;SetTool(Tool.Explore);
+                lookBack=false;ResetTool(Tool.Explore);
             }
         }
         Seating();
@@ -245,7 +245,7 @@ public partial class Expedition
         inputTime+=dt;
         bool moving=i.X!=0||i.Z!=0;
         bool wasMoving=lastInput.X!=0||lastInput.Z!=0;
-        if(i.Jump||i.Run!=lastInput.Run||moving!=wasMoving||inputTime>=.05f){
+        if(i.Jump||i.Focus!=lastInput.Focus||i.Run!=lastInput.Run||moving!=wasMoving||inputTime>=.05f){
             Send(0,new Packet("input",Input:i));inputTime=0;lastInput=i;
         }
     }

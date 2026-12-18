@@ -12,7 +12,7 @@ public readonly record struct Point(float X,float Y,float Z) {
     public Vector3 Vec()=>new(X,Y,Z);
     public bool Valid()=>Vec().IsFinite() && Math.Abs(X)<115 && Math.Abs(Z)<115 && Y>-10 && Y<100;
 }
-public record UserPose(string Id, Point Pos, float Angle, float Pitch, float Energy, bool Tired, float Speed, Dictionary<string,int> Bag=null, float Health=100,double LastHurt=-30,double NextDodge=0,double NextCall=0,int Deaths=0);
+public record UserPose(string Id, Point Pos, float Angle, float Pitch, float Energy, bool Tired, float Speed, Dictionary<string,int> Bag=null, float Health=100,double LastHurt=-30,double NextDodge=0,double NextCall=0,int Deaths=0, string[] Belt=null, int Selected=-1,double LastShot=-30,bool Focus=false);
 public record AnimalPose(string Id, Point Pos, float Angle, float Speed, string Rider, string Leader, PackData Pack=null);
 public record SceneFrame(AnimalPose Dino, UserPose[] Users, bool Finished, bool Blocked, double Seconds, HerdPose[] Herd=null,DangerState Danger=null);
 public record CoastState(int Version,string World,int Seed,long Revision,CampData Camp,Dictionary<int,float> Terrain,SceneFrame Frame, FieldData Field=null);
@@ -20,14 +20,14 @@ public record Receipt(string Player, long Seq, bool Ok,string Note,string Op);
 public record DiskWorld(CoastState State, Receipt[] History, DateTime SavedUtc);
 public record Stroke(float X,float Z,float Height);
 public record Edit(long Revision, CampData Camp=null, Stroke Brush=null, FieldData Field=null);
-public record InputState(float X=0,float Z=0,bool Run=false,bool Jump=false,float Angle=0,float Pitch=0);
+public record InputState(float X=0,float Z=0,bool Run=false,bool Jump=false,float Angle=0,float Pitch=0,bool Focus=false);
 public record Operation(string Op,string Id=null, float X=0,float Z=0,Piece Kind=Piece.Wall,
     bool Turned=false,bool Open=false,float? Height=null,long Seq=0,float? AimYaw=null,
-    string Item=null,int Count=0,bool Incoming=false,string Expected=null);
+    string Item=null,int Count=0,bool Incoming=false,string Expected=null,int Slot=-1,int Other=-1,float? AimPitch=null,bool Shoulder=false);
 public record Packet(string Type, string Profile=null, string Player=null,long Seq=0, Operation Action=null,
     InputState Input=null, Receipt Result=null, CoastState State=null, SceneFrame Frame=null, Edit Change=null,string Note=null);
 public static class RecordFormat {
-    public const int Version=4;
+    public const int Version=5;
     public static readonly JsonSerializerOptions Json = new() {
         DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull, MaxDepth=18
     };
@@ -41,7 +41,7 @@ public static class RecordFormat {
            !double.IsFinite(f.Seconds) || f.Seconds<0 || a.Leader!=null && a.Rider!=null)return false;
         var ids=new HashSet<string>();
         foreach(var u in f.Users) {
-            if(u==null || !IsId(u.Id) || !ids.Add(u.Id) || !u.Pos.Valid() || !float.IsFinite(u.Angle) ||
+            if(u==null || !Expedition.ValidBindings(u) || !IsId(u.Id) || !ids.Add(u.Id) || !u.Pos.Valid() || !float.IsFinite(u.Angle) ||
                !(u.Health is >0 and <=100)||!double.IsFinite(u.LastHurt)||!double.IsFinite(u.NextDodge)||!double.IsFinite(u.NextCall)||u.Deaths<0||!float.IsFinite(u.Pitch) || u.Energy is <0 or >1 || u.Speed is <0 or >100 || !(version==1 ? u.Bag==null : CoastKit.ValidBag(u.Bag))) return false;
         }
         if(a.Leader!=null && !ids.Contains(a.Leader) || a.Rider!=null && !ids.Contains(a.Rider))return false;
@@ -58,6 +58,6 @@ public static class RecordFormat {
         }
         return (version==3?f.Danger==null:f.Danger?.Valid(f)==true) && ValidSeat(a.Pack,a.Rider) && f.Herd.All(h=>ValidSeat(h.Pack,h.Rider,h));
     }
-    public static bool Valid(CoastState s)=>s!=null && s.Version is 3 or Version && IsId(s.World) && s.Revision>=0 &&
+    public static bool Valid(CoastState s)=>s!=null && s.Version is 3 or 4 or Version && IsId(s.World) && s.Revision>=0 &&
         Valid(s.Frame,s.Version) && CoastKit.ValidField(s.Field) && s.Field.Spots.Count(p=>p.Kind=="timber")>=4 && Camp.Valid(s.Camp) && Coast.ValidEdits(s.Terrain);
 }

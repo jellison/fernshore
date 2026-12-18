@@ -41,7 +41,7 @@ class Client:
         self.acks = []
         self.edits = []
         self.state = self.frame = None
-        self.send(Type="hello", Profile=profile, Seq=4)
+        self.send(Type="hello", Profile=profile, Seq=5)
 
     def send(self, **packet):
         body = json.dumps(packet, separators=(",", ":")).encode()

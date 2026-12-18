@@ -35,7 +35,7 @@ public sealed class Wound {
         &&Hp is >=0 and <=100 && double.IsFinite(Until) && double.IsFinite(LastHit)
         &&((Stage is "critical" or "dead")== (Hp==0));
 }
-public sealed record DeathCache(string Id,string Owner,Point Pos,Dictionary<string,int> Items);
+public sealed record DeathCache(string Id,string Owner,Point Pos,Dictionary<string,int> Items,bool Loose=false);
 public sealed record Treatment(string Player,string Animal,double Until);
 public sealed record SoundCue(int Seq,string Kind,Point At,double AtTime);
 public sealed class DangerState {
@@ -59,7 +59,8 @@ public sealed class DangerState {
         var ids=new HashSet<string>();
         foreach(var c in Caches)
             if(c==null||!RecordFormat.IsId(c.Id)||!ids.Add(c.Id)||!RecordFormat.IsId(c.Owner)||
-               !c.Pos.Valid()||!CoastKit.ValidBag(c.Items)||!c.Items.Any(i=>i.Value>0))return false;
+               !c.Pos.Valid()||!CoastKit.ValidBag(c.Items)||!c.Items.Any(i=>i.Value>0)||
+               c.Loose&&c.Items.Count!=1)return false;
         ids.Clear();
         return Aid.All(a=>a!=null&&RecordFormat.IsId(a.Player)&&ids.Add(a.Player)&&double.IsFinite(a.Until)
             &&RecordFormat.IsId(a.Animal)&&Wounds.GetValueOrDefault(a.Animal)?.Stage=="critical") &&

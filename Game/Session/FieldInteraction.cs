@@ -20,7 +20,8 @@ public partial class Expedition {
             if(watching?.State.Mood=="resting")return "Stay near the sleeping Parasaur";
             if(watching?.State.Visitor==PlayerId)return "Let "+watching.Name+" come to you";
             if(watching?.State.BackOff==true)return "Step back and give it space";
-            if(Stock.Delivered>=Cargo.Haul)return "Timber delivered   ·   3   Build";
+            if(HeldItem=="pipe")return Have("dart")==0?"C   Make a sleep dart":"Aim for the body   ·   5–14 m";
+            if(Stock.Delivered>=Cargo.Haul)return "Timber delivered   ·   Expand camp";
             if(Have("timber")>0)return AtStockpile?"Tab   Store your timber":"F   Load a pack or walk home";
             if(herd.Any(b=>b.State.Pack.Items.GetValueOrDefault("timber")>=Cargo.Haul)||
                brackenPack.Items.GetValueOrDefault("timber")>=Cargo.Haul)return AtStockpile?"F   Unload at the timber stack":"Lead the load south to camp";
@@ -35,10 +36,10 @@ public partial class Expedition {
         }
     }
     void ClearSelection(){plant=null;subject=null;recoveryTarget=null;}
-    void MeadowKey(bool cancel){
+    void CancelFeeding(){
         if(Mode!=Tool.Explore||Mounted)return;
         if(subject==null){Tell("Face a wild Parasaur");return;}
-        Issue(new Operation(cancel?"abandon":"dart",subject.State.Id,AimYaw:yaw));
+        Issue(new Operation("abandon",subject.State.Id,AimYaw:yaw));
     }
     bool CommandCompanion(){
         if(subject==null)return false;
@@ -116,7 +117,7 @@ public partial class Expedition {
                 _=>"E   Offer Sunbloom   ·   "+Have("bloom")+" left"
             };
             if(s.Trust>0||s.Visitor!=null)Tip="G   End feeding";
-            else if(Have("pipe")>0&&Have("dart")>0)Tip=d is >=ShotMin and <=ShotMax?"T   Fire sleep dart":"Dart range   ·   5–14 m";
+            else if(Have("pipe")>0&&Have("dart")>0)Tip=SlotNumber("pipe") is int key ? key+"   Ready reed pipe":"Tab   Drag the reed pipe onto your hotbar";
         }
         if(Tip.Length==0)Tip="H then J   Field notes";
         return true;

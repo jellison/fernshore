@@ -18,7 +18,7 @@ public partial class FieldGuide {
     readonly List<string> discovered=new();
     readonly Dictionary<string,Texture2D> artItems=new();
     readonly record struct Tile(string Key,bool Pack,bool Plan);
-    record Grab(Tile Source,int Count,int Destination,string Animal,string Gear,Vector2 Origin,bool One);
+    record Grab(Tile Source,int Count,int Destination,string Animal,string Gear,Vector2 Origin,bool One,int Slot=-1);
     Grab held;
     Tile hover;
     double hoverSeconds;
@@ -69,7 +69,7 @@ public partial class FieldGuide {
     }
     public void ToggleInventory(Key key){
         if(key==Key.Tab && SatchelOpen || key==Key.F && PackOpen ||
-           (key is Key.C or Key.B) && Crafting || key==Key.X && SatchelOpen){
+           (key is Key.C or Key.B) && Crafting){
             CloseInventory();return;
         }
         if(key==Key.F){
@@ -147,6 +147,13 @@ public partial class FieldGuide {
             PackOpen&&Amount(item.Key,!item.Pack)!=start.Destination){
             Game.Tell("Stack changed   ·   Try again");return;
         }
+        int slot=BeltIndex(cursor);
+        if(start.Slot>=0){
+            if(slot>=0&&slot!=start.Slot&&Game.SlotItem(start.Slot)==item.Key)Game.SwapSlots(start.Slot,slot);
+            return;
+        }
+        if(slot>=0){Assign(item,slot);return;}
+        if(DropZone.HasArea()&&DropZone.HasPoint(cursor)){Drop(item,start.One);return;}
         if((item.Pack||!Crafting)&&GridBounds(item.Pack).HasPoint(cursor)){
             // Reordering has no effect on capacity or the network inventory.
             var own=item.Pack?freight:bag;
@@ -175,18 +182,33 @@ public partial class FieldGuide {
         if(input is InputEventKey k && k.Pressed&&!k.Echo){
             var key=k.PhysicalKeycode==Key.None?k.Keycode:k.PhysicalKeycode;
             if(held!=null)return;
-            if(key==Key.T && PackOpen)MoveItem(UnderPointer(),k.ShiftPressed);
-            if(Crafting && key is >=Key.Key1 and <=Key.Key6)Make(shortcuts[(int)key-(int)Key.Key1]);
+            if(key==Key.T&&PackOpen)MoveItem(UnderPointer(),k.ShiftPressed);
+            else if(key==Key.X)Drop(UnderPointer(),k.ShiftPressed);
+            else if(key is >=Key.Key1 and <=Key.Key8){
+                int index=(int)key-(int)Key.Key1;
+                if(!Crafting)Assign(UnderPointer(),index);
+                else if(index<shortcuts.Length)Make(shortcuts[index]);
+            }
             return;
         }
         if(input is not InputEventMouse mouse)return;
         cursor=mouse.Position;
         UpdateHover(0);
         if(mouse is not InputEventMouseButton btn)return;
-        if(btn.ButtonIndex==MouseButton.Right && btn.Pressed){CancelPointer();return;}
+        int slot=BeltIndex(cursor);
+        if(btn.ButtonIndex==MouseButton.Right&&btn.Pressed){
+            if(held==null&&slot>=0&&Game.SlotItem(slot)!=null)Game.BindSlot(slot,null);
+            CancelPointer();return;
+        }
         if(btn.ButtonIndex!=MouseButton.Left)return;
         if(!btn.Pressed){FinishDrag();return;}
         held=null;
+        if(slot>=0){
+            var item=Game.SlotItem(slot);
+            if(item!=null)held=new Grab(new Tile(item,false,false),Game.Have(item),PackOpen?Game.PackCount(item):0,
+                Game.CargoId,Game.Gear,cursor,false,slot);
+            return;
+        }
         if(ClickControl(btn.ShiftPressed))return;
         if(hover.Key==null)return;
         if(hover.Plan){

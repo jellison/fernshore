@@ -12,6 +12,7 @@ public partial class RaptorVisual : Node3D
 
     public override void _Ready()
     {
+        trackMotion = GetParent() is CharacterBody3D;
         var model = GD.Load<PackedScene>("res://Art/Raptor.glb").Instantiate<Node3D>();
         AddChild(model);
         Node3D Joint(string name) => (Node3D)model.FindChild(name, true, false);
@@ -34,62 +35,114 @@ public partial class RaptorVisual : Node3D
         }
     }
 
+    // A height sampler keeps visual foot placement independent from the
+    // collision capsule. Preview scenes can still pose the model on a plane.
+    public System.Func<float, float, float> Ground { get; set; }
+    private float heading, turn, tailLag, strideSpeed, bank, scanAmount, stride, brake, slope;
+    private bool trackMotion;
+
     public void Pose(float dt, float speed, string action, float progress)
     {
         if (body == null) return;
-        float t = Clamp(progress, 0, 1);
-        dt = Clamp(dt, 0, .1f);
+        dt = Clamp(dt,0,.1f);
+        float t = Clamp(progress,0,1);
         time += dt;
+        float Approach(float a,float b,float rate) =>
+            lastState==null ? b : Lerp(a,b,1-Exp(-dt*rate));
+        var frame = GlobalTransform;
+        float yaw = Atan2(frame.Basis.Z.X,frame.Basis.Z.Z);
+        float angle = Wrap(yaw-heading,-Pi,Pi);
+        heading = yaw;
+        float angular = dt>0 && lastState!=null && Abs(angle)<1 ? angle/dt : 0;
+        turn = Approach(turn,Clamp(angular/5.4f,-1,1),13);
+        tailLag = Approach(tailLag,turn,7.8f);
+        bool leaping = action=="lunge";
+        // The leap has its own takeoff, airborne and landing phases. Its high
+        // velocity must never drive a 13.5 m/s walking cycle.
+        float pace = leaping ? 0 : Clamp(Abs(speed),0,7.4f);
+        float previous = strideSpeed;
+        strideSpeed = Approach(strideSpeed,pace,19);
+        brake = Approach(brake,Clamp((previous-pace)*.24f,-.54f,1),11);
+        float running = SmoothStep(1.6f,6.65f,strideSpeed);
+        bank = Approach(bank,turn*(.034f+.165f*running),9.5f);
+        float activity = Clamp(strideSpeed*1.6f+.79f*Abs(turn),0,1);
+        moving = Approach(moving,activity,20);
+        float rate = .561f+.194f*strideSpeed+.69f*Abs(turn)*(1-running);
+        if (!leaping)
+            cycle = (cycle + dt * rate * Max(moving,.05f)) % 1;
+        // One cycle covers the complete left and right pair of steps. There
+        // is double support on patrol and a brief flight phase when sprinting.
+        float length = strideSpeed / rate;
+        // Keep support travel within reach by shortening contact before
+        // lengthening the airborne section, including at a returning trot.
+        float stance = Min(Lerp(.604f,.299f,running),1.148f / Max(1,length));
+        stride = Approach(stride,length*stance*.5f,31);
+        float beat = Tau*(cycle-stance*.5f);
+        float weight = moving*Cos(beat);
+        float compress = Cos(2*beat);
+        float hipTwist = Sin(beat)*moving;
+        float breath = Sin(time*2.63f);
 
-        // The warning rears and fans the arms. Coil tight to the ground for
-        // the last beat of the windup, then unfurl along the committed line.
-        float Aim(float x, float target, float rate) =>
-            lastState == null ? target : MoveToward(x, target, rate * dt);
-        alert = Aim(alert, action == "warning" ? 1 : 0, 5.6f);
-        coil = Aim(coil, action == "windup" ? .44f + .56f * SmoothStep(.1f,.86f,t) : 0, 9.5f);
-        strike = Aim(strike, action == "lunge" ? .55f + .45f * Sin(Pi*t) : 0, 11);
-        finish = Aim(finish, action == "recover" ? 1 - SmoothStep(.18f,.95f,t) : 0, 8);
-        search = Aim(search, action == "distracted" ? 1 : 0, 3);
+        // The head and mantle advertise the same timing as the combat code.
+        // Hold the last part of the crouch and release in a single bound.
+        alert = Approach(alert,action=="warning" ? 1 : 0,10);
+        coil = Approach(coil,action=="windup" ? .46f+.54f*SmoothStep(.09f,.79f,t) : 0,leaping?27:12);
+        strike = Approach(strike,leaping ? 1-SmoothStep(.79f,1,t) : 0,32);
+        float air = leaping ? 4*t*(1-t) : 0;
+        finish = Approach(finish, action=="recover" ? 1-SmoothStep(.07f,.86f,t) : 0,15);
+        search = Approach(search,action=="distracted" ? 1 : 0,5);
+        scanAmount = Approach(scanAmount,action is "patrol" or "return" or "distracted" ? 1 : 0,8);
         float open = action switch {
-            "warning" => .29f + .48f * Sin(Pi*t),
-            "windup" => .08f + .30f * t,
-            "lunge" => .06f + .78f * (1 - SmoothStep(.47f,.94f,t)),
-            "chase" => .18f,
-            _ => .038f + .018f * Sin(3.4f*time)
+            "warning" => .24f+.41f*Sin(Pi*t)+.064f*Sin(5*Pi*t),
+            "windup" => .092f+.29f*t,
+            "lunge" => .045f+.72f*(1-SmoothStep(.43f,.9f,t)),
+            "chase" => .16f,
+            _ => .038f+.019f*Sin(3.4f*time)
         };
-        gape = Aim(gape, open, 8);
+        gape = Approach(gape,open,23);
         lastState = action;
 
-        speed = Clamp(Abs(speed),0,14);
-        moving = MoveToward(moving, Clamp(speed*1.5f,0,1), dt*6.5f);
-        float run = SmoothStep(1.7f,7,speed);
-        float rate = Clamp(.52f + speed*.239f,.67f,2.95f);
-        cycle = (cycle + rate * dt) % 1;
-        float beat = Tau * cycle;
-        float wave = moving * Cos(beat);
-        float breath = Sin(time*2.63f);
-        float land = .95f - .55f*run;
-        float bob = .011f * breath + moving * (.021f + .051f*run) * Cos(beat*2 + land)
-            - .065f*run + .074f*alert - .229f*coil + .102f*strike - .151f*finish;
-        float nod = .004f*breath - .069f*run + .146f*alert - .18f*coil - .13f*strike - .129f*finish;
-        body.Position = rest + new Vector3(.03f * wave, bob, .058f*coil - .055f*strike);
-        body.Rotation = new(nod, -.043f*wave, -.04f*wave);
-        tail.Rotation = new(-.91f*nod + .018f*breath, .118f*wave + .047f*Sin(time*1.66f),0);
-        tip.Rotation = new(.018f*Sin(beat)*moving, .066f*Sin(time*1.66f-.69f)-.045f*wave,0);
-        float idle = action is "patrol" or "return" or "distracted" ? 1 : 0;
-        float scan = idle * (.14f + .25f*search) * Sin(time*1.84f);
-        neck.Rotation = new(.016f*breath - .17f*run + .06f*alert - .28f*coil
-            - .17f*strike - .19f*finish - .22f*search, scan+.042f*wave,0);
-        head.Rotation = new(-.017f*breath + .112f*run - .17f*alert + .24f*coil
-            + .06f*strike + .14f*finish + .078f*Sin(time*2.94f)*search, scan*.65f, -.046f*wave);
+        float scan = scanAmount*(.116f+.25f*search)*Sin(time*1.79f);
+        float bob = (.011f-.006f*moving)*breath
+            + moving*(.024f-.091f*running)*compress
+            - .047f*running + .065f*alert - .226f*coil + .188f*air
+            - .164f*finish - .055f*Abs(brake);
+        if(Ground!=null){
+            var ahead = frame.Origin-frame.Basis.Z;
+            var behind = frame.Origin+frame.Basis.Z;
+            float grade = (Ground(ahead.X,ahead.Z)-Ground(behind.X,behind.Z))*.5f;
+            slope = Approach(slope,Clamp(grade,-.29f,.29f),11);
+        }
+        float nod = slope*.74f + .006f*breath - .092f*running + .128f*alert - .163f*coil
+            - .115f*strike -.138f*finish -.042f*brake + .013f*moving*Sin(2*beat);
+        var delta = new Vector3(-weight*(.049f-.03f*running)-.19f*bank,bob,
+            .063f*coil-.101f*strike-.068f*brake);
+        body.Position = rest+delta;
+        body.Rotation = new(nod,-.064f*hipTwist-.091f*turn,.032f*weight+bank);
+        tail.Rotation = new(-.935f*nod+.71f*slope+.018f*breath-.027f*moving*compress,
+            .15f*moving*Sin(beat-.42f)+.038f*Sin(time*1.66f)-.30f*turn,-.45f*bank);
+        tip.Rotation = new(.032f*moving*Sin(2*beat-1.12f),
+            .049f*Sin(time*1.66f-.69f)+.09f*moving*Sin(beat-1.71f)-.31f*tailLag,0);
+        // Stabilise the gaze as the trunk rolls underneath it.
+        float headLift = -.038f*breath - .75f*moving*(.024f-.091f*running)*compress;
+        neck.Rotation = new(.021f*breath-.102f*running+.062f*alert-.284f*coil
+            -.16f*strike-.188f*finish-.18f*search+headLift,
+            scan+.064f*hipTwist+.155f*turn,-.039f*weight-.48f*bank);
+        head.Rotation = new(-.01f*breath+.153f*running-.162f*alert+.245f*coil
+            +.049f*strike+.142f*finish+.074f*Sin(time*2.94f)*search-.89f*headLift,
+            scan*.57f+.048f*turn,-.43f*bank);
         jaw.Rotation = new(-gape,0,0);
-        float blink = Clamp(Abs((time % 4.81f)-3.78f)*14,.055f,1);
-        float stance = Clamp(1.17f*rate / Max(.1f,speed),.24f,.59f);
-        float reach = Min(.591f,speed*stance*.5f/rate);
-        float raise = moving*(.171f+.241f*run);
-        left.Pose(cycle,stance,reach,raise,body.Position-rest,wave,blink,alert,coil,strike,finish);
-        right.Pose((cycle+.5f)%1,stance,reach,raise,body.Position-rest,wave,blink,alert,coil,strike,finish);
+        float blink = Clamp(Abs((time % 4.81f)-3.78f)*17,.065f,1);
+        var step = new Gait(frame,Ground,trackMotion,stance,stride,running,moving,delta,
+            hipTwist,weight,blink,alert,coil,strike,air,finish,bank,leaping?t:1,dt);
+        left.Pose(cycle,in step);
+        right.Pose((cycle+.5f)%1,in step);
     }
+
+    private readonly record struct Gait(Transform3D Frame,System.Func<float,float,float> Ground,
+        bool Track,float Stance,float Reach,float Run,float Moving,Vector3 Delta,
+        float Twist,float Weight,float Blink,float Alert,float Coil,float Strike,
+        float Air,float Finish,float Bank,float Progress,float Dt);
 
     private sealed class Side
     {
@@ -121,34 +174,86 @@ public partial class RaptorVisual : Node3D
             restToe = a + b + metatarsal;
         }
 
-        public void Pose(float phase,float stance,float reach,float lift,Vector3 delta,
-                         float wave,float blink,float alert,float coil,float strike,float finish)
+        private bool planted;
+        private Vector3 contact,correction;
+
+        public void Pose(float phase,in Gait g)
         {
-            // Solve the knee after choosing the angle of the metatarsus. The
-            // ball of the foot travels backward at terrain speed in stance.
-            float flight = Pi * Max(0,(phase-stance)/(1-stance));
-            float distance = reach * (phase<=stance ? phase*2/stance-1 : Cos(flight));
-            float height = lift * Sin(flight);
-            float kick = sign < 0 ? strike : 0;
-            float trail = sign > 0 ? strike : 0;
-            distance = Lerp(distance,-.742f*kick+.691f*trail,strike);
-            height = Lerp(height,.571f*kick+.17f*trail,strike);
-            distance += sign*(.09f + .17f*coil + .088f*finish) * (1-Clamp(reach*2,0,1));
-            float pitch = -.53f*distance + .37f*height;
-            var target = restToe + new Vector2(height-delta.Y,distance-delta.Z) - metatarsal.Rotated(pitch);
-            float knee = -Acos(Clamp((target.LengthSquared()-lenA*lenA-lenB*lenB)/(2*lenA*lenB),-1,1));
-            float femur = target.Angle() - Atan2(lenB*Sin(knee),lenA+lenB*Cos(knee));
-            float u = Wrap(femur - baseA, -Pi, Pi);
-            float v = Wrap(knee - baseB + baseA, -Pi, Pi);
-            thigh.Position = hip+delta;
-            thigh.Rotation = new(u,0,0);
+            float s = g.Stance;
+            float swing = Clamp((phase-s)/(1-s),0,1);
+            // Match toe velocity across both boundaries of the swing. The
+            // ankle first trails, then tucks high and reaches past the catch
+            // before drawing the claws back to the ground.
+            float d = phase<=s ? 2*phase/s-1
+                : 1 - 2*SmoothStep(0,1,swing)
+                  + Min(3.7f,2*(1-s)/s)*swing*(1-swing)*(1-2*swing);
+            float arc = Sin(Pi*swing);
+            float lift = arc*(.42f+.58f*arc)*g.Moving;
+            float height = lift*(.157f+.263f*g.Run)*(1+.28f*Cos(Pi*swing));
+            float travel = d*g.Reach+sign*(.129f+.113f*g.Coil+.089f*g.Finish)*(1-g.Moving);
+            float footAngle = lift*(-.29f-.31f*g.Run-.29f*Cos(Pi*swing))
+                + .139f*g.Moving*Sin(Pi*SmoothStep(.63f,1,swing));
+            if(g.Air>0 || g.Strike>.001f){
+                bool lead = sign<0;
+                float extension = SmoothStep(.05f,.72f,g.Progress);
+                float kicked = lead ? -.37f-.394f*extension : .67f-.42f*extension;
+                travel = Lerp(travel,kicked,g.Strike);
+                height += g.Air*(lead?.568f:.345f);
+                footAngle += g.Air*(lead?.43f:-.68f);
+            }
+            Vector3 offset = g.Delta;
+            offset.Y += sign*(.195f*g.Bank+.012f*g.Weight);
+            offset.Z += sign*.017f*g.Twist;
+            var baseHip = hip+offset;
+            var ball = hip + new Vector3(-sign*.091f*g.Moving,restToe.X,restToe.Y+travel);
+            // Anchor the toe to a point on the coast during support. Never
+            // drag a previous anchor through a teleport or a sharp pivot.
+            bool settled = g.Moving<.79f && height<.01f;
+            bool support = g.Track && (settled||phase<=s) && g.Air==0;
+            if(support && planted){
+                var diff = g.Frame.Inverse()*contact-ball;
+                diff.Y = 0;
+                // Release a strained plant during a pivot rather than
+                // allowing the legs to cross or snapping to a new position.
+                float limit = settled ? .1444f : .035f;
+                if(diff.LengthSquared()<limit)correction=diff;
+                else support=false;
+            }
+            if(!support||!planted)correction*=Exp(-23*g.Dt);
+            ball+=correction;
+            if(support&&!planted)contact=g.Frame*ball;
+            planted=support;
+            if(g.Ground!=null){
+                Vector3 pos = g.Frame*ball;
+                var front = pos-g.Frame.Basis.Z*.32f;
+                float land = g.Ground(pos.X,pos.Z);
+                float tilt = Clamp(Atan2(g.Ground(front.X,front.Z)-land,.32f),-.41f,.41f);
+                ball.Y += Clamp(land-g.Frame.Origin.Y,-.24f,.24f)-.005f;
+                footAngle += tilt*(1-lift);
+            }
+            ball.Y += height;
+            float pitch = -.59f*(ball.Z-restToe.Y)+.17f*lift+.13f*g.Coil;
+            // Rotate the entire sagittal plane toward the planted foot before
+            // solving the two long bones from the desired hock position.
+            float roll = Atan2(ball.X-baseHip.X, Max(.16f,baseHip.Y-ball.Y));
+            var toe = (ball-baseHip).Rotated(Vector3.Back,-roll);
+            var goal = new Vector2(toe.Y,toe.Z)-metatarsal.Rotated(pitch);
+            float knee = -Acos(Clamp((goal.LengthSquared()-lenA*lenA-lenB*lenB)/(2*lenA*lenB),-1,1));
+            float femur = goal.Angle()-Atan2(lenB*Sin(knee),lenA+lenB*Cos(knee));
+            float u = Wrap(femur-baseA,-Pi,Pi);
+            float v = Wrap(knee-baseB+baseA,-Pi,Pi);
+            thigh.Position = baseHip;
+            thigh.Basis = new Basis(Vector3.Back,roll) * new Basis(Vector3.Right,u);
             shin.Rotation = new(v,0,0);
             ankle.Rotation = new(pitch-u-v,0,0);
-            foot.Rotation = new(-pitch-.75f*height+.738f*kick,0,0);
-            eye.Scale = new(1,blink,1);
-            float fan = .98f*alert + .35f*coil + .79f*strike + .316f*finish;
-            arm.Rotation = new(.115f*wave*sign + .98f*strike - .19f*coil, -.13f*sign*fan, .88f*sign*fan);
-            fore.Rotation = new(.047f*wave*sign+.17f*alert+.26f*coil-.363f*strike,-sign*fan*.47f,0);
+            foot.Basis = new Basis(Vector3.Right,-pitch) * new Basis(Vector3.Back,-roll)
+                * new Basis(Vector3.Right,footAngle);
+            eye.Scale = new(1,g.Blink,1);
+            float fan = .94f*g.Alert+.285f*g.Coil+.65f*g.Strike+.34f*g.Finish;
+            arm.Rotation = new(.135f*sign*g.Twist+1.10f*g.Strike-.151f*g.Coil-.131f*g.Run,
+                -.13f*sign*fan,.884f*sign*fan+.34f*g.Bank+.074f*sign*g.Run);
+            fore.Rotation = new(.072f*sign*g.Weight+.174f*g.Alert+.244f*g.Coil-.36f*g.Strike,
+                -sign*fan*.47f,0);
         }
     }
 }

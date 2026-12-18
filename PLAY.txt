@@ -1,4 +1,4 @@
-FERNSHORE   /   DANGER AND RESCUE                          P4   0.5.0
+FERNSHORE   /   TOOLS AND MOVEMENT                       P4.1   0.5.1
 Solo and local co-op   •   December 18, 2026
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
@@ -7,7 +7,49 @@ Fernshore.app. These are private development builds. Windows is unsigned.
 The Mac build has an ad hoc signature and is not notarized. If macOS
 blocks it, the source package can also run from Godot .NET on your Mac.
 
-TRY A RESCUE FIRST
+TRY THE REED PIPE
+
+  1   Gather driftwood, flint and blue reeds west of camp with E.
+      Press C, then 1 to craft a flint knife and 2 for a reed pipe.
+      Close with Tab. Press E to open the gate and again to cut purple
+      Duskbells just beyond it.
+      Craft a sleep dart with C, then 3. Keep a Sunbloom for feeding.
+
+  2   Click Inventory. Drag the reed pipe to hotbar slot 7, or hover
+      over it and press 7. Darts load from your satchel automatically.
+      Close the panel with Tab. Press 7 in the world to equip it.
+      The number on the pipe shows your remaining darts.
+
+  3   Approach a wild Parasaur on foot. Aim at its body from 5–14 m.
+      Hold the right mouse button to zoom in. When the reticle turns
+      green, left-click to fire. A miss costs a dart. T transfers
+      inventory stacks and never fires a dart.
+
+  4   Walk within 4 m of the sleeping animal. Guard it for 8 seconds.
+      Feed it a Sunbloom with E before it wakes. See “Find the herd”
+      for the alternative feeding method.
+
+HOTBAR AND DROPS
+
+  • With Inventory open, drag an item to a slot or hover over it and
+    press 1–8. The pipe, axe, knife, Sunbloom, harness and saddle all
+    work. Drag between slots to swap them. Right-click a slot to clear
+    the binding and restore its default action. Items stay in your bag.
+  • With panels closed, press a slot number to equip its item. Aim and
+    left-click to use it. Press the same number again to put it away.
+    Slots 1–6 start with Explore and building actions. 7 and 8 start
+    empty. While Crafting is open, 1–6 are recipe shortcuts.
+  • On foot, hover over a stack in your inventory or an accessible
+    tame pack. X drops the whole stack. Shift + X drops one. You can
+    also drag to “Drop here” below your inventory. Hold Shift as you
+    start the drag for one item. Right-click cancels a drag.
+  • To pick up a dropped pouch, aim down at it from close by and
+    press E. Anyone on the coast can pick it up. Moving the last item
+    of a kind out of your satchel clears its hotbar slot.
+  • Press V on foot to see your stride. Hold Shift to sprint. Ride
+    a saddled Parasaur with E and try the same run at both speeds.
+
+PRACTICE A RESCUE
 
   In solo play, press H, then P. A Utahraptor is approaching a loaded
   Parasaur on a temporary island. Try leading the hunter away. If your
@@ -56,11 +98,11 @@ SAVING AND CO-OP
 
   • F5 saves. The host also saves on normal exit, after a world edit and
     about every 30 seconds of active play. The game opens your last seed.
-    The first P4 save keeps your earlier coast as .p1, .p2 or .p3. Both
-    P3 and P3.1 use .p3. See HOSTING.txt for backup instructions.
+    The first P4.1 save keeps your original P4 coast as a .p4 backup.
+    See HOSTING.txt for earlier versions and recovery instructions.
   • Press H, then Tab to open World & co-op. Choose Host this coast.
     A friend on your trusted local network can enter your host address
-    on the same screen and choose Join a host. Use matching P4 builds.
+    on the same screen and choose Join a host. Use matching P4.1 builds.
   • The connection uses TCP 27417 with no authentication or encryption.
     Anyone who can reach the listening port can join and change the world.
     Use a private network. Keep the port closed to the public internet.
@@ -104,7 +146,7 @@ INVENTORY AND CRAFTING
 THE TIMBER RUN
 
   Use a tame from an earlier save, or start on seed 417 and follow
-  Find the herd below to earn a companion before equipping it.
+  “Find the herd” below to earn a companion before equipping it.
 
   1   Walk the west side of camp for flint, driftwood and blue reeds.
       Gather with E. Press C, then 4 to make a pack harness
@@ -182,17 +224,9 @@ GENTLE FEEDING   /   CONTENTED
 
 SLEEP DART   /   RESILIENT
 
-  Gather fallen driftwood, dark flint and fiber from blue reeds around
-  the western edge of camp. Press C, then 1 for a flint knife and 2 for
-  a reed pipe. Close with Tab. Cut purple Duskbells beyond the gate
-  with E. Press C, then 3 for a sleep dart. Close with Tab and bring
-  a Sunbloom.
-
-  Aim at a wild Parasaur from 5–14 m and press T. The animal sleeps
-  for 40 seconds. Walk up to within 4 m and keep watch for 8 seconds.
-  The watch bar pauses if everyone leaves. The wake timer keeps going
-  while the world runs. Press E to feed one Sunbloom before it wakes.
-  Resilient cuts exhaustion from 3.5 seconds to 1.25 seconds.
+  Follow “Try the reed pipe” above. A dart puts a wild Parasaur to sleep
+  for 40 seconds. If everyone leaves, the watch bar pauses and the wake
+  timer keeps going. Resilient cuts exhaustion from 3.5 to 1.25 seconds.
 
 BRING IT HOME
 
@@ -221,24 +255,25 @@ BRACKEN'S GATE
 
 CONTROLS
 
-  Mouse      Look around                 WASD       Move
-  Shift      Sprint                      Space      Jump on foot
-  Ctrl       Dodge on foot               Z          Lure on foot
-  E          Use, gather or treat          Q          Follow/wait in Explore
-  Tab        Inventory or close panels   C          Crafting
-  F          Tame or mount pack          1–6        Recipe shortcuts
-  T          Fire dart in Explore        T          Transfer with pack open
-  G          End feeding attempt         F5         Save this coast
-  V          Change view                 Home       Return to clearing
-  1          Explore                     2          Level terrain
-  3          Wall                        4          Gate
-  5          Salvage                     6          Shelter
-  Wheel      Cycle tools                 H then P   Practice / return
-  Q          Rotate piece                R          Change gate width
-  Left click Use current tool            Right click  Return to Explore
-  H / Esc    Field guide                 M          Toggle sound
-  H then J   Field notes                 H then Tab World and co-op
-  F11        Fullscreen                  F1         Toggle interface
+  Mouse       Look around              WASD        Move
+  Shift       Sprint                   Space       Jump on foot
+  Ctrl        Dodge on foot            Z           Lure on foot
+  E           Use, gather or treat     Q           Follow/wait in Explore
+  Tab         Inventory or close       C           Crafting
+  F           Tame or mount pack       G           End feeding attempt
+  T           Transfer stack           Shift + T   Transfer one
+  X           Drop stack               Shift + X   Drop one
+  1–8         Select hotbar slot       Wheel       Cycle slots
+  Left click  Use tool or fire         Right click Aim pipe or exit build
+  Q           Rotate piece             R           Change gate width
+  V           Change view              Home        Return to clearing
+  H / Esc     Field guide              H then P    Practice / return
+  H then J    Field notes              H then Tab  World and co-op
+  F5          Save this coast          M           Toggle sound
+  F11         Fullscreen               F1          Toggle interface
+
+  Default slots     1 Explore   2 Level   3 Wall   4 Gate
+                    5 Salvage   6 Shelter
 
 In the guide, R twice replaces this seed and clears its progress.
 N twice switches between 417 and 932. Switch back to reopen your build.

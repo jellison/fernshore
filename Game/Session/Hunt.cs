@@ -41,7 +41,7 @@ public partial class Expedition {
         hunter=Person("Utahraptor",.53f,1.94f,32,7,circuit[0]);
         Hunt.Pos=new Point(hunter.Position);Hunt.Angle=2.7f;Hunt.Waypoint=1;
         hunter.Rotation=new(0,Hunt.Angle,0);
-        if(!Dedicated)hunter.AddChild(raptor=new RaptorVisual());
+        if(!Dedicated)hunter.AddChild(raptor=new RaptorVisual{Ground=Land.Height});
     }
     void RestoreDanger(DangerState state){
         if(state==null)return;
@@ -102,7 +102,7 @@ public partial class Expedition {
         }
         foreach(var c in Danger.Caches){
             if(!bundles.TryGetValue(c.Id,out var marker)){
-                marker=new RecoveryArt();
+                marker=new RecoveryArt{Loose=c.Loose};
                 island.AddChild(marker);bundles[c.Id]=marker;
             }
             marker.Position=Surface(Flat(c.Pos.Vec()),.02f);

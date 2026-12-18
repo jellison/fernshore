@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory(prefix="fernshore-p3-save-") as tmp:
     old = play(root, prior, "field-haul")["State"]
     original = (root / "coast-417.json").read_bytes()
     new = play(root, current, None)["State"]
-    assert (old["Version"], new["Version"]) == (3, 4)
+    assert (old["Version"], new["Version"]) == (3, 5)
     assert (root / "coast-417.json.p3").read_bytes() == original
     for key in ["Seed", "World", "Terrain", "Camp", "Field"]:
         assert old[key] == new[key], key

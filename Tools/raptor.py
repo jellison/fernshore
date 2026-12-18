@@ -175,10 +175,10 @@ def fur(i,u,v,p):
 ring(body,[(-1.075,1.475,.065,.115),(-.96,1.43,.186,.246),(-.78,1.403,.259,.342),
     (-.57,1.391,.333,.419),(-.28,1.395,.341,.412),(-.09,1.418,.33,.356),
     (.13,1.449,.322,.342),(.31,1.479,.296,.283),(.495,1.50,.25,.225),
-    (.646,1.50,.177,.168)],fur,26,4)
+    (.646,1.50,.177,.168)],fur,30,5)
 ring(neck,[(-1.585,1.94,.08,.117),(-1.45,1.937,.171,.195),(-1.313,1.879,.19,.22),
     (-1.207,1.725,.195,.295),(-1.072,1.595,.209,.309),(-.945,1.506,.233,.293),
-    (-.78,1.446,.254,.304),(-.615,1.416,.157,.215)],fur,24,4)
+    (-.78,1.446,.254,.304),(-.615,1.416,.157,.215)],fur,26,5)
 def bars(i,u,v,p):
     x,y,z=p
     j=v+.063*sin(43*z+31*y)
@@ -199,11 +199,11 @@ for g,path in [(neck,[(-1.46,2.108),(-1.31,2.092),(-1.13,1.977),(-.955,1.8),(-.7
                (tail,[(.44,1.722),(.826,1.701),(1.285,1.631),(1.48,1.6)])]:
     for i,z in enumerate(np.arange(path[0][0],path[-1][0],.059)):
         y=np.interp(z,*zip(*path))
-        height=(.109 if g==neck else .079 if g==body else .054)*rng.uniform(.65,1.1)
+        height=(.087 if g==neck else .067 if g==body else .045)*rng.uniform(.65,1.1)
         if g==neck: height+=.014
         hue=rust if g==neck and i<4 else deep if i%4 else brown
         for j in [-1,0,1]:
-            feather(g,(j*.069,y-.087,z),(j*.096,y+height-.045*abs(j),z+.235+abs(j)*.018),
+            feather(g,(j*.069,y-.087,z),(j*.096,y+height-.051*abs(j),z+.18+abs(j)*.016),
                 .076,(1,0,0),hue,slate if j else hue,arc=.02)
 # Tail flight feathers overlap like scales. Keep the central shaft visible on top.
 for s in (-1,1):
@@ -230,7 +230,7 @@ ring(head,[(-2.154,1.875,.046,.025),(-2.136,1.894,.094,.062),(-2.082,1.912,.117,
            (-1.998,1.933,.113,.097),(-1.918,1.946,.104,.105),(-1.854,1.951,.123,.123),
            (-1.761,1.965,.151,.157),(-1.644,1.966,.181,.18),(-1.565,1.966,.197,.176),
            (-1.46,1.952,.194,.153),(-1.367,1.949,.161,.122),(-1.319,1.928,.065,.06)],
-           mask,24,3,square=.745)
+           mask,28,4,square=.792)
 ring(head,[(-2.139,1.841,.072,.018),(-2.079,1.838,.105,.019),
            (-1.95,1.844,.099,.018),(-1.854,1.828,.113,.025),(-1.716,1.822,.145,.029),
            (-1.57,1.842,.176,.054)],'462629',16,2,square=.63)
@@ -250,19 +250,36 @@ for s,which in ((-1,'L'),(1,'R')):
     def path(g,rows,c,n=12,sm=.74,axis='follow',detail=2):
         loft(g,[(s*x,y,z,w,h) for x,y,z,w,h in soften(rows,detail)],c,n,axis,sm=sm)
     # Temple with a recessed orbit and cream postorbital streak.
-    orb(head,pt(.162,2.009,-1.684),(.041,.065,.098),deep,18)
+    orb(head,pt(.159,2.006,-1.684),(.043,.056,.092),'372a22',18)
     path(head,[(.108,2.021,-1.898,.019,.019),(.155,2.041,-1.781,.029,.035),
-               (.191,2.067,-1.679,.037,.036),(.179,2.11,-1.559,.036,.033),
+               (.191,2.065,-1.679,.036,.032),(.179,2.092,-1.559,.043,.037),
                (.135,2.118,-1.427,.009,.008)],
-         lambda i,u,v,p:mix('73331d','ce6f21',v+.45),12,axis='z')
+         lambda i,u,v,p:mix('693a20','b67436',v+.45),14,axis='z')
     path(head,[(.127,1.949,-1.816,.003,.003),(.172,1.933,-1.721,.013,.011),
-               (.195,1.951,-1.599,.014,.022),(.197,1.993,-1.471,.017,.032),
-               (.181,2.02,-1.328,.005,.006)],'c29a61',10,axis='z')
+               (.193,1.951,-1.599,.012,.015),(.197,1.993,-1.471,.017,.023),
+               (.181,2.02,-1.328,.005,.006)],'ac8050',10,axis='z')
     e=Group('Eye'+which,pt(.187,2.012,-1.718),head)
-    orb(e,pt(.187,2.012,-1.718),(.027,.043,.049),'612b14',14,mat=1)
-    orb(e,pt(.20,2.014,-1.731),(.02,.033,.035),'ffaf20',16,mat=1)
-    orb(e,pt(.213,2.014,-1.74),(.011,.023,.019),'0e100c',14,mat=1)
-    orb(e,pt(.221,2.026,-1.749),(.006,.007,.008),'fff4c9',8)
+    # An exposed amber iris with a deeper limbal ring and lids set into
+    # the orbit. The broad brow casts a shadow over the top of the pupil.
+    orb(e,pt(.187,2.012,-1.718),(.024,.036,.042),'4e301b',14,mat=1)
+    orb(e,pt(.197,2.013,-1.727),(.018,.027,.028),
+        lambda i,u,v,p:mix('9b501c','f1b454',.67-v*.57),16,mat=1)
+    orb(e,pt(.209,2.013,-1.735),(.009,.017,.017),'111413',14,mat=1)
+    orb(e,pt(.216,2.023,-1.742),(.003,.004,.005),'fedbab',8)
+    for sign in (-1,1):
+        path(head,[(.176,2.011,-1.784,.004,.004),(.201,2.012+.023*sign,-1.754,.008,.008),
+                   (.207,2.014+.031*sign,-1.721,.008,.008),
+                   (.206,2.014+.023*sign,-1.685,.007,.008),(.196,2.011,-1.65,.003,.003)],
+             '412f26' if sign>0 else '865638',8,.8,'z')
+    # Pebbled ridge above the opening of the maxilla and scales at the lip.
+    for j in range(9):
+        z=-2.079+.033*j
+        x=np.interp(z,[-2.079,-2,-1.92,-1.85,-1.815],[.106,.108,.094,.1,.111])
+        y=1.891+.02*j/8+.004*sin(j*2.7)
+        orb(head,pt(x,y,z),(.008,.008,.013),'613e29' if j%3 else '4f3427',6)
+    path(head,[(.101,1.99,-2.017,.003,.003),(.097,2.005,-1.914,.009,.012),
+               (.125,2.035,-1.805,.012,.011),(.15,2.046,-1.759,.008,.007)],
+         lambda i,u,v,p:mix('5b3524','915125',v+.4),8,.83,'z')
     orb(head,pt(.111,1.951,-2.047),(.011,.017,.035),'35211c',12)
     orb(head,pt(.118,1.945,-2.046),(.007,.011,.025),black,10)
     # Alternating recurved upper and lower teeth. Small basal steps leave
@@ -271,9 +288,9 @@ for s,which in ((-1,'L'),(1,'R')):
         z=-2.101+.036*k
         x=np.interp(z,[-2.101,-2.046,-1.95,-1.88,-1.75],[.088,.10,.091,.102,.133])
         y=np.interp(z,[-2.101,-1.957,-1.788,-1.71],[1.843,1.85,1.826,1.821])
-        h=(.056+.013*sin(k*1.69))*(.7 if k>7 else 1)
-        path(head,[(x,y+.008,z,.013,.016),(x+.004,y-.028,z,.009,.012),(x+.002,y-h,z+.016,.001,.001)],
-             'f3dfae',7,.55,'down',1)
+        h=(.049+.012*sin(k*1.45)+.007*sin(k*4.7))*(.7 if k>7 else 1)
+        path(head,[(x,y+.008,z,.013,.016),(x+.004,y-.024,z+.003,.008,.01),(x+.002,y-h,z+.016,.001,.001)],
+             lambda i,u,v,p:mix('b48961','f3dcb0',i*.79),7,.69,'down',1)
         if k%2==0:
             path(jaw,[(x-.009,1.809,z+.015,.013,.014),(x-.008,1.866,z+.026,.001,.001)],
                  ivory,7,.55,'up',1)
@@ -284,15 +301,34 @@ for s,which in ((-1,'L'),(1,'R')):
                 .048,(0,1,0),deep if i<=5 else rust,slate if i<=5 else sun,
                 ivory if i==2 else None,.012)
     # Staggered russet and bone-coloured shoulder hackles.
-    for i in range(11):
-        t=i/10
+    for i in range(13):
+        t=i/12
         y=1.962-.46*t
         z=-1.444+.48*t
         x=.158+.055*t
         for j in [-1,0,1]:
             color=[ochre,brown,slate][j+1] if i%4 else [ivory,ochre,deep][j+1]
-            feather(neck,pt(x-.051,y+j*.093,z),pt(x+.086,y-.149+j*.102,z+.265+.04*j),
+            feather(neck,pt(x-.061,y+j*.083,z),pt(x+.067,y-.126+j*.099,z+.223+.031*j),
                     .072,(0,1,0),color,deep if j>=0 else brown,arc=.017)
+
+    # A continuous layer of laid feathers under the raised mane softens
+    # the silhouette. Crests flatten at the shoulder and at the tail base.
+    for i in range(14):
+        t=i/13
+        y=2.016-.347*t
+        z=-1.46+.517*t
+        x=.106+.087*t
+        feather(neck,pt(x-.068,y-.082,z),pt(x+.016,y+.051,z+.14),
+                .052,(0,1,0),slate if i%4 else earth,deep,arc=.017)
+    for j in range(2):
+        for i in range(13):
+            t=(i+j*.37)/13
+            x=.286+.05*sin(pi*t)
+            y=1.477+.114*j+.034*sin(pi*t)
+            z=-.835+.924*t
+            feather(body,pt(x-.066,y,z),pt(x+.032,y-.102+j*.052,z+.23),
+               .064,(0,1,0),earth if j==0 else slate,
+               deep if (i//2+j)%3 else brown,arc=.016)
 
     # Digitigrade hindlimb. Hip, knee, ankle and ball pivots match the
     # inverse kinematics rig in RaptorVisual.cs. Sickle toe stays raised.
@@ -310,7 +346,7 @@ for s,which in ((-1,'L'),(1,'R')):
                 (.252,1.435,-.012,.214,.248),(.262,1.302,-.089,.209,.257),
                 (.269,1.137,-.211,.174,.227),(.258,1.004,-.338,.129,.181),
                 (.25,.891,-.406,.112,.106),(.245,.832,-.42,.05,.05)],
-         mantle,20,.84,'down',3)
+         mantle,22,.85,'down',3)
     for i in range(10):
         t=i/9
         x=.402-.04*t
@@ -330,13 +366,13 @@ for s,which in ((-1,'L'),(1,'R')):
     for j in range(8):
         t=j/8
         y=.407-.285*t; z=.081-.166*t
-        orb(ankle,pt(.242,y,z),(.046,.02,.025),hide,8)
-    orb(foot,pt(.242,.066,-.084),(.093,.061,.103),hide,12)
+        orb(ankle,pt(.242,y,z),(.048,.021,.022),mix(hide,'453b37',j%2*.42),8)
+    orb(foot,pt(.242,.066,-.084),(.093,.061,.103),hide,14)
     for dx,dz in [(.136,.255),(.015,.316)]:
         # Broad weight-bearing toes, contact pads and dark claws.
-        path(foot,[(.242+dx,.039,-dz-.041,.03,.025),(.242+dx*.83,.047,-dz+.039,.048,.041),
+        path(foot,[(.242+dx,.04,-dz-.041,.03,.026),(.242+dx*.83,.047,-dz+.039,.048,.041),
                    (.242+dx*.44,.048,-dz*.52,.043,.043),(.242+dx*.29,.061,-.069,.047,.045)],
-             hide,10,.68,'z')
+             lambda i,u,v,p:mix('473730','83624b',v+.32),12,.77,'z')
         path(foot,[(.242+dx*1.16,.014,-dz-.109,.002,.002),(.242+dx*1.06,.046,-dz-.064,.012,.019),
                    (.242+dx,.048,-dz-.027,.026,.027),(.242+dx*.89,.041,-dz+.009,.032,.029)],nail,9,.58,'z')
     path(foot,[(.2,.059,-.084,.043,.054),(.175,.11,-.139,.039,.044),
@@ -344,7 +380,7 @@ for s,which in ((-1,'L'),(1,'R')):
     path(foot,[(.146,.18,-.206,.038,.044),(.137,.215,-.247,.038,.049),
                (.126,.218,-.313,.029,.043),(.119,.192,-.374,.021,.033),
                (.118,.143,-.421,.015,.021),(.117,.072,-.445,.001,.001)],
-         lambda i,u,v,p:mix(black,'8d7765',clamp(v+.08)*.51),10,.65)
+         lambda i,u,v,p:mix(black,'8d7765',clamp(v+.08)*.51),12,.72)
     # Forelimbs fold like wings with opposing palms and independent claws.
     arm=Group('Arm'+which,pt(.251,1.482,-.688),body)
     fore=Group('Fore'+which,pt(.397,1.161,-.451),arm)

@@ -9,9 +9,9 @@ public partial class FieldGuide {
         "reed"=>"Bind a harness, saddle, pipe or dart.",
         "bloom"=>"Offer to a wild Parasaur with E.",
         "poppy"=>"Combine with fiber to make a sleep dart.",
-        "knife"=>"Reusable tool for carving and cutting.",
-        "axe"=>"Use E at a fallen tree to gather timber.",
-        "pipe"=>"Fire a sleep dart with T in Explore.",
+        "knife"=>"Equip to cut Duskbells. Keep for crafting.",
+        "axe"=>"Equip and click a fallen tree to gather timber.",
+        "pipe"=>"Assign a slot, equip it, then left-click to fire.",
         "dart"=>"Use with a reed pipe from 5–14 m away.",
         "harness"=>"Fit to a tame for extra carrying capacity.",
         "saddle"=>"Fit to a Parasaur to ride it with E.",
@@ -23,7 +23,7 @@ public partial class FieldGuide {
         Plate(r.Position.X,r.Position.Y,60,60,amber);
         DrawItem(key,cursor,52);
         int amount=held.One?1:held.Count;
-        bool transfer=PackOpen && !(held.Source.Pack&&Crafting) && GridBounds(!held.Source.Pack).Grow(5).HasPoint(cursor);
+        bool transfer=held.Slot<0 && PackOpen && !(held.Source.Pack&&Crafting) && GridBounds(!held.Source.Pack).Grow(5).HasPoint(cursor);
         if(transfer)amount=Math.Min(amount,Game.Transferable(key,!held.Source.Pack));
         string badge=amount==0?"No room":amount.ToString();
         Ink(badge,bold,16,cursor.X,cursor.Y+25,amount==0?coral:parchment,true);
@@ -40,6 +40,10 @@ public partial class FieldGuide {
         Plate(x,y,w,h,new Color("93a689"));
         DrawItem(key,new(x+32,y+30),44);
         Ink(Cargo.Label(key),title,20,x+63,y+36,amber,false,false);
+        if(!item.Pack&&!item.Plan&&Expedition.CanBind(key)){
+            int slot=BoundSlot(key);
+            RightText(slot>=0?"Hotbar   "+(slot+1):"1–8   Assign",bold,14,x+w-15,y+36,slot>=0?mint:muted);
+        }
         Ink(UseFor(key),body,15,x+15,y+70,parchment,false,false);
         Stroke(new(x+15,y+82),new(x+w-15,y+82),rule,1);
         if(item.Plan){

@@ -5,11 +5,13 @@ using static System.MathF;
 // between patients, including the folds in the pennant and the dressing.
 public partial class RecoveryArt : Node3D
 {
-    static ArrayMesh pack, wound, dressing;
+    static ArrayMesh pack, wound, dressing, bundle;
+    public bool Loose { get; set; }
     public override void _Ready()
     {
         AddChild(new MeshInstance3D {
-            Name="TrailMarker", Mesh = pack ??= new Stitch().TravelPack(), Layers=3
+            Name=Loose?"Bundle":"TrailMarker", Layers=3,
+            Mesh=Loose ? (bundle ??= new Stitch().Pouch()) : (pack ??= new Stitch().TravelPack())
         });
     }
 
@@ -106,6 +108,33 @@ public partial class RecoveryArt : Node3D
                 Wrap(-1.417f,.026f,.04f,-.096f,canvas);
                 Wrap(-1.417f,.007f,.043f,-.096f,new("7ba78e"));
             }
+            return Finish();
+        }
+
+        // A folded cloth pouch tied with a yellow cord. Only death caches
+        // use the tall pennant so that stray items never look like casualties.
+        public ArrayMesh Pouch()
+        {
+            Vector3 Ring(int i,float y,float radius)
+            {
+                float a=i*Tau/20;
+                float r=radius*(1+.062f*Cos(5*a)+.05f*Sin(7*a));
+                return new(.31f*r*Cos(a)+.112f*y, y+.012f*Sin(5*a), .243f*r*Sin(a));
+            }
+            void Strip(float lo,float hi,float a,float b,Color tint)
+            {
+                for(int i=0;i<20;i++)
+                    Patch(Ring(i,lo,a),Ring(i,hi,b),Ring(i+1,hi,b),Ring(i+1,lo,a),tint);
+            }
+            Strip(-.057f,.06f,.69f,1,hide);
+            Strip(.06f,.225f,1,.93f,new("c07844"));
+            Strip(.225f,.253f,.93f,.86f,linen);
+            Strip(.253f,.36f,.86f,.32f,new("d08d4c"));
+            Strip(.36f,.395f,.32f,.28f,gold);
+            Strip(.395f,.481f,.28f,.56f,new("e1a461"));
+            Strip(.481f,.425f,.56f,0,hem);
+            Cord(new(.025f,.391f,.066f),new(-.147f,.268f,.192f),.016f,gold);
+            Cord(new(.063f,.391f,.066f),new(.13f,.239f,.221f),.017f,gold);
             return Finish();
         }
 

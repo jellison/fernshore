@@ -1,10 +1,26 @@
-# Fernshore · Danger and rescue
+# Fernshore · Tools and movement
 
-**P4 · Desktop prototype 0.5.0**  |  18 December 2026  |  Solo and private LAN co-op
+**P4.1 · Desktop prototype 0.5.1**  |  18 December 2026  |  Solo and private LAN co-op
 
 Can you get a loaded Parasaur home past a Utahraptor? Start on seed **417**, or continue your own coast. Unpack the entire desktop archive and open **Fernshore.exe** on Windows or **Fernshore.app** on an Apple silicon Mac. See [PLAY.txt](PLAY.txt) for the complete route and controls.
 
-![Utahraptor on the timber trail](Results/P4/utahraptor.png)
+![Reed pipe equipped in slot seven beside the axe in slot eight](Results/P41/hotbar.png)
+
+## Put the reed pipe to work
+
+1. Collect flint, driftwood and blue reeds. Craft a flint knife and a reed pipe with **C**, **1**, **2**. Pick Duskbell using **E** beyond the gate, then craft sleep darts with **C**, **3**. Keep a Sunbloom for the sleeping animal.
+2. On the Inventory tab, drag the pipe onto slot **7**. You can also hover over it and press **7**. The item and its weight stay in your satchel. Every player has separate bindings.
+3. Close with **Tab**. Press **7** to equip. Approach a wild Parasaur to within 5–14 m. Aim at the body. Hold the right mouse button to focus, then left-click to fire. A green reticle indicates a clear shot. Missing costs ammunition. Press **7** again to put the pipe away.
+4. Stay within 4 m for eight seconds. Offer a Sunbloom with **E** before the animal wakes up.
+
+![Looking down the equipped reed pipe](Results/P41/aim.png)
+
+### Inventory and hotbar
+
+- All eight slots can hold a usable item. Assign the pipe, flint axe, knife, Sunbloom, harness or saddle. Left-click uses the selected item on the target. **E** still handles context actions. Crafting shortcuts apply only on the Crafting tab.
+- Slots 1–6 begin with the original tools. Drag a bound item to another slot to move or swap it. Right-click a slot in inventory to restore its default. An empty slot 7 or 8 has no default action. The wheel skips empty slots. Darts load from the satchel.
+- On foot, drag a stack to **Drop here** or hover and press **X**. Shift drops one item. Aim at the pouch and press **E** to collect it. Pouches persist in this world and friends can recover them. Sending the last item elsewhere clears its binding. An accidental drag over the landscape cancels safely.
+- Press **V** on foot for third person. Walk, sprint and turn to see the revised running motion. A riding Parasaur shifts from a four-legged trot to a rear-leg sprint. The Utahraptor plants its toes and shifts its weight before lunging.
 
 ## Try a rescue
 
@@ -21,17 +37,17 @@ Bleeding continues out of sight while the world runs. The solo guide pauses the 
 
 - Press **H**, then **J** for field notes. Gather with **E**. Tame a Parasaur by offering three Sunblooms or by guarding and feeding it after a sleep dart. Keep a spare yellow Sunbloom and gather Fiber from blue reeds for aid.
 - **Tab** opens your satchel while you walk or ride. **C** shows known recipes. Hover for costs and double-click on foot to craft. Make a flint axe and a harness for hauling, or a saddle for riding.
-- **F** opens the nearby tame’s pack or your mount’s pack. Fit equipment on foot. Drag between grids or hover and press **T** to transfer as much as fits. Hold **Shift** to transfer one. **Tab** or **Esc** closes the panels. **T** fires a dart in Explore with the panels closed.
+- **F** opens the nearby tame’s pack or your mount’s pack. Fit equipment on foot. Drag between grids or hover and press **T** to transfer as much as fits. Hold **Shift** to transfer one. **Tab** or **Esc** closes the panels. **T** only transfers items between inventories.
 - Lead with **Q**. Widen the gate with **R**, open it with **E**, then follow the trail north. Walk the western edge of the last bend and watch the east side. Back off at the warning to avoid pursuit. Cut four fallen trunks with **E**. A harnessed Parasaur can carry all 24 timber (96 kg) in one trip.
 - Back at the stockpile, open the tame’s pack and unload. Select **6** with the panels closed to place an 8-timber shelter. Rotate with **Q**. Use **3** for walls and **4** for a gate. **F5** saves your coast.
 
 ## Saves and co-op
 
-Use P4 on the host and all clients. Press **H**, then **Tab** for World & co-op. Keep the session on a trusted network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and moving a coast.
+Use P4.1 on the host and all clients. Press **H**, then **Tab** for World & co-op. Keep the session on a trusted network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and moving a coast.
 
-Back up the save directory before upgrading. The first P4 save preserves the original under its earlier format suffix. P3 and P3.1 both produce `.p3`. P1 and P2 produce `.p1` and `.p2`. These copies are separate from the rotating `.bak` file.
+Back up the save directory before upgrading. P4.1 uses save and network format 5. On the first save it keeps the original P4 world as a separate `.p4` file. P3 and P3.1 both produce `.p3`. P1 and P2 produce `.p1` and `.p2`. These copies are separate from the rotating `.bak` file.
 
-Read [P4 checks and limits](Results/P4/Checks.md). Earlier records include [P3.1 checks](Results/P31/Checks.md), [inventory](Results/P31/packs.png), [crafting](Results/P31/craft.png), [P3 hauling tests](Results/P3/P3.md), [the loaded harness](Results/P3/timber.png) and [the earlier cargo screen](Results/P3/cargo.png).
+Read the [P4.1 test record](Results/P41/Checks.md). Earlier records include [P4 expedition tests](Results/P4/Checks.md), [P3.1 checks](Results/P31/Checks.md), [inventory](Results/P31/packs.png), [crafting](Results/P31/craft.png), [P3 hauling tests](Results/P3/P3.md), [the loaded harness](Results/P3/timber.png) and [the earlier cargo screen](Results/P3/cargo.png).
 
 ## Run from source
 
@@ -55,12 +71,14 @@ Run from `Game` after building. The first command checks game logic, including d
 
 ```sh
 "$GODOT" --headless --fixed-fps 60 -- --verify
-FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1600x900 --fixed-fps 15 -- --shoot --danger-only
+FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1600x900 --fixed-fps 15 -- --shoot --gear-only
 ```
 
-The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4 executable.
+The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.1 executable.
 
 ```sh
+python3 -B ../Tools/belt_lan_test.py
+python3 -B ../Tools/drop_lan_test.py
 python3 -B ../Tools/expedition_test.py
 python3 -B ../Tools/rescue_test.py
 python3 -B ../Tools/danger_lan_test.py
@@ -76,7 +94,17 @@ python3 -B ../Tools/build_stock_test.py
 
 The expedition test takes the full haul past the active patrol on seed 417. The rescue test branches one downed animal into separate recovery and loss saves. The LAN test stages a casualty for two clients. The hauling benchmark disables the predator to preserve the P3 comparison.
 
-For migration checks, point `FERN_P1`, `FERN_P2` and `FERN_P3` at the matching prior executables. Run `python3 -B ../Tools/upgrade_test.py` for P1 and P2, and `python3 -B ../Tools/p3_save_test.py` for a loaded P3 pack.
+For the P4 rescue upgrade, set `FERN_P4` to the prior executable and run `python3 -B ../Tools/p4_save_test.py`. For older migration checks, point `FERN_P1`, `FERN_P2` and `FERN_P3` at the matching prior executables. Run `python3 -B ../Tools/upgrade_test.py` for P1 and P2, and `python3 -B ../Tools/p3_save_test.py` for a loaded P3 pack.
+
+### Review the running animations
+
+Run the following from Game. This optional scene moves the gameplay models down a level strip at the same speeds as normal play. The three sequences use independent cameras. It writes 204 images at 24 fps for review and does not access saved coasts.
+
+```sh
+export FERNSHORE_SHOTS="$PWD/../Builds/Stride"
+"$GODOT" --resolution 960x540 --fixed-fps 24 --audio-driver Dummy res://Art/StrideStudy.tscn
+ffmpeg -framerate 24 -i "$FERNSHORE_SHOTS/take-%03d.png" -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart ../Builds/Movement.mp4
+```
 
 ### Export desktop builds
 
@@ -94,6 +122,8 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 | Folder or file | Responsibility |
 | --- | --- |
 | Game/Expedition.cs and Cape.tscn | Scene setup, movement, sight lines, follow steering, camera, interaction and gate crossing |
+| Game/Session/Hotbar.cs, Pipe.cs and Drop.cs | Item bindings, authority checks, aiming and loose items |
+| Game/UI/Belt.cs and Game/Art/HandGear.cs | Slots, pointer controls, reticle and first-person equipment |
 | Game/Session | World records, saves, command receipts, player and server simulation, network transport, guest interpolation and test scenarios |
 | Game/Session/CoastKit.cs | Recipe quantities, names, interaction ranges, durations, recovery rates and save validation |
 | Game/Session/Meadow.cs, Herd.cs and FieldInteraction.cs | Resource sites, discovery, individual persistence, behavior and interaction prompts |

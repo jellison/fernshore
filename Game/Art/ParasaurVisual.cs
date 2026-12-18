@@ -4,7 +4,7 @@ using Godot;
 public partial class ParasaurVisual : Node3D
 {
     private Node3D _body, _tail, _neck, _head, _leftEye, _rightEye, _rider, _saddle;
-    private Vector3 _bodyRest;
+    private Vector3 _bodyRest, _spineRest;
     private Node3D _model;
     private MeshInstance3D _cuts, _wrap;
     private MeshInstance3D _drop;
@@ -86,6 +86,10 @@ public partial class ParasaurVisual : Node3D
         AddChild(art);
         _model = art;
         Node3D Part(string name) => (Node3D)art.FindChild(name, true, false);
+        for (Node n = GetParent(); n != null; n = n.GetParent())
+            if (n is Expedition game) { _coast = game.Land; break; }
+        _riderSpine = Part("RiderSpine");
+        _spineRest = _riderSpine.Position;
         _body = Part("Body");
         _bodyRest = _body.Position;
         _neck = Part("Neck");
@@ -108,8 +112,8 @@ public partial class ParasaurVisual : Node3D
                 node == _leftEye || node == _rightEye) continue;
             part.SetSurfaceOverrideMaterial(0, _hide);
         }
-        _hindL = new Leg(Part("ThighL"), Part("ShinL"), Part("HockL"));
-        _hindR = new Leg(Part("ThighR"), Part("ShinR"), Part("HockR"));
+        _hindL = new Leg(Part("ThighL"), Part("ShinL"), Part("HockL"), Part("HeelL"));
+        _hindR = new Leg(Part("ThighR"), Part("ShinR"), Part("HockR"), Part("HeelR"));
         _frontL = new Leg(Part("ShoulderL"), Part("ElbowL"), Part("WristL"));
         _frontR = new Leg(Part("ShoulderR"), Part("ElbowR"), Part("WristR"));
         SetRider(_mounted);
@@ -151,42 +155,92 @@ public partial class ParasaurVisual : Node3D
         _panniers.Visible = true;
     }
 
+    // Speed chooses stride length, actual distance advances the feet. A jog
+    // changes into a hind-limb sprint without swapping animation clips.
+    private float _strideSpeed, _trot, _sprint, _grade, _bank;
+    private Vector3 _previous;
+    private bool _tracked;
+    private Coast _coast;
+    private Node3D _riderSpine;
+    private readonly record struct Ground(Transform3D World, Coast Coast)
+    {
+        public float Height(float x, float z)
+        {
+            if (Coast == null) return 0f;
+            var p = World * new Vector3(x, 0f, z);
+            return Mathf.Clamp(Coast.Height(p.X, p.Z) - p.Y, -.52f, .52f);
+        }
+    }
+
     public void Animate(double delta, float speed)
     {
         if (_body == null) return;
         float dt = (float)delta;
-        speed = Mathf.Abs(speed);
+        var ground = new Ground(GlobalTransform, _coast);
+        var advance = ground.World.Origin - _previous;
+        float travel = new Vector2(advance.X, advance.Z).Length();
+        _previous = ground.World.Origin;
+        bool reset = !_tracked || travel > .38f + dt * 13f;
+        _tracked = true;
+        speed = Mathf.Clamp(Mathf.Abs(speed),0,11);
+        if (reset || _coast == null && travel <= .00001f) travel = speed * dt;
         _time += dt;
-        _moving = Mathf.MoveToward(_moving, Mathf.Clamp(speed * 1.8f, 0f, 1f), dt * 6f);
-        float rate = Mathf.Clamp(speed * .52f, .6f, 2.5f);
-        _cycle = (_cycle + dt * rate) % 1f;
-        float beat = _cycle * Mathf.Tau;
-        float stance = Mathf.Clamp(.99f * rate / Mathf.Max(.1f, speed), .25f, .56f);
-        float step = Mathf.Min(.5f, speed * stance * .5f / rate);
-        float lift = _moving * (.115f + rate * .044f);
+        // A network correction or a teleport must not spin the legs through a cycle.
+        _strideSpeed = Mathf.Lerp(_strideSpeed, speed, reset ? 1 : 1 - Mathf.Exp(-14f * dt));
+        _moving = Mathf.MoveToward(_moving, Mathf.Clamp(speed * 2.1f, 0f, 1f), dt * 6.2f);
+        _trot = Mathf.Lerp(_trot, Mathf.SmoothStep(1.35f, 4.9f, _strideSpeed), 1 - Mathf.Exp(-7f * dt));
+        _sprint = Mathf.MoveToward(_sprint, Mathf.SmoothStep(5.9f, 8.4f, _strideSpeed), dt * 3.75f);
+        float run = Mathf.SmoothStep(0, 1, _sprint);
+        float stride = .78f + .445f * _strideSpeed + .42f * Mathf.SmoothStep(0, 1.55f, _strideSpeed);
+        _cycle = (_cycle + Mathf.Min(travel / stride, 2.28f * dt)) % 1f;
+
+        // Four separate contacts at a walk. A diagonal pair takes the load
+        // at a trot. At speed the arms gather and the hind feet drive alone.
+        float stance = Mathf.Min(.647f, (1.17f + .27f * run) / stride);
+        float spread = .5f * stride * stance * _moving;
+        float beat = (_cycle - .5f * stance) * Mathf.Tau;
+        float sway = _moving * Mathf.Cos(beat);
+        float pulse = _moving * Mathf.Cos(beat * 2f);
+        float lift = _moving * (.112f + .084f * _trot + .10f * run);
         float breath = Mathf.Sin(_time * 1.81f);
-        float bob = .011f * breath - _moving * (.027f + .026f * Mathf.Sin(2 * beat));
-        float swing = _moving * Mathf.Cos(beat);
-        // Fold the legs using the same inverse kinematics as the walk cycle.
-        // Spread the feet a little on the ground as the knees bend.
         float rest = 0f;
         if (_pattern >= 0)
         {
             _kneel = Mathf.MoveToward(_kneel, _mood is "resting" or "guard" ? 1f : 0f, dt * .83f);
             rest = Mathf.SmoothStep(0f, 1f, _kneel);
-            bob -= rest * .76f;
         }
-        _body.Position = _bodyRest + Vector3.Up * bob;
-        _body.Rotation = new Vector3(.008f * breath, .014f * swing, .024f * swing);
-        _hindL.Stride(_cycle, step, lift, stance, bob, rest * .28f);
-        _hindR.Stride((_cycle + .5f) % 1f, step, lift, stance, bob, rest * .28f);
-        _frontL.Stride((_cycle + .55f) % 1f, step, lift * .83f, stance, bob, -rest * .27f);
-        _frontR.Stride((_cycle + .05f) % 1f, step, lift * .83f, stance, bob, -rest * .27f);
+        // Set the chest angle against the local terrain, then let each leg
+        // reach its own contact height on the continuous terrain surface.
+        float shoulder = ground.Height(0,-1f), hip = ground.Height(0,.48f);
+        float smooth = reset ? 1 : 1 - Mathf.Exp(-11 * dt);
+        _grade = Mathf.Lerp(_grade, Mathf.Clamp((shoulder - hip)/1.48f,-.28f,.28f), smooth);
+        _bank = Mathf.Lerp(_bank, Mathf.Clamp(ground.Height(.5f,0)-ground.Height(-.5f,0),-.18f,.18f),smooth);
+        float weight = _mounted || _bundles>0 ? 1f : 0f;
+        float bob = .009f * breath - .035f * _moving - weight*.013f - rest*.76f
+            - (.012f + .03f * _trot + .035f * run) * pulse + .041f * run;
+        float pitch = .008f * breath + _grade + .175f * run + .027f * run * Mathf.Sin(2*beat)
+            - .014f * _trot * pulse;
+        _body.Position = _bodyRest + new Vector3(-sway * (.044f-.024f*_trot), bob, .019f*run*Mathf.Sin(2*beat));
+        _body.Rotation = new Vector3(pitch, -.046f * _moving * Mathf.Sin(beat), _bank*.72f + .035f * sway);
+        var body = _body.Transform;
+        _hindL.Plant(_cycle, stance, spread, lift, run, rest, body, ground, reset);
+        _hindR.Plant((_cycle+.5f)%1f, stance, spread, lift, run, rest, body, ground, reset);
+        float fore = _cycle + Mathf.Lerp(.746f,.503f,_trot);
+        _frontL.Plant(fore%1f, stance, spread, lift*.81f, run, rest, body, ground, reset);
+        _frontR.Plant((fore+.5f)%1f, stance, spread, lift*.81f, run, rest, body, ground, reset);
 
-        _tail.Rotation = new Vector3(.018f * breath, .08f * Mathf.Sin(_time * 1.15f) - .095f * swing, 0);
-        _neck.Rotation = new Vector3(.023f * breath - .079f * _moving, -.018f * swing, 0);
-        _head.Rotation = new Vector3(.041f * Mathf.Sin(_time * .97f) + .019f * swing,
-            .095f * Mathf.Sin(_time * .72f) * (1f - .7f * _moving), -.022f * swing);
+        // The hips drive the tail. The neck and rider absorb the impact
+        // instead of rigidly following the saddle through every footfall.
+        float tailWave = Mathf.Sin(beat - .85f) * _moving;
+        _tail.Rotation = new Vector3(.01f*breath - .195f*run + .017f*pulse - .32f*_grade,
+            .071f*Mathf.Sin(_time*1.15f)*(1-.88f*_moving) - .11f*tailWave, -.02f*sway);
+        _neck.Rotation = new Vector3(.019f * breath - .061f * _moving - .255f*run +
+            .036f*pulse - .4f*_grade, -.031f*sway, -.023f*sway);
+        _head.Rotation = new Vector3(.033f * Mathf.Sin(_time * .97f) - .026f*pulse + .045f*run,
+            .076f * Mathf.Sin(_time * .72f) * (1f - .8f * _moving), -.015f*sway);
+        _riderSpine.Rotation = new Vector3(-.08f*_trot - .24f*run - .58f*pitch +
+            .039f*_trot*Mathf.Sin(beat*2-.73f), .032f*_moving*Mathf.Sin(beat), -.034f*sway-.51f*_bank);
+        _riderSpine.Position = _spineRest + Vector3.Up * (.023f*_trot*(1f-pulse)+.024f*run);
         float blink = Mathf.Clamp(Mathf.Abs((_time % 4.87f) - 3.4f) * 11f, .05f, 1f);
         if (_pattern >= 0)
         {
@@ -270,10 +324,10 @@ public partial class ParasaurVisual : Node3D
             _body.Position = _bodyRest + Vector3.Up * drop;
             _body.Rotation = new Vector3(-.15f*buckle + .016f*pant*settle, .028f*buckle,
                 -.072f*settle - .094f*buckle);
-            _hindL.Stride(0, 0, 0, .5f, pelvis - .029f * settle, .36f * settle);
-            _hindR.Stride(0, 0, 0, .5f, pelvis + .029f * settle, .23f * settle);
-            _frontL.Stride(0, 0, 0, .5f, chest - .024f * settle, -.43f * settle);
-            _frontR.Stride(0, 0, 0, .5f, chest + .024f * settle, -.26f * settle);
+            _hindL.Fold(pelvis - .029f * settle, .36f * settle);
+            _hindR.Fold(pelvis + .029f * settle, .23f * settle);
+            _frontL.Fold(chest - .024f * settle, -.43f * settle);
+            _frontR.Fold(chest + .024f * settle, -.26f * settle);
             _tail.Rotation = _tail.Rotation.Lerp(new(.083f - .013f*pant, -.39f, 0), settle);
             float neck = Mathf.SmoothStep(.18f, 1, _fall);
             _neck.Rotation = _neck.Rotation.Lerp(new(-.892f + .02f*pant + .167f*_ease, -.51f, -.11f), neck);
@@ -304,46 +358,120 @@ public partial class ParasaurVisual : Node3D
         }
     }
 
-    // Two-link inverse kinematics in the YZ plane. Preserve each leg's natural bend
-    // and counterrotate the ankle so the toes stay flat during the stance phase.
+    // The knee or elbow has a fixed bend direction. On the hind legs a
+    // separate metatarsal rolls over the toes before the knee swings through.
     private sealed class Leg
     {
-        private readonly Node3D _upper, _lower, _foot;
-        private readonly Vector3 _root;
-        private readonly Vector2 _rest;
+        private readonly Node3D _upper, _lower, _ankle, _foot;
+        private readonly Vector3 _root, _end, _metatarsal;
         private readonly float _a, _b, _angleA, _angleB, _bend;
+        private readonly bool _hind;
+        private Vector3 _plant, _error;
+        private bool _contact;
 
-        public Leg(Node3D upper, Node3D lower, Node3D foot)
+        public Leg(Node3D upper, Node3D lower, Node3D ankle, Node3D foot = null)
         {
             _upper = upper;
             _lower = lower;
+            _ankle = ankle;
             _foot = foot;
+            _hind = foot != null;
             _root = upper.Position;
+            _metatarsal = foot?.Position ?? Vector3.Zero;
+            _end = _root + lower.Position + ankle.Position + _metatarsal;
             var u = new Vector2(lower.Position.Y, lower.Position.Z);
-            var v = new Vector2(foot.Position.Y, foot.Position.Z);
+            var v = new Vector2(ankle.Position.Y, ankle.Position.Z);
             _a = u.Length();
             _b = v.Length();
-            _rest = u + v;
             _angleA = u.Angle();
             _angleB = v.Angle();
             _bend = Mathf.Sign(u.Cross(v));
         }
 
-        public void Stride(float phase, float distance, float lift, float stance, float bob, float spread)
+        public void Plant(float phase, float stance, float step, float lift, float run, float rest,
+                          Transform3D body, Ground ground, bool reset)
         {
-            float swing = Mathf.Max(0f, (phase - stance) / (1f - stance)) * Mathf.Pi;
-            float z = phase <= stance ? 2 * phase / stance - 1 : Mathf.Cos(swing);
-            float y = lift * Mathf.Sin(swing);
-            Vector2 d = _rest + new Vector2(y - bob, distance * z + spread);
-            float cos = (d.LengthSquared() - _a * _a - _b * _b) / (2 * _a * _b);
-            float knee = _bend * Mathf.Acos(Mathf.Clamp(cos, -1, 1));
-            float hip = d.Angle() - Mathf.Atan2(_b * Mathf.Sin(knee), _a + _b * Mathf.Cos(knee));
+            float u = Mathf.Clamp((phase-stance)/(1f-stance), 0f, 1f);
+            float press = Mathf.Min(1f, phase/stance);
+            float arc = Mathf.Sin(u*Mathf.Pi);
+            float moving = Mathf.Clamp(lift*12f,0,1);
+            float swing = Mathf.SmoothStep(0f,1f,u);
+            // The crossing speed of the foot at both ends of flight is
+            // equal to the ground speed, avoiding a jerk at touchdown.
+            float z = step * (2f*press-1f-2f*swing + 2f*(1f-stance)/stance*u*(1f-u)*(1f-2f*u));
+            float y = lift * arc * arc * (1.26f - .52f*u);
+            var root = body * (_root - new Vector3(0,1.65f,0));
+            // At a diagonal trot, land slightly wide of the midline so a
+            // trailing forefoot and an advancing hind toe can pass each other.
+            float track = Mathf.SmoothStep(.108f,.161f,lift) * (1f-run);
+            var sole = _end + new Vector3((_hind?.040f:-.030f)*track*Mathf.Sign(_root.X),0,
+                z + rest*(_hind?.28f:-.27f) + (_hind?.060f:-.048f)*track);
+
+            // Plant a point in world space, subject to reach and turning
+            // limits. Phase out the correction as the foot leaves the ground.
+            bool contact = phase < stance && moving > .1f && rest < .1f && (_hind || run < .1f);
+            if (contact && (!_contact || reset)) _plant = ground.World * sole;
+            if (contact)
+            {
+                var delta = ground.World.Basis.Transposed() * (_plant-ground.World.Origin) - sole;
+                _error = new Vector3(Mathf.Clamp(delta.X,-.13f,.13f),0,Mathf.Clamp(delta.Z,-.16f,.16f));
+            }
+            if (reset || moving <= .1f) _error = Vector3.Zero;
+            _contact = contact;
+            sole += _error * ((1f-swing) * moving);
+            // Fit the full sole to the slope. Pin the toe for push-off,
+            // then switch to the heel for the last part of the swing.
+            float toe = _hind ? -.447f : -.256f;
+            const float back = .09f;
+            float ballY = ground.Height(sole.X,sole.Z+toe);
+            float heelY = ground.Height(sole.X,sole.Z+back);
+            float slope = Mathf.Asin(Mathf.Clamp((ballY-heelY)/(back-toe),-.5f,.5f));
+
+            float toeOff = Mathf.SmoothStep(.57f,1f,press) * (1f-Mathf.SmoothStep(.10f,.72f,u));
+            float pitch = moving * (-.245f*toeOff - .40f*arc*(1f-u)
+                                   + .13f*Mathf.SmoothStep(.48f,.75f,u)*(1-Mathf.SmoothStep(.76f,1f,u)));
+            float contactPoint = pitch > 0f ? back : toe;
+            sole.Y += y + (pitch > 0f ? heelY : ballY);
+            pitch += slope;
+            float hock = _hind ? moving * (-.39f*toeOff - .51f*arc + .15f*Mathf.Sin(press*Mathf.Pi))
+                + slope*.25f : pitch;
+            if (!_hind)
+            {
+                // At a sprint the forearms fold under the chest. Keep both
+                // wrists lightly moving, in opposition to the hind limbs.
+                float swingArm = Mathf.Cos(Mathf.Tau * (phase-.5f*stance));
+                var carried = root + new Vector3(.081f,-.895f+.067f*swingArm,-.38f+.154f*swingArm);
+                sole = sole.Lerp(carried,run);
+                hock = pitch = Mathf.Lerp(pitch,-.87f+.134f*swingArm,run);
+            }
+            var pivot = new Vector3(0,-_end.Y,contactPoint);
+            var heel = sole + pivot - pivot.Rotated(Vector3.Right,pitch);
+            Solve(root, heel - _metatarsal.Rotated(Vector3.Right,hock), hock, pitch);
+        }
+
+        public void Fold(float bob,float spread)
+        {
+            Solve(_root+Vector3.Up*bob, _end-_metatarsal+Vector3.Back*spread, 0f, 0f);
+        }
+
+        private void Solve(Vector3 root, Vector3 target, float hock, float pitch)
+        {
+            var d = target - root;
+            // Roll the limb inwards to meet a fixed sole when body weight
+            // shifts from one side of the hips to the other.
+            float x = _end.X - _root.X - _metatarsal.X;
+            float y = -Mathf.Sqrt(Mathf.Max(.0001f,d.X*d.X+d.Y*d.Y-x*x));
+            float roll = Mathf.Wrap(Mathf.Atan2(d.Y,d.X)-Mathf.Atan2(y,x),-Mathf.Pi,Mathf.Pi);
+            float cos = (y*y+d.Z*d.Z-_a*_a-_b*_b)/(2*_a*_b);
+            float knee = _bend * Mathf.Acos(Mathf.Clamp(cos, -.99f, .992f));
+            float hip = Mathf.Atan2(d.Z,y) - Mathf.Atan2(_b * Mathf.Sin(knee), _a + _b * Mathf.Cos(knee));
             float a = Mathf.Wrap(hip - _angleA, -Mathf.Pi, Mathf.Pi);
             float b = Mathf.Wrap(knee - _angleB + _angleA, -Mathf.Pi, Mathf.Pi);
-            _upper.Position = _root + Vector3.Up * bob;
-            _upper.Rotation = Vector3.Right * a;
+            _upper.Position = root;
+            _upper.Basis = new Basis(Vector3.Back,roll) * new Basis(Vector3.Right,a);
             _lower.Rotation = Vector3.Right * b;
-            _foot.Rotation = Vector3.Right * (-a - b);
+            _ankle.Rotation = Vector3.Right * (hock - a - b);
+            if (_hind) _foot.Rotation = Vector3.Right * (pitch - hock);
         }
     }
 }

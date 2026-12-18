@@ -131,13 +131,17 @@ public partial class FieldGuide {
             }
             y+=details?75:51;
         }
-        if(d.Caches.Count==0)return;
-        var closest=d.Caches[0];
-        foreach(var cache in d.Caches)
-            if(RangeTo(cache.Pos.Vec())<RangeTo(closest.Pos.Vec()))closest=cache;
+        DeathCache closest=null;
+        int markers=0;
+        foreach(var cache in d.Caches){
+            if(cache.Loose)continue;
+            markers++;
+            if(closest==null||RangeTo(cache.Pos.Vec())<RangeTo(closest.Pos.Vec()))closest=cache;
+        }
+        if(closest==null)return;
         string name=closest.Owner==Game.PlayerId?"Your gear":
             Game.AnimalName(closest.Owner) is string animal?animal+"’s pack":"Gear cache";
-        if(d.Caches.Count>1)name+="   +"+(d.Caches.Count-1);
+        if(markers>1)name+="   +"+(markers-1);
         Box(x,y,329,44,Shade(.87f),6);
         Pointer(new(x+26,y+22),closest.Pos.Vec(),amber);
         Ink(name,bold,16,x+50,y+28,parchment,false,false);
