@@ -1,0 +1,290 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using static System.MathF;
+
+/// <summary>
+/// Seeded coastal woodland. The geometry library is shared by spatial batches;
+/// only solid trunks and large stones take part in physics.
+/// </summary>
+public partial class Flora : Node3D
+{
+    private enum Form
+    {
+        Pine, Spruce, Fir, Oak, Birch, Boulder, Granite,
+        Driftwood, Pebbles, Shrub, Grass, Straw, Sedge, Fern, Daisy, Bellflower
+    }
+    private const float Cell = 32f;
+    private static readonly Vector3 Up = Vector3.Up;
+
+    private readonly record struct Plant(Transform3D Pose, CollisionShape3D Hit);
+    private readonly record struct Obstacle(float X, float Z, float Radius);
+    private sealed class Batch
+    {
+        public readonly List<Plant> Items = new();
+        public MultiMesh Buffer;
+    }
+
+    private readonly Dictionary<(Form, int, int), Batch> _batches = new();
+    private readonly Dictionary<Form, Mesh> _library = new();
+    private readonly List<Obstacle> _obstacles = new();
+    private Func<float, float, float> _height;
+    private System.Random _rng = new(0);
+    private StaticBody3D _solids;
+
+    private float Pick(float min, float max) => min + (max - min) * (float)_rng.NextDouble();
+    private static Vector3 Radial(float angle) => new(Cos(angle), 0, Sin(angle));
+
+    public bool Blocked(float x, float z, float radius)
+    {
+        foreach (var o in _obstacles)
+        {
+            var dx = x - o.X;
+            var dz = z - o.Z;
+            var r = radius + o.Radius;
+            if (dx * dx + dz * dz < r * r) return true;
+        }
+        return false;
+    }
+
+    public void Populate(int seed, Func<float, float, float> height,
+        Func<float, float, bool> clear, Func<float, float, float> trailDistance = null)
+    {
+        foreach (Node child in GetChildren())
+        {
+            RemoveChild(child);
+            child.QueueFree();
+        }
+        _batches.Clear();
+        _obstacles.Clear();
+        _height = height;
+        if (_library.Count == 0) CreateLibrary();
+        _rng = new System.Random(seed ^ 0x1FE427B);
+        _solids = new StaticBody3D { Name = "Forest", CollisionLayer = 2, CollisionMask = 0 };
+        AddChild(_solids);
+        float phase = Pick(-60, 60);
+        float Forest(float x, float z) =>
+            Sin(.142f * x + phase) * Cos(.163f * z + phase * 2) + .48f * Sin((x - z) * .236f);
+
+        // Check the whole footprint. In particular, do not pinch off a narrow path.
+        bool Room(float x, float z, float r)
+        {
+            if (clear(x, z) || Blocked(x, z, r + .32f)) return false;
+            for (int i = 0; i < 8; ++i)
+            {
+                var edge = Radial(i * Tau / 8) * r;
+                if (clear(x + edge.X, z + edge.Z)) return false;
+            }
+            return true;
+        }
+
+        // Jitter candidates in a grid. Low-frequency masks create groves,
+        // sunny glades and patches of exposed stone instead of even rows.
+        for (float px = -114; px < 114; px += 3.6f)
+        for (float pz = -114; pz < 114; pz += 3.6f)
+        {
+            float x = px + Pick(.12f, 3.48f), z = pz + Pick(.12f, 3.48f);
+            if (clear(x, z)) continue;
+            float y = height(x, z);
+            if (y < -1.3f) continue;
+            float density = Forest(x, z);
+            float roll = Pick(0, 1);
+            if (roll < (y < 1.75f ? .19f : .055f))
+            {
+                float scale = Pick(.52f, 1.54f) * (y < .65f ? 1.5f : 1f);
+                if (!Room(x, z, 1.08f * scale)) continue;
+                Place(_rng.Next(2) == 0 ? Form.Boulder : Form.Granite, x, z, scale, .87f, .84f);
+            }
+            else if (y >= 1.8f && roll < .50f + .29f * density)
+            {
+                bool broad = y < 7 && Sin(x * .104f - phase) + Cos(z * .11f) + Pick(-1, 1) > .8f;
+                float scale = Pick(.65f, 1.35f);
+                if (!Room(x, z, scale * (broad ? 1.75f : 1.28f))) continue;
+                var kind = broad ? (Form)_rng.Next((int)Form.Oak, (int)Form.Birch + 1)
+                                 : (Form)_rng.Next((int)Form.Pine, (int)Form.Fir + 1);
+                Place(kind, x, z, scale, broad ? .31f : .23f, broad ? 4.1f : 6.7f);
+            }
+        }
+
+        // Low details are grouped in smaller batches that can be culled.
+        for (float px = -111; px < 111; px += .71f)
+        for (float pz = -111; pz < 111; pz += .71f)
+        {
+            float x = px + Pick(0, .71f), z = pz + Pick(0, .71f);
+            float y = height(x, z);
+            if (y < .04f) continue;
+            float trail = trailDistance?.Invoke(x, z) ?? 20;
+            if (trail < 1.32f) continue;
+            float r = Pick(0, 1);
+            if (y < 1.42f)
+            {
+                if (r < .0024f && y > .45f && !clear(x, z))
+                {
+                    // Parallel to the local waterline.
+                    float dx = height(x + .6f, z) - height(x - .6f, z);
+                    float dz = height(x, z + .6f) - height(x, z - .6f);
+                    Place(Form.Driftwood, x, z, Pick(.6f, 1), angle: Atan2(dx, dz));
+                }
+                else if (r < .034f) Place(Form.Pebbles, x, z, Pick(.6f, 1.5f));
+                else if (r < .106f && y > .95f) Place(Form.Sedge, x, z, Pick(.46f, .95f));
+                continue;
+            }
+            float fleck = Sin(.64f * x + phase) * Cos(.54f * z) + .42f * Sin(x * 1.8f - z * .84f);
+            bool meadow = clear(x, z);
+            bool fringe = trail < 2.24f;
+            if (fringe && r > .32f) continue;
+            float scale = Pick(.63f, 1.36f) * (fringe ? .45f : meadow ? .86f : 1f);
+            if (r < .013f)
+                Place(Form.Pebbles, x, z, scale);
+            else if (!meadow && !fringe && r < .029f && fleck > .12f)
+                Place(Form.Shrub, x, z, scale);
+            else if (!fringe && r < .065f && fleck < -.18f)
+                Place(Form.Fern, x, z, scale);
+            else if (!fringe && r < .21f && fleck > .66f)
+                Place(Forest(x,z) > .12f ? Form.Bellflower : Form.Daisy, x, z, scale);
+            else if (r < .62f + .28f * fleck)
+                Place(fleck < -.44f ? Form.Straw : Form.Grass, x, z, scale * (1 + .16f * fleck));
+        }
+
+        foreach (var entry in _batches)
+        {
+            var (form, _, _) = entry.Key;
+            var batch = entry.Value;
+            var mesh = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                Mesh = _library[form],
+                InstanceCount = batch.Items.Count
+            };
+            for (int i = 0; i < batch.Items.Count; ++i)
+                mesh.SetInstanceTransform(i, batch.Items[i].Pose);
+            batch.Buffer = mesh;
+            bool detail = form >= Form.Driftwood;
+            AddChild(new MultiMeshInstance3D
+            {
+                Multimesh = mesh,
+                Name = $"{form}_{entry.Key.Item2}_{entry.Key.Item3}",
+                CastShadow = detail ? GeometryInstance3D.ShadowCastingSetting.Off
+                                    : GeometryInstance3D.ShadowCastingSetting.On,
+                VisibilityRangeEnd = detail ? 66 : 0,
+                VisibilityRangeEndMargin = detail ? 4 : 0,
+                ExtraCullMargin = detail ? .35f : 0
+            });
+        }
+    }
+
+    private void Place(Form form, float x, float z, float size,
+        float radius = 0, float height = 0, float? angle = null)
+    {
+        var point = new Vector3(x, _height(x, z), z);
+        var rotation = new Basis(Up, angle ?? Pick(0, Tau));
+        if (form >= Form.Driftwood)
+        {
+            // Fit the footprint to sloping beaches and hillsides, including
+            // individual blades and pebbles away from each clump's center.
+            const float step = .22f;
+            var normal = new Vector3(
+                _height(x - step, z) - _height(x + step, z),
+                step * 2,
+                _height(x, z - step) - _height(x, z + step)).Normalized();
+            rotation = new Basis(new Quaternion(Up, normal)) * rotation;
+        }
+        var pose = new Transform3D(rotation.Scaled(Vector3.One * size), point);
+        CollisionShape3D hit = null;
+        if (radius > 0)
+        {
+            var h = height * size;
+            hit = new CollisionShape3D
+            {
+                Shape = new CylinderShape3D { Radius = radius * size, Height = h + .45f },
+                Position = point + Up * ((h - .45f) * .5f)
+            };
+            _obstacles.Add(new Obstacle(x, z, size * radius));
+            _solids.AddChild(hit);
+        }
+        int cx = (int)Floor(x / Cell), cz = (int)Floor(z / Cell);
+        var key = (form, cx, cz);
+        if (!_batches.TryGetValue(key, out Batch batch))
+            _batches.Add(key, batch = new Batch());
+        batch.Items.Add(new Plant(pose, hit));
+    }
+
+    public void GroundChanged(Vector2 center, float radius)
+    {
+        foreach (var pair in _batches)
+        {
+            var (_, cx, cz) = pair.Key;
+            // A modified vertex affects every triangle sharing it, up to
+            // a full one-meter grid diagonal outside the brush.
+            var margin = radius + 1.42f;
+            if (center.X < cx * Cell - margin || center.X > (cx + 1) * Cell + margin ||
+                center.Y < cz * Cell - margin || center.Y > (cz + 1) * Cell + margin)
+                continue;
+
+            var batch = pair.Value;
+            for (int i = batch.Items.Count - 1; i >= 0; --i)
+            {
+                var item = batch.Items[i];
+                var position = item.Pose.Origin;
+                float distance2 = center.DistanceSquaredTo(new Vector2(position.X,position.Z));
+                if (distance2 > margin * margin) continue;
+                float dy = _height(position.X, position.Z) - position.Y;
+                if (distance2 > (radius + .25f) * (radius + .25f) && Abs(dy) < .001f) continue;
+                if (item.Hit != null)
+                {
+                    var shift = Up * dy;
+                    var pose = item.Pose;
+                    pose.Origin += shift;
+                    item.Hit.Position += shift;
+                    batch.Items[i] = new Plant(pose, item.Hit);
+                    batch.Buffer.SetInstanceTransform(i, pose);
+                }
+                else
+                {
+                    // The leveling brush clears soft plants. Swap removal
+                    // keeps the MultiMesh's live instances in a compact prefix.
+                    int last = batch.Items.Count - 1;
+                    batch.Items[i] = batch.Items[last];
+                    batch.Buffer.SetInstanceTransform(i, batch.Items[i].Pose);
+                    batch.Items.RemoveAt(last);
+                    batch.Buffer.VisibleInstanceCount = last;
+                }
+            }
+        }
+    }
+
+    private void CreateLibrary()
+    {
+        var solid = new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true,
+            Roughness = .95f, MetallicSpecular = .09f
+        };
+        var soft = new ShaderMaterial { Shader = GD.Load<Shader>("res://World/FloraGrass.gdshader") };
+        foreach (Form form in Enum.GetValues<Form>())
+        {
+            // Stable prototype geometry across world seeds.
+            var shape = new FloraShape(1177 + 139 * (int)form);
+            switch (form)
+            {
+                case Form.Pine: shape.Pine(new("315c50"),new("67945c"), 9.7f, 1.76f); break;
+                case Form.Spruce: shape.Pine(new("224948"),new("557b65"), 11.8f, 1.63f); break;
+                case Form.Fir: shape.Pine(new("395e46"),new("86a55c"), 7.8f, 1.53f); break;
+                case Form.Oak: shape.Broadleaf(new("456b3c"),new("b0b84d")); break;
+                case Form.Birch: shape.Broadleaf(new("755c31"),new("e9ac40")); break;
+                case Form.Boulder: shape.Blob(new Vector3(0,.25f,0),new(1.14f,.76f,.84f), new("615f64"),new("b8ad91"), true); break;
+                case Form.Granite: shape.Blob(new Vector3(0,.29f,0),new(1.02f,.95f,.9f), new("505862"),new("969d95"), true); break;
+                case Form.Driftwood: shape.Log(); break;
+                case Form.Pebbles: shape.Pebbles(); break;
+                case Form.Shrub: shape.Shrub(); break;
+                case Form.Fern: shape.Fern(); break;
+                case Form.Grass: shape.Grass(new("7a8037"),new("bdd15d"), .31f); break;
+                case Form.Straw: shape.Grass(new("9a873e"),new("e6c976"), .37f); break;
+                case Form.Sedge: shape.Grass(new("818545"),new("d7c979"), .54f); break;
+                case Form.Daisy: shape.Flowers(new("fff1b8")); break;
+                case Form.Bellflower: shape.Flowers(new("a0a1ef")); break;
+            }
+            _library.Add(form, shape.Create(form >= Form.Grass ? soft : solid));
+        }
+    }
+}

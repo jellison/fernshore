@@ -1,0 +1,24 @@
+Fernshore  |  Third-party notices
+=================================
+
+Godot Engine 4.8 stable, .NET edition
+  Godot-4.8-LICENSE.txt
+  Godot-4.8-THIRD-PARTY-NOTICES.txt
+
+  These texts come from the official Godot build at commit
+  6b1d9928daae3867beddb1110a99468b4b09cf34. The list includes all
+  components reported by the engine. A given platform or export may
+  use only a subset of them.
+
+Microsoft .NET runtime 10.0.16
+  DotNet-10.0.16-LICENSE.txt
+  DotNet-10.0.16-THIRD-PARTY-NOTICES.txt
+
+  The Windows x64, macOS arm64, and Linux x64 runtime packages supply
+  the same license and notices.
+
+DM Sans Regular and Bold
+  OFL-DM-Sans.txt
+
+Lora Bold
+  OFL-Lora.txt

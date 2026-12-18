@@ -1,0 +1,210 @@
+"""Create the hand-authored on-foot traveler in Art/Walker.glb.
+Run with Python 3 and NumPy. No downloaded models, textures or generated raster assets.
+Coordinates are in meters, Y up and the snout points toward -Z.
+"""
+import json, math, struct, functools
+from pathlib import Path
+import numpy as np
+from math import sin, cos, pi
+rng = np.random.default_rng(191)
+V=np.array
+@functools.lru_cache(None)
+def paint(h):
+    rgb=np.array(list(bytes.fromhex(h)))/255.
+    return np.where(rgb<.04045,rgb/12.92,((rgb+.055)/1.055)**2.4)
+def col(c): return paint(c) if isinstance(c,str) else c
+def clamp(t): return min(1.,max(0.,t))
+def mix(a,b,t): return col(a)*(1-clamp(t))+col(b)*clamp(t)
+def unit(a): return a/max(1e-7,np.linalg.norm(a))
+def vec(t): return V(t,dtype=float)
+def normal(a):
+    return a/np.maximum(1e-8,np.linalg.norm(a,axis=-1,keepdims=True))
+doc={"asset":{"version":"2.0","generator":"Cape / original field model"},"scene":0,
+     "scenes":[{"nodes":[0]}],"nodes":[],"materials":[],"meshes":[],"accessors":[],"bufferViews":[]}
+binary=bytearray()
+def accessor(a,data_type):
+    start=len(binary)
+    if data_type=='color':
+        q=(np.clip(np.c_[a,np.ones(len(a))],0,1)*255+.5).astype('u1')
+        d={"type":"VEC4","componentType":5121,"normalized":True}
+    else:
+        q=np.array(a,dtype='<f4')
+        d={"type":"VEC3","componentType":5126}
+        if data_type=='position':
+            d.update(min=q.min(axis=0).tolist(),max=q.max(axis=0).tolist())
+    binary.extend(q.tobytes())
+    d.update(bufferView=len(doc["bufferViews"]),count=len(q))
+    doc["bufferViews"].append({"buffer":0,"byteOffset":start,"byteLength":len(binary)-start,"target":34962})
+    doc["accessors"].append(d)
+    return len(doc["accessors"])-1
+for name,rough,metal in [('Stonepaint',.88,0),('Polished',.21,0),('Brass',.42,.45)]:
+    doc["materials"].append(dict(name=name,pbrMetallicRoughness=dict(roughnessFactor=rough,metallicFactor=metal)))
+class Group:
+    def __init__(self,name,origin=(0,0,0),parent=None):
+        self.name=name; self.origin=vec(origin); self.index=len(doc['nodes']); self.tris={}
+        self.node=dict(name=name,translation=(self.origin-(parent.origin if parent else 0)).tolist())
+        doc['nodes'].append(self.node); groups.append(self)
+        if parent: parent.node.setdefault('children',[]).append(self.index)
+    def geom(self,p,f,c,smooth=.5,grain=.05,mat=0):
+        p=V(p); f=V(f); c=V(c)
+        tri=p[f]
+        n=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
+        valid=np.linalg.norm(n,axis=1)>1e-9
+        f=f[valid]; tri=tri[valid]; n=normal(n[valid])
+        vn=np.zeros_like(p)
+        for i in range(3): np.add.at(vn,f[:,i],n)
+        normals=normal(smooth*normal(vn)[f]+(1-smooth)*n[:,None,:])
+        colors=c[f]*(1+rng.uniform(-grain,grain,(len(f),1,1)))
+        self.tris.setdefault(mat,[]).append((tri-self.origin,normals,colors))
+    def finalize(self):
+        if not self.tris: return 0
+        primitives=[]; count=0
+        for mat,geo in self.tris.items():
+            pos,norm,color=[np.concatenate(arr,axis=0).reshape(-1,3) for arr in zip(*geo)]
+            count+=len(pos)//3
+            primitives.append(dict(material=mat,attributes=dict(POSITION=accessor(pos,'position'),NORMAL=accessor(norm,'normal'),COLOR_0=accessor(color,'color'))))
+        self.node['mesh']=len(doc['meshes'])
+        doc['meshes'].append(dict(name=self.name,primitives=primitives))
+        return count
+groups=[]
+def loft(g,rows,c,n=14,axis='z',sm=.46,grain=.058,mat=0,square=1.0):
+    # Rows specify the world-space center, side radius and second radius.
+    p=[]; f=[]; colors=[]
+    xyz=vec([r[:3] for r in rows])
+    for i,row in enumerate(rows):
+        center=xyz[i]
+        if axis=='follow': t=unit(xyz[min(len(rows)-1,i+1)]-xyz[max(0,i-1)])
+        elif axis=='z': t=vec([0,0,1])
+        elif axis=='down': t=vec([0,-1,0])
+        elif axis=='up': t=vec([0,1,0])
+        else: t=unit(vec(axis))
+        a=vec((1,0,0)) if abs(t[0])<.85 else vec((0,1,0))
+        b=unit(np.cross(t,a)); a=unit(np.cross(b,t))
+        for j in range(n):
+            theta=2*pi*j/n
+            u=math.copysign(abs(sin(theta))**square,sin(theta)); v=math.copysign(abs(cos(theta))**square,cos(theta))
+            point=center+a*u*row[3]+b*v*row[4]
+            p.append(point)
+            color=col(c(i,u,v,point) if callable(c) else c)
+            colors.append(color)
+            q=i*n+j; r=i*n+(j+1)%n
+            if i>0:
+                if (i+j)%2:f.extend(((q-n,q,r),(q-n,r,r-n)))
+                else:f.extend(((q-n,q,r-n),(q,r,r-n)))
+    for end in (0,len(rows)-1):
+        ix=len(p); p.append(xyz[end]); colors.append(V(colors[end*n:end*n+n]).mean(axis=0))
+        for j in range(n):
+            u=end*n+j; v=end*n+(j+1)%n
+            f.append((ix,u,v) if not end else (ix,v,u))
+    g.geom(p,f,colors,sm,grain,mat)
+def orb(g,p,rad,c,n=12,sm=.50,mat=0):
+    x,y,z=p; w,h,d=rad
+    rows=[]
+    for q in np.linspace(-pi*.497,pi*.497,n//2+1):
+        rows.append((x,y,z+d*sin(q),w*cos(q),h*cos(q)))
+    loft(g,rows,c,n,sm=sm,mat=mat)
+def rod(g,a,b,w,c,n=8,w2=None,sm=.25,mat=0):
+    d=unit(vec(b)-vec(a))
+    w2=w if w2 is None else w2
+    loft(g,[(*a,w,w),(*b,w2,w2)],c,n,tuple(d),sm=sm,mat=mat)
+def pack(g,p,rad,c,roundness=.33):
+    x,y,z=p; w,h,d=rad
+    rows=[(x,y,z+d*t,w*r,h*r) for t,r in [(-1,.78),(-.83,.99),(.73,1),(1,.85)]]
+    loft(g,rows,c,12,sm=.20,square=roundness)
+def cord(g,pts,r,c,n=7,mat=0):
+    for a,b in zip(pts,pts[1:]): rod(g,a,b,r,c,n,mat=mat)
+def strip(g,points,c,sm=.3):
+    p=[];f=[];cols=[]
+    for i,(a,b) in enumerate(points):
+        p.extend((vec(a),vec(b))); cols.extend((col(c),col(c)))
+        if i:
+            k=i*2;f.extend(((k-2,k,k-1),(k,k+1,k-1)))
+    g.geom(p,f,cols,sm)
+    g.geom(p,V(f)[:,::-1],cols,sm)
+# To keep the two outfits identical, work in the seated model's frame and
+# relocate the finished rig so its soles sit exactly on the ground.
+base=Group('Walker',(0,1.542,-.21))
+base.node['translation']=[0,0,0]
+rider=Group('Spine',(0,2.437,-.17),base)
+cloak=Group('Cape',(0,2.88,-.068),rider)
+skin='b97448'; hair='3b2924'; wool='346263'; cloth='253c44'; boot='523328'
+leather='773725'; leatherlit='a5562e'; bronze='dc9f54'
+orb(rider,(0,2.437,-.17),(.212,.139,.14),cloth)
+loft(rider,[(0,2.4,-.174,.201,.151),(0,2.59,-.166,.165,.13),(0,2.812,-.202,.207,.133),(0,2.892,-.223,.209,.127),(0,2.942,-.225,.084,.082)],wool,12,'up')
+loft(rider,[(0,2.484,-.169,.199,.154),(0,2.558,-.17,.181,.148)],leather,12,'up')
+pack(rider,(0,2.522,-.32),(.048,.036,.013),bronze)
+rod(rider,(0,2.851,-.225),(0,3.032,-.224),.077,skin,10)
+pack(rider,(.175,2.492,-.258),(.067,.061,.063),leather)
+pack(rider,(.175,2.52,-.27),(.073,.038,.063),leatherlit)
+orb(rider,(.175,2.51,-.337),(.011,.011,.005),bronze,8)
+for side in (-1,1):
+    def sp(x,y,z): return(side*x,y,z)
+    suf='L' if side<0 else 'R'
+    # Cuffed boots, fitted trousers, articulated knee and ankle.
+    hip=sp(.096,2.437,-.171)
+    knee=sp(.115,2.031,-.227)
+    ankle=sp(.124,1.638,-.156)
+    thigh=Group('Thigh'+suf,hip,base)
+    shin=Group('Shin'+suf,knee,thigh)
+    foot=Group('Boot'+suf,ankle,shin)
+    loft(thigh,[(*hip,.106,.124),(*sp(.102,2.321,-.174),.115,.126),(*sp(.11,2.15,-.208),.09,.094),(*knee,.073,.079)],cloth,12,'down')
+    orb(shin,knee,(.077,.076,.08),cloth)
+    loft(shin,[(*knee,.073,.08),(*sp(.117,1.91,-.192),.087,.085),(*sp(.122,1.833,-.165),.076,.084),(*ankle,.052,.054)],cloth,12,'down')
+    loft(shin,[(*sp(.117,1.919,-.194),.095,.098),(*sp(.122,1.852,-.172),.09,.096),(*sp(.125,1.7,-.16),.056,.063),(*ankle,.068,.07)],boot,12,'down')
+    rod(shin,sp(.117,1.924,-.194),sp(.119,1.879,-.186),.10,'bc8353',12,.096)
+    rod(shin,sp(.124,1.706,-.156),sp(.124,1.682,-.156),.067,leatherlit,12)
+    pack(foot,sp(.124,1.614,-.206),(.068,.059,.127),boot)
+    pack(foot,sp(.124,1.562,-.206),(.071,.020,.129),'342922')
+    orb(foot,ankle,(.068,.066,.071),boot)
+    # Layer short sleeves and hand wraps over articulated arms.
+    top=sp(.214,2.846,-.215); elbow=sp(.287,2.564,-.172); wrist=sp(.297,2.342,-.259)
+    arm=Group('Arm'+suf,top,rider)
+    fore=Group('Fore'+suf,elbow,arm)
+    orb(arm,top,(.087,.093,.101),wool)
+    rod(arm,top,elbow,.094,wool,12,.065)
+    rod(arm,sp(.274,2.617,-.18),elbow,.076,'497578',10)
+    orb(fore,elbow,(.065,.065,.066),skin,10)
+    rod(fore,elbow,wrist,.068,skin,12,.042)
+    rod(fore,sp(.292,2.47,-.21),wrist,.064,leather,10,.05)
+    rod(fore,sp(.292,2.476,-.207),sp(.292,2.45,-.218),.067,'b47343',10)
+    orb(fore,sp(.297,2.306,-.27),(.048,.076,.055),boot)
+    orb(fore,sp(.269,2.32,-.299),(.024,.049,.025),leather)
+    # The rider is mostly seen from behind. A woven motif remains visible at
+    # chase-camera distance, even when the rider's upper body is in shadow.
+    def shawl(u, t, relief=0):
+        x=(.208+.064*t)*u
+        y=2.91-.43*t-.049*u+.048*u*t
+        z=-.055+.184*t**1.5+.021*sin(7*u+t*.6)-.045*u+relief
+        return sp(x,y,z)
+    rows=[0,.29,.47,.69,.78,.83,.885,.923,1]
+    palette=['ba5029','aa4824','a44425','a64323','eba860','26625c','efb861','793620']
+    for start,end,shade in zip(rows,rows[1:],palette):
+        strip(cloak,[(shawl(u,start),shawl(u,end)) for u in np.linspace(0,1,9)],shade)
+    cord(cloak,[shawl(1,t) for t in rows],.007,'dda057')
+    strip(cloak,[(shawl(0,.265,.012),shawl(0,.36,.012)),
+                 (shawl(.295,.462,.012),shawl(.182,.462,.012)),
+                 (shawl(0,.67,.012),shawl(0,.563,.012))],'f6b460')
+orb(rider,(0,3.097,-.223),(.112,.142,.113),skin,14)
+orb(rider,(0,3.129,-.189),(.132,.151,.119),hair)
+orb(rider,(0,3.204,-.223),(.111,.069,.104),hair)
+orb(rider,(0,3.246,-.112),(.086,.086,.098),hair)
+loft(rider,[(0,2.839,-.212,.292,.177),(0,2.91,-.228,.256,.172),(0,2.997,-.226,.146,.122)],lambda i,u,v,p:mix('ac572a','d08238',v*.32+.44),12,'up')
+loft(rider,[(0,3.136,-.197,.139,.144),(0,3.176,-.197,.137,.137),(0,3.185,-.198,.13,.134)],'417775',14,'up')
+loft(rider,[(0,2.863,-.217,.286,.179),(0,2.879,-.222,.281,.18)],'de943e',12,'up')
+orb(rider,(.168,2.884,-.357),(.031,.031,.013),bronze,10,mat=2)
+orb(rider,(.168,2.884,-.368),(.017,.017,.007),'477575',9)
+for side in (-1,1):
+    orb(rider,sp(.046,3.09,-.324),(.012,.015,.009),'2f1e18',10,mat=1)
+    orb(rider,sp(.045,3.095,-.333),(.003,.004,.002),'fff0bc',7)
+    rod(rider,sp(.031,3.115,-.329),sp(.066,3.121,-.312),.005,hair,7)
+    rod(rider,sp(.006,3.031,-.324),sp(.023,3.034,-.322),.002,'7b3e27',7)
+    orb(rider,sp(.112,3.077,-.215),(.025,.03,.021),skin,8)
+# Emit one merged vertex-painted mesh per transform with a material slot per finish.
+n=sum(g.finalize() for g in groups)
+doc['buffers']=[{'byteLength':len(binary)}]
+header=json.dumps(doc,separators=(',',':')).encode()
+header+=b' '*(-len(header)%4)
+out=Path(__file__).resolve().parents[1]/'Game'/'Art'/'Walker.glb'
+out.parent.mkdir(parents=True,exist_ok=True)
+out.write_bytes(struct.pack('<4sIIII',b'glTF',2,28+len(header)+len(binary),len(header),0x4e4f534a)+header+struct.pack('<I4s',len(binary),b'BIN\x00')+binary)
+print(f'{out} | {n} triangles | {len(groups)} nodes')

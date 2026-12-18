@@ -1,0 +1,52 @@
+FERNSHORE   /   FIRST CROSSING                                      P0
+Coastal scale test   •   December 18, 2026
+
+Unpack the whole archive before launching. On Windows, open Fernshore.exe
+and keep the .pck and data folder beside it. On an Apple silicon Mac, open
+Fernshore.app. These are private development builds. Windows is unsigned.
+The Mac build has an ad hoc signature and is not notarized. If macOS
+blocks it, the source package can also run from Godot .NET on your Mac.
+
+TRY THE GATE
+
+  1   Start on seed 417. Walk up to the closed gate and look at the doors.
+      Press E to open them. The first opening is only wide enough for you.
+  2   Walk through and continue about seven metres along the path. Press F
+      to call Bracken. He should stop on the other side of the opening.
+  3   Turn back and approach the doorway until you see the Widen prompt.
+      Press R. Back away along the trail to give Bracken room to follow.
+      You can also widen the gate before calling him.
+  4   Press F to stop him. Stand beside him, face the saddle and press E.
+      Follow the path inland. Try sprinting and switching the camera.
+  5   Dismount. Press 2 and hold the left mouse button on a clear slope.
+      Drag across it to spread the starting height. Use 3 and 4 to snap
+      timber walls and gates together. Try removing them with 5.
+
+CONTROLS
+
+  Mouse      Look around                 WASD       Move
+  Shift      Sprint                      Space      Jump on foot
+  E          Ride, dismount, use gate    F          Follow or wait
+  C          Change view                 Home       Return to clearing
+  1          Explore                     2          Level terrain
+  3          Wall                        4          Gate
+  5          Salvage                     Wheel      Cycle tools
+  Q          Rotate piece                R          Change gate width
+  Left click Use current tool            Right click  Return to Explore
+  H / Esc    Field guide and pause       M          Toggle sound
+  F11        Fullscreen                  F1         Toggle interface
+
+In the guide, R twice restarts this seed, N twice switches between 417
+and 932, and X quits. Escape first puts away an active construction tool.
+
+WHAT TO EXPECT
+
+This is a solo test of scale, movement, camera, terrain and construction.
+Bracken starts friendly and saddled. A wall costs 4 timber, a narrow gate
+8 and a wide gate 12. The starter enclosure uses 20 of your 64 timber.
+Salvaging returns the full cost. There's no resource gathering yet.
+
+There are no saved games. Resetting, changing seeds or quitting discards
+the session. The headland has boundaries and the mountains are scenery.
+If Bracken gets caught on a rock, go back and guide him around it, or ride
+him clear. Home returns the controlled character to the clearing.
