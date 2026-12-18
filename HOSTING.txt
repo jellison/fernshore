@@ -1,4 +1,4 @@
-FERNSHORE    /    PRIVATE CO-OP                                    P3.1
+FERNSHORE    /    PRIVATE CO-OP                            P4   0.5.0
 
 The simplest setup is a player host. Press H, then Tab. Choose Host this
 coast. Friends enter the host computer's reachable IPv4 address and choose
@@ -13,16 +13,21 @@ including the playing host. Capacity and frame rate at ten are unmeasured.
 
 SAVES AND COMPANIONS
 
-Use P3.1 on every computer in the session. P3 saves open directly. On
-the first save of a P1 or P2 world, the game keeps coast-417.json.p1 or
-coast-417.json.p2 (using the actual seed). These copies are separate
-from the rotating .bak file. P1 and P2 cannot read a P3 save.
-To go back, close the game and copy the old backup under its original
-.json name to a separate directory with your original profile.txt.
-Back up the directory before transferring a world.
+Use P4 on the host and every client. P4 uses save format 4 and network
+protocol 4. Back up the save directory before an upgrade or transfer.
+
+The first P4 save of an older coast keeps the original beside the new
+file. For example, P3 and P3.1 both produce coast-417.json.p3 on seed
+417. A P1 or P2 coast gets .p1 or .p2. These copies stay separate from
+the rotating .bak file. Earlier builds cannot load P4 worlds.
+
+To return to the previous build, shut down the game. In a separate
+directory, copy the matching original backup and your profile.txt.
+Rename the copied backup to its earlier name, e.g. coast-417.json.
+Launch the previous build with that save directory and the same seed.
 
 P2 tames and satchels carry over. Bracken keeps his original saddle.
-If a P2 rider had more weight than a P3 saddle allows, they resume
+If a P2 rider had more weight than their saddle allows, they resume
 on foot with all their supplies. Mounts can carry one person each.
 Guests can ride different animals at the same time. A departing guest
 releases their saddle and follower. Materials stored on animals remain
@@ -32,11 +37,23 @@ Inventory and Crafting stay live during play. A rider can press F to
 transfer items between their satchel and their mount. Other players must
 wait for the rider to dismount. Change gear or unload at camp on foot.
 
-The host stores the four individual animals, their abilities and orders,
-each player's satchel, the group's recipe discoveries and harvested patches.
-Nothing you collect on a friend's coast changes your own coast. Players can
-share the final watch, but two players watching at once do not speed it up.
-Only one player pays the final cost. A follower waits if its leader leaves.
+The host stores the hunter, animals, injuries, marked bags, equipment,
+player satchels, discoveries and harvested patches. What you collect on
+a friend's coast stays there. Players can share the final watch over a
+sleeping Parasaur. Watching together takes the same time as watching
+alone. Only one player pays the final cost.
+
+CO-OP RESCUE
+
+  • One player can lure the Utahraptor away with Z while another
+    treats the fallen tame. Each successful rescue consumes 1 Fiber
+    and 1 Sunbloom from one rescuer. See PLAY.txt for the full route.
+  • Bleeding continues while a player is online, even if everyone is
+    away from the injured animal or reading the guide. When the last
+    player leaves, the clock stops. Death persists across sessions.
+    Anyone in the group can collect marked gear bags with E on foot.
+  • Practice is solo only. Return to your private coast and press H,
+    then P. Repeat to leave the temporary island.
 
 DEDICATED SERVER
 

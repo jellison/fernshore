@@ -12,9 +12,9 @@ public readonly record struct Point(float X,float Y,float Z) {
     public Vector3 Vec()=>new(X,Y,Z);
     public bool Valid()=>Vec().IsFinite() && Math.Abs(X)<115 && Math.Abs(Z)<115 && Y>-10 && Y<100;
 }
-public record UserPose(string Id, Point Pos, float Angle, float Pitch, float Energy, bool Tired, float Speed, Dictionary<string,int> Bag=null);
+public record UserPose(string Id, Point Pos, float Angle, float Pitch, float Energy, bool Tired, float Speed, Dictionary<string,int> Bag=null, float Health=100,double LastHurt=-30,double NextDodge=0,double NextCall=0,int Deaths=0);
 public record AnimalPose(string Id, Point Pos, float Angle, float Speed, string Rider, string Leader, PackData Pack=null);
-public record SceneFrame(AnimalPose Dino, UserPose[] Users, bool Finished, bool Blocked, double Seconds, HerdPose[] Herd=null);
+public record SceneFrame(AnimalPose Dino, UserPose[] Users, bool Finished, bool Blocked, double Seconds, HerdPose[] Herd=null,DangerState Danger=null);
 public record CoastState(int Version,string World,int Seed,long Revision,CampData Camp,Dictionary<int,float> Terrain,SceneFrame Frame, FieldData Field=null);
 public record Receipt(string Player, long Seq, bool Ok,string Note,string Op);
 public record DiskWorld(CoastState State, Receipt[] History, DateTime SavedUtc);
@@ -27,7 +27,7 @@ public record Operation(string Op,string Id=null, float X=0,float Z=0,Piece Kind
 public record Packet(string Type, string Profile=null, string Player=null,long Seq=0, Operation Action=null,
     InputState Input=null, Receipt Result=null, CoastState State=null, SceneFrame Frame=null, Edit Change=null,string Note=null);
 public static class RecordFormat {
-    public const int Version=3;
+    public const int Version=4;
     public static readonly JsonSerializerOptions Json = new() {
         DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull, MaxDepth=18
     };
@@ -42,7 +42,7 @@ public static class RecordFormat {
         var ids=new HashSet<string>();
         foreach(var u in f.Users) {
             if(u==null || !IsId(u.Id) || !ids.Add(u.Id) || !u.Pos.Valid() || !float.IsFinite(u.Angle) ||
-               !float.IsFinite(u.Pitch) || u.Energy is <0 or >1 || u.Speed is <0 or >100 || !(version==1 ? u.Bag==null : CoastKit.ValidBag(u.Bag))) return false;
+               !(u.Health is >0 and <=100)||!double.IsFinite(u.LastHurt)||!double.IsFinite(u.NextDodge)||!double.IsFinite(u.NextCall)||u.Deaths<0||!float.IsFinite(u.Pitch) || u.Energy is <0 or >1 || u.Speed is <0 or >100 || !(version==1 ? u.Bag==null : CoastKit.ValidBag(u.Bag))) return false;
         }
         if(a.Leader!=null && !ids.Contains(a.Leader) || a.Rider!=null && !ids.Contains(a.Rider))return false;
         if(version==1)return f.Herd==null && a.Pack==null;
@@ -56,8 +56,8 @@ public static class RecordFormat {
             var user=f.Users.First(u=>u.Id==rider);
             return Cargo.Weight(user.Bag)+Cargo.Weight(pack.Items)<=Cargo.Capacity("saddle",animal);
         }
-        return ValidSeat(a.Pack,a.Rider) && f.Herd.All(h=>ValidSeat(h.Pack,h.Rider,h));
+        return (version==3?f.Danger==null:f.Danger?.Valid(f)==true) && ValidSeat(a.Pack,a.Rider) && f.Herd.All(h=>ValidSeat(h.Pack,h.Rider,h));
     }
-    public static bool Valid(CoastState s)=>s!=null && s.Version==Version && IsId(s.World) && s.Revision>=0 &&
-        Valid(s.Frame) && CoastKit.ValidField(s.Field) && s.Field.Spots.Count(p=>p.Kind=="timber")>=4 && Camp.Valid(s.Camp) && Coast.ValidEdits(s.Terrain);
+    public static bool Valid(CoastState s)=>s!=null && s.Version is 3 or Version && IsId(s.World) && s.Revision>=0 &&
+        Valid(s.Frame,s.Version) && CoastKit.ValidField(s.Field) && s.Field.Spots.Count(p=>p.Kind=="timber")>=4 && Camp.Valid(s.Camp) && Coast.ValidEdits(s.Terrain);
 }

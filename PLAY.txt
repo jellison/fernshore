@@ -1,4 +1,4 @@
-FERNSHORE   /   THE TIMBER RUN                                 P3.1
+FERNSHORE   /   DANGER AND RESCUE                          P4   0.5.0
 Solo and local co-op   •   December 18, 2026
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
@@ -7,20 +7,66 @@ Fernshore.app. These are private development builds. Windows is unsigned.
 The Mac build has an ad hoc signature and is not notarized. If macOS
 blocks it, the source package can also run from Godot .NET on your Mac.
 
+TRY A RESCUE FIRST
+
+  In solo play, press H, then P. A Utahraptor is approaching a loaded
+  Parasaur on a temporary island. Try leading the hunter away. If your
+  animal falls, circle back to give aid. Press H, then P again to return
+  to your own coast. Practice never saves changes to your world.
+
+THE UTAHRAPTOR
+
+  The hunter patrols east of the last stretch of the timber trail.
+  Heading north, walk the left edge and watch the trees to your right.
+  On hearing its warning, stop, check who it is watching and back away.
+  You can bring home the whole load without a fight.
+
+  • To divert it, get within 24 m on foot and press Z to whistle. Run
+    away from your animal. In co-op, a friend can move in to give aid.
+    Alone, sprint for cover, break line of sight and circle back.
+  • To dodge, face the hunter with the mouse. As it commits to a lunge,
+    hold A or D and tap Ctrl to step across its path. It lunges straight
+    ahead. Ctrl with no movement key steps backward. On a mount, steer
+    out of its path instead. Two missed lunges give you a 12-second
+    opening to circle back and treat a fallen animal.
+
+FIELD RESCUE
+
+  Keep 1 Fiber from blue reeds and 1 yellow Sunbloom in your own satchel
+  after crafting and taming. Each successful treatment costs one of each.
+
+  1   A collapsed tame has up to 2 minutes 30 seconds before it bleeds
+      out. Further hits shorten that time. Follow the arrow and timer.
+      Leaving the area does not stop the bleeding while anyone plays.
+  2   Draw the hunter at least 8 m away from the animal. Approach on
+      foot to within 3.5 m of the tame. Press E once and stay in reach
+      for 2 seconds. Keep the hunter clear until the bar fills. Supplies
+      are spent only when treatment succeeds.
+  3   Bleeding stops. Protect the animal for 9 seconds while it gets up.
+      For the next 45 seconds it can follow slowly but cannot be ridden.
+      Press Q in Explore to lead it back. A dead tame is gone for good.
+      Its pack contents and equipment can still be recovered.
+
+  If you die, you return near the starting beach. You keep your skills
+  and discoveries. Follow the gear marker and press E up close on foot.
+  A friend can retrieve a marked bag too. The arrow points to the nearest
+  bag when several are waiting.
+
 SAVING AND CO-OP
 
   • F5 saves. The host also saves on normal exit, after a world edit and
     about every 30 seconds of active play. The game opens your last seed.
-    P3.1 reads P3 saves directly. When you save a P1 or P2 coast for the
-    first time, it keeps the old file as .p1 or .p2. See HOSTING.txt.
+    The first P4 save keeps your earlier coast as .p1, .p2 or .p3. Both
+    P3 and P3.1 use .p3. See HOSTING.txt for backup instructions.
   • Press H, then Tab to open World & co-op. Choose Host this coast.
     A friend on your trusted local network can enter your host address
-    on the same screen and choose Join a host. Use matching P3.1 builds.
+    on the same screen and choose Join a host. Use matching P4 builds.
   • The connection uses TCP 27417 with no authentication or encryption.
     Anyone who can reach the listening port can join and change the world.
     Use a private network. Keep the port closed to the public internet.
-  • Local play pauses in the guide. Co-op stays live. Everyone shares
-    animals and the timber stack. Each saddle takes one rider.
+  • H pauses solo play, including bleeding. Co-op stays live while
+    the guide is open. The clock stops when nobody is playing. Everyone
+    shares animals and the timber stack. Each saddle takes one rider.
     A guest who disconnects returns to their separate private coast.
   • The host saves and disconnects guests on normal exit. A dedicated
     host is also available. See HOSTING.txt for details.
@@ -57,15 +103,15 @@ INVENTORY AND CRAFTING
 
 THE TIMBER RUN
 
-  You can go straight to a Parasaur you tamed in P2 or P3. To start on foot
-  with no tame or equipment, use a fresh seed or follow Find the herd.
+  Use a tame from an earlier save, or start on seed 417 and follow
+  Find the herd below to earn a companion before equipping it.
 
   1   Walk the west side of camp for flint, driftwood and blue reeds.
       Gather with E. Press C, then 4 to make a pack harness
       (3 fiber) and 6 for a flint axe (1 driftwood and 1 flint).
       For the riding option, also make a knife with 1, then a saddle
       with 5. The saddle uses 2 driftwood and 3 fiber. Keep the knife.
-      Close Crafting with Tab.
+      Close Crafting with Tab. Check for a spare Fiber and Sunbloom.
 
   2   Face a tame up close. Press F, check the name, then click
       Harness. Close with Tab. Press Q in Explore to lead it. The harness
@@ -74,23 +120,29 @@ THE TIMBER RUN
       comes through before heading north past the herd.
 
   3   The path bends inland. Look for four fallen trunks beside the
-      upper stretch of trail. Each gives 6 timber weighing 24 kg. Walk
+      upper trail. Check the east side for the Utahraptor before you
+      stop to cut wood. Each trunk gives 6 timber weighing 24 kg. Walk
       up with the axe in your satchel, aim down and press E. Face your
       tame and press F. Hover over timber on the left and press T to
       load it. Close with Tab. Repeat until the pack holds 24 timber.
-      F5 can save a trip halfway through.
+      F5 saves your progress along the way.
 
   4   Walk the same path south. Lead the animal all the way through the
       open gate and approach the timber stack and chest on the south
       side of camp. On foot, face your tame, press F and click the
       timber unload button. Check that all 24 timber reach the stack.
-      They can pay for six new wall sections.
+      That pays for a shelter and four new wall sections.
 
-  5   Click Saddle on the same animal. Your old gear goes back into
-      your satchel. You can swap a loaded pack if the new gear can
-      hold everything. If it cannot, unload some first. Removing gear
-      completely requires an empty pack. Close with Tab, face your
-      saddled animal and press E to ride. E dismounts in a clear spot.
+  5   If you crafted a saddle, click Saddle on the same animal. The
+      harness goes back into your satchel. You can swap a loaded pack
+      if the new gear holds everything. Removing gear requires an empty
+      pack. Close with Tab, face your saddled animal and press E to ride.
+      E dismounts in a clear spot.
+
+  6   Close the panels and dismount. Level a clear patch with 2, then
+      select 6 for a 4 m square shelter. Rotate with Q and left-click
+      to place it. Use 3 for walls and 4 for a gate. Test the opening
+      with your Parasaur. Save with F5 and reopen the same coast.
 
   Movement stays at full speed through 30 kg on foot. Above that you
   walk very slowly and cannot sprint or jump. The harness can take the
@@ -171,7 +223,8 @@ CONTROLS
 
   Mouse      Look around                 WASD       Move
   Shift      Sprint                      Space      Jump on foot
-  E          Interact or gather          Q          Follow/wait in Explore
+  Ctrl       Dodge on foot               Z          Lure on foot
+  E          Use, gather or treat          Q          Follow/wait in Explore
   Tab        Inventory or close panels   C          Crafting
   F          Tame or mount pack          1–6        Recipe shortcuts
   T          Fire dart in Explore        T          Transfer with pack open
@@ -179,7 +232,8 @@ CONTROLS
   V          Change view                 Home       Return to clearing
   1          Explore                     2          Level terrain
   3          Wall                        4          Gate
-  5          Salvage                     Wheel      Cycle tools
+  5          Salvage                     6          Shelter
+  Wheel      Cycle tools                 H then P   Practice / return
   Q          Rotate piece                R          Change gate width
   Left click Use current tool            Right click  Return to Explore
   H / Esc    Field guide                 M          Toggle sound
@@ -196,8 +250,8 @@ a quarter. Holding Shift continuously leaves you at normal speed.
 
 WHAT TO EXPECT
 
-A wall costs 4 timber, a narrow gate 8 and a wide gate 12. The starter
-enclosure uses 20 of your 64 timber. Salvaging returns the full cost.
+A wall costs 4 timber, a shelter or narrow gate 8, and a wide gate 12.
+The starter enclosure uses 20 of your 64 timber. Salvaging refunds it all.
 Construction within 21 m of the stockpile uses the stack first, then
 the timber in your satchel. Farther away, carry your own timber. Every
 refund goes to the stockpile near camp or to your satchel farther out.
@@ -205,7 +259,5 @@ refund goes to the stockpile near camp or to your satchel farther out.
 The headland has boundaries and the mountains are scenery. If a follower
 gets caught on a rock, guide it around in smaller steps or ride it clear.
 Home returns the controlled character to the clearing. It is disabled
-when you carry timber or ride an animal carrying any cargo. You can
-travel back on foot or lighten the load first.
-
-Predators, rescue and the final expedition are still ahead.
+while threatened, when carrying timber or when riding an animal with
+cargo. Escape first, then walk your load home or unload it.

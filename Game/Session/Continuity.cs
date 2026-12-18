@@ -65,7 +65,7 @@ public partial class Expedition
             if(!Hosting&&Dedicated) RequestExit(3);
         } else if(Option("--join") is string target)JoinHost(target);
         if(Option("--probe") is string probe && loopback && Option("--save-dir")!=null){
-            if(probe.StartsWith("field-"))ProbeField(probe);else ProbeSession(probe);
+            if(probe.StartsWith("risk-"))ExpeditionProbe(probe);else if(probe.StartsWith("field-"))ProbeField(probe);else ProbeSession(probe);
         }
     }
     void SaveError(Exception ex,bool protect=false) {
@@ -106,12 +106,13 @@ public partial class Expedition
         Dino.Position=d.Pos.Vec();Dino.Rotation=new(0,d.Angle,0);
         Dino.Velocity=Vector3.Zero;
         RestoreMeadow(state);
+        RestoreDanger(state.Frame.Danger);
         previousFoot=Flat(Dino.Position);
         Finished=state.Frame.Finished;Seconds=state.Frame.Seconds;
     }
     void RestoreCamp(CampData camp){
         Stock.Restore(camp);
-        Starter=Stock.Parts.FirstOrDefault(s=>s.Site.Xz==new Vector2(-2,-3)&&s.Site.Kind!=Piece.Wall);
+        Starter=Stock.Parts.FirstOrDefault(s=>s.Site.Xz==new Vector2(-2,-3)&&s.Site.IsGate);
         Focus=null;Valid=false;
     }
     void LoadDisk(DiskWorld source){
@@ -146,13 +147,13 @@ public partial class Expedition
         IEnumerable<UserPose> poses=players.Values.Select(u=>u.Pose());
         if(disk)poses=poses.Concat(sleeping.Values);
         var dino=new AnimalPose(DinoId,new Point(Dino.Position),Dino.Rotation.Y,angleGlide,SeatId,LeaderId,brackenPack);
-        return new SceneFrame(dino,poses.ToArray(),Finished,Blocked,Seconds,RecordHerd());
+        return new SceneFrame(dino,poses.ToArray(),Finished,Blocked,Seconds,RecordHerd(),Danger);
     }
     CoastState Snapshot(bool disk=false)=>new(RecordFormat.Version,WorldId,Seed,Revision,Stock.Capture(),
         Land.CaptureEdits(),CaptureFrame(disk),field);
     DiskWorld DiskImage()=>new(Snapshot(true),history.Values.SelectMany(l=>l).ToArray(),DateTime.UtcNow);
     bool SaveWorld(bool reset=false){
-        if(IsTesting)return true;
+        if(IsTesting||Training)return true;
         if(store==null||saveBlocked||Connecting||IsGuest)return false;
         autosave=0;
         try {
@@ -162,12 +163,13 @@ public partial class Expedition
         } catch(Exception ex) {SaveError(ex);return false;}
     }
     public void SaveNow(){
+        if(Training){Tell("Practice is temporary   ·   H then P to leave");return;}
         if(IsGuest||Connecting){Tell("The host saves this coast");return;}
         if(SaveWorld()) Tell("Coast saved");
         else Tell(SaveStatus);
     }
     public void ChangeCoast(int seed,bool reset){
-        if(IsGuest||Connecting||Hosting || !SaveWorld())return;
+        if(Training||IsGuest||Connecting||Hosting || !SaveWorld())return;
         DiskWorld target=null;
         try {
             if(!reset)target=store?.Read(seed);

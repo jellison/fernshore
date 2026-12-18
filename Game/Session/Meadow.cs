@@ -19,7 +19,7 @@ public partial class Expedition {
         public Vector2 Pos=>Flat(Body.Position);
         public string Name=>Names[State.Pattern];
     }
-    bool HerdAt(Vector2 p,float r)=>herd.Any(b=>b.Pos.DistanceTo(p)<DinoRadius+r);
+    bool HerdAt(Vector2 p,float r)=>herd.Any(b=>!Dead(b.State.Id) && b.Pos.DistanceTo(p)<DinoRadius+r);
     static Vector2 Xz(Patch s)=>new(s.X,s.Z);
     static float Face(Vector2 v)=>Atan2(-v.X,-v.Y);
     public int Have(string kind)=>me?.Bag.GetValueOrDefault(kind)??0;

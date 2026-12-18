@@ -18,7 +18,12 @@ public partial class FieldGuide {
             "resting"=>"Sleeping","wait"=>"Waiting","follow"=>"Following",_=>"Grazing"
         };
         if(a.Rider!=null)motion="Ridden";
-        var accent=tame?mint:amber;
+        float hp=100;
+        if(Game.Danger!=null && Game.Danger.Wounds.TryGetValue(a.Id,out var wound)){
+            hp=wound.Hp;
+            motion=wound.Stage switch {"critical"=>"Critical","stable"=>"Stabilized","wounded"=>"Wounded",_=>motion};
+        }
+        var accent=hp<=35?dangerRed:tame?mint:amber;
         Box(x,y,303,tame?190:139,Shade(.86f),7);
         void Text(string s,Font f,int sz,float dx,float dy,Color c)=>Ink(s,f,sz,x+dx,y+dy,c,false,false);
         float distance=Expedition.Flat(a.Pos.Vec()).DistanceTo(Expedition.Flat(Game.Walker.Position));
@@ -26,7 +31,7 @@ public partial class FieldGuide {
         string range=$"{distance:0.0} m";
         Text(range,bold,17,285-Width(range,bold,17),33,accent);
         Text((tame?a.Trait:"Wild Parasaur")+"   ·   "+motion,body,17,18,61,accent);
-        float fill=tame?a.Energy:sleeping?a.Guard/CoastKit.WatchSeconds:a.Trust/3f;
+        float fill=tame?Mathf.Clamp(hp/100f,0,1):sleeping?a.Guard/CoastKit.WatchSeconds:a.Trust/3f;
         DrawRect(new Rect2(x+18,y+76,267,5),new Color(1,1,1,.22f));
         if(fill>0)DrawRect(new Rect2(x+18,y+76,267*fill,5),accent);
         if(!tame&&!sleeping)for(int i=1;i<3;i++)DrawRect(new Rect2(x+17+i*89,y+75,3,7),night);
@@ -36,7 +41,7 @@ public partial class FieldGuide {
         Text(line,bold,16,18,108,parchment);
         if(tame){
             Text(a.Trait=="Resilient"?"Shorter exhaustion":"Faster recovery at rest",body,15,18,131,mint);
-            Text("Stamina   "+Mathf.RoundToInt(100*a.Energy)+"%     ·     "+a.Quality+"% quality",body,14,18,151,parchment);
+            Text("HP "+Mathf.CeilToInt(hp)+"  ·  Stamina "+Mathf.RoundToInt(100*a.Energy)+"%  ·  "+a.Quality+"% quality",body,14,18,151,parchment);
             string gear=a.Pack.Gear;
             string label=gear==null?"No gear   ·   F   Fit harness or saddle":(gear=="saddle"?"Saddle":"Harness")+"   ·   "+
                 Cargo.Kg(Cargo.Weight(a.Pack.Items))+" / "+Cargo.Kg(Cargo.Capacity(gear,a));

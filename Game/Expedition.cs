@@ -4,7 +4,7 @@ using System;
 using System.Linq;
 using static System.MathF;
 
-public enum Tool { Explore, Level, Wall, Gate, Salvage }
+public enum Tool { Explore, Level, Wall, Gate, Salvage, Shelter }
 
 public partial class Expedition : Node3D
 {
@@ -119,6 +119,7 @@ public partial class Expedition : Node3D
             depot.Position=Surface(Camp.Depot);
         }
         OpenMeadow();
+        SpawnDanger();
         previousFoot=Flat(Dino.Position);passedGate=null;SetView(false);UpdateObjective();Hud.QueueRedraw();
         GD.Print($"COAST seed={Seed}  timber={Stock.TimberLeft}  structures={Stock.Parts.Count}");
     }
@@ -132,7 +133,7 @@ public partial class Expedition : Node3D
         actor.Position=Surface(p,.04f);return actor;
     }
     public bool Occupied(Vector2 p,float r) {
-        if(HerdAt(p,r)||Flat(Dino.Position).DistanceTo(p)<r+DinoRadius)return true;
+        if(HerdAt(p,r)||!Dead(DinoId)&&Flat(Dino.Position).DistanceTo(p)<r+DinoRadius||HunterOccupies(p,r))return true;
         foreach(var u in players.Values)
             if(!Riding(u) && Flat(u.Body.Position).DistanceTo(p)<r+PlayerRadius)return true;
         return false;
@@ -194,6 +195,8 @@ public partial class Expedition : Node3D
                 else Hud.InventoryInput(k);
                 return;
             }
+            if(key==Key.Ctrl)DodgeKey();
+            if(key==Key.Z)Issue(new Operation("lure"));
             if(key==Key.F1){ShowHud=!ShowHud;Hud.QueueRedraw();}
             if(key==Key.M){audio.Muted=!audio.Muted;Tell(audio.Muted?"Sound off":"Sound on");}
             if(key==Key.Q && Mode==Tool.Explore)Order();
@@ -202,13 +205,13 @@ public partial class Expedition : Node3D
             if(key==Key.E)Use();
             if(key==Key.R) {
                 if(Mode==Tool.Gate){Wide=!Wide;Valid=false;}
-                else if(Focus!=null&&Focus.Site.Kind!=Piece.Wall&&!Mounted) Widen(Focus);
+                else if(Focus!=null&&Focus.Site.IsGate&&!Mounted) Widen(Focus);
                 else Tell("Face a gate to refit it");
             }
             if(key==Key.V) {if(Mounted)lookBack=!lookBack;else {shoulder=!shoulder; traveler.Rotation=new(0,yaw,0);}}
             if(key==Key.Space)jump=true;
-            if(key==Key.Q && (Mode==Tool.Gate||Mode==Tool.Wall)){rotate=!rotate;Valid=false;}
-            if(key>=Key.Key1 && key<=Key.Key5)SetTool((Tool)((int)key-(int)Key.Key1));
+            if(key==Key.Q && (Mode==Tool.Gate||Mode==Tool.Shelter||Mode==Tool.Wall)){rotate=!rotate;Valid=false;}
+            if(key>=Key.Key1 && key<=Key.Key6)SetTool((Tool)((int)key-(int)Key.Key1));
             if(key==Key.Home)Issue(new Operation("home"));
         }
         if(IsPaused)return;
@@ -230,7 +233,7 @@ public partial class Expedition : Node3D
             }
             if(b.Pressed&&b.ButtonIndex==MouseButton.Right) SetTool(Tool.Explore);
             if(b.Pressed&&!Mounted && (b.ButtonIndex==MouseButton.WheelDown||b.ButtonIndex==MouseButton.WheelUp))
-                SetTool((Tool)(((int)Mode+(b.ButtonIndex==MouseButton.WheelDown?1:4))%5));
+                SetTool((Tool)(((int)Mode+(b.ButtonIndex==MouseButton.WheelDown?1:5))%6));
         }
     }
     public bool Dry(Vector2 p) => Land.OnMap(p.X,p.Y)&&Land.Height(p.X,p.Y)>-.50f;
@@ -281,7 +284,7 @@ public partial class Expedition : Node3D
             float best=10;
             foreach(var part in Stock.Parts) {
                 Site s=part.Site;
-                if(s.Kind==Piece.Wall)continue;
+                if(!s.IsGate)continue;
                 var a=s.Local(pos); var b=s.Local(leader);
                 if(a.Y*b.Y>=0||Abs(a.Y)>11)continue;
                 float cut=Mathf.Lerp(a.X,b.X,a.Y/(a.Y-b.Y));
@@ -319,6 +322,7 @@ public partial class Expedition : Node3D
             me.Control=input;me.LastInput=Seconds;
             MoveParty(dt);
             MoveHerd(dt);
+            RiskTick(dt);
             if(Hosting){
                 frameTime+=dt;
                 if(frameTime>=.05f){frameTime=0;if(peerUsers.Count>0)Broadcast(new Packet("frame",Frame:CaptureFrame()));}
@@ -330,6 +334,7 @@ public partial class Expedition : Node3D
         PresentMeadow(dt);
         art.SetGear(brackenPack.Gear,brackenPack.Items.GetValueOrDefault("timber"));
         art.Animate(delta,angleGlide);
+        PresentDanger(dt);
         if(!Mounted && (IsGuest||Walker.IsOnFloor())){
             float footspeed=IsGuest?latest.Users.First(u=>u.Id==PlayerId).Speed:Flat(Walker.GetRealVelocity()).Length();
             stepWalk+=footspeed*dt;
@@ -373,7 +378,7 @@ public partial class Expedition : Node3D
     Segment passedGate;
     Vector2 previousFoot;
     static float EdgeDistance(Site site,Vector2 position) {
-        var uv=site.Local(position);uv.X=Max(0,Abs(uv.X)-site.Width/2);return uv.Length();
+        return site.DistanceTo(position);
     }
     void Target() {
         ClearSelection();
@@ -384,7 +389,7 @@ public partial class Expedition : Node3D
         var origin=Camera.Position;
         var dir=-Camera.Basis.Z;
         var from=Flat(Walker.Position);
-        bool building= Mode==Tool.Wall||Mode==Tool.Gate||Mode==Tool.Level;
+        bool building= Mode==Tool.Wall||Mode==Tool.Gate||Mode==Tool.Shelter||Mode==Tool.Level;
         using var query=PhysicsRayQueryParameters3D.Create(origin,origin+dir*17,building?1u:23u);
         var hit=GetWorld3D().DirectSpaceState.IntersectRay(query);
         var at=hit.Count>0?(Vector3)hit["position"]:origin+dir*17;
@@ -403,7 +408,7 @@ public partial class Expedition : Node3D
                 Tip="Hold left mouse to flatten     ·     Right click to exit";
                 return;
             }
-            var kind=Mode==Tool.Wall?Piece.Wall:Wide?Piece.StockGate:Piece.FootGate;
+            var kind=Mode==Tool.Shelter?Piece.Shelter:Mode==Tool.Wall?Piece.Wall:Wide?Piece.StockGate:Piece.FootGate;
             Proposal=Stock.Snap(Aim,rotate,kind);
             var error=Stock.Check(Proposal,BuildBudget(me,Proposal));
             Valid=error==null;
@@ -414,18 +419,18 @@ public partial class Expedition : Node3D
             }
             ghost.Visible=true;
             Camp.Pose(ghost,Proposal,Stock.HeightAt(Proposal));
-            Hint=error??((Mode==Tool.Wall?"Timber wall":Wide?"Wide gate":"Narrow gate")+"   ·   "+Proposal.Cost+" timber");
+            Hint=error??((Mode==Tool.Shelter?"Trail shelter":Mode==Tool.Wall?"Timber wall":Wide?"Wide gate":"Narrow gate")+"   ·   "+Proposal.Cost+" timber");
             Tip=Mode==Tool.Gate?"Click to place    ·    Q   Rotate    ·    R   Width":"Click to place    ·    Q   Rotate";
             return;
         }
         if(hit.Count>0){
             var obj=hit["collider"].AsGodotObject();
             foreach(var piece in Stock.Parts)if(obj==piece.Body && EdgeDistance(piece.Site,from)<(Mode==Tool.Salvage?10.8f:5.8f))Focus=piece;
-            canRide=obj==Dino&&DinoDistance<4.7f;
+            canRide=!Down(DinoId)&&obj==Dino&&DinoDistance<4.7f;
         }
         // An open gate is usable even when the ray goes between the posts.
         foreach(var gate in Stock.Parts) {
-            if(!gate.Open||gate.Site.Kind==Piece.Wall||EdgeDistance(gate.Site,from)>(Mode==Tool.Salvage?10.8f:5.8f))continue;
+            if(!gate.Open||!gate.Site.IsGate||EdgeDistance(gate.Site,from)>(Mode==Tool.Salvage?10.8f:5.8f))continue;
             Vector2 a=gate.Site.Local(Flat(origin)), v=gate.Site.Local(Flat(origin+dir))-a;
             if(Abs(v.Y)<.001f)continue;
             float t=-a.Y/v.Y, y=origin.Y+t*dir.Y-gate.Y;
@@ -448,12 +453,12 @@ public partial class Expedition : Node3D
             Tip="Click to dismantle     ·     Right click to exit";
             return;
         }
-        if(TargetMeadow(origin,dir,reach)) {Focus=null;canRide=false;return;}
-        if(Focus!=null&&Focus.Site.Kind!=Piece.Wall) {
+        if(TargetRecovery()||TargetMeadow(origin,dir,reach)) {Focus=null;canRide=false;return;}
+        if(Focus!=null&&Focus.Site.IsGate) {
             Hint=(Focus.Open?"E   Close":"E   Open")+(Focus.Site.Kind==Piece.FootGate?"        R   Widen":"        R   Narrow");
         } else {
             // A close, unobstructed saddle can be reached from beside the animal.
-            if(!canRide && DinoDistance<4.4f) {
+            if(!Down(DinoId)&&!canRide && DinoDistance<4.4f) {
                 using var check=PhysicsRayQueryParameters3D.Create(Walker.Position+Vector3.Up*1.5f,Dino.Position+Vector3.Up*1.7f,7);
                 canRide=GetWorld3D().DirectSpaceState.IntersectRay(check).Count==0;
             }

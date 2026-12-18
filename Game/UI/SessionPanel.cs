@@ -136,10 +136,11 @@ public partial class FieldGuide
     }
     public void HandleKey(Key key) {
         if(Typing)return;
-        if(key==Key.Tab){Page(!sessionPage);return;}
+        if(key==Key.P&&!Online){Game.Practice();return;}
+        if(key==Key.Tab&&!Game.Training){Page(!sessionPage);return;}
         if(key==Key.J){Page(false,!notesPage);return;}
         if(key is Key.Escape or Key.Enter or Key.KpEnter){Game.SetPause(false);return;}
-        if(!Online && (key is Key.R or Key.N)){
+        if(!Online && !Game.Training && (key is Key.R or Key.N)){
             int seed=key==Key.R?Game.Seed:(Game.Seed==417?932:417);
             if(Clearing && seed==nextSeed){
                 Clearing=false;
@@ -174,22 +175,22 @@ public partial class FieldGuide
         Box(Left,Top,864,658,Shade(.97f),13);
         DrawTextureRect(crest,new Rect2(Left+34,Top+25,57,57),false);
         Ink("Fernshore",title,31,Left+106,Top+53,parchment,false,false);
-        Ink("P3.1   ·     SEED "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
+        Ink((Game.Training?"P4   ·   PRACTICE   ":"P4   ·   SEED ")+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
         var stateColor=Game.Connecting || Disconnected?amber:Online?mint:muted;
         Diamond(Left+278,Top+54,4,stateColor);
         Ink(SessionState,bold,15,Left+291,Top+60,stateColor,false,false);
         Button(424,31,123,"Field guide",()=>Page(false),!sessionPage&&!notesPage);
-        Button(556,31,150,"World & co-op",()=>Page(true),sessionPage);
+        Button(556,31,150,"World & co-op",()=>Page(true),sessionPage,!Game.Training);
         Button(715,31,115,"J   Notes",()=>Page(false,true),notesPage);
         Separator(104);
         if(notesPage){FieldNotes();Separator(564);Button(34,579,190,"Esc   Resume",()=>Game.SetPause(false),true);return;}
-        if(sessionPage)WorldPanel();else ControlPanel();
+        if(sessionPage&&!Game.Training)WorldPanel();else ControlPanel();
         Separator(510);
         Footer();
     }
     private void ControlPanel(){
         Ink("Tab   Inventory      C   Crafting      F   Tame inventory      J   Field notes",body,20,Left+34,Top+148,parchment);
-        Ink("Drag between packs or hover and press T. Double-click a recipe to craft.",body,20,Left+34,Top+177,parchment);
+        Ink("Z   Divert    ·    Ctrl   Dodge    ·    E   Treat with 1 Fiber + 1 Sunbloom or recover gear",body,18,Left+34,Top+177,parchment);
         for(int i=0;i<keys.Length;i++){
             float x=Left+34+413*(i/8), y=Top+226+35*(i%8);
             Ink(keys[i].Item1,bold,17,x,y,amber,false,false);
@@ -229,15 +230,19 @@ public partial class FieldGuide
     }
     private void Footer(){
         bool reset=Clearing && nextSeed==Game.Seed;
-        string status=Clearing?
+        string status=Game.Training?"Temporary coast    ·    Your home save is safe    ·    P   Leave practice":Clearing?
             (reset?"Press R again to erase all progress on coast "+Game.Seed+" and restart.":"Press N again to open coast "+nextSeed+". Both coasts keep their progress."):
             Game.Connecting?"Connecting to the host. You can cancel in World & co-op.":
             Online?"Co-op stays live while the guide is open. "+(Game.Hosting?"Stop hosting":"Disconnect")+" to change coasts.":
             sessionPage?"Each seed has its own save. Reset erases progress on this coast.":"Solo paused       ·       F5   Save now       ·       Tab   World & co-op";
         Ink(status,body,17,cx,Top+551,Clearing?amber:mint,true,false);
         Button(34,579,190,"Esc   Resume",()=>HandleKey(Key.Escape),!Clearing);
-        Button(236,579,190,"R   Reset coast",()=>HandleKey(Key.R),reset,!Online,reset);
+        if(!Online&&!sessionPage&&!Clearing){
+            Button(236,579,394,Game.Training?"P   Return to your coast":"P   Practice a rescue",Game.Practice,false);
+        }else{
+            Button(236,579,190,"R   Reset coast",()=>HandleKey(Key.R),reset,!Online,reset);
         Button(438,579,190,"N   Other coast",()=>HandleKey(Key.N),Clearing&&!reset,!Online);
+        }
         Button(640,579,190,"Quit game",()=>Game.RequestExit());
     }
 }

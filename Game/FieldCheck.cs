@@ -19,7 +19,7 @@ public partial class FieldCheck : Node
             if (verify)
             {
                 await Verify();
-                GD.Print($"PASS  Fernshore P3.1: {checkedCount} checks");
+                GD.Print($"PASS  Fernshore P4: {checkedCount} checks");
             }
             else
             {
@@ -149,6 +149,9 @@ public partial class FieldCheck : Node
             "Guide opens the other seed in an isolated test");
         await Game.CheckSeats();checkedCount+=Game.SeatChecksPassed;
         checkedCount+=await Game.CheckInventory();
+        checkedCount+=Game.CheckShelter();
+        checkedCount+=await Game.CheckDodge();
+        checkedCount+=await Game.CheckSafety();
     }
 
     private static void KeyEvent(Key key, bool pressed)
@@ -301,6 +304,17 @@ public partial class FieldCheck : Node
         folder = ProjectSettings.GlobalizePath(folder);
         System.IO.Directory.CreateDirectory(folder);
         Game.ShowHud = true;
+        if(OS.GetCmdlineUserArgs().Contains("--danger-only")){
+            Game.PredatorFrame(true);await Advance(18);
+            await Capture(folder,"utahraptor.png");
+            Game.PredatorFrame(false);await Advance(26);
+            Check(Game.Danger.Hunter.Mode=="warning","Practice starts with ordinary detection and a visible warning");
+            await Capture(folder,"warning.png");
+            Game.ByCasualty();await Advance(68);
+            await Capture(folder,"rescue.png");
+            Game.ShelteredFrame();await Advance(5);
+            await Capture(folder,"shelter.png");return;
+        }
         if(OS.GetCmdlineUserArgs().Contains("--windfall-only")){
             Game.FrameTrail();
             await Capture(folder,"windfall.png");

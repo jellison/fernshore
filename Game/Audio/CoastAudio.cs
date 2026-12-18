@@ -1,13 +1,17 @@
 using Godot;
+using System.Collections.Generic;
 
-// Positional audio can be added when other players and tames enter the scene.
-// These short, local cues intentionally never modify the shared Master bus.
+// Background and movement cues are local. Calls, impacts and aid come from
+// their source in the world, so a player can turn towards an unseen casualty.
 public partial class CoastAudio : Node
 {
     private readonly RandomNumberGenerator _rng = new();
     private readonly AudioStreamPlayer[] _foot = new AudioStreamPlayer[4];
     private readonly AudioStreamPlayer[] _hoof = new AudioStreamPlayer[3];
     private readonly AudioStreamPlayer[] _birds = new AudioStreamPlayer[3];
+    private readonly AudioStreamPlayer3D[] _spatial = new AudioStreamPlayer3D[16];
+    private readonly Dictionary<string, (AudioStreamWav clip, float db, float reach)> _cues = new();
+    private int _nextSpatial;
     private AudioStreamPlayer _water = null!;
     private AudioStreamPlayer _timber = null!;
     private AudioStreamPlayer _salvage = null!;
@@ -28,9 +32,7 @@ public partial class CoastAudio : Node
             if (!IsNodeReady()) return;
             _water.VolumeDb = value ? -80f : SeaDb;
             if (!value) return;
-            foreach (var node in GetChildren())
-                if (node is AudioStreamPlayer player && player != _water)
-                    player.Stop();
+            StopCues();
         }
     }
 
@@ -69,6 +71,43 @@ public partial class CoastAudio : Node
         _gate = Voice("gate", -5f);
         _soil = Voice("level", -8f);
         _call = Voice("call", -4f);
+
+        void Cue(string name, float db, float metres) =>
+            _cues[name] = (GD.Load<AudioStreamWav>($"res://Audio/Danger/{name}.wav"), db, metres);
+        Cue("warning", -1.5f, 68f);
+        Cue("windup", -2f, 32f);
+        Cue("snap", -4f, 26f);
+        Cue("collapse", -1.5f, 56f);
+        Cue("cry", -2.5f, 62f);
+        Cue("rescue", -4f, 25f);
+        Cue("dodge", -7f, 18f);
+        Cue("hurt", -3f, 28f);
+        Cue("lure", -6f, 56f);
+        for (int i = 0; i < _spatial.Length; ++i)
+        {
+            _spatial[i] = new AudioStreamPlayer3D
+            {
+                // Linear fade to MaxDistance avoids a near-field volume spike.
+                AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled,
+                PanningStrength = .86f
+            };
+            AddChild(_spatial[i]);
+        }
+    }
+
+    public void Danger(string cue, Vector3 at)
+    {
+        if (_muted || !IsNodeReady() || !_cues.TryGetValue(cue, out var sound)) return;
+        // Independent voices avoid moving an earlier cry to a second animal.
+        var source = _spatial[_nextSpatial];
+        _nextSpatial = (_nextSpatial + 1) % _spatial.Length;
+        source.Stop();
+        source.Stream = sound.clip;
+        source.VolumeDb = sound.db;
+        source.MaxDistance = sound.reach;
+        source.GlobalPosition = at;
+        source.PitchScale = _rng.RandfRange(.962f, 1.038f);
+        source.Play();
     }
 
     private void Play(AudioStreamPlayer voice, float spread = .075f)
@@ -97,12 +136,20 @@ public partial class CoastAudio : Node
         _birdDelay = _rng.RandfRange(8f, 23f);
     }
 
+    private void StopCues()
+    {
+        foreach (var node in GetChildren())
+            if (node is AudioStreamPlayer player && player != _water)
+                player.Stop();
+        foreach (var source in _spatial) source.Stop();
+    }
+
     public void StopAll()
     {
         _muted=true;
         SetProcess(false);
-        foreach (var node in GetChildren())
-            if (node is AudioStreamPlayer player) player.Stop();
+        _water.Stop();
+        StopCues();
     }
 
     public void Step(bool heavy) =>

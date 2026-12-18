@@ -62,6 +62,7 @@ public partial class Expedition
         if(!point.IsFinite()||!Enum.IsDefined(op.Kind))return "Invalid location";
         if(op.Op=="dismount")return Seat(u,false);
         if(op.Op=="home"){
+            if(Threatened(u))return "Evade the Utahraptor first";
             if(u.Bag.GetValueOrDefault("timber")>0 || riding && (RideHerd(u)?.State.Pack??brackenPack).Items.Count>0)
                 return "Bring your load home on the trail";
             for(int ring=0;ring<10;ring++)for(int i=0;i<24;i++){
@@ -80,6 +81,7 @@ public partial class Expedition
         }
         if(riding && op.Op!="transfer")return "Dismount first";
         switch(op.Op){
+            case "treat":case "recover":case "dodge":case "lure":return RiskAction(u,op,out note);
             case "store":case "unload":case "transfer":case "equip":return CargoAction(u,op,out note);
             case "gather":case "craft":return KitAction(u,op,out note);
             case "offer":case "dart":case "lead":case "stay":case "abandon":
@@ -121,7 +123,7 @@ public partial class Expedition
             case "mount":return MountAnimal(u,op.Id);
             case "wait":
             case "follow":
-                if(op.Id!=DinoId)return "Animal unavailable";
+                if(op.Id!=DinoId||Down(DinoId))return "Animal unavailable";
                 if(SeatId!=null)return "Bracken has a rider";
                 LeaderId=op.Op=="follow"?u.Id:null;
                 crossing=null;Blocked=false;blockedTime=0;
@@ -138,8 +140,9 @@ public partial class Expedition
     public void Widen(Segment gate)=>Issue(ForPiece("refit",gate));
     public void Use(){
         if(Mounted)Issue(new Operation("dismount",DinoId));
+        else if(Mode==Tool.Explore && UseRecovery())return;
         else if(Mode==Tool.Explore && UseMeadow())return;
-        else if(Focus!=null&&Focus.Site.Kind!=Piece.Wall)Issue(ForPiece("gate",Focus));
+        else if(Focus!=null&&Focus.Site.IsGate)Issue(ForPiece("gate",Focus));
         else if(canRide)Issue(new Operation("mount",DinoId));
         else Tell("Approach Bracken or a gate",1.4f);
     }

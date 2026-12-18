@@ -73,6 +73,7 @@ public partial class Expedition {
         note=null;
         var b=herd.Find(x=>x.State.Id==op.Id);
         if(b==null)return "Choose a Parasaur";
+        if(Down(op.Id))return "This animal cannot stand";
         var a=b.State;
         float d=Flat(u.Body.Position).DistanceTo(b.Pos);
         if(d>18 || Abs(u.Body.Position.Y-b.Body.Position.Y)>5 || !Sight(u,b.Body.Position+Vector3.Up*1.2f))
@@ -238,8 +239,10 @@ public partial class Expedition {
     void MoveHerd(float dt){
         foreach(var b in herd){
             var a=b.State;
+            if(Down(a.Id)){a.Speed=0;continue;}
             if(a.Rider!=null)continue; // Already moved once by the rider in MoveParty.
             var move=a.Trait==null?WildMotion(b,dt):Companion(b,dt);
+            if(Impaired(a.Id))move=move.LimitLength(2.7f);
             Vector2 aim=move;
             if(a.Mood=="approach")aim=Flat(a.Destination.Vec())-b.Pos;
             if(aim.LengthSquared()>.01f){

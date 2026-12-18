@@ -11,6 +11,13 @@ public partial class Expedition
         public readonly CharacterBody3D Body;
         public readonly WalkerVisual Skin;
         public float Energy=1,Angle,Look;
+        public float Hp=100;
+        public double LastHurt=-30,NextDodge,NextCall,StepEnd;
+        public Vector3 Evasion;
+        public int Deaths;
+        public void SetVitals(UserPose p){
+            Hp=p.Health;LastHurt=p.LastHurt;NextDodge=p.NextDodge;NextCall=p.NextCall;Deaths=p.Deaths;
+        }
         public bool Tired,Released;
         public Dictionary<string,int> Bag=new();
         public InputState Control=new();
@@ -18,10 +25,10 @@ public partial class Expedition
         public Member(string id,CharacterBody3D body,WalkerVisual skin){Id=id;Body=body;Skin=skin;}
         public void Apply(UserPose user){
             Body.Position=user.Pos.Vec();Body.Velocity=Vector3.Zero;
-            Bag=user.Bag??new();
+            SetVitals(user);Bag=user.Bag??new();
             Angle=user.Angle;Look=user.Pitch;Energy=user.Energy;Tired=user.Tired;Released=false;
         }
-        public UserPose Pose()=>new(Id,new Point(Body.Position),Angle,Look,Energy,Tired,Flat(Body.Velocity).Length(),Bag);
+        public UserPose Pose()=>new(Id,new Point(Body.Position),Angle,Look,Energy,Tired,Flat(Body.Velocity).Length(),Bag,Hp,LastHurt,NextDodge,NextCall,Deaths);
         public bool Sprint(float dt,bool moving,bool held,HerdPose animal){
             float left=animal?.Energy??Energy;
             if(animal!=null)animal.Winded=Max(0,animal.Winded-dt);
@@ -114,6 +121,8 @@ public partial class Expedition
     }
     string Seat(Member u,bool ride,Beast b=null) {
         if(ride){
+            if(Down(b?.State.Id??DinoId))return "This Parasaur cannot stand";
+            if(Impaired(b?.State.Id??DinoId))return "Let your Parasaur recover before riding";
             if(Riding(u))return "Dismount first";
             if((b==null?SeatId:b.State.Rider)!=null)return "The saddle is occupied";
             var pack=b==null?brackenPack:b.State.Pack;
@@ -159,6 +168,10 @@ public partial class Expedition
             bool heavy=mount==null && Overloaded(u);
             bool moving=wish.LengthSquared()>.0025f;
             var running=u.Sprint(dt,moving&&!heavy,input.Run,ridden?.State);
+            if(u.StepEnd>Seconds&&mount==null){
+                u.Body.Velocity=new Vector3(u.Evasion.X,u.Body.Velocity.Y,u.Evasion.Z);
+                Drive(u.Body,u.Evasion,dt,false);u.Control=input with {Jump=false};continue;
+            }
             if(mount!=null) {
                 if(moving)
                     mount.Rotation=new(0,Mathf.LerpAngle(mount.Rotation.Y,Atan2(-wish.X,-wish.Z),1-Exp(-6*dt)),0);
@@ -193,7 +206,8 @@ public partial class Expedition
                 Dino.Rotation=new(0,Mathf.LerpAngle(Dino.Rotation.Y,Atan2(-d.X,-d.Y),1-Exp(-5*dt)),0);
             }
         }
-        Drive(Dino,drive,dt,false);
+        if(Impaired(DinoId))drive=drive.LimitLength(2.7f);
+        if(!Down(DinoId))Drive(Dino,drive,dt,false);
         float dinoSpeed=Flat(Dino.GetRealVelocity()).Length();
         blockedTime=drive.Length()>1&&dinoSpeed<.25f?blockedTime+dt:0;
         angleGlide=Mathf.Lerp(angleGlide,dinoSpeed,1-Exp(-10*dt));

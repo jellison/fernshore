@@ -1,37 +1,37 @@
-# Fernshore · The timber run
+# Fernshore · Danger and rescue
 
-**P3.1 · Inventory and crafting**  |  18 December 2026  |  Desktop prototype 0.4.1
+**P4 · Desktop prototype 0.5.0**  |  18 December 2026  |  Solo and private LAN co-op
 
-Press **Tab** to check your inventory while walking or riding. Your satchel appears in the upper left. The mouse moves over the grid and **WASD** keeps you moving. Hover briefly over an item for details. **Tab** or **Esc** closes the panels and restores mouse look. The world keeps running, even in solo play.
+Can you get a loaded Parasaur home past a Utahraptor? Start on seed **417**, or continue your own coast. Unpack the entire desktop archive and open **Fernshore.exe** on Windows or **Fernshore.app** on an Apple silicon Mac. See [PLAY.txt](PLAY.txt) for the complete route and controls.
 
-![Your satchel on the left and a tame's pack on the right](Results/P31/packs.png)
+![Utahraptor on the timber trail](Results/P4/utahraptor.png)
 
-| To do this | Use |
-| --- | --- |
-| Open a pack on the right | **F** while facing a nearby tame or riding your mount |
-| Transfer as much as fits in either direction | Drag between grids or hover over a stack and press **T** |
-| Transfer one item | **Shift-drag** or **Shift-T** |
-| Cancel a drag | Right-click |
-| Fit or remove gear on foot | Click **Harness**, **Saddle** or **Remove** below the pack. You can also drag gear onto its matching button. |
-| Move timber at camp on foot | Press **Tab** beside the stockpile. Click **Store** or **Take** for all, or Shift-click for one. With a loaded tame beside you, use **F** and click **Unload** to send its timber straight to camp. |
+## Try a rescue
 
-Only the rider can transfer items while mounted. The saddle counts everything in both bags. Walking out of reach of a tame closes its pack.
+In solo play, press **H**, then **P**. Practice starts on a temporary coast with a loaded Parasaur, a nearby hunter and treatment supplies. Repeat **H**, then **P** to return to your saved coast. Practice changes stay on the temporary island. To try first aid, let the hunter bring down the Parasaur before you whistle.
 
-## Craft and haul
+1. **Divert the hunter.** On foot within 24 m, press **Z** before it commits to a strike. Lead it away from your animal. In a regular co-op game, a friend can give aid while you lead the chase.
+2. **Make it miss twice.** Face it with the mouse. When its head dips, hold **A** or **D** and tap **Ctrl**. It has committed to a straight lunge. Dodge the second attack too. After two misses, the hunter pauses to recover and stays distracted for 12 seconds. Break line of sight or circle back to the animal.
+3. **Stop the bleeding.** A downed tame has up to 150 seconds. Each further hit costs 35 seconds. Keep the hunter at least 8 m away from the animal. On foot in Explore, get within 3.5 m of the tame, press **E** once and stay close for 2 seconds. Successful treatment consumes **1 Fiber and 1 Sunbloom** from your satchel.
+4. **Guard the recovery.** The animal rests for 9 seconds, then can follow slowly for 45 seconds before it can be ridden again. Another bite during recovery is fatal. Press **Q** to lead it home.
 
-Press **C** or click **Crafting** to see the recipes your group has discovered. Hover for requirements. On foot, double-click a recipe or press its number (**1–6**) to craft from your own supplies. Click **Inventory** to switch back.
+Bleeding continues out of sight while the world runs. The solo guide pauses the clock. Co-op stays live until the last player leaves. A dead animal is permanently lost. Anyone can recover its gear and cargo at the marked bag with **E** on foot. If you die, you return to camp and your supplies stay in a separate marked bag.
 
-![Crafting tab with known recipes and material requirements](Results/P31/craft.png)
+## Take the trail
 
-Try crafting an axe and harness. Fit the harness, close the panels and press **Q** in Explore to lead your tame. Follow the trail north past the meadow. Harvest each fallen trunk with **E**, then load the timber into the pack. Four trunks yield 24 timber weighing 96 kg. A harnessed Parasaur can carry it all in one trip.
+- Press **H**, then **J** for field notes. Gather with **E**. Tame a Parasaur by offering three Sunblooms or by guarding and feeding it after a sleep dart. Keep a spare yellow Sunbloom and gather Fiber from blue reeds for aid.
+- **Tab** opens your satchel while you walk or ride. **C** shows known recipes. Hover for costs and double-click on foot to craft. Make a flint axe and a harness for hauling, or a saddle for riding.
+- **F** opens the nearby tame’s pack or your mount’s pack. Fit equipment on foot. Drag between grids or hover and press **T** to transfer as much as fits. Hold **Shift** to transfer one. **Tab** or **Esc** closes the panels. **T** fires a dart in Explore with the panels closed.
+- Lead with **Q**. Widen the gate with **R**, open it with **E**, then follow the trail north. Walk the western edge of the last bend and watch the east side. Back off at the warning to avoid pursuit. Cut four fallen trunks with **E**. A harnessed Parasaur can carry all 24 timber (96 kg) in one trip.
+- Back at the stockpile, open the tame’s pack and unload. Select **6** with the panels closed to place an 8-timber shelter. Rotate with **Q**. Use **3** for walls and **4** for a gate. **F5** saves your coast.
 
-**Q** also tells your follower to wait. **V** changes the camera. **T** fires a sleep dart with the panels closed. Press **H**, then **J** for field notes on taming and hauling. See [the player guide](PLAY.txt) for the complete trip and both taming routes.
+## Saves and co-op
 
-## Saves, co-op and checks
+Use P4 on the host and all clients. Press **H**, then **Tab** for World & co-op. Keep the session on a trusted network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and moving a coast.
 
-Use P3.1 on every client and host. P3 worlds open directly. The first save of a P1 or P2 world preserves the original with a .p1 or .p2 extension. [Hosting](HOSTING.txt) covers trusted LAN play, backups and moving a world.
+Back up the save directory before upgrading. The first P4 save preserves the original under its earlier format suffix. P3 and P3.1 both produce `.p3`. P1 and P2 produce `.p1` and `.p2`. These copies are separate from the rotating `.bak` file.
 
-See [the P3.1 checks](Results/P31/Checks.md) for this release. The [P3 test record](Results/P3/P3.md) covers the original hauling routes, staged checks and platform inspections. The [loaded harness](Results/P3/timber.png) and [earlier cargo screen](Results/P3/cargo.png) are preserved from P3. This build retains the Coastal Light study.
+Read [P4 checks and limits](Results/P4/Checks.md). Earlier records include [P3.1 checks](Results/P31/Checks.md), [inventory](Results/P31/packs.png), [crafting](Results/P31/craft.png), [P3 hauling tests](Results/P3/P3.md), [the loaded harness](Results/P3/timber.png) and [the earlier cargo screen](Results/P3/cargo.png).
 
 ## Run from source
 
@@ -51,19 +51,19 @@ dotnet build Fernshore.sln
 
 ### Reproduce the checks
 
-From Game, run these separately. The first runs automated assertions with an exit status. The second renders in a window on a machine with graphics support. It saves six actual frames to the specified folder. The last opens a different seed for manual play.
+Run from `Game` after building. The first command checks game logic, including dodge timing, rescue and shelter. The second captures staged in-game views and requires a graphics display. Use normal play without a fixed timestep to evaluate performance.
 
 ```sh
 "$GODOT" --headless --fixed-fps 60 -- --verify
-FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1440x810 --fixed-fps 60 -- --shoot
-"$GODOT" -- --seed=932
+FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1600x900 --fixed-fps 15 -- --shoot --danger-only
 ```
 
-The fixed simulation step keeps the route repeatable. Measure rendering speed during normal play with no fixed step. See [the P3.1 checks](Results/P31/Checks.md) for results and limits.
-
-The process tests run in fresh temporary directories and use loopback connections. Run from Game with GODOT exported as above. Use Python 3.10+ with its standard library. With FERN_EXE set to an absolute path, the same tests launch a packaged game.
+The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4 executable.
 
 ```sh
+python3 -B ../Tools/expedition_test.py
+python3 -B ../Tools/rescue_test.py
+python3 -B ../Tools/danger_lan_test.py
 python3 -B ../Tools/session_test.py
 python3 -B ../Tools/lan_test.py
 python3 -B ../Tools/acquisition_test.py
@@ -74,13 +74,9 @@ python3 -B ../Tools/mounted_transfer_test.py
 python3 -B ../Tools/build_stock_test.py
 ```
 
-For upgrade checks, set `FERN_P1` and `FERN_P2` to the prior standalone executables, and `FERN_EXE` to P3.1. Run `python3 -B ../Tools/upgrade_test.py`. With no FERN_EXE, the P3.1 tests use the editor. For a P3 save, set `FERN_P3` to the previous executable and run `python3 -B ../Tools/p3_save_test.py`. This starts a timber haul in P3 and completes the delivery in P3.1. Keep old executables outside the source tree.
+The expedition test takes the full haul past the active patrol on seed 417. The rescue test branches one downed animal into separate recovery and loss saves. The LAN test stages a casualty for two clients. The hauling benchmark disables the predator to preserve the P3 comparison.
 
-The acquisition and hauling checks play two routes from copies of the same fresh world. The shared cargo and mounted transfer tests use staged positions. Capture the inventory and crafting panels with the command below. To check the axe prompt separately, use `--windfall-only` in place of `--inventory-only`.
-
-```sh
-FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1600x900 --fixed-fps 15 -- --shoot --inventory-only
-```
+For migration checks, point `FERN_P1`, `FERN_P2` and `FERN_P3` at the matching prior executables. Run `python3 -B ../Tools/upgrade_test.py` for P1 and P2, and `python3 -B ../Tools/p3_save_test.py` for a loaded P3 pack.
 
 ### Export desktop builds
 
@@ -102,6 +98,9 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 | Game/Session/CoastKit.cs | Recipe quantities, names, interaction ranges, durations, recovery rates and save validation |
 | Game/Session/Meadow.cs, Herd.cs and FieldInteraction.cs | Resource sites, discovery, individual persistence, behavior and interaction prompts |
 | Game/Session/Cargo.cs and Hauling.cs | Mass, carrying capacity, individual pack transactions, construction debits and refunds |
+| Game/Session/Hunt.cs, Rescue.cs and DangerState.cs | Patrol, pursuit, committed lunges, aid, injury deadlines and gear caches |
+| Game/Session/Drill.cs and Game/UI/DangerHud.cs | Practice island, threat cues and casualty markers |
+| Game/Art/RaptorVisual.cs and Game/Audio/CoastAudio.cs | Hunter animation and positional sound |
 | Game/Art/HaulArt.cs | Shared meshes for gear, loads, windfalls and the stockpile |
 | Game/UI/CargoPanel.cs and Satchel.cs | Inventory grids, item transfers, equipment, stockpile and crafting controls |
 | Game/UI/Items, ItemDetails.cs and FieldNotes.cs | Item icons, hover details and journal instructions |
@@ -110,14 +109,10 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 | Game/Art | Original articulated low-poly models and procedural gait animation |
 | Game/UI and Game/Audio | Field guide, compass, tool hints and environmental and action sounds |
 | Game/FieldCheck.cs and Game/Session/GridChecks.cs | Reproducible physics, gameplay and input checks, plus frame captures |
-| Tools | Optional asset generators. The two Python model scripts use NumPy. Audio synthesis also uses SciPy. Running them replaces the corresponding source assets. |
+| Tools | Optional asset generators. The Python model scripts use NumPy. Audio synthesis also uses SciPy. Running them replaces the corresponding source assets. |
 | docs | Original design 0.39, art studies, initial implementation brief and blank expedition log |
 | Notices | Engine, runtime and font notices |
 
 ## Continuing the project
 
-The [original brief](docs/START-HERE.md) predates this implementation. Use [design sections 11–13](docs/Dinosaur-Survival-Design.md#11-first-playable) for the complete expedition. The first build tests a small part of that scope. Keep the full expedition log blank until those features exist.
-
-**Next is P4, danger and rescue.** Start with a naturally patrolling Utahraptor whose warning gives a loaded player time to decide whether to turn back. Compare passing unnoticed, diverting it and returning to an injured animal. Include timed dodging, stabilization, player death caches and irreversible loss. Keep the P3 haul available as the baseline. Check the remaining shelter and first-run requirements before marking the full expedition complete.
-
-Pause after the complete expedition to review what worked and refine the core mechanics. Keep further art changes, other species and large systems deferred. Fix regressions, data loss and blockers as they arise.
+Use the [original brief](docs/START-HERE.md) and [design sections 11–13](docs/Dinosaur-Survival-Design.md#11-first-playable) to review the expedition. Compare avoiding the hunter, drawing it away and returning for a wounded companion. Record solo and co-op outcomes separately. Refine the core loop before adding species or beginning transport experiments.

@@ -9,10 +9,10 @@ public partial class Expedition {
     Patch plant;
     Beast subject;
     public HerdPose Inspected=>subject?.State;
-    public int TameCount=>herd.Count(b=>b.State.Trait!=null);
+    public int TameCount=>herd.Count(b=>b.State.Trait!=null&&!Dead(b.State.Id));
     public string FieldGoal {
         get{
-            if(Mounted)return "E   Dismount to load or unload";
+            if(Mounted)return "F   Pack    ·    E   Dismount";
             if(BagWeight>Cargo.Limit)return "Heavy load   ·   F   Move cargo";
             if(subject?.State.Trait!=null)return subject.State.Pack.Gear==null?"F   Fit "+subject.Name+" with gear":"Q   Ask "+subject.Name+" to follow or wait";
             var watching=subject??herd.Find(b=>b.Body.Position.DistanceSquaredTo(Walker.Position)<100 &&
@@ -34,7 +34,7 @@ public partial class Expedition {
             return "Walk up and stop 4–6 m away";
         }
     }
-    void ClearSelection(){plant=null;subject=null;}
+    void ClearSelection(){plant=null;subject=null;recoveryTarget=null;}
     void MeadowKey(bool cancel){
         if(Mode!=Tool.Explore||Mounted)return;
         if(subject==null){Tell("Face a wild Parasaur");return;}
@@ -73,6 +73,7 @@ public partial class Expedition {
         }
         foreach(var b in herd){
             var a=b.State;
+            if(Down(a.Id))continue;
             if(Walker.Position.DistanceTo(b.Body.Position)>17.6f)continue;
             var center=b.Body.Position+Vector3.Up*(a.Mood=="resting"?.91f:1.37f);
             var head=center-b.Body.Basis.Z*1.7f+Vector3.Up*(a.Mood switch {"graze" or "resting"=>-.45f,"alert"=>1.37f,_=>.68f});
@@ -117,7 +118,7 @@ public partial class Expedition {
             if(s.Trust>0||s.Visitor!=null)Tip="G   End feeding";
             else if(Have("pipe")>0&&Have("dart")>0)Tip=d is >=ShotMin and <=ShotMax?"T   Fire sleep dart":"Dart range   ·   5–14 m";
         }
-        if(Tip.Length==0)Tip="H   Field notes";
+        if(Tip.Length==0)Tip="H then J   Field notes";
         return true;
     }
 }

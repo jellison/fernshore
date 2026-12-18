@@ -11,7 +11,7 @@ public partial class Expedition {
     Carrier Bracken=>new(DinoId,"Bracken",Dino,null,SeatId,brackenPack);
     Carrier CompanionPack(Beast b)=>new(b.State.Id,b.Name,b.Body,b.State,b.State.Rider,b.State.Pack);
     bool Accessible(Member u,Carrier c){
-        if(c.Body==null)return false;
+        if(c.Body==null||Down(c.Id))return false;
         if(Riding(u))return c.Rider==u.Id && c.Body==RideBody(u);
         return u.Body.Position.DistanceSquaredTo(c.Body.Position)<=PackReach*PackReach &&
             Sight(u,c.Body.Position+Vector3.Up*1.3f);

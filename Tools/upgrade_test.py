@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Open actual P1 and P2 worlds in P3 and verify the upgrade and original backups.
+"""Open actual P1 and P2 worlds in P4 and verify the upgrade and original backups.
 
-Set FERN_P1 and FERN_P2 to the old executables. Set FERN_EXE to the P3 executable
+Set FERN_P1 and FERN_P2 to the old executables. Set FERN_EXE to the P4 executable
 or GODOT to the .NET editor for a built source tree. Each case has its own profile.
 """
 import json
@@ -14,11 +14,13 @@ import tempfile
 GAME = Path(__file__).resolve().parents[1] / "Game"
 
 
-def play(folder, executable, probe):
+def play(folder, executable, probe, *, baseline=False):
     args = [executable] if executable else [os.environ.get("GODOT", "godot"), "--path", str(GAME)]
     args.extend(["--headless", "--fixed-fps", "60", "--", "--loopback", "--save-dir=" + str(folder)])
     if probe:
         args.append("--probe=" + probe)
+        if baseline:
+            args.append("--baseline")
     else:
         stop = (folder / "stop").resolve()
         stop.touch()
@@ -46,7 +48,7 @@ def heavy_rider(folder, old):
     initial = json.dumps(doc).encode()
     (branch / "coast-417.json").write_bytes(initial)
     after = play(branch, os.environ.get("FERN_EXE"), None)["State"]
-    assert after["Version"] == 3 and (branch / "coast-417.json.p2").read_bytes() == initial
+    assert after["Version"] == 4 and (branch / "coast-417.json.p2").read_bytes() == initial
     mount = after["Frame"]["Dino"]
     current = after["Frame"]["Users"][0]
     assert not mount.get("Rider") and mount["Pack"]["Gear"] == "saddle"
@@ -63,7 +65,7 @@ def exercise(version, create, reopen):
         old = save.read_bytes()
         upgrade = play(folder, os.environ.get("FERN_EXE"), reopen)
         before, after = original["State"], upgrade["State"]
-        assert (before["Version"], after["Version"]) == (version, 3)
+        assert (before["Version"], after["Version"]) == (version, 4)
         assert (folder / f"coast-417.json.p{version}").read_bytes() == old
         assert all(before[k] == after[k] for k in ("Seed", "World", "Terrain"))
         assert all(after["Camp"][k] == value for k, value in before["Camp"].items())
@@ -89,7 +91,7 @@ def exercise(version, create, reopen):
                 assert not restored.get("Rider") and not restored["Pack"].get("Gear")
                 assert restored["Pack"]["Items"] == {}
             heavy_rider(folder, old)
-        print(f"PASS  P{version} → P3 keeps the original bytes, player, world, history, terrain, "
+        print(f"PASS  P{version} → P4 keeps the original bytes, player, world, history, terrain, "
               "camp and Bracken" + (" plus all prior patches, supplies and tame data." if version == 2 else "."),
               flush=True)
 

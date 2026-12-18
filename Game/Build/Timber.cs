@@ -18,7 +18,23 @@ public static class Timber
             else builder.Stockade(width);
             Spans[key] = mesh = builder.Finish();
         }
-        var model = new MeshInstance3D { Mesh = mesh, Name = gate ? "Gate" : "Palisade" };
+        return Instance(mesh,gate ? "Gate" : "Palisade",preview);
+    }
+
+    private static ArrayMesh hut;
+    public static Node3D Shelter(Color? preview=null)
+    {
+        if(hut==null){
+            var builder=new Builder();
+            builder.GabledShelter();
+            hut=builder.Finish();
+        }
+        return Instance(hut,"GabledShelter",preview);
+    }
+
+    private static Node3D Instance(ArrayMesh mesh,string name,Color? preview)
+    {
+        var model = new MeshInstance3D { Mesh = mesh, Name = name };
         if (preview is Color tint)
         {
             if (!Ghosts.TryGetValue(tint, out var material))
@@ -404,6 +420,86 @@ public static class Timber
                 Fastener(x,3.25f,side*.156f,.038f,Brass);
                 Fastener(x,.14f,side*.136f,.035f,Iron);
             }
+        }
+
+        // Transform a finished section in-place, including its normals. The
+        // roof, walls, fittings and frame all share a single draw surface.
+        private void TurnSection(int first,float yaw,Vector3 shift)
+        {
+            var basis=new Basis(Vector3.Up,yaw);
+            for(int i=first;i<_points.Count;i++){
+                _points[i]=basis*_points[i]+shift;
+                _normals[i]=basis*_normals[i];
+            }
+        }
+
+        public void GabledShelter()
+        {
+            const float edge=1.8f, ridge=3.865f;
+            // Tight horizontal weatherboards, open ventilation under the eaves.
+            foreach(int face in new[]{-1,0,1}){
+                int start=_points.Count;
+                for(int i=0;i<12;i++){
+                    float h=-.3f+.24f*i;
+                    Beam(new(-edge,h,0),new(edge,h,0),.244f,.118f,Cedar[(i*5+face+1)%8]);
+                }
+                Post(0,-.43f,2.77f,.16f,.21f,Rail);
+                foreach(int s in Sides){
+                    Beam(new(0,1.28f,s*.082f),new(1.78f*s,.25f,s*.082f),.105f,.068f,Rail);
+                    Beam(new(-edge,.18f,s*.082f),new(edge,.18f,s*.082f),.16f,.08f,Leather);
+                    Beam(new(-edge,2.36f,s*.082f),new(edge,2.36f,s*.082f),.12f,.08f,Teal);
+                }
+                TurnSection(start,face*Mathf.Pi*.5f,face==0?new(0,0,-edge):new(-face*edge,0,0));
+            }
+            foreach(int f in Sides){
+                int start=_points.Count;
+                foreach(int s in Sides){
+                    float x=edge*s;
+                    Post(x,-.43f,2.78f,.248f,.248f,Rail);
+                    Post(x,-.43f,.31f,.264f,.26f,Leather);
+                    foreach(float y in new[]{.32f,2.16f,2.52f}){
+                        Post(x,y-.082f,y+.082f,.255f,.258f,Teal);
+                        Post(x,y-.023f,y+.023f,.263f,.264f,Flax);
+                        Fastener(x,y,.134f,.032f,Brass);
+                    }
+                    Beam(new(x,2.08f,0),new(1.24f*s,2.66f,0),.124f,.138f,Rail);
+                    Beam(new(0,3.735f,0),new(s*2.09f,2.56f,0),.163f,.182f,Rail);
+                    Beam(new(0,3.735f,.103f),new(s*2.09f,2.56f,.103f),.045f,.029f,Flax);
+                    Beam(new(.73f*s,2.68f,0),new(0,3.37f,0),.097f,.128f,Rail);
+                }
+                Beam(new(-2.02f,2.649f,0),new(2.02f,2.649f,0),.176f,.23f,Rail);
+                Post(0,2.58f,3.742f,.168f,.182f,Cedar[0]);
+                if(f==1){
+                    Beam(new(-.735f,3.18f,.098f),new(.735f,3.18f,.098f),.069f,.083f,Rail);
+                    Pennant(.50f,1);
+                    foreach(float x in new[]{.42f,.58f})Fastener(x,3.18f,.145f,.014f,Brass);
+                }
+                TurnSection(start,f==1?0:Mathf.Pi,new(0,0,edge*f));
+            }
+            // Unequal hand-split roof shakes. Each upper course overlaps the
+            // next one so the irregular lower edges cast a narrow shadow.
+            var random=new Random(710);
+            foreach(int side in Sides){
+                for(int tier=0;tier<4;tier++){
+                    float top=.534f*tier;
+                    int strips=tier%2==0?16:17;
+                    float pitch=4.28f/strips;
+                    for(int i=0;i<strips;i++){
+                        float z=-2.14f+(i+.5f)*pitch;
+                        float end=top+.61f+.052f*random.NextSingle();
+                        float y=ridge+.059f*(3-tier);
+                        Beam(new(side*top,y-top*.56f,z),new(side*end,y-end*.56f,z),
+                            .082f,pitch+.002f,Cedar[random.Next(8)]);
+                    }
+                }
+            }
+            int frame=_points.Count;
+            Beam(new(-2.2f,ridge+.162f,0),new(2.2f,ridge+.162f,0),.14f,.22f,Rail);
+            foreach(int s in Sides){
+                Beam(new(-2.105f,2.72f,s*edge),new(2.105f,2.72f,s*edge),.162f,.21f,Rail);
+                Beam(new(-2.105f,2.603f,s*edge),new(2.105f,2.603f,s*edge),.072f,.23f,Teal);
+            }
+            TurnSection(frame,Mathf.Pi*.5f,Vector3.Zero);
         }
 
         public void Gate(float width, bool open)

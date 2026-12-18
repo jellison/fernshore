@@ -5,6 +5,13 @@ public partial class ParasaurVisual : Node3D
 {
     private Node3D _body, _tail, _neck, _head, _leftEye, _rightEye, _rider, _saddle;
     private Vector3 _bodyRest;
+    private Node3D _model;
+    private MeshInstance3D _cuts, _wrap;
+    private MeshInstance3D _drop;
+    private string _injury;
+    private float _fall, _ease, _weakness;
+    private float _drip;
+    private int _woundSide = 1;
     private Leg _frontL, _frontR, _hindL, _hindR;
     private float _time, _cycle, _moving;
     private bool _mounted;
@@ -77,6 +84,7 @@ public partial class ParasaurVisual : Node3D
     {
         var art = GD.Load<PackedScene>("res://Art/Parasaur.glb").Instantiate<Node3D>();
         AddChild(art);
+        _model = art;
         Node3D Part(string name) => (Node3D)art.FindChild(name, true, false);
         _body = Part("Body");
         _bodyRest = _body.Position;
@@ -202,6 +210,98 @@ public partial class ParasaurVisual : Node3D
             blink = Mathf.Lerp(blink, .035f, rest);
         }
         _leftEye.Scale = _rightEye.Scale = new Vector3(1f, blink, 1f);
+    }
+
+    // Called after the ordinary pose. Never modify the mover, or accumulate
+    // rotations from the previous frame. A loaded casualty begins on the ground.
+    public void Injury(float dt, string stage)
+    {
+        if (_model == null) return;
+        bool down = stage is "critical" or "stable";
+        bool dressed = stage is "stable" or "wounded";
+        if (stage != _injury)
+        {
+            _model.Visible = stage != "dead";
+            if (_injury == null)
+            {
+                _fall = down ? 1 : 0;
+                _ease = stage == "stable" ? 1 : 0;
+                _weakness = stage == "wounded" ? 1 : 0;
+            }
+            if ((down || dressed) && _cuts == null)
+            {
+                _cuts = new MeshInstance3D { Name="Wound", Mesh=RecoveryArt.Collar(false), Layers=3 };
+                _wrap = new MeshInstance3D { Name="Dressing", Mesh=RecoveryArt.Collar(true), Layers=3 };
+                _neck.AddChild(_cuts);
+                _neck.AddChild(_wrap);
+                _drop = new MeshInstance3D { Name="Drip", Layers=3, Mesh = new SphereMesh {
+                    Radius=.017f, Height=.052f, RadialSegments=8, Rings=4,
+                    Material=new StandardMaterial3D { AlbedoColor=new("982626"), Roughness=.58f }
+                }};
+                _model.AddChild(_drop);
+            }
+            if (_cuts != null)
+            {
+                _cuts.Visible = stage == "critical";
+                _wrap.Visible = dressed;
+                _drop.Visible = false;
+                _drip = 0;
+            }
+            _injury = stage;
+        }
+        if (stage == "dead") return;
+        _fall = Mathf.MoveToward(_fall, down ? 1 : 0, dt * (down ? 1.45f : .7f));
+        _ease = Mathf.MoveToward(_ease, stage == "stable" ? 1 : 0, dt * .8f);
+        _weakness = Mathf.MoveToward(_weakness, stage == "wounded" ? 1 : 0, dt * 1.6f);
+        if (_fall <= 0 && _weakness <= 0) return;
+
+        // One planted foot takes the weight before the chest drops. The
+        // injured animal draws a short second breath, calming once treated.
+        float t = _time * (4.25f - 2.1f * _ease);
+        float pant = Mathf.Sin(t) + .36f * Mathf.Sin(t * 2.0f + .55f);
+        float limp = _weakness * (.48f + .52f * Mathf.Sin(_cycle * Mathf.Tau)) * _moving;
+        float settle = Mathf.SmoothStep(.04f, .94f, _fall);
+        float buckle = Mathf.Sin(settle * Mathf.Pi);
+        float drop = (-.83f + .014f * pant) * settle;
+        float chest = drop - .145f * buckle;
+        float pelvis = drop + .11f * buckle;
+        if (_fall > 0)
+        {
+            _body.Position = _bodyRest + Vector3.Up * drop;
+            _body.Rotation = new Vector3(-.15f*buckle + .016f*pant*settle, .028f*buckle,
+                -.072f*settle - .094f*buckle);
+            _hindL.Stride(0, 0, 0, .5f, pelvis - .029f * settle, .36f * settle);
+            _hindR.Stride(0, 0, 0, .5f, pelvis + .029f * settle, .23f * settle);
+            _frontL.Stride(0, 0, 0, .5f, chest - .024f * settle, -.43f * settle);
+            _frontR.Stride(0, 0, 0, .5f, chest + .024f * settle, -.26f * settle);
+            _tail.Rotation = _tail.Rotation.Lerp(new(.083f - .013f*pant, -.39f, 0), settle);
+            float neck = Mathf.SmoothStep(.18f, 1, _fall);
+            _neck.Rotation = _neck.Rotation.Lerp(new(-.892f + .02f*pant + .167f*_ease, -.51f, -.11f), neck);
+            _head.Rotation = _head.Rotation.Lerp(new(.834f - .12f*_ease, .105f, .28f), neck);
+            _leftEye.Scale = _rightEye.Scale = new Vector3(1, Mathf.Lerp(_leftEye.Scale.Y, .038f + .58f*_ease, neck), 1);
+        }
+        float weak = (1-settle) * _weakness;
+        _neck.Rotation += Vector3.Right * (-.252f*weak - .105f*limp);
+        _head.Rotation += Vector3.Right * .124f*weak;
+        _body.Rotation += Vector3.Back * (.046f * limp);
+        if (stage == "critical")
+        {
+            // A small bead forms on the cut and falls in world space. Its
+            // path is independent of head movement after it leaves the skin.
+            _drip += dt;
+            if (_drip > 1.55f) { _drip = 0; _woundSide = -_woundSide; }
+            float fallTime = _drip - 1.1f;
+            _drop.Visible = _drip > .75f && fallTime < .4f;
+            if (_drop.Visible)
+            {
+                float r = Mathf.SmoothStep(.75f, 1.08f, _drip);
+                _drop.Scale = Vector3.One * Mathf.Max(.02f, r);
+                if (fallTime < dt)
+                    _drop.GlobalPosition = _neck.ToGlobal(new(.205f*_woundSide,-.03f,-.54f));
+                else
+                    _drop.GlobalPosition += Vector3.Down * ((fallTime - .5f*dt)*9.81f*dt);
+            }
+        }
     }
 
     // Two-link inverse kinematics in the YZ plane. Preserve each leg's natural bend

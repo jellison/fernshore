@@ -24,7 +24,7 @@ public partial class Expedition
     InputState lastInput=new();
 
     public void StartHosting(){
-        if(link!=null || !SaveWorld())return;
+        if(Training||link!=null || !SaveWorld())return;
         try {
             link=new Lan();
             link.Listen(port,loopback?IPAddress.Loopback:IPAddress.Any);
@@ -40,7 +40,7 @@ public partial class Expedition
         }
     }
     public void JoinHost(string address){
-        if(link!=null||Dedicated||!SaveWorld())return;
+        if(Training||link!=null||Dedicated||!SaveWorld())return;
         localBackup=DiskImage();
         link=new Lan();
         HostAddress=address;NetStatus="Joining "+address;Connecting=true;endReason=null;
@@ -84,6 +84,7 @@ public partial class Expedition
             if(Seat(person,false)!=null){ReleaseSeat(person);EnsureSpace(person);Seating();}
         }
         if(LeaderId==id){LeaderId=null;crossing=null;Blocked=false;blockedTime=0;}
+        StopAid(id);
         sleeping[id]=person.Pose() with{Speed=0};
         players.Remove(id);ReleaseAbsentLeaders();
         island.RemoveChild(person.Body);person.Body.QueueFree();
@@ -131,7 +132,7 @@ public partial class Expedition
             link.Drop(0);return;
         }
         if(Connecting){
-            if(p.Type!="welcome"||!RecordFormat.Valid(p.State)||!RecordFormat.IsId(p.Player)||
+            if(p.Type!="welcome"||p.State?.Version!=RecordFormat.Version||!RecordFormat.Valid(p.State)||!RecordFormat.IsId(p.Player)||
                !p.State.Frame.Users.Any(a=>a.Id==p.Player)||p.Seq<0)throw new InvalidDataException();
             IsGuest=true;Connecting=false;
             Rebuild(p.State.Seed);
@@ -187,6 +188,7 @@ public partial class Expedition
         var oldMount=RideBody(me);
         SeatId=f.Dino.Rider;LeaderId=f.Dino.Leader;brackenPack=f.Dino.Pack;
         ReceiveHerd(f,first);
+        AcceptDanger(f.Danger,first);
         var newMount=RideBody(me);
         bool changed=oldMount!=newMount;
         if(first||changed && newMount==Dino){
@@ -200,7 +202,9 @@ public partial class Expedition
         foreach(var pose in f.Users){
             bool added=!players.TryGetValue(pose.Id,out var u);
             u??=MakeVisitor(pose.Id);
-            if(first||added||u==me&&changed)u.Apply(pose);
+            if(u==me && !first && pose.Deaths!=u.Deaths)AfterDeath();
+            if(first||added||u==me&&changed||pose.Deaths!=u.Deaths)u.Apply(pose);
+            u.SetVitals(pose);
             u.Bag=pose.Bag;u.Energy=pose.Energy;u.Tired=pose.Tired;
             if(u==me&&(first||changed)){
                 if(first){yaw=pose.Angle;pitch=pose.Pitch;}
