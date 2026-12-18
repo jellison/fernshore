@@ -162,8 +162,8 @@ public partial class Coast : Node3D
         Verge(xz.Y-radius,xz.Y+radius);
     }
 
-    private static readonly Color Moss=new("677e45"), Clover=new("97a349"), Straw=new("c8ae63"),
-        WetSand=new("ac9064"), Sand=new("e3c38b"), Shale=new("7c7565"), Ochre=new("b18851");
+    private static readonly Color Moss=new("475845"), Clover=new("6b774e"), Straw=new("938159"),
+        WetSand=new("8a765e"), Sand=new("c0ad8b"), Shale=new("716e63"), Ochre=new("84654b");
 
     private Color Pigment(int x,int z,float h,Vector3 normal)
     {

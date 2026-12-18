@@ -3,12 +3,13 @@ using Godot;
 
 public partial class FieldGuide {
     void DrawObservation(){
+        Box(29,114,329,42,Shade(.79f));
+        string load=Cargo.Kg(Game.BagWeight)+" / 30 kg";
+        Ink("B",bold,16,47,141,amber,false,false);
+        Ink(load,bold,16,68,141,Game.BagWeight>Cargo.Limit?new Color("ffa688"):parchment,false,false);
+        Ink("X",bold,16,258,141,amber,false,false);
+        Ink("Cargo",body,16,279,141,parchment,false,false);
         if(Game.Mounted)return;
-        Box(29,116,221,36,Shade(.73f));
-        SupplyGlyph("bloom",51,134,amber);
-        Ink(Game.Have("bloom").ToString(),bold,17,71,140,parchment,false,false);
-        Ink("B",bold,16,130,140,amber,false,false);
-        Ink("Satchel",body,16,151,140,parchment,false,false);
         var a=Game.Inspected;if(a==null)return;
         float x=Size.X-332, y=(Online||Disconnected)?121:82;
         bool tame=a.Trait!=null, sleeping=a.Mood=="resting";
@@ -16,8 +17,9 @@ public partial class FieldGuide {
             "alert"=>"Alert","flee"=>"Startled","approach"=>"Approaching","roam"=>"Walking",
             "resting"=>"Sleeping","wait"=>"Waiting","follow"=>"Following",_=>"Grazing"
         };
+        if(a.Rider!=null)motion="Ridden";
         var accent=tame?mint:amber;
-        Box(x,y,303,tame?160:139,Shade(.86f),7);
+        Box(x,y,303,tame?190:139,Shade(.86f),7);
         void Text(string s,Font f,int sz,float dx,float dy,Color c)=>Ink(s,f,sz,x+dx,y+dy,c,false,false);
         float distance=Expedition.Flat(a.Pos.Vec()).DistanceTo(Expedition.Flat(Game.Walker.Position));
         Text(CoastKit.Names[a.Pattern],title,24,18,34,parchment);
@@ -35,6 +37,10 @@ public partial class FieldGuide {
         if(tame){
             Text(a.Trait=="Resilient"?"Shorter exhaustion":"Faster recovery at rest",body,15,18,131,mint);
             Text("Stamina   "+Mathf.RoundToInt(100*a.Energy)+"%     ·     "+a.Quality+"% quality",body,14,18,151,parchment);
+            string gear=a.Pack.Gear;
+            string label=gear==null?"No gear   ·   X   Fit harness or saddle":(gear=="saddle"?"Saddle":"Harness")+"   ·   "+
+                Cargo.Kg(Cargo.Weight(a.Pack.Items))+" / "+Cargo.Kg(Cargo.Capacity(gear,a));
+            Text(label,bold,15,18,176,amber);
         }else Text(sleeping?"Feed before it wakes":"Walk quietly near the herd",body,14,18,129,muted);
     }
 }

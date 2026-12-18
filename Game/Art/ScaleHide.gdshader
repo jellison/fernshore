@@ -14,13 +14,13 @@ vec3 dapples(vec3 c) {
     float warm = smoothstep(.14,.39,c.r-c.g) * (1.0-smoothstep(.12,.26,c.b));
     vec3 dusk, mid, sun;
     if(coat == 0) { // Ochre
-        dusk=vec3(.113,.039,.025); mid=vec3(.46,.219,.045); sun=vec3(.77,.48,.132);
+        dusk=vec3(.106,.069,.047); mid=vec3(.329,.177,.095); sun=vec3(.53,.356,.207);
     }else if(coat == 1) { // Tide
-        dusk=vec3(.014,.035,.062); mid=vec3(.044,.198,.262); sun=vec3(.363,.61,.582);
+        dusk=vec3(.026,.051,.046); mid=vec3(.079,.155,.147); sun=vec3(.31,.431,.367);
     }else if(coat == 2) { // Birch
-        dusk=vec3(.144,.105,.085); mid=vec3(.594,.499,.34); sun=vec3(.778,.702,.575);
+        dusk=vec3(.095,.084,.066); mid=vec3(.393,.365,.266); sun=vec3(.58,.542,.48);
     }else{ // Sorrel
-        dusk=vec3(.068,.024,.023); mid=vec3(.31,.079,.035); sun=vec3(.726,.273,.091);
+        dusk=vec3(.055,.034,.026); mid=vec3(.214,.095,.053); sun=vec3(.423,.205,.094);
     }
     vec3 base=mix(dusk,mid,smoothstep(.038,.245,c.g));
     return mix(mix(c,base,cool),sun*(.46+.82*c.r),warm);
@@ -75,7 +75,7 @@ vec3 crest(vec3 p) {
         mark=mix(vec3(.95,.768,.53),mark,smoothstep(.078,.11,abs(z-.407)));
         mark=mix(mark,vec3(.87,.295,.074),smoothstep(.678,.718,z));
     }
-    return mark * (.72 + .24*t);
+    return mix(mark,vec3(dot(mark,vec3(.32,.54,.14))),.37) * (.56 + .17*t);
 }
 
 // Keep the fine scale pattern attached to each moving anatomical part.
@@ -86,7 +86,7 @@ void fragment() {
     if(head && crest_mask>.001) color=mix(color,crest(hide),crest_mask);
     float detail=1.0-smoothstep(.22,.62,length(fwidth(p)));
     float pigment=1.0;
-    detail*=1.0-.70*smoothstep(.14,.45,color.r-color.g);
+    detail*=1.0-.26*smoothstep(.14,.45,color.r-color.g);
     if(detail>.001){
         // An offset cell lattice with a warmer interior and a narrow dark seam.
         p+=.14*sin(p.zxy*1.57+p.yzx*.58);
@@ -106,11 +106,13 @@ void fragment() {
             } else second=min(second,d);
         }
         float edge=1.0-smoothstep(.02,.16,second-closest);
-        pigment+=detail*(.071-.071*edge-.16*closest+.142*(stain-.5));
+        pigment+=detail*(.005-.147*edge-.22*closest+.34*(stain-.5));
     }
-    vec3 tint=OUTPUT_IS_SRGB?pow(color,vec3(.78)):color;
-    float rim=pow(max(0.0,1.0-abs(dot(normalize(NORMAL),VIEW))),3.0);
-    ALBEDO=tint*pigment*(.99+.12*rim);
-    ROUGHNESS=.72;
-    SPECULAR=.29;
+    // Keep coat and crest contrasts local, letting the sun carry the form.
+    float value=dot(color,vec3(.30,.56,.14));
+    color=mix(color,vec3(value)*vec3(1.02,1.,.92),coat<0?.46:.195);
+    vec3 tint=OUTPUT_IS_SRGB?pow(color,vec3(.681)):color;
+    ALBEDO=tint*pigment*.94;
+    ROUGHNESS=.88;
+    SPECULAR=.20;
 }

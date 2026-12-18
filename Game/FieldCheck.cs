@@ -19,7 +19,7 @@ public partial class FieldCheck : Node
             if (verify)
             {
                 await Verify();
-                GD.Print($"PASS  Fernshore P2: {checkedCount} checks");
+                GD.Print($"PASS  Fernshore P3: {checkedCount} checks");
             }
             else
             {
@@ -147,6 +147,7 @@ public partial class FieldCheck : Node
         await Advance(3);
         Check(!Game.IsPaused && Game.Seed==417 && !Game.Finished && Game.Stock.TimberLeft==44,
             "Guide opens the other seed in an isolated test");
+        await Game.CheckSeats();checkedCount+=Game.SeatChecksPassed;
     }
 
     private static void KeyEvent(Key key, bool pressed)
@@ -299,6 +300,48 @@ public partial class FieldCheck : Node
         folder = ProjectSettings.GlobalizePath(folder);
         System.IO.Directory.CreateDirectory(folder);
         Game.ShowHud = true;
+        if(OS.GetCmdlineUserArgs().Contains("--windfall-only")){
+            Game.FrameTrail();
+            await Capture(folder,"windfall.png");
+            Check(Game.Hint.Contains("axe"),"Windfall prompts an unequipped walker to craft an axe");
+            return;
+        }
+        if(OS.GetCmdlineUserArgs().Contains("--haul-only")){
+            async Task Push(int x,int y){
+                using var click=new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,
+                    Position=Game.Hud.Size*.5f-new Vector2(432,329)+new Vector2(x,y)};
+                Game.Hud._Input(click);
+                await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            }
+            Game.StagePack();await Advance(6);
+            Tap(Key.X);await Advance(4);
+            Check(Game.CargoName=="Ochre","X opens the correct tame");
+            await Push(485,244);
+            Check(Game.Gear=="harness","Harness fits by mouse");
+            await Push(562,382);
+            Check(Game.PackWeight==960 && Game.Have("timber")==0,"Load all puts all 24 timber on Ochre");
+            await Push(638,244);
+            Check(Game.Gear=="harness" && Game.PackWeight==960,"Disabled swap does not affect cargo");
+            Tap(Key.X);await Advance(4);
+            Game.FramePack();await Capture(folder,"timber.png");
+            Game.ShowHud=true;
+            await Capture(folder,"inspect.png");
+            Game.Walker.Position=Game.Surface(new(-.5f,6.9f),.04f);
+            Game.SetCamera(.13f,-.04f);
+            await Advance(4);
+            Check(Game.AtStockpile,"Approached the camp stack");
+            Tap(Key.X);await Capture(folder,"cargo.png");
+            await Push(621,530);
+            Check(Game.Stock.TimberLeft==64 && Game.PackWeight==0,"Mouse unloads to the nearby stockpile");
+            await Push(638,244);
+            Check(Game.Gear=="saddle" && Game.Have("harness")==1,"Mouse swaps gear and keeps harness");
+            await Push(88,135);await Capture(folder,"craft.png");
+            await Push(351,135);await Capture(folder,"notes.png");
+            Tap(Key.B);Game.FrameTrail();await Capture(folder,"windfall.png");
+            Check(Game.Hint.Contains("Cut 6 timber"),"Walker with an axe can harvest the targeted windfall");
+            return;
+        }
         if(OS.GetCmdlineUserArgs().Contains("--meadow-only")){
             Game.Walker.Position=Game.Surface(new(-4.98f,-13.6f),.05f);
             Game.SetCamera(-.53f,-.096f);

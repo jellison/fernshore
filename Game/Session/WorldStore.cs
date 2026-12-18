@@ -66,7 +66,7 @@ public sealed class WorldStore : IDisposable
     {
         if (save?.State == null || save.SavedUtc == default || save.History == null)
             throw new InvalidDataException("Incomplete coast save.");
-        bool legacy=reading && save.State.Version==1;
+        bool legacy=reading && save.State.Version is 1 or 2;
         if (!legacy && save.State.Version != RecordFormat.Version)
             throw new InvalidDataException("Unsupported coast save version.");
         if (!(legacy ? CoastKit.LegacyValid(save.State) : RecordFormat.Valid(save.State))) throw new InvalidDataException("Invalid coast save.");
@@ -104,9 +104,11 @@ public sealed class WorldStore : IDisposable
         if (!reset && previous != null &&
             (previous.World != saved.State.World || previous.Revision > saved.State.Revision))
             throw new InvalidDataException("The saved coast has changed.");
-        // Keep an untouched P1 copy beside the rotating backup for downgrades.
-        if (previous?.Version==1 && !File.Exists(CoastPath(seed)+".p1"))
-            File.Copy(CoastPath(seed),CoastPath(seed)+".p1");
+        // Pin the original once, separate from the rotating backup.
+        if (previous?.Version is 1 or 2) {
+            string original=CoastPath(seed)+".p"+previous.Version;
+            if(!File.Exists(original))File.Copy(CoastPath(seed),original);
+        }
         Commit(CoastPath(seed), RecordFormat.Encode(saved), previous != null, keepBackup:true);
         if (LastSeed != seed || !File.Exists(SeedPath))
             Commit(SeedPath, seed.ToString(CultureInfo.InvariantCulture), File.Exists(SeedPath));

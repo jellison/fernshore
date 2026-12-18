@@ -4,8 +4,9 @@ using System.Linq;
 using System.Threading.Tasks;
 using static CoastKit;
 
-// Tools/acquisition_test.py runs this route from a fresh profile in a temporary
-// directory. No teleport, grant, direct tame or artificial clock in the route.
+// Tools/acquisition_test.py and Tools/haul_test.py use disposable profiles.
+// Walk, gather, craft, tame and ride through controls. Pack actions use the
+// same callbacks as the cargo panel after opening it with the keyboard.
 public partial class Expedition {
     async void ProbeField(string mode){
         try{
@@ -36,7 +37,7 @@ public partial class Expedition {
                 }
                 Input.ActionRelease("walk_w");
                 await Step(16);
-                if(limit<=0)throw new Exception($"Path blocked going to {target} from {Walker.Position}");
+                if(limit<=0)throw new Exception($"Path blocked going to {target} from {Walker.Position}. Animals: "+string.Join(", ",herd.Select(b=>b.Pos)));
             }
             async Task Pick(int index){
                 var spot=field.Spots[index];
@@ -49,8 +50,86 @@ public partial class Expedition {
             }
             await Step(8);
             var b=herd[0];var a=b.State;
+            // Follow the same bends in the generated trail on both runs.
+            Vector2 Trail(float z)=>new(Land.Trail(z),z);
+            Vector2[] route={new(-2,-7),Trail(-14),new(1.6f,-22),Trail(-29),Trail(-35),Trail(-40)};
+            var windfalls=Enumerable.Range(0,field.Spots.Length)
+                .Where(i=>field.Spots[i].Kind=="timber").OrderByDescending(i=>field.Spots[i].Z).Take(4).ToArray();
+            async Task TimberRun(bool alone){
+                Expect(windfalls.Length==4,"Found four inland windfalls");
+                for(int i=0;i<4;i++){
+                    if(alone||i==0)foreach(var v in route)await Walk(v);
+                    var s=field.Spots[windfalls[i]];
+                    await Walk(new((s.X+Land.Trail(s.Z))*.5f,s.Z+1.85f));
+                    await Step(65);
+                    await Pick(windfalls[i]);
+                    if(alone){
+                        Expect(BagWeight<=Cargo.Limit&&BagWeight+2*Cargo.Mass("timber")>Cargo.Limit,"Carrying one bundle at normal speed");
+                        await HomeTrail();
+                        Tap(Key.X);Store(true,true);Tap(Key.X);
+                        Expect(!IsPaused&&Have("timber")==0&&Stock.TimberLeft==40+6*(i+1),"On-foot delivery "+(i+1));
+                        if(i<3)await Walk(new(-2,3));
+                    }else{
+                        await OpenPack();
+                        Transfer("timber",true,true);
+                        Expect(PackCount("timber")==6*(i+1)&&Have("timber")==0,"Loaded bundle "+(i+1)+" onto "+b.Name);
+                        if(i==3){
+                            Equip("saddle");
+                            Equip(null);
+                            Expect(Gear=="harness"&&PackCount("timber")==24&&Have("saddle")==1&&Have("harness")==0,
+                                "Neither an over-capacity swap nor stripping a loaded harness loses equipment or cargo");
+                        }
+                        Tap(Key.X);
+                    }
+                }
+            }
+            async Task HomeTrail(){
+                // Return on the trail centreline, then pass through the gate.
+                if(Walker.Position.Z < -52)await Walk(Trail(-50));
+                if(Walker.Position.Z < -47)await Walk(Trail(-45));
+                foreach(var v in route.Reverse())await Walk(v);
+                await Walk(new(-2,3));await Walk(new(.5f,7));await Step(105);
+            }
+            async Task OpenPack(){
+                await AimAt(b.Body.Position+Vector3.Up*1.35f);
+                Tap(Key.X);await Step(2);
+                Expect(Hud.SatchelOpen&&CargoName==b.Name,"Cargo panel selected "+b.Name);
+            }
             if(mode=="field-new"){
                 Expect(herd.Count==4 && TameCount==0 && me.Bag.Count==0 && field.Discoveries.Length==0,"Four distinct wild animals and empty hands");
+            }else if(mode=="field-rider"){
+                Expect(Mounted&&a.Rider==PlayerId&&a.Pack.Gear=="saddle"&&Stock.TimberLeft==64,"Restart restores the earned mount and all 24 delivered timber");
+                Tap(Key.E);await Step(4);
+                Expect(!Mounted&&a.Rider==null&&Walker.CollisionLayer!=0,"Dismount restores the player after reload");
+            }else if(mode=="field-return"){
+                await OpenPack();
+                Expect(Gear=="harness"&&PackCount("timber")==24&&a.Leader==PlayerId&&Stock.TimberLeft==40,
+                    "Restart kept the loaded harness, follower and distant camp balances");
+                Tap(Key.X);await Step(3);
+                // Step to the side of the follower before turning back.
+                var here=Flat(Walker.Position);
+                await Walk(here+new Vector2(here.X>=b.Pos.X?2.4f:-2.4f,0));
+                await HomeTrail();
+                Expect(b.Pos.Y>0&&a.Leader==PlayerId,"The loaded Parasaur reached camp through the open gate");
+                await OpenPack();
+                Unload();
+                Expect(Stock.TimberLeft==64&&PackCount("timber")==0&&Have("timber")==0,"One pack delivery added all 24 timber to nearby storage");
+                Equip("saddle");
+                Expect(Gear=="saddle"&&Have("harness")==1&&Have("saddle")==0,"Switching equipment returns the harness to the satchel");
+                Tap(Key.X);await Step(3);
+                await AimAt(b.Body.Position+Vector3.Up*1.35f);
+                Tap(Key.E);await Step(4);
+                Expect(Mounted&&a.Rider==PlayerId&&a.Leader==null,"Mounted the same newly saddled animal");
+                var start=b.Pos;SetCamera(Mathf.Pi,-.22f);
+                Input.ActionPress("walk_w");await Step(40);Input.ActionRelease("walk_w");await Step(20);
+                Expect(b.Pos.DistanceTo(start)>2.5f&&Flat(Walker.Position).DistanceTo(b.Pos)<.1f,"Direct control moves animal and rider together");
+            }else if(mode=="field-foot"){
+                await Pick(0);await Walk(new(-4,5.3f));await Pick(1);
+                Tap(Key.B);Tap(Key.Key6);Tap(Key.B);await Step(2);
+                Expect(Have("axe")==1,"Crafted axe on foot");
+                await Walk(new(-2.45f,2.25f));await AimAt(Surface(new(-2,-3),1.65f));
+                Tap(Key.R);await Step(4);Tap(Key.E);await Step(16);
+                await TimberRun(true);
             }else if(mode=="field-retry"){
                 Expect(a.Trust==1 && a.Quality==85 && a.Trait==null && Have("bloom")==2,
                     "Retry restores the partial feeding, lost quality and unspent supplies");
@@ -63,21 +142,32 @@ public partial class Expedition {
                 Tap(Key.F);await Step(4);
                 Expect(a.Leader==null&&a.Mood=="wait","Returning player can stop the same follower");
             }else{
-                bool prepared=mode=="field-dart";
-                if(prepared){
+                bool prepared=mode=="field-dart", haul=mode=="field-haul";
+                if(prepared||haul){
                     await Pick(0);
                     await Walk(new(-4,5.3f));await Pick(1);
+                    if(haul)await Pick(48);
                     await Walk(new(-5.4f,3.3f));await Pick(2);
                     Tap(Key.B);await Step();
                     Expect(IsPaused&&Hud.SatchelOpen&&Known("knife")&&Known("pipe")&&!Known("dart"),"Satchel reflects material discovery");
-                    Tap(Key.Key1);Tap(Key.Key2);Tap(Key.Key1);Tap(Key.B);await Step(2);
-                    Expect(Have("knife")==1&&Have("pipe")==1&&Have("wood")==0&&Have("reed")==1,"Knife and pipe paid once, duplicate tool prevented");
+                    if(haul){
+                        Tap(Key.Key1);Tap(Key.Key4);Tap(Key.Key6);Tap(Key.B);await Step(2);
+                        Expect(Have("knife")==1&&Have("axe")==1&&Have("harness")==1,"Made a knife, axe and pack harness on foot");
+                    }else{
+                        Tap(Key.Key1);Tap(Key.Key2);Tap(Key.Key1);Tap(Key.B);await Step(2);
+                        Expect(Have("knife")==1&&Have("pipe")==1&&Have("wood")==0&&Have("reed")==1,"Knife and pipe paid once, duplicate tool prevented");
+                    }
                 }
                 await Walk(new(-2.45f,2.25f));await Pick(3);
                 await AimAt(Surface(new(-2,-3),1.65f));
                 Tap(Key.R);await Step(4);Tap(Key.E);await Step(16);
                 Expect(Starter.Open && Stock.TimberLeft==40,"Walkable route through widened gate");
                 await Walk(new(-2,-6.25f));
+                if(haul){
+                    await Walk(new(-5.8f,-7.8f));await Pick(7);
+                    Tap(Key.B);Tap(Key.Key5);Tap(Key.B);await Step(2);
+                    Expect(Have("saddle")==1&&Have("wood")==0&&Have("reed")==0,"Crafted a saddle without a starting mount");
+                }
                 if(prepared){
                     await Walk(new(-3.6f,-6.4f));await Pick(5);
                     Tap(Key.B);Tap(Key.Key3);Tap(Key.B);await Step(4);
@@ -124,8 +214,16 @@ public partial class Expedition {
                 Expect(!Mounted&&Notice.Contains("saddle"),"No bareback riding after earning a companion");
                 Tap(Key.F);await Step(3);
                 Expect(a.Leader==PlayerId,"Follow order uses the newly tamed animal");
-                await Walk(new(-2,1.3f));await Step(165);
-                Expect(b.Pos.Y > -3 && a.Bonus.Sum()==6 && a.Quality==100,"Tame followed through the open gate at full quality");
+                if(haul){
+                    await OpenPack();Equip("harness");
+                    Expect(Gear=="harness"&&Have("harness")==0,"Fitted harness to newly earned companion");
+                    Tap(Key.X);await Step(3);Tap(Key.E);await Step(4);
+                    Expect(!Mounted&&Notice.Contains("saddle"),"Pack harness does not grant riding");
+                    await TimberRun(false);
+                }else{
+                    await Walk(new(-2,1.3f));await Step(165);
+                    Expect(b.Pos.Y > -3 && a.Bonus.Sum()==6 && a.Quality==100,"Tame followed through the open gate at full quality");
+                }
                 GD.Print($"RESULT  {b.Name} {a.Id} {a.Trait} | bonus {string.Join("/",a.Bonus)} | flowers left {Have("bloom")}");
             }
             Expect(SaveWorld(),"Valid world saved");

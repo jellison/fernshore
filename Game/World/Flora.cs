@@ -267,12 +267,30 @@ public partial class Flora : Node3D
         }
     }
 
+    // One small mipmapped tile shared by every woody plant. Both noise
+    // fields are baked on world creation. No extra geometry or shadow pass.
+    static ImageTexture CanopyTexture()
+    {
+        const int side=256;
+        using var noise=new FastNoiseLite {Seed=738, Frequency=.092f, FractalOctaves=4};
+        using var grain=noise.GetSeamlessImage(side,side);
+        using var tile=Image.CreateEmpty(side,side,false,Image.Format.Rgb8);
+        for(int y=0;y<side;y++)for(int x=0;x<side;x++){
+            float big=grain.GetPixel(x,y).R;
+            float fine=grain.GetPixel((x*4)%side,(y*4)%side).R;
+            float shade=Math.Clamp(.844f+.66f*(big-.5f)+.59f*(fine-.5f),.49f,1f);
+            tile.SetPixel(x,y,new Color(shade,shade,shade));
+        }
+        tile.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(tile);
+    }
+
     private void CreateLibrary()
     {
         var solid = new StandardMaterial3D
         {
             VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true,
-            Roughness = .95f, MetallicSpecular = .09f
+            Roughness = .98f, MetallicSpecular = .04f, AlbedoTexture = CanopyTexture()
         };
         var stone = new ShaderMaterial { Shader = GD.Load<Shader>("res://World/CoastStone.gdshader") };
         var soft = new ShaderMaterial { Shader = GD.Load<Shader>("res://World/FloraGrass.gdshader") };
@@ -282,22 +300,22 @@ public partial class Flora : Node3D
             var shape = new FloraShape(1177 + 139 * (int)form);
             switch (form)
             {
-                case Form.Pine: shape.Pine(new("245248"),new("638954"), 9.7f, 1.76f); break;
-                case Form.Spruce: shape.Pine(new("193e42"),new("44745f"), 11.8f, 1.63f); break;
-                case Form.Fir: shape.Pine(new("355d43"),new("779953"), 7.8f, 1.53f); break;
-                case Form.Oak: shape.Broadleaf(new("456b3c"),new("b0b84d")); break;
-                case Form.Birch: shape.Broadleaf(new("755c31"),new("e9ac40")); break;
+                case Form.Pine: shape.Pine(new("1b382c"),new("566746"), 9.7f, 1.76f); break;
+                case Form.Spruce: shape.Pine(new("1a302b"),new("3c5845"), 11.8f, 1.63f); break;
+                case Form.Fir: shape.Pine(new("2a372a"),new("626f44"), 7.8f, 1.53f); break;
+                case Form.Oak: shape.Broadleaf(new("334432"),new("839059")); break;
+                case Form.Birch: shape.Broadleaf(new("49452d"),new("a28e54")); break;
                 case Form.Boulder: shape.Blob(new Vector3(0,.25f,0),new(1.14f,.76f,.84f), new("615f64"),new("b8ad91"), true); break;
                 case Form.Granite: shape.Blob(new Vector3(0,.29f,0),new(1.02f,.95f,.9f), new("505862"),new("969d95"), true); break;
                 case Form.Driftwood: shape.Log(); break;
                 case Form.Pebbles: shape.Pebbles(); break;
                 case Form.Shrub: shape.Shrub(); break;
                 case Form.Fern: shape.Fern(); break;
-                case Form.Grass: shape.Grass(new("7a8037"),new("bdd15d"), .31f); break;
-                case Form.Straw: shape.Grass(new("9a873e"),new("e6c976"), .37f); break;
-                case Form.Sedge: shape.Grass(new("818545"),new("d7c979"), .54f); break;
-                case Form.Daisy: shape.Flowers(new("fff1b8")); break;
-                case Form.Bellflower: shape.Flowers(new("a0a1ef")); break;
+                case Form.Grass: shape.Grass(new("4d542f"),new("9ca766"), .31f); break;
+                case Form.Straw: shape.Grass(new("6b5f3e"),new("baab77"), .37f); break;
+                case Form.Sedge: shape.Grass(new("545736"),new("a59c68"), .54f); break;
+                case Form.Daisy: shape.Flowers(new("c3b992")); break;
+                case Form.Bellflower: shape.Flowers(new("817f99")); break;
             }
             bool rock = form is Form.Boulder or Form.Granite or Form.Pebbles;
             _library.Add(form, shape.Create(rock ? stone : form >= Form.Grass ? soft : solid));

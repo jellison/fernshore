@@ -23,6 +23,8 @@ public sealed class HerdPose {
     public int Trust {get;set;}
     public int Quality {get;set;}=100;
     public string Trait {get;set;}
+    public PackData Pack {get;set;}
+    public string Rider {get;set;}
     public string Leader {get;set;}
     public string Visitor {get;set;}
     public bool BackOff {get;set;}
@@ -35,25 +37,33 @@ public static class CoastKit {
     public static readonly string[] Names={"Ochre","Tide","Birch","Sorrel"};
     public static readonly Dictionary<string,(string Label,int Yield)> Materials=new() {
         ["bloom"]=("Sunbloom",3),["reed"]=("Fiber",3),["stone"]=("Flint",2),
-        ["wood"]=("Driftwood",2),["poppy"]=("Duskbell",2)
+        ["wood"]=("Driftwood",2),["poppy"]=("Duskbell",2),["timber"]=("Timber",6)
     };
     public static readonly Dictionary<string,Recipe> Plans=new(){
         ["knife"]=new("knife","Flint knife",false,new(){{"stone",1},{"wood",1}}),
         ["pipe"]=new("pipe","Reed pipe",true,new(){{"reed",2},{"wood",1}}),
-        ["dart"]=new("dart","Sleep dart",true,new(){{"poppy",1},{"reed",1}})
+        ["dart"]=new("dart","Sleep dart",true,new(){{"poppy",1},{"reed",1}}),
+        ["harness"]=new("harness","Pack harness",false,new(){{"reed",3}}),
+        ["saddle"]=new("saddle","Parasaur saddle",true,new(){{"wood",2},{"reed",3}}),
+        ["axe"]=new("axe","Flint axe",false,new(){{"stone",1},{"wood",1}})
     };
     public const float OfferMin=3.8f,OfferMax=6.5f,WatchSeconds=8,WatchDistance=4.3f,Rest=40,
         ShotMin=5,ShotMax=14,Regrow=150,Reach=3.8f;
-    public static bool ValidBag(Dictionary<string,int> bag)=>bag!=null && bag.Count<=8 &&
+    public static bool ValidBag(Dictionary<string,int> bag)=>bag!=null && bag.Count<=Materials.Count+Plans.Count &&
         bag.All(pair=>(Materials.ContainsKey(pair.Key)||Plans.ContainsKey(pair.Key))
-            && pair.Value>=0 && pair.Value<=(pair.Key is "knife" or "pipe"?1:99999));
-    public static bool ValidField(FieldData f)=>f?.Spots is {Length:>=5 and <=128} && f.Discoveries is {Length:<=5}
+            && pair.Value>=0 && pair.Value<=Cargo.MaxStack);
+    public static bool ValidField(FieldData f)=>f?.Spots is {Length:>=5 and <=128} && f.Discoveries is {Length:<=6}
         && f.Spots.All(s=>s!=null&&RecordFormat.IsId(s.Id)&&s.Kind!=null&&Materials.ContainsKey(s.Kind)
             && Math.Abs(s.X)<110&&Math.Abs(s.Z)<110&&double.IsFinite(s.Ready)&&s.Ready>=0)
         && f.Spots.DistinctBy(s=>s.Id).Count()==f.Spots.Length &&
         f.Discoveries.All(k=>k!=null&&Materials.ContainsKey(k)) && f.Discoveries.Distinct().Count()==f.Discoveries.Length;
-    public static bool LegacyValid(CoastState s)=>s!=null && s.Version==1 && s.Field==null && RecordFormat.IsId(s.World)
-        && s.Revision>=0 && RecordFormat.Valid(s.Frame,true) && Camp.Valid(s.Camp) && Coast.ValidEdits(s.Terrain);
+    public static bool LegacyValid(CoastState s)=>s!=null && s.Version is 1 or 2 &&
+        RecordFormat.IsId(s.World) && s.Revision>=0 && Camp.Valid(s.Camp) && s.Camp.Delivered==0 &&
+        Coast.ValidEdits(s.Terrain) && RecordFormat.Valid(s.Frame,s.Version) &&
+        (s.Version==1?s.Field==null:ValidField(s.Field) && s.Field.Spots.Length<=123 &&
+           s.Field.Spots.All(p=>p.Kind!="timber") && !s.Field.Discoveries.Contains("timber") &&
+           s.Frame.Users.All(u=>u.Bag.Keys.All(k=>k is not ("timber" or "saddle" or "harness" or "axe")) &&
+             u.Bag.GetValueOrDefault("knife")<=1 && u.Bag.GetValueOrDefault("pipe")<=1));
     public static bool ValidHerd(HerdPose[] herd,HashSet<string> users){
         if(herd?.Length!=4)return false;
         int seen=0;

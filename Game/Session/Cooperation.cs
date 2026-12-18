@@ -80,8 +80,8 @@ public partial class Expedition
     void Leave(int peer){
         peerActions.Remove(peer);
         if(!peerUsers.Remove(peer,out var id)||!players.TryGetValue(id,out var person))return;
-        if(SeatId==id){
-            if(Seat(person,false)!=null){SeatId=null;EnsureSpace(person);Seating();}
+        if(Riding(person)){
+            if(Seat(person,false)!=null){ReleaseSeat(person);EnsureSpace(person);Seating();}
         }
         if(LeaderId==id){LeaderId=null;crossing=null;Blocked=false;blockedTime=0;}
         sleeping[id]=person.Pose() with{Speed=0};
@@ -184,26 +184,34 @@ public partial class Expedition
         foreach(string id in players.Keys.Where(k=>!f.Users.Any(u=>u.Id==k)).ToArray()){
             var body=players[id].Body;players.Remove(id);island.RemoveChild(body);body.QueueFree();
         }
-        bool wasMounted=Mounted;
-        SeatId=f.Dino.Rider;LeaderId=f.Dino.Leader;
+        var oldMount=RideBody(me);
+        SeatId=f.Dino.Rider;LeaderId=f.Dino.Leader;brackenPack=f.Dino.Pack;
+        ReceiveHerd(f,first);
+        var newMount=RideBody(me);
+        bool changed=oldMount!=newMount;
+        if(first||changed && newMount==Dino){
+            Dino.Position=f.Dino.Pos.Vec();
+            Dino.Rotation=new(0,f.Dino.Angle,0);
+        }
+        if(changed && RideHerd(me) is {} b){
+            b.Body.Position=b.State.Pos.Vec();
+            b.Body.Rotation=new(0,b.State.Angle,0);
+        }
         foreach(var pose in f.Users){
             bool added=!players.TryGetValue(pose.Id,out var u);
             u??=MakeVisitor(pose.Id);
-            if(first||added||u==me&&wasMounted!=Mounted)u.Apply(pose);
+            if(first||added||u==me&&changed)u.Apply(pose);
             u.Bag=pose.Bag;u.Energy=pose.Energy;u.Tired=pose.Tired;
-            if(u==me&&(first||wasMounted!=Mounted)){
+            if(u==me&&(first||changed)){
                 if(first){yaw=pose.Angle;pitch=pose.Pitch;}
-                else if(Mounted){yaw=f.Dino.Angle;pitch=-.22f;}
+                else if(newMount!=null){yaw=newMount.Rotation.Y;pitch=-.22f;}
                 else {
-                    var delta=pose.Pos.Vec()-f.Dino.Pos.Vec();
+                    var delta=pose.Pos.Vec()-oldMount.Position;
                     yaw=Mathf.Atan2(delta.X,delta.Z);pitch=-.08f;
                 }
                 lookBack=false;SetTool(Tool.Explore);
             }
         }
-        if(first||wasMounted!=Mounted)Dino.Position=f.Dino.Pos.Vec();
-        if(first)Dino.Rotation=new(0,f.Dino.Angle,0);
-        ReceiveHerd(f,first);
         Seating();
         Blocked=f.Blocked;
         if(!Finished&&f.Finished&&!first){audio.Call();Tell("Crossing complete");}
@@ -224,7 +232,7 @@ public partial class Expedition
         angleGlide=latest.Dino.Speed;
         foreach(var pose in latest.Users){
             var u=players[pose.Id];
-            if(SeatId==u.Id){u.Body.Position=Dino.Position+Vector3.Up*2;continue;}
+            if(RideBody(u) is {} mount){u.Body.Position=mount.Position+Vector3.Up*2;continue;}
             Blend(u.Body,pose.Pos);
             if(u!=me||shoulder)AnimateVisitor(u,pose.Angle,pose.Speed,dt);
         }

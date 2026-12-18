@@ -22,20 +22,32 @@ public partial class Expedition
             Angle=user.Angle;Look=user.Pitch;Energy=user.Energy;Tired=user.Tired;Released=false;
         }
         public UserPose Pose()=>new(Id,new Point(Body.Position),Angle,Look,Energy,Tired,Flat(Body.Velocity).Length(),Bag);
-        public bool Sprint(float dt,bool moving,bool held){
+        public bool Sprint(float dt,bool moving,bool held,HerdPose animal){
+            float left=animal?.Energy??Energy;
+            if(animal!=null)animal.Winded=Max(0,animal.Winded-dt);
             if(!held)Released=true;
-            if(Tired && Released && Energy>=.25f)Tired=false;
-            if(!moving || !held || Tired){Energy=Min(1f,Energy+.18f*dt);return false;}
-            Energy=Max(0f,Energy-.11f*dt);
-            if(Energy>0)return true;
+            if(Tired && Released && left>=.25f)Tired=false;
+            if(!moving || !held || Tired || animal?.Winded>0){
+                if(animal==null)Energy=Min(1f,Energy+.18f*dt);
+                else animal.Energy=Min(1f,left+dt*(moving?.18f:CoastKit.RestRate(animal.Trait)));
+                return false;
+            }
+            float drain=animal==null ? .11f : 1f/(6+.3f*(animal.Wild[1]+animal.Bonus[1]));
+            left=Max(0f,left-drain*dt);
+            if(animal==null)Energy=left;else animal.Energy=left;
+            if(left>0)return true;
+            if(animal!=null)animal.Winded=CoastKit.FatigueTime(animal.Trait);
             Released=false;Tired=true;return false;
         }
     }
     Member me;
     readonly Dictionary<string,Member> players=new();
-    public float Stamina { get=>me?.Energy??1;set {if(me!=null)me.Energy=value;} }
-    public bool Exhausted=>me?.Tired==true;
-    public bool Mounted=>SeatId!=null && SeatId==PlayerId;
+    public float Stamina {
+        get=>RideHerd(me)?.State.Energy??me?.Energy??1;
+        set {if(RideHerd(me) is {} b)b.State.Energy=value;else if(me!=null)me.Energy=value;}
+    }
+    public bool Exhausted=>me?.Tired==true||RideHerd(me)?.State.Winded>0;
+    public bool Mounted=>Riding(me);
     public bool Following=>LeaderId!=null && LeaderId==PlayerId;
     Member MakeVisitor(string id){
         var body=Person("Traveler",PlayerRadius,1.79f,8,23,new(0,8.3f));
@@ -50,7 +62,7 @@ public partial class Expedition
     bool ClearFor(Member u, Vector2 p,float r) {
         return !HerdAt(p,r) && Dry(p) && Stock.Passable(p,r) && !Trees.Blocked(p.X,p.Y,r)
             && Flat(Dino.Position).DistanceTo(p)>DinoRadius+r &&
-            players.Values.All(other=>other==u||other.Id==SeatId||Flat(other.Body.Position).DistanceTo(p)>r+PlayerRadius);
+            players.Values.All(other=>other==u||Riding(other)||Flat(other.Body.Position).DistanceTo(p)>r+PlayerRadius);
     }
     void EnsureSpace(Member u){
         var orig=Flat(u.Body.Position);
@@ -66,34 +78,70 @@ public partial class Expedition
             }
         }
     }
+    // A rider link belongs to the animal. Both the server and guests derive
+    // the player's position, collision and camera from that same link.
+    Beast RideHerd(Member u){
+        if(u!=null)foreach(var b in herd)if(b.State.Rider==u.Id)return b;
+        return null;
+    }
+    CharacterBody3D RideBody(Member u)=>u!=null && SeatId==u.Id ? Dino : RideHerd(u)?.Body;
+    bool Riding(Member u)=>RideBody(u)!=null;
+    bool Overloaded(Member u)=>Cargo.Weight(u.Bag)>Cargo.Limit;
     void Seating(){
         foreach(var u in players.Values){
-            bool seated=SeatId==u.Id;
+            var mount=RideBody(u);
+            bool seated=mount!=null;
             u.Body.CollisionLayer=seated?0u:8u;
             u.Body.CollisionMask=seated?0u:23u;
-            if(seated){u.Body.Velocity=Vector3.Zero;u.Body.Position=Dino.Position+Vector3.Up*2;}
+            if(seated){u.Body.Velocity=Vector3.Zero;u.Body.Position=mount.Position+Vector3.Up*2;}
             u.Skin.Visible=!seated && u!=me;
         }
         art.SetRider(SeatId!=null);
+        foreach(var b in herd)b.Skin?.SetRider(b.State.Rider!=null);
     }
-    string Seat(Member u,bool ride) {
+    string MountAnimal(Member u,string id){
+        Beast b=id==DinoId ? null : herd.Find(x=>x.State.Id==id);
+        if(id!=DinoId && b==null)return "Animal unavailable";
+        if(b!=null && b.State.Trait==null)return "That animal is still wild";
+        var mount=b?.Body??Dino;
+        if(u.Body.Position.DistanceTo(mount.Position)>4.9f)return "Approach "+(b?.Name??"Bracken");
+        if(!Sight(u,mount.Position+Vector3.Up*1.7f))return "The saddle is blocked";
+        return Seat(u,true,b);
+    }
+    void ReleaseSeat(Member u){
+        if(SeatId==u.Id)SeatId=null;
+        else if(RideHerd(u) is {} b)b.State.Rider=null;
+    }
+    string Seat(Member u,bool ride,Beast b=null) {
         if(ride){
-            if(SeatId!=null)return "The saddle is occupied";
-            LeaderId=null;SeatId=u.Id;Blocked=false;crossing=null;blockedTime=angleGlide=0;
-            u.Angle=Dino.Rotation.Y;u.Look=-.22f;
+            if(Riding(u))return "Dismount first";
+            if((b==null?SeatId:b.State.Rider)!=null)return "The saddle is occupied";
+            var pack=b==null?brackenPack:b.State.Pack;
+            if(pack?.Gear!="saddle")return "Equip a Parasaur saddle first";
+            if(Cargo.Weight(u.Bag)+Cargo.Weight(pack.Items)>Cargo.Capacity(pack.Gear,b?.State))
+                return "Too heavy to ride   ·   Unload cargo or lighten your satchel";
+            if(b==null){
+                LeaderId=null;SeatId=u.Id;Blocked=false;crossing=null;blockedTime=angleGlide=0;
+            } else {
+                b.State.Leader=null;b.State.Mood="wait";b.Portal=null;b.State.Rider=u.Id;
+            }
+            u.Angle=(b?.Body??Dino).Rotation.Y;u.Look=-.22f;
         } else {
-            if(SeatId!=u.Id)return "You are on foot";
+            var mount=RideBody(u);
+            if(mount==null)return "You are on foot";
             Vector3? spot=null;
             for(int i=0;i<12;i++){
-                var p=Flat(Dino.Position)+Vector2.FromAngle(-Dino.Rotation.Y+i*Tau/12)*2.1f;
-                if(ClearFor(u,p,.44f)&&Abs(Land.Height(p.X,p.Y)-Dino.Position.Y)<1.3f){
-                    spot=Surface(p,.08f);break;
-                }
+                var p=Flat(mount.Position)+Vector2.FromAngle(-mount.Rotation.Y+i*Tau/12)*2.1f;
+                if(!ClearFor(u,p,.44f)||Abs(Land.Height(p.X,p.Y)-mount.Position.Y)>=1.3f)continue;
+                // A clear landing behind a low wall is still unreachable.
+                using var path=PhysicsRayQueryParameters3D.Create(mount.Position+Vector3.Up*1.2f,Surface(p,1.2f),7);
+                if(GetWorld3D().DirectSpaceState.IntersectRay(path).Count!=0)continue;
+                spot=Surface(p,.08f);break;
             }
             if(spot==null)return "Find space to dismount";
-            SeatId=null;
+            ReleaseSeat(u);
             u.Body.Position=spot.Value;
-            var face=u.Body.Position-Dino.Position;
+            var face=u.Body.Position-mount.Position;
             u.Angle=Atan2(face.X,face.Z);u.Look=-.08f;
         }
         Seating();
@@ -106,14 +154,25 @@ public partial class Expedition
             var input=Seconds-u.LastInput>.5 ? new InputState(Angle:u.Angle,Pitch:u.Look) : u.Control;
             u.Angle=input.Angle;u.Look=input.Pitch;
             var wish=new Vector3(input.X,0,input.Z).LimitLength(1);
-            var running=u.Sprint(dt,wish.LengthSquared()>.0025f,input.Run);
-            if(SeatId==u.Id) {
-                if(wish.Length()>.05f){
-                    Dino.Rotation=new(0,Mathf.LerpAngle(Dino.Rotation.Y,Atan2(-wish.X,-wish.Z),1-Exp(-6*dt)),0);
-                    drive=wish*(running?10:5.7f);
+            var ridden=RideHerd(u);
+            var mount=ridden?.Body??(SeatId==u.Id?Dino:null);
+            bool heavy=mount==null && Overloaded(u);
+            bool moving=wish.LengthSquared()>.0025f;
+            var running=u.Sprint(dt,moving&&!heavy,input.Run,ridden?.State);
+            if(mount!=null) {
+                if(moving)
+                    mount.Rotation=new(0,Mathf.LerpAngle(mount.Rotation.Y,Atan2(-wish.X,-wish.Z),1-Exp(-6*dt)),0);
+                Vector3 target=moving ? wish*(running?10:5.7f) : Vector3.Zero;
+                if(ridden==null)drive=target;
+                else {
+                    Drive(mount,target,dt,false);
+                    ridden.State.Pos=new Point(mount.Position);
+                    ridden.State.Angle=mount.Rotation.Y;
+                    ridden.State.Speed=Flat(mount.GetRealVelocity()).Length();
+                    u.Body.Position=mount.Position+Vector3.Up*2;
                 }
             }else{
-                Drive(u.Body,wish*(running?7.5f:4.7f),dt,input.Jump);
+                Drive(u.Body,wish*(heavy?.95f:running?7.5f:4.7f),dt,input.Jump&&!heavy);
                 if(u!=me || shoulder){
                     var stride=Flat(u.Body.GetRealVelocity());
                     float head=(u!=me||Mode==Tool.Explore)&&stride.Length()>.15f?Atan2(-stride.X,-stride.Y):u.Angle;

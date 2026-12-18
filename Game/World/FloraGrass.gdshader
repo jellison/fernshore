@@ -13,7 +13,7 @@ void vertex() {
 
 void fragment() {
     vec3 sunward = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
-    NORMAL = normalize(sunward + NORMAL * .2);
+    NORMAL = normalize(sunward + NORMAL * .39);
     ALBEDO = OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb, vec3(2.2));
     ROUGHNESS = 1.0;
 }

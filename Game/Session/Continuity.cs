@@ -78,6 +78,7 @@ public partial class Expedition
     }
     void ResetMembers(){
         WorldId=RecordFormat.Id(); DinoId=RecordFormat.Id(); PlayerId=UserKey(profile);
+        brackenPack=new PackData { Gear="saddle" };cargoId=null;
         LeaderId=SeatId=null; Revision=localSeq=0;Seconds=autosave=0;
         sleeping.Clear();history.Clear();players.Clear();peerUsers.Clear();
         me=new Member(PlayerId,Walker,traveler);
@@ -94,12 +95,14 @@ public partial class Expedition
         } else if(saveBlocked)Tell(SaveStatus,7);
     }
     void RestoreLand(CoastState state){
-        if(!(state.Version==1 ? CoastKit.LegacyValid(state) : RecordFormat.Valid(state)))throw new InvalidDataException("Invalid world snapshot");
+        if(!(state.Version<3 ? CoastKit.LegacyValid(state) : RecordFormat.Valid(state)))throw new InvalidDataException("Invalid world snapshot");
         WorldId=state.World;DinoId=state.Frame.Dino.Id;Revision=state.Revision;
         Land.RestoreEdits(state.Terrain);
+        if(!Dedicated)island.GetNode<Node3D>("TimberStore").Position=Surface(Camp.Depot);
         Land.AlignFlora(Trees);
         RestoreCamp(state.Camp);
         var d=state.Frame.Dino;
+        brackenPack=d.Pack??new PackData {Gear="saddle"};
         Dino.Position=d.Pos.Vec();Dino.Rotation=new(0,d.Angle,0);
         Dino.Velocity=Vector3.Zero;
         RestoreMeadow(state);
@@ -124,6 +127,9 @@ public partial class Expedition
                 me.Apply(prior);
                 yaw=prior.Angle;pitch=prior.Pitch;
                 SeatId=state.Frame.Dino.Rider==PlayerId?PlayerId:null;
+                // P2 had no weight system. Keep over-limit inventories intact on foot.
+                if(SeatId!=null && state.Version<3 && Cargo.Weight(me.Bag)>Cargo.Capacity("saddle",null))
+                    SeatId=null;
                 LeaderId=state.Frame.Dino.Leader==PlayerId?PlayerId:null;
                 if(!Mounted)EnsureSpace(me);
             } else EnsureSpace(me);
@@ -139,7 +145,7 @@ public partial class Expedition
         me.Angle=yaw;me.Look=pitch;
         IEnumerable<UserPose> poses=players.Values.Select(u=>u.Pose());
         if(disk)poses=poses.Concat(sleeping.Values);
-        var dino=new AnimalPose(DinoId,new Point(Dino.Position),Dino.Rotation.Y,angleGlide,SeatId,LeaderId);
+        var dino=new AnimalPose(DinoId,new Point(Dino.Position),Dino.Rotation.Y,angleGlide,SeatId,LeaderId,brackenPack);
         return new SceneFrame(dino,poses.ToArray(),Finished,Blocked,Seconds,RecordHerd());
     }
     CoastState Snapshot(bool disk=false)=>new(RecordFormat.Version,WorldId,Seed,Revision,Stock.Capture(),

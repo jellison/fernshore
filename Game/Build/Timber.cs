@@ -51,13 +51,13 @@ public static class Timber
 
         private static readonly Color[] Cedar =
         {
-            new("9c603c"), new("ad764b"), new("925435"), new("bf8952"),
-            new("b57144"), new("985b39"), new("ae7241"), new("905738")
+            new("7b5c44"), new("866c51"), new("745540"), new("997b59"),
+            new("875f42"), new("70513d"), new("806047"), new("69523c")
         };
-        private static readonly Color Sapwood = new("d7985b"), Rail = new("70432f");
+        private static readonly Color Sapwood = new("ab8863"), Rail = new("70432f");
         private static readonly Color Leather = new("4b342b"), Iron = new("38454a");
-        private static readonly Color Teal = new("27736e"), Flax = new("deb272");
-        private static readonly Color Saffron = new("e49631"), Brass = new("dda651");
+        private static readonly Color Teal = new("375955"), Flax = new("af9a70");
+        private static readonly Color Saffron = new("b18243"), Brass = new("af8855");
         private static readonly int[] Sides = { -1, 1 };
 
         // Make one mipmapped strip atlas, shared by every piece. Strip zero stays

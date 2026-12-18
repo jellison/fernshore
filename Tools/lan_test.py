@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""P2 black-box co-op checks. Run after building Game or set FERN_EXE to the release.
+"""P3 black-box co-op checks. Run after building Game or set FERN_EXE to the release.
 All hosts use loopback, an ephemeral port and a temporary save directory.
 The dedicated run also copies the world to a new player-hosted session.
 """
@@ -29,7 +29,7 @@ def require(value, explanation):
 def conserved(camp):
     parts = camp["Parts"]
     spent = sum((4, 8, 12)[p["Kind"]] for p in parts)
-    require(spent + camp["TimberLeft"] == 64, f"Unbalanced camp: {camp}")
+    require(spent + camp["TimberLeft"] == 64 + camp["Delivered"], f"Unbalanced camp: {camp}")
     require(len({camp["StackId"], *(p["Id"] for p in parts)}) == len(parts) + 1,
             "Stack or part identity was duplicated")
 
@@ -41,7 +41,7 @@ class Client:
         self.acks = []
         self.edits = []
         self.state = self.frame = None
-        self.send(Type="hello", Profile=profile, Seq=2)
+        self.send(Type="hello", Profile=profile, Seq=3)
 
     def send(self, **packet):
         body = json.dumps(packet, separators=(",", ":")).encode()

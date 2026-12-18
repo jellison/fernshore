@@ -8,7 +8,9 @@ public partial class ParasaurVisual : Node3D
     private Leg _frontL, _frontR, _hindL, _hindR;
     private float _time, _cycle, _moving;
     private bool _mounted;
-    private bool _equipped = true;
+    private string _gear = "saddle";
+    private int _bundles;
+    private MeshInstance3D _panniers;
 
     // A missing pattern keeps Bracken's original paint, motion and tack.
     private int _pattern = -1;
@@ -35,7 +37,7 @@ public partial class ParasaurVisual : Node3D
         pattern = Mathf.Clamp(pattern, 0, 3);
         if (_pattern == pattern && _face != null) return;
         _pattern = pattern;
-        SetTack(false);
+        SetGear(null, 0);
         SetRider(false);
         if (_hide == null) return;
 
@@ -83,6 +85,12 @@ public partial class ParasaurVisual : Node3D
         _tail = Part("Tail");
         _leftEye = Part("EyeL");
         _rightEye = Part("EyeR");
+        var iris = new StandardMaterial3D {
+            VertexColorUseAsAlbedo=true, AlbedoColor=new Color("9c885c"),
+            Roughness=.53f, MetallicSpecular=.16f
+        };
+        foreach(var eye in new[]{_leftEye,_rightEye})
+            ((MeshInstance3D)eye).MaterialOverride=iris;
         _saddle = Part("Saddle");
         _rider = Part("Traveler");
         _hide = new ShaderMaterial { Shader = GD.Load<Shader>("res://Art/ScaleHide.gdshader") };
@@ -97,7 +105,7 @@ public partial class ParasaurVisual : Node3D
         _frontL = new Leg(Part("ShoulderL"), Part("ElbowL"), Part("WristL"));
         _frontR = new Leg(Part("ShoulderR"), Part("ElbowR"), Part("WristR"));
         SetRider(_mounted);
-        SetTack(_equipped);
+        ShowGear();
         if (_pattern >= 0) SetWild(_pattern);
     }
 
@@ -107,10 +115,32 @@ public partial class ParasaurVisual : Node3D
         if (_rider != null) _rider.Visible = mounted;
     }
 
-    public void SetTack(bool equipped)
+    // Only change geometry on a visible transition. Load and tack ride the same
+    // animated body as the rider. The straps have no independent physics.
+    public void SetGear(string gear, int timber)
     {
-        _equipped = equipped;
-        if (_saddle != null) _saddle.Visible = equipped;
+        int bundles = gear == null || timber <= 0 ? 0 : timber <= 12 ? 1 : 2;
+        if (_gear == gear && _bundles == bundles) return;
+        _gear = gear;
+        _bundles = bundles;
+        if (_saddle != null) ShowGear();
+    }
+
+    private void ShowGear()
+    {
+        _saddle.Visible = _gear == "saddle";
+        if (_gear != "harness" && _bundles == 0)
+        {
+            if (_panniers != null) _panniers.Visible = false;
+            return;
+        }
+        if (_panniers == null)
+        {
+            _panniers = new MeshInstance3D { Name = "Panniers", Position = -_bodyRest, Layers = 3 };
+            _body.AddChild(_panniers);
+        }
+        _panniers.Mesh = HaulArt.Panniers(_gear == "harness", _bundles);
+        _panniers.Visible = true;
     }
 
     public void Animate(double delta, float speed)

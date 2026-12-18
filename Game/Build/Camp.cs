@@ -26,7 +26,7 @@ public readonly record struct Site(Vector2 Xz, bool Turned, Piece Kind) {
 }
 // Plain save/replication values. A gate retains the same ID when its opening changes.
 public sealed record PartData(string Id, float X, float Z, bool Turned, Piece Kind, bool Open, float Y);
-public sealed record CampData(string StackId, int TimberLeft, PartData[] Parts);
+public sealed record CampData(string StackId, int TimberLeft, PartData[] Parts, int Delivered=0);
 
 public sealed class Segment {
     public string Id { get; }
@@ -40,6 +40,18 @@ public sealed class Segment {
 }
 public sealed class Camp {
     private const int InitialTimber = 64;
+    public static readonly Vector2 Depot=new(3.5f,6.5f);
+    public const float BuildRadius=21;
+    public static bool InRange(Site site)=>site.Xz.DistanceTo(Depot)<=BuildRadius;
+    // Net timber imported across the building ledger boundary. Salvaging
+    // far from camp credits the satchel and debits this ledger in one action.
+    public int Delivered {get;private set;}
+    public bool CanReceive(int n)=>n>=0 && n<=Cargo.MaxStack-(InitialTimber+Delivered);
+    public bool Exchange(int n){
+        if(n<0?-n>TimberLeft:!CanReceive(n))return false;
+        Delivered+=n; TimberLeft+=n;
+        return true;
+    }
     public readonly List<Segment> Parts = new();
     public string StackId { get; private set; } = Guid.NewGuid().ToString("N");
     public int TimberLeft { get; private set; } = InitialTimber;
@@ -58,7 +70,7 @@ public sealed class Camp {
             var site=part.Site;
             snapshot[i]=new PartData(part.Id,site.Xz.X,site.Xz.Y,site.Turned,site.Kind,part.Open,part.Y);
         }
-        return new CampData(StackId,TimberLeft,snapshot);
+        return new CampData(StackId,TimberLeft,snapshot,Delivered);
     }
 
     private static Site SiteOf(PartData part) => new(new Vector2(part.X,part.Z),part.Turned,part.Kind);
@@ -66,8 +78,8 @@ public sealed class Camp {
     // Check the entire message before changing either bodies or timber. All legal
     // sites have both endpoints on the 2 m lattice and inside the playable coast.
     public static bool Valid(CampData data) {
-        if (data?.Parts==null || data.Parts.Length>InitialTimber/4 ||
-            data.TimberLeft<0 || data.TimberLeft>InitialTimber) return false;
+        if (data?.Parts==null || data.Parts.Length>2048 || data.Delivered is < -InitialTimber or > Cargo.MaxStack-InitialTimber ||
+            data.TimberLeft<0 || data.TimberLeft>Cargo.MaxStack) return false;
         var ids=new HashSet<Guid>();
         bool Unique(string id) => id?.Length==32 && Guid.TryParseExact(id,"N",out var value)
                                    && value!=Guid.Empty && ids.Add(value);
@@ -84,7 +96,7 @@ public sealed class Camp {
             for (int j=0; j<i; j++) if (site.Intersects(SiteOf(data.Parts[j]))) return false;
             total+=site.Cost;
         }
-        return total==InitialTimber;
+        return total==InitialTimber+data.Delivered;
 
         static bool Inside(Vector2 p) => MathF.Abs(p.X)<=110f && MathF.Abs(p.Y)<=110f;
     }
@@ -113,7 +125,7 @@ public sealed class Camp {
             old.Body.QueueFree();
         }
         StackId=data.StackId;
-        TimberLeft=data.TimberLeft;
+        TimberLeft=data.TimberLeft; Delivered=data.Delivered;
     }
     public float HeightAt(Site s) => ground.Height(s.Xz.X,s.Xz.Y);
     public static Node3D Model(Piece kind,bool open,Color? tint=null) {
@@ -161,7 +173,8 @@ public sealed class Camp {
             if(occupied(s.Xz+s.Axis*d,.22f))return true;
         return false;
     }
-    public string Check(Site s) {
+    public string Check(Site s,int? budget=null) {
+        if(Parts.Count>=2048)return "Camp piece limit reached";
         if (!s.Xz.IsFinite() || !Enum.IsDefined(s.Kind)) return "Invalid building site";
         float y=HeightAt(s);
         foreach(var other in Parts) if(s.Intersects(other.Site))return "Overlaps another piece";
@@ -174,7 +187,8 @@ public sealed class Camp {
         }
         if(s!=Grid(s.Xz,s.Turned,s.Kind))return "Align to the build grid";
         if(Occupied(s))return "Make room here";
-        return TimberLeft<s.Cost ? "More timber needed" : null;
+        if(s.Near(Depot,.88f))return "Leave room for the timber stack";
+        return (budget??TimberLeft)<s.Cost ? (InRange(s)?"More timber needed":"Carry timber here   ·   Outside camp") : null;
     }
     public Segment Place(Site s) {
         if(Check(s)!=null) return null;
@@ -210,6 +224,7 @@ public sealed class Camp {
     public string CanLevel(Vector2 p,float radius) {
         if(!ground.OnMap(p.X,p.Y)||ground.Height(p.X,p.Y)<.5f)return "Needs dry land";
         foreach(var part in Parts)if(part.Site.Near(p,radius+.5f))return "Too close to a foundation";
+        if(Depot.DistanceTo(p)<radius+1.4f)return "Too close to the timber stack";
         if(occupied(p,radius))return "Clear the work area";
         return null;
     }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using System;
 using System.Linq;
@@ -56,8 +57,8 @@ public partial class Expedition : Node3D
         Day.Create(this);
         // A little soft light from the shore keeps hide, eyes and straps
         // readable against the brighter sky without washing out the trail.
-        var bounce=new DirectionalLight3D {Name="ShoreBounce",LightColor=new Color("ffeddb"),
-            LightEnergy=.20f, LightCullMask=2, LightSpecular=.34f};
+        var bounce=new DirectionalLight3D {Name="ShoreBounce",LightColor=new Color("efdfd0"),
+            LightEnergy=.145f, LightCullMask=2, LightSpecular=.34f};
         AddChild(bounce);
         bounce.LookAt(new Vector3(.18f,-.40f,-.88f),Vector3.Up);
         AddChild(audio=new CoastAudio());
@@ -111,6 +112,11 @@ public partial class Expedition : Node3D
         Starter=Stock.Place(new Site(new(-2,-3),false,Piece.FootGate));
         foreach(int x in new[]{-5,-7,1})Stock.Place(new Site(new(x,-3),false,Piece.Wall));
         if(Starter==null)GD.PushError("Starter gate could not be placed");
+        if(!Dedicated){
+            var depot=HaulArt.Stockpile();
+            island.AddChild(depot);
+            depot.Position=Surface(Camp.Depot);
+        }
         OpenMeadow();
         previousFoot=Flat(Dino.Position);passedGate=null;SetView(false);UpdateObjective();Hud.QueueRedraw();
         GD.Print($"COAST seed={Seed}  timber={Stock.TimberLeft}  structures={Stock.Parts.Count}");
@@ -127,7 +133,7 @@ public partial class Expedition : Node3D
     public bool Occupied(Vector2 p,float r) {
         if(HerdAt(p,r)||Flat(Dino.Position).DistanceTo(p)<r+DinoRadius)return true;
         foreach(var u in players.Values)
-            if(u.Id!=SeatId && Flat(u.Body.Position).DistanceTo(p)<r+PlayerRadius)return true;
+            if(!Riding(u) && Flat(u.Body.Position).DistanceTo(p)<r+PlayerRadius)return true;
         return false;
     }
     public void Tell(string msg,float life=2.3f) {Notice=msg;noticeLife=life;}
@@ -164,6 +170,7 @@ public partial class Expedition : Node3D
         if(shuttingDown||Dedicated||Hud.Typing)return;
         if(input is InputEventKey k && k.Pressed && !k.Echo) {
             var key=k.PhysicalKeycode==Key.None?k.Keycode:k.PhysicalKeycode;
+            if(key==Key.X && !IsPaused){SetPause(true);Hud.OpenSatchel(true);return;}
             if(key==Key.B){
                 if(Hud.SatchelOpen)SetPause(false);
                 else {SetPause(true);Hud.OpenSatchel();}
@@ -216,7 +223,7 @@ public partial class Expedition : Node3D
         var next=Flat(actor.Position+planar*dt);
         if(!Dry(next)) {
             planar=Vector3.Zero;
-            if(actor==Walker||Mounted)Tell("Edge of the coastal trail",.55f);
+            if(actor==Walker||actor==RideBody(me))Tell("Edge of the coastal trail",.55f);
         }
         float y=leap&&actor.IsOnFloor()?5.9f:actor.IsOnFloor()&&velocity.Y<=0?-.45f:velocity.Y-18*dt;
         actor.Velocity=new Vector3(planar.X,y,planar.Z);
@@ -224,7 +231,7 @@ public partial class Expedition : Node3D
         if(actor.Position.Y < -2.8f) { actor.Position=Surface(Flat(actor.Position),.15f);actor.Velocity=Vector3.Zero; }
     }
     private void SetView(bool check) {
-        var actor=Mounted?Dino:Walker;
+        var actor=RideBody(me)??Walker;
         Vector3 eye=actor.Position+Vector3.Up*(Mounted?2.68f:1.65f);
         bool chase=Mounted||shoulder;
         float camPitch=chase?Math.Clamp(pitch,-1.18f,.5f):pitch;
@@ -241,8 +248,9 @@ public partial class Expedition : Node3D
         }
         Camera.Position=desired;
         traveler.Visible=shoulder && !Mounted && eye.DistanceTo(desired)>1.05f;
-        if(Mounted) art.Visible=eye.DistanceTo(desired)>1.55f;
-        else art.Visible=true;
+        bool visible=eye.DistanceTo(desired)>1.55f;
+        art.Visible=actor!=Dino||visible;
+        foreach(var b in herd)if(b.Skin!=null)b.Skin.Visible=actor!=b.Body||visible;
     }
     // Followers stage on the near side of an opening before passing its centre.
     // Keeping the chosen direction until clear prevents a left/right oscillation.
@@ -303,13 +311,14 @@ public partial class Expedition : Node3D
         }
         if(Dedicated)return;
         PresentMeadow(dt);
+        art.SetGear(brackenPack.Gear,brackenPack.Items.GetValueOrDefault("timber"));
         art.Animate(delta,angleGlide);
         if(!Mounted && (IsGuest||Walker.IsOnFloor())){
             float footspeed=IsGuest?latest.Users.First(u=>u.Id==PlayerId).Speed:Flat(Walker.GetRealVelocity()).Length();
             stepWalk+=footspeed*dt;
             if(stepWalk>1.78f){stepWalk=0;audio.Step(false);}
         }
-        stepDino+=dt*angleGlide;
+        stepDino+=dt*(RideHerd(me)?.State.Speed??angleGlide);
         if(stepDino>2.65f){stepDino=0;if(Mounted||DinoDistance<14)audio.Step(true);}
         SetView(true);
         if(!IsPaused){
@@ -374,7 +383,7 @@ public partial class Expedition : Node3D
             }
             var kind=Mode==Tool.Wall?Piece.Wall:Wide?Piece.StockGate:Piece.FootGate;
             Proposal=Stock.Snap(Aim,rotate,kind);
-            var error=Stock.Check(Proposal);
+            var error=Stock.Check(Proposal,BuildBudget(me,Proposal));
             Valid=error==null;
             if(ghostKind!=kind||ghostOkay!=Valid||ghost==null){
                 ghost?.QueueFree();ghostKind=kind;ghostOkay=Valid;
@@ -426,7 +435,11 @@ public partial class Expedition : Node3D
                 using var check=PhysicsRayQueryParameters3D.Create(Walker.Position+Vector3.Up*1.5f,Dino.Position+Vector3.Up*1.7f,7);
                 canRide=GetWorld3D().DirectSpaceState.IntersectRay(check).Count==0;
             }
-            if(canRide)Hint=SeatId!=null?"Bracken has a rider":"E   Ride Bracken";
+            if(canRide){
+                Hint=SeatId!=null?"Bracken has a rider":brackenPack.Gear=="saddle"?"E   Ride Bracken":"X   Equip Bracken";
+                Tip="X   Gear and cargo";
+            }
+            else if(AtStockpile)Tip="X   Camp stockpile";
             else if(Blocked)Hint=crossing!=null&&crossing.Gap<DinoRadius*2?"Bracken needs a wider opening":"Bracken is blocked";
         }
     }

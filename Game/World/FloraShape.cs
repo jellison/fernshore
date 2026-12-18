@@ -11,8 +11,8 @@ internal sealed class FloraShape
     private readonly List<Color> _colors = new();
     private readonly System.Random _random;
     private static readonly Vector3 Up = Vector3.Up;
-    private static readonly Color Bark = new("795339");
-    private static readonly Color Wood = new("ae8053");
+    private static readonly Color Bark = new("574435");
+    private static readonly Color Wood = new("937454");
 
     public FloraShape(int seed) => _random = new System.Random(seed);
     private float Rand(float lo, float hi) => lo + (hi - lo) * (float)_random.NextDouble();
@@ -27,6 +27,21 @@ internal sealed class FloraShape
         data.Resize((int)Mesh.ArrayType.Max);
         data[(int)Mesh.ArrayType.Vertex] = _vertices.ToArray();
         data[(int)Mesh.ArrayType.Normal] = _normals.ToArray();
+        if (material is StandardMaterial3D)
+        {
+            var uv = new Vector2[_vertices.Count];
+            // Use the dominant plane of each existing triangle to keep
+            // leaf and bark texture from smearing on sloped faces.
+            for (int i=0;i<uv.Length;i+=3){
+                var face=(_vertices[i+1]-_vertices[i]).Cross(_vertices[i+2]-_vertices[i]).Abs();
+                for(int j=i;j<i+3;j++){
+                    var p=_vertices[j];
+                    uv[j]=.38f*(face.Y>face.X && face.Y>face.Z ? new Vector2(p.X,p.Z)
+                        : face.X>face.Z ? new Vector2(p.Z,p.Y) : new Vector2(p.X,p.Y));
+                }
+            }
+            data[(int)Mesh.ArrayType.TexUV]=uv;
+        }
         data[(int)Mesh.ArrayType.Color] = _colors.ToArray();
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data);
@@ -144,6 +159,7 @@ internal sealed class FloraShape
     // Irregular volumes with broad bevels. Rocks are squat with a sloping top.
     public void Blob(Vector3 center, Vector3 radius, Color dark, Color light, bool stone = false)
     {
+        int start=_vertices.Count;
         int n = stone ? 9 : 11;
         float yaw = Rand(0,Tau);
         var lo = new Vector3[n];
@@ -190,6 +206,11 @@ internal sealed class FloraShape
                 Tri(shoulder,corner,end,d,d,m,-Up);
             }
         }
+        // Preserve the silhouette, blend hard planes within each crown.
+        if (!stone) for (int i=start; i<_vertices.Count; i++){
+            var radial=((_vertices[i]-center) / radius).Normalized();
+            _normals[i]=_normals[i].Lerp(radial,.63f).Normalized();
+        }
     }
 
     public void Broadleaf(Color shadow, Color light)
@@ -216,7 +237,7 @@ internal sealed class FloraShape
     {
         for (int i=0; i<4; ++i)
             Blob(Dir(i * 2.4f) * .27f + Up*.23f, new Vector3(.39f,.48f,.39f)*Rand(.72f,1.24f),
-                new("3f6342"),i%2==0 ? new Color("a6ad48") : new Color("84a444"));
+                new("354e3c"),i%2==0 ? new Color("738254") : new Color("677949"));
     }
 
     public void Pebbles()
@@ -256,7 +277,7 @@ internal sealed class FloraShape
 
     public void Fern()
     {
-        Color stem = new("4f7133"), leaf = new("7aa149"), light = new("a5bf50");
+        Color stem = new("3e4e30"), leaf = new("577447"), light = new("859652");
         for (int i=0; i<9; ++i)
         {
             var d=Dir(i*2.4f);
@@ -288,7 +309,7 @@ internal sealed class FloraShape
 
     public void Flowers(Color blossom)
     {
-        Color leaf = new("6b8834"), center=new("eda92c");
+        Color leaf = new("49613b"), center=new("eda92c");
         for (int i=0; i<4; ++i)
         {
             var d=Dir(i*2.4f);

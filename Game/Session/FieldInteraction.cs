@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using System;
 using System.Linq;
@@ -11,14 +12,23 @@ public partial class Expedition {
     public int TameCount=>herd.Count(b=>b.State.Trait!=null);
     public string FieldGoal {
         get{
-            if(Mounted)return Goal;
-            if(subject?.State.Trait!=null)return "F   Ask "+subject.Name+" to follow or wait";
+            if(Mounted)return "E   Dismount to load or unload";
+            if(BagWeight>Cargo.Limit)return "Heavy load   ·   X   Move cargo";
+            if(subject?.State.Trait!=null)return subject.State.Pack.Gear==null?"X   Fit "+subject.Name+" with gear":"F   Ask "+subject.Name+" to follow or wait";
             var watching=subject??herd.Find(b=>b.Body.Position.DistanceSquaredTo(Walker.Position)<100 &&
                 (b.State.Mood=="resting"||b.State.Visitor==PlayerId||b.State.BackOff));
             if(watching?.State.Mood=="resting")return "Stay near the sleeping Parasaur";
             if(watching?.State.Visitor==PlayerId)return "Let "+watching.Name+" come to you";
             if(watching?.State.BackOff==true)return "Step back and give it space";
-            if(TameCount!=0)return TameCount==4?"All four companions are tame":TameCount+" of 4 tame   ·   F   Follow or wait";
+            if(Stock.Delivered>=Cargo.Haul)return "Timber delivered   ·   3   Build";
+            if(Have("timber")>0)return AtStockpile?"X   Store your timber":"X   Load a pack or walk home";
+            if(herd.Any(b=>b.State.Pack.Items.GetValueOrDefault("timber")>=Cargo.Haul)||
+               brackenPack.Items.GetValueOrDefault("timber")>=Cargo.Haul)return AtStockpile?"X   Unload at the timber stack":"Lead the load south to camp";
+            if(TameCount!=0){
+                if(Have("axe")==0)return "B   Make a flint axe for timber";
+                if(!herd.Any(b=>b.State.Pack.Gear!=null))return "X   Fit gear beside a tame";
+                return Walker.Position.Z>-39?"Follow the trail north for timber":"Use E on fallen logs   ·   X   Load";
+            }
             if(Have("bloom")==0)return "Gather yellow Sunblooms with E";
             if(Walker.Position.Z>-3)return "Follow the trail north past camp";
             return "Walk up and stop 4–6 m away";
@@ -37,7 +47,7 @@ public partial class Expedition {
     }
     bool UseMeadow(){
         if(plant!=null)Issue(new Operation("gather",plant.Id));
-        else if(subject?.State.Trait!=null)Tell(subject.Name+" needs a saddle   ·   F   Follow or wait");
+        else if(subject?.State.Trait!=null)Issue(new Operation("mount",subject.State.Id));
         else if(subject!=null)Issue(new Operation("offer",subject.State.Id));
         else return false;
         return true;
@@ -55,9 +65,9 @@ public partial class Expedition {
         for(int i=0;i<patchArt.Count;i++){
             var obj=patchArt[i];if(!obj.Visible)continue;
             var patch=field.Spots[i];
-            var low=patch.Kind is "wood" or "stone";
+            var low=patch.Kind is "wood" or "stone" or "timber";
             var target=obj.Position+Vector3.Up*(low?.23f:.57f);
-            if(obj.Position.DistanceTo(Walker.Position)>Reach || !Hits(target,low?.74f:.89f,out float score))continue;
+            if(obj.Position.DistanceTo(Walker.Position)>Reach || !Hits(target,patch.Kind=="timber"?1.19f:low?.74f:.89f,out float score))continue;
             if(!Sight(me,target))continue;
             plant=patch;best=score;
         }
@@ -73,6 +83,10 @@ public partial class Expedition {
         }
         if(plant!=null){
             var item=Materials[plant.Kind];
+            if(plant.Kind=="timber"){
+                Hint=Have("axe")==0?"Windfall   ·   B   Make a flint axe":"E   Cut 6 timber   ·   24 kg";
+                Tip="X   Load a nearby pack";return true;
+            }
             Hint=plant.Kind=="poppy"&&Have("knife")==0?"Duskbell   ·   B   Make a flint knife":"E   Gather "+item.Label+"   × "+item.Yield;
             Tip="B   Satchel and recipes";return true;
         }
@@ -81,8 +95,11 @@ public partial class Expedition {
         if(s.Trait==null && subject.Pos.DistanceTo(Flat(Walker.Position))>OfferMax && DinoDistance<4.4f && Have("pipe")==0){subject=null;return false;}
         float d=Flat(Walker.Position).DistanceTo(subject.Pos);
         if(s.Trait!=null){
+            if(s.Rider!=null){Hint=subject.Name+" has a rider";return true;}
             Hint=s.Leader==PlayerId?"F   Wait here":"F   Follow me";
-            Tip="E   Saddle required";return true;
+            if(d<4.9f&&s.Pack.Gear=="saddle")Hint="E   Ride     ·     "+Hint;
+            Tip=d>PackReach?"Approach for gear and cargo":"X   Gear and cargo";
+            return true;
         }
         if(s.Mood=="resting"){
             Hint=d>WatchDistance?"Move within 4 m to keep watch":s.Guard<WatchSeconds?"Stay nearby   ·   Keep watch":

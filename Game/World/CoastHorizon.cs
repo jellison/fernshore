@@ -116,11 +116,11 @@ public partial class Coast
                     ridge[j,k]=new Vector3(MathF.Sin(a+drift)*r,h,-MathF.Cos(a+drift)*r);
                 }
             }
-            var low=new Color(far?"adb6ca":"aabad0");
-            var high=new Color(far?"7686a5":"567488");
-            var blush=new Color(far?"dbaf9d":"d0b98b");
-            var frostGrey=new Color("b8c5db");
-            var frostGold=new Color("ffdfba");
+            var low=new Color(far?"a6b4b6":"a2b2b5");
+            var high=new Color(far?"879b9f":"647b80");
+            var blush=new Color(far?"b1b3a9":"a6a997");
+            var frostGrey=new Color("c0cbcc");
+            var frostGold=new Color("e1dac6");
             void Face(Vector3 a,Vector3 b,Vector3 c)
             {
                 var n=(c-a).Cross(b-a).Normalized();
@@ -161,7 +161,7 @@ public partial class Coast
                     p-=new Vector3(p.X,0,p.Z).Normalized()*1.4f;
                     float h=Rand(2.5f,5.1f);
                     var w=right*(h*.21f);
-                    var color=new Color("657e90").Lerp(new Color("aabad0"),Ease(52,5,p.Y)*.92f);
+                    var color=new Color("617a78").Lerp(new Color("a2b2b5"),Ease(52,5,p.Y)*.92f);
                     Tri(p-w-Vector3.Up*2,p+Vector3.Up*(h-2),p+w-Vector3.Up*2,color,color,color);
                 }
             }

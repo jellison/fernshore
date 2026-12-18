@@ -140,11 +140,16 @@ public partial class FieldGuide
             else Page(!SatchelOpen);
             return;
         }
-        if(SatchelOpen && key is Key.Key1 or Key.Key2 or Key.Key3){
+        if(SatchelOpen && satchelPage==SatchelPage.Craft && key is >= Key.Key1 and <= Key.Key6){
             Make((int)key-(int)Key.Key1);
             return;
         }
-        if(key==Key.X){Game.RequestExit();return;}
+        if(key==Key.X){
+            if(!SatchelOpen)OpenSatchel(true);
+            else if(satchelPage==SatchelPage.Cargo)Game.SetPause(false);
+            else ChoosePage(SatchelPage.Cargo);
+            return;
+        }
         if(key is Key.Escape or Key.Enter or Key.KpEnter){Game.SetPause(false);return;}
         if(!SatchelOpen && !Online && (key is Key.R or Key.N)){
             int seed=key==Key.R?Game.Seed:(Game.Seed==417?932:417);
@@ -181,13 +186,13 @@ public partial class FieldGuide
         Box(Left,Top,864,658,Shade(.97f),13);
         DrawTextureRect(crest,new Rect2(Left+34,Top+25,57,57),false);
         Ink("Fernshore",title,31,Left+106,Top+53,parchment,false,false);
-        Ink("P2     ·     SEED "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
+        Ink("P3     ·     SEED "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
         var stateColor=Game.Connecting || Disconnected?amber:Online?mint:muted;
         Diamond(Left+278,Top+54,4,stateColor);
         Ink(SessionState,bold,15,Left+291,Top+60,stateColor,false,false);
         Button(424,31,123,"Field guide",()=>Page(false),!sessionPage&&!SatchelOpen);
         Button(556,31,150,"World & co-op",()=>Page(true),sessionPage);
-        Button(715,31,115,"B   Satchel",OpenSatchel,SatchelOpen);
+        Button(715,31,115,"B   Satchel",()=>OpenSatchel(),SatchelOpen);
         Separator(104);
         if(SatchelOpen){SatchelPanel();return;}
         if(sessionPage)WorldPanel();else ControlPanel();
@@ -195,8 +200,8 @@ public partial class FieldGuide
         Footer();
     }
     private void ControlPanel(){
-        Ink("Use E to gather wild plants and fallen branches. B opens your satchel.",body,20,Left+34,Top+148,parchment);
-        Ink("Watch the herd graze. Offer a Sunbloom with E or use a sleep dart with T.",body,20,Left+34,Top+177,parchment);
+        Ink("E   Gather or offer food.    B   Craft tools and read the field notes.",body,20,Left+34,Top+148,parchment);
+        Ink("X   Fit gear and move cargo beside a tame or the camp stockpile.",body,20,Left+34,Top+177,parchment);
         for(int i=0;i<keys.Length;i++){
             float x=Left+34+413*(i/8), y=Top+226+35*(i%8);
             Ink(keys[i].Item1,bold,17,x,y,amber,false,false);
@@ -245,6 +250,6 @@ public partial class FieldGuide
         Button(34,579,190,"Esc   Resume",()=>HandleKey(Key.Escape),!Clearing);
         Button(236,579,190,"R   Reset coast",()=>HandleKey(Key.R),reset,!Online,reset);
         Button(438,579,190,"N   Other coast",()=>HandleKey(Key.N),Clearing&&!reset,!Online);
-        Button(640,579,190,"X   Quit",()=>HandleKey(Key.X));
+        Button(640,579,190,"Quit game",()=>Game.RequestExit());
     }
 }

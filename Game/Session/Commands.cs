@@ -29,7 +29,7 @@ public partial class Expedition
             case "level":audio.Level();break;
             case "gate":audio.Gate();break;
             case "follow":case "lead":audio.Call();break;
-            case "craft":audio.Place();break;
+            case "equip":case "unload":case "craft":audio.Place();break;
             case "gather":audio.Level();break;
             case "dart":audio.RemovePiece();break;
         }
@@ -56,33 +56,41 @@ public partial class Expedition
     }
     string Execute(Member u,Operation op,out string note){
         note=null;
-        bool riding=SeatId==u.Id;
+        bool riding=Riding(u);
         var pos=Flat(u.Body.Position);
         var point=new Vector2(op.X,op.Z);
         if(!point.IsFinite()||!Enum.IsDefined(op.Kind))return "Invalid location";
         if(op.Op=="dismount")return Seat(u,false);
         if(op.Op=="home"){
+            if(u.Bag.GetValueOrDefault("timber")>0 || riding && (RideHerd(u)?.State.Pack??brackenPack).Items.Count>0)
+                return "Bring your load home on the trail";
             for(int ring=0;ring<10;ring++)for(int i=0;i<24;i++){
                 var p=new Vector2(0,8)+Vector2.FromAngle(i*Mathf.Tau/24)*ring;
                 if(Occupied(p,1.2f)||!Stock.Passable(p,1.2f)||!Dry(p)||Trees.Blocked(p.X,p.Y,1.2f))continue;
-                var a=riding?Dino:u.Body;
+                var a=RideBody(u)??u.Body;
                 a.Position=Surface(p,.08f);a.Velocity=Vector3.Zero;
-                if(riding){previousFoot=p;seenPass=false;}
+                if(riding){
+                    if(RideHerd(u) is {} mount){mount.State.Pos=new Point(a.Position);mount.State.Speed=0;}
+                    else{previousFoot=p;seenPass=false;}
+                    u.Body.Position=a.Position+Vector3.Up*2;
+                }
                 note="Back at the clearing";return null;
             }
             return "Clearing is full";
         }
         if(riding)return "Dismount first";
         switch(op.Op){
+            case "store":case "unload":case "transfer":case "equip":return CargoAction(u,op,out note);
             case "gather":case "craft":return KitAction(u,op,out note);
             case "offer":case "dart":case "lead":case "stay":case "abandon":
                 return HerdAction(u,op,out note);
             case "place":
                 var site=new Site(point,op.Turned,op.Kind);
                 if(point.DistanceTo(pos)>11.2f||Stock.Snap(point,op.Turned,op.Kind)!=site)return "Aim closer to your feet";
-                var problem=Stock.Check(site);
+                var problem=Stock.Check(site,BuildBudget(u,site));
                 if(problem!=null)return problem;
-                if(Stock.Place(site)==null)return "Site unavailable";
+                problem=BuildFrom(u,site,site.Cost,()=>Stock.Place(site)==null?"Site unavailable":null);
+                if(problem!=null)return problem;
                 Changed();return null;
             case "remove":
             case "gate":
@@ -92,10 +100,12 @@ public partial class Expedition
                 if(EdgeDistance(part.Site,pos)>(op.Op=="remove"?11f:7.2f))return "Move closer to the piece";
                 if(op.Op=="remove"){
                     note="Recovered "+part.Site.Cost+" timber";
-                    Stock.Remove(part);
+                    var failure=BuildFrom(u,part.Site,-part.Site.Cost,()=>{Stock.Remove(part);return null;});
+                    if(failure!=null)return failure;
                     if(part==Starter)Starter=null;
                 } else{
-                    var reason=op.Op=="gate"?Stock.Toggle(part):Stock.Refit(part);
+                    var reason=op.Op=="gate"?Stock.Toggle(part):BuildFrom(u,part.Site,
+                        part.Site.Kind==Piece.StockGate?-4:4,()=>Stock.Refit(part));
                     if(reason!=null)return reason;
                     if(op.Op=="refit")note=part.Site.Kind==Piece.StockGate?"Wide opening   ·   −4 timber":"Narrow opening   ·   +4 timber";
                 }
@@ -108,12 +118,7 @@ public partial class Expedition
                 if(op.Height is float h && (!float.IsFinite(h)||h<.5f||h>64||Math.Abs(h-height)>3f))return "Choose a nearer height";
                 var brush=new Stroke(point.X,point.Y,op.Height??height);
                 ShapeLand(brush);Changed(brush);return null;
-            case "mount":
-                if(op.Id!=DinoId||u.Body.Position.DistanceTo(Dino.Position)>4.9f)return "Approach Bracken";
-                using(var q=PhysicsRayQueryParameters3D.Create(u.Body.Position+Vector3.Up*1.5f,Dino.Position+Vector3.Up*1.7f,7)){
-                    if(GetWorld3D().DirectSpaceState.IntersectRay(q).Count>0)return "The saddle is blocked";
-                }
-                return Seat(u,true);
+            case "mount":return MountAnimal(u,op.Id);
             case "wait":
             case "follow":
                 if(op.Id!=DinoId)return "Animal unavailable";

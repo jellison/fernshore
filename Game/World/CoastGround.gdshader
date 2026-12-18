@@ -34,11 +34,11 @@ void fragment(){
     float smudge=wash((turn*p)*vec2(17.7,45.5)+vec2(brush,wash1)*2.);
     float grit=grain(floor(p*73.));
     float trail=smoothstep(.035,.155,COLOR.r-COLOR.g);
-    float lump=(.13*(wash1-.5)+.14*(wash2-.5))*close;
-    float dirt=((.155*(brush-.5)+.13*(smudge-.5))+.082*(grit-.5))*fine;
+    float lump=(.245*(wash1-.5)+.235*(wash2-.5))*close;
+    float dirt=((.25*(brush-.5)+.18*(smudge-.5))+.124*(grit-.5))*fine;
     vec3 dye=COLOR.rgb*(.941+lump+dirt);
     float verge=smoothstep(.43,.74,wash2+.25*(brush-.5));
-    dye=mix(dye,dye*vec3(.72,.87,1.02), .54*verge*(1.-trail)*close);
+    dye=mix(dye,dye*vec3(.69,.83,.89), .54*verge*(1.-trail)*close);
     float loose=smoothstep(.66,.82,mix(brush,smudge,.68));
     dye=mix(dye,dye*vec3(.69,.58,.51),loose*fine*trail*.66);
     dye+=vec3(.05,.033,.019)*fine*smoothstep(.69,.84,mix(smudge,grit,.36));

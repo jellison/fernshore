@@ -14,7 +14,7 @@ public partial class FieldGuide : Control {
     private static readonly string[] tools={"Explore","Level","Wall","Gate","Salvage"};
     private static readonly string[] dirs={"N","NE","E","SE","S","SW","W","NW"};
     private static readonly (string,string)[] keys={
-        ("W A S D","Move"),("Mouse","Look"),("Shift","Sprint"),("Space","Jump on foot"),("E","Gather, offer, ride or use gate"),("F","Ask a tame to follow or wait"),("C","Change view"),("Home","Return to camp"),
+        ("W A S D","Move"),("Mouse","Look"),("Shift","Sprint"),("Space","Jump on foot"),("E","Gather, offer, ride or use gate"),("F","Ask a tame to follow or wait"),("C","Change view"),("Home","Return without timber"),
         ("1 – 5","Choose tool"),("Left click","Use tool · drag to level"),("Right click","Return to Explore"),("Q","Rotate piece"),("R","Widen or narrow gate"),("M","Toggle sound"),("F1","Toggle interface"),("F11","Toggle fullscreen")};
     public override void _Ready(){
         MouseFilter=MouseFilterEnum.Ignore;
@@ -95,13 +95,15 @@ public partial class FieldGuide : Control {
         Box(29,27,329,81,Shade(.79f),7);
         Diamond(53,54,9,amber);Diamond(53,54,5,night);
         if(Game.TameCount>0)Diamond(53,54,3,mint);
-        Ink(Game.Mounted?"First crossing":"The meadow herd",title,25,75,63,parchment,false,false);
-        Ink(Game.FieldGoal,body,17,47,91,Game.TameCount>0?mint:parchment,false,false);
+        bool hauling=Game.TameCount>0||Game.Have("axe")>0||Game.Have("timber")>0;
+        Ink(hauling?"The timber run":Game.Mounted?"First crossing":"The meadow herd",title,25,75,63,parchment,false,false);
+        var goal=Game.FieldGoal;
+        Ink(goal,body,Width(goal,body,17)>296?15:17,47,91,hauling?mint:parchment,false,false);
         Compass();
         DrawObservation();
         Box(w-205,27,176,45,Shade(.78f));
         Glyph(5,w-179,51,amber);
-        Ink(Game.Stock.TimberLeft.ToString(),bold,21,w-158,57,parchment,false,false);
+        Ink(Game.Stock.TimberLeft.ToString(),bold,Game.Stock.TimberLeft>999?14:21,w-158,57,parchment,false,false);
         Stroke(new(w-119,38),new(w-119,61),new Color(1,1,1,.34f),1);
         Ink("H",bold,17,w-105,56,amber,false,false);Ink("Guide",body,17,w-85,56,parchment,false,false);
         if(Online || Disconnected){
@@ -132,10 +134,9 @@ public partial class FieldGuide : Control {
         }
         Message(Game.Notice,h-134,amber);
         DrawTextureRect(crest,new Rect2(32,h-92,58,58),false);
-        Ink("Bracken",title,23,105,h-67,parchment);
-        string state=Game.Mounted?"Riding":(Game.SeatId!=null?"Ridden":Game.Blocked?"Blocked":Game.Following?"Following":Game.LeaderId!=null?"With a friend":"Waiting")+"   ·   "+Mathf.RoundToInt(Game.DinoDistance)+" m";
-        Ink(state,bold,16,105,h-42,Game.Blocked?amber:parchment);
-        if(Game.SeatId==null && Game.Inspected?.Trait==null) {
+        Ink(Game.ActiveName,title,23,105,h-67,parchment);
+        Ink(Game.ActiveStatus,bold,16,105,h-42,Game.ActiveBlocked?amber:parchment);
+        if(Game.ShowBrackenCall) {
             string call=Game.Following?"F   Wait":"F   Follow";
             Box(251,h-78,94,33,Shade(.84f));
             Ink(call,bold,16,298,h-56,amber,true,false);

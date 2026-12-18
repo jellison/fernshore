@@ -1,4 +1,4 @@
-FERNSHORE   /   THE MEADOW HERD                                    P2
+FERNSHORE   /   THE TIMBER RUN                                   P3
 Solo and local co-op   •   December 18, 2026
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
@@ -11,19 +11,62 @@ SAVING AND CO-OP
 
   • F5 saves. The host also saves on normal exit, after a world edit and
     about every 30 seconds of active play. The game opens your last seed.
-    Each seed has its own progress. P2 can open a P1 coast. Its first
-    save keeps the previous file with a .p1 suffix. See HOSTING.txt.
+    Each seed has its own progress. P3 opens your P1 or P2 coast. Its
+    first save preserves the older file as .p1 or .p2. See HOSTING.txt.
   • Press H, then Tab to open World & co-op. Choose Host this coast.
     A friend on your trusted local network can enter your host address
-    on the same screen and choose Join a host. Use matching P2 builds.
+    on the same screen and choose Join a host. Use matching P3 builds.
   • The connection uses TCP 27417 with no authentication or encryption.
     Anyone who can reach the listening port can join and change the world.
     Use a private network. Keep the port closed to the public internet.
   • Local play pauses in the guide. Co-op stays live. Everyone shares
-    the gate, Bracken and the timber. Only one person can ride at a time.
+    animals and the timber stack. Each saddle takes one rider.
     A guest who disconnects returns to their separate private coast.
   • The host saves and disconnects guests on normal exit. A dedicated
     host is also available. See HOSTING.txt for details.
+
+THE TIMBER RUN
+
+  You can go straight to a Parasaur you tamed in P2. To start on foot
+  with no tame or equipment, use a fresh seed or follow Find the herd.
+
+  1   Walk the west side of camp for flint, driftwood and blue reeds.
+      Gather with E. In the B satchel, press 4 to make a pack harness
+      (3 fiber) and 6 for a flint axe (1 driftwood and 1 flint).
+      For the riding option, also make a knife with 1, then a saddle
+      with 5. The saddle uses 2 driftwood and 3 fiber. Keep the knife.
+
+  2   Face a tame up close. Press X, check the name, then click
+      Fit Harness. X closes Cargo. Press F to lead it. The pack lets
+      it carry a heavier load than the saddle. Press R facing the gate
+      to widen it if needed. Use E to open it. Make sure your follower
+      comes through before heading north past the herd.
+
+  3   The path bends inland. Look for four fallen trunks beside the
+      upper stretch of trail. Each gives 6 timber weighing 24 kg. Walk
+      up with the axe in your satchel, aim down and press E. Then press
+      X near your tame, select Timber and click Load all. Repeat until
+      your pack holds 24 timber. F5 can save a trip halfway through.
+
+  4   Walk the same path south. Lead the animal all the way through the
+      open gate and approach the timber stack and chest on the south
+      side of camp. Face your tame, press X and click Unload. Check
+      that all 24 timber reach the stack. They can pay for six new wall
+      sections. The stockpile buttons can also move timber to or from
+      your satchel, one piece or the whole stack at a time.
+
+  5   Try Fit Saddle on the same animal. Your old gear goes back into
+      your satchel. You can swap a loaded pack if the new gear can
+      hold everything. If it cannot, unload some first. Removing gear
+      completely requires an empty pack. Face your saddled animal and
+      press E to ride. E dismounts where there is space.
+
+  Movement stays at full speed through 30 kg on foot. Above that you
+  walk very slowly and cannot sprint or jump. The harness can take the
+  full 96 kg haul in one trip. Each tame's weight stat adds to capacity.
+  A saddle counts the rider's satchel and all packed goods together.
+  A friend can use your tame, but gear and cargo stay locked while ridden.
+  If several tames stand together, face the one you want before pressing X.
 
 FIND THE HERD
 
@@ -74,8 +117,8 @@ BRING IT HOME
   Widen and open the gate before leading it back. If a follower gets
   stuck, walk around the obstacle in short stages.
 
-  The four new Parasaurs have no saddles yet. Bracken starts saddled
-  so you can still try the original riding and clearance exercise.
+  The four wild Parasaurs start bare. Bracken starts saddled for the
+  original riding and clearance exercise. His gear can also be changed.
 
 BRACKEN'S GATE
 
@@ -98,6 +141,7 @@ CONTROLS
   Shift      Sprint                      Space      Jump on foot
   E          Interact or gather          F          Follow or wait
   B          Open or close satchel       T          Fire sleep dart
+  X          Gear and cargo              1–6        Craft inside satchel
   G          End feeding attempt         F5         Save this coast
   C          Change view                 Home       Return to clearing
   1          Explore                     2          Level terrain
@@ -110,7 +154,8 @@ CONTROLS
 
 In the guide, R twice replaces this seed and clears its progress.
 N twice switches between 417 and 932. Switch back to reopen your build.
-Both actions are available offline. X quits. Escape puts away a tool first.
+Both actions are available offline. Use Quit game to exit. Escape puts
+away a tool first.
 
 If you run out of stamina, release Shift and wait until the bar reaches
 a quarter. Holding Shift continuously leaves you at normal speed.
@@ -119,8 +164,14 @@ WHAT TO EXPECT
 
 A wall costs 4 timber, a narrow gate 8 and a wide gate 12. The starter
 enclosure uses 20 of your 64 timber. Salvaging returns the full cost.
-Driftwood is for tools. The building stock stays separate in this build.
+Construction within 21 m of the stockpile uses the stack first, then
+the timber in your satchel. Farther away, carry your own timber. Every
+refund goes to the stockpile near camp or to your satchel farther out.
 
-The headland has boundaries and the mountains are scenery. If Bracken
-gets caught on a rock, guide him around it, or ride him clear. Home returns
-the controlled character to the clearing.
+The headland has boundaries and the mountains are scenery. If a follower
+gets caught on a rock, guide it around in smaller steps or ride it clear.
+Home returns the controlled character to the clearing. It is disabled
+when you carry timber or ride an animal carrying any cargo. You can
+travel back on foot or lighten the load first.
+
+Predators, rescue and the final expedition are still ahead.

@@ -51,7 +51,7 @@ public partial class Expedition {
             var origin=MeadowSite(new Vector2(x,z)+Vector2.FromAngle(rng.NextSingle()*Tau)*.85f,1.8f,
                 v=>v.Y < -17 && originals.All(a=>Flat(a.Pos.Vec()).DistanceTo(v)>7.4f) && !Occupied(v,1.45f));
             var here=new Point(Surface(origin,.035f));
-            originals.Add(new HerdPose {Id=RecordFormat.Id(),Pattern=i,Pos=here,Home=here,Destination=here,
+            originals.Add(new HerdPose {Pack=new(),Id=RecordFormat.Id(),Pattern=i,Pos=here,Home=here,Destination=here,
                 Angle=angle,Timer=14+i*3,Wild=new[]{rng.Next(3,11),rng.Next(3,11),rng.Next(3,11)}});
         }
         var spots=new List<Patch>();
@@ -77,7 +77,7 @@ public partial class Expedition {
                 Plot(k,Land.Trail(z)+side*(3+rng.NextSingle()*7),z-3.5f+rng.NextSingle()*7);
             }
         }
-        SetField(new FieldData(spots.ToArray(),Array.Empty<string>()));
+        SetField(AddWoodland(new FieldData(spots.ToArray(),Array.Empty<string>())));
         foreach(var a in originals){
             var actor=Person(Names[a.Pattern],DinoRadius,2.38f,16,31,Flat(a.Pos.Vec()));
             ParasaurVisual skin=null;
@@ -91,6 +91,22 @@ public partial class Expedition {
         Dino.CollisionMask|=16;
         ReceiveHerd(new SceneFrame(null,null,false,false,0,originals.ToArray()),true);
     }
+    // Append only. P2 patch IDs, foraging progress and regeneration deadlines
+    // stay intact. Follow the actual trail on each seed, beyond the grazers.
+    FieldData AddWoodland(FieldData prior){
+        var sites=prior.Spots.ToList();
+        void Add(string kind,Vector2 near,float radius){
+            var point=MeadowSite(near,radius,v=>sites.All(s=>Xz(s).DistanceSquaredTo(v)>4)
+                && (kind!="timber"||Land.TrailDistance(v.X,v.Y)<3.1f));
+            sites.Add(new Patch(RecordFormat.Id(),kind,point.X,point.Y));
+        }
+        Add("wood",new(-6,7.8f),.7f);
+        for(int i=0;i<4;i++){
+            float z=-44-i*5;
+            Add("timber",new(Land.Trail(z)+(i%2==0?1.8f:-1.8f),z),1.05f);
+        }
+        return prior with {Spots=sites.ToArray()};
+    }
     void RestoreMeadow(CoastState state){
         if(state.Version==1) {
             // Re-evaluate the habitat against foundations and earthworks from P1.
@@ -99,7 +115,8 @@ public partial class Expedition {
             OpenMeadow();
             return;
         }
-        SetField(state.Field);
+        if(state.Version==2)foreach(var a in state.Frame.Herd)a.Pack=new();
+        SetField(state.Version==2 ? AddWoodland(state.Field) : state.Field);
         ReceiveHerd(state.Frame,true);
     }
     void SetField(FieldData data){
@@ -108,7 +125,7 @@ public partial class Expedition {
             foreach(var n in patchArt)n.QueueFree();
             patchArt.Clear();
             for(int i=0;i<data.Spots.Length;i++){
-                var obj=ForageArt.Create(data.Spots[i].Kind,i%5);
+                var obj=data.Spots[i].Kind=="timber"?HaulArt.Windfall(i%4):ForageArt.Create(data.Spots[i].Kind,i%5);
                 island.AddChild(obj);patchArt.Add(obj);
             }
         }
@@ -161,6 +178,7 @@ public partial class Expedition {
         var patch=field.Spots[at];string kind=patch.Kind;
         var root=Surface(Xz(patch),.35f);
         if(root.DistanceTo(u.Body.Position)>Reach||!Sight(u,root))return "Move closer to gather";
+        if(kind=="timber"&&bag.GetValueOrDefault("axe")==0)return "B   Craft a flint axe to cut timber";
         if(kind=="poppy"&&bag.GetValueOrDefault("knife")==0)return "Cut Duskbell with a flint knife   ·   B   Satchel";
         var material=Materials[kind];
         if(bag.GetValueOrDefault(kind)>99999-material.Yield)return "Satchel is full";
@@ -171,6 +189,7 @@ public partial class Expedition {
         if(first)field=field with {Discoveries=field.Discoveries.Append(kind).ToArray()};
         string unlock=Plans.Keys.FirstOrDefault(k=>Known(k)&&!before.Contains(k));
         note="+"+material.Yield+" "+material.Label+(unlock!=null?"     ·     B   New plan   "+Plans[unlock].Label:first?"     ·     Discovered for everyone":"");
+        if(kind=="timber")note="+6 timber   ·   24 kg    ·    X   Load a nearby pack";
         FieldChanged();return null;
     }
 }

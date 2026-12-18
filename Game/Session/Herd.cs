@@ -41,12 +41,16 @@ public partial class Expedition {
                 Tell(b.Name+" joined the herd    ·    "+a.Trait+"    ·    +"+a.Bonus.Sum()+" levels",5);
             }
             b.PrevTrait=a.Trait;b.PrevMood=a.Mood;
+            b.Skin.SetGear(a.Pack?.Gear,a.Pack?.Items.GetValueOrDefault("timber")??0);
             b.Skin.Posture(a.Mood);b.Skin.Animate(dt,a.Speed);
         }
     }
     void ReleaseAbsentLeaders(){
         foreach(var b in herd){
             var a=b.State;
+            if(a.Rider!=null&&!players.ContainsKey(a.Rider)){
+                a.Rider=null;b.Skin?.SetRider(false);
+            }
             if(a.Leader!=null&&!players.ContainsKey(a.Leader)){
                 a.Mood="wait";a.Leader=null;b.Portal=null;
             }
@@ -75,6 +79,7 @@ public partial class Expedition {
             return "Move into clear view";
         if(op.Op is "lead" or "stay"){
             if(a.Trait==null)return "That animal is still wild";
+            if(a.Rider!=null)return b.Name+" has a rider";
             bool follow=op.Op=="lead";
             a.Leader=follow?u.Id:null;a.Mood=follow?"follow":"wait";b.Portal=null;
             note=b.Name+(follow?" is following":" will wait here");return null;
@@ -154,7 +159,7 @@ public partial class Expedition {
         var a=b.State;
         a.Timer=Max(0,a.Timer-dt);
         if(a.Mood=="resting"){
-            bool watched=players.Values.Any(p=>p.Id!=SeatId&&Flat(p.Body.Position).DistanceTo(b.Pos)<=WatchDistance
+            bool watched=players.Values.Any(p=>!Riding(p)&&Flat(p.Body.Position).DistanceTo(b.Pos)<=WatchDistance
                 && Sight(p,b.Body.Position+Vector3.Up));
             if(watched)a.Guard=Min(WatchSeconds,a.Guard+dt);
             if(a.Timer<=0){
@@ -175,7 +180,8 @@ public partial class Expedition {
             Vector2 at=Flat(u.Body.Position);
             float d=b.Pos.DistanceTo(at);
             if(d<near){threat=at;near=d;}
-            if(d<=7.7f && (Flat(u.Body.Velocity).Length()>5.75f || SeatId==u.Id&&angleGlide>2.2f)){
+            if(d<=7.7f && (Flat(u.Body.Velocity).Length()>5.75f || SeatId==u.Id&&angleGlide>2.2f ||
+                RideHerd(u)?.State.Speed>2.2f)){
                 scare=true;threat=at;break;
             }
         }
@@ -183,7 +189,7 @@ public partial class Expedition {
             Scatter(b,threat,false);return Vector2.Zero;
         }
         if(a.Mood=="approach"){
-            if(a.Visitor==null||!players.TryGetValue(a.Visitor,out var u)||u.Id==SeatId||u.Bag.GetValueOrDefault("bloom")<1){
+            if(a.Visitor==null||!players.TryGetValue(a.Visitor,out var u)||Riding(u)||u.Bag.GetValueOrDefault("bloom")<1){
                 a.Visitor=null;a.Mood="graze";a.Timer=12;return Vector2.Zero;
             }
             Vector2 origin=Flat(u.Body.Position);
@@ -232,6 +238,7 @@ public partial class Expedition {
     void MoveHerd(float dt){
         foreach(var b in herd){
             var a=b.State;
+            if(a.Rider!=null)continue; // Already moved once by the rider in MoveParty.
             var move=a.Trait==null?WildMotion(b,dt):Companion(b,dt);
             Vector2 aim=move;
             if(a.Mood=="approach")aim=Flat(a.Destination.Vec())-b.Pos;
