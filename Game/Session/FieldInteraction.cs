@@ -125,12 +125,16 @@ public partial class Expedition {
             var item=Materials[plant.Kind];
             if(plant.Kind=="timber"){
                 int count=TimberYield(plant);
-                Hint=Have("axe")==0?(Known("axe")?"Windfall   ·   C   Make a flint axe":"Windfall   ·   Needs a flint axe"):
+                Hint=Have("axe")==0?(!Wilderness && Known("axe")?"Windfall   ·   C   Make a flint axe":"Windfall   ·   Needs a flint axe"):
                     $"E   Cut {count} timber   ·   {Cargo.Kg(count*Cargo.Mass("timber"))}";
+                if(Wilderness)return true;
                 Tip=Survival&&TameCount==0?"B   Build    ·    H then J   Field notes":Survival?"Face your tame   ·   T   Load timber":"F   Load a nearby pack";return true;
             }
-            Hint=plant.Kind=="poppy"&&Have("knife")==0?"Duskbell   ·   C   Make a flint knife":"E   Gather "+item.Label+"   × "+item.Yield;
-            Tip="Tab   Inventory     ·     C   Crafting";return true;
+            Hint=plant.Kind=="poppy"&&Have("knife")==0?
+                (Wilderness?"Duskbell   ·   Needs a flint knife":"Duskbell   ·   C   Make a flint knife"):
+                "E   Gather "+item.Label+"   × "+item.Yield;
+            if(!Wilderness)Tip="Tab   Inventory     ·     C   Crafting";
+            return true;
         }
         if(subject==null)return false;
         var s=subject.State;
@@ -141,7 +145,23 @@ public partial class Expedition {
             Hint=s.Leader==PlayerId?"Q   Wait here":"Q   Follow me";
             float range=Walker.Position.DistanceTo(subject.Body.Position);
             if(range<=4.9f&&s.Pack.Gear=="saddle")Hint=(RideIssue(s)??"E   Ride")+"     ·     "+Hint;
-            Tip=range>PackReach?"Approach for gear and cargo":"F   Gear and cargo";
+            if(range<=PackReach)Tip="F   Gear and cargo";
+            else if(!Wilderness)Tip="Approach for gear and cargo";
+            return true;
+        }
+        if(Wilderness){
+            // Show only the current affordance. Trust, quality, distance and
+            // the sleep timer are already visible in the inspection panel.
+            Hint=s.Mood switch {
+                "resting" when d>WatchDistance=>"",
+                "resting" when s.Guard<WatchSeconds=>"Keeping watch",
+                "resting"=>Have("bloom")>0?"E   Feed Sunbloom":"Requires Sunbloom",
+                "approach"=>s.Visitor==PlayerId?"Offering Sunbloom":"A friend is offering food",
+                "flee" or "alert"=>"",
+                _ when s.BackOff || d<OfferMin || d>OfferMax=>"",
+                _=>Have("bloom")>0?"E   Offer Sunbloom   ·   "+Have("bloom")+" left":"Requires Sunbloom"
+            };
+            if(s.Trust>0 || s.Visitor!=null)Tip="G   End feeding";
             return true;
         }
         if(s.Mood=="resting"){

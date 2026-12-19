@@ -68,7 +68,7 @@ public partial class Expedition
     public bool Mounted=>Riding(me);
     public bool Following=>LeaderId!=null && LeaderId==PlayerId;
     Member MakeVisitor(string id){
-        var body=Person("Traveler",PlayerRadius,1.79f,8,23,new(0,8.3f));
+        var body=Person("Traveler",PlayerRadius,1.79f,8,23,Land.Landing);
         var visual=new WalkerVisual();
         body.AddChild(visual);
         var person=new Member(id,body,visual);
@@ -89,7 +89,7 @@ public partial class Expedition
             if(u.Body.Position.Y<ground)u.Body.Position=Surface(orig,.015f);
             return;
         }
-        foreach(var center in new[]{orig,new Vector2(0,8.3f)}) {
+        foreach(var center in new[]{orig,Land.Landing}) {
             for(int ring=1;ring<=16;ring++)for(int j=0;j<16;j++) {
                 var p=center+Vector2.FromAngle(j*Tau/16)*ring*1.8f;
                 if(ClearFor(u,p,.42f)){u.Body.Position=Surface(p,.045f);return;}

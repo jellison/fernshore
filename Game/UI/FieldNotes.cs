@@ -38,6 +38,12 @@ public partial class FieldGuide {
         Label("In inventory, X drops a stack. Shift + X drops one item. Use E to pick it back up.",body,16,34,541,muted);
     }
     private void DepartureKit(){
+        if(Game.Wilderness){
+            Label("Bag",bold,17,252,606,parchment);
+            Label(Cargo.Kg(Game.BagWeight)+" / "+Cargo.Kg(Cargo.Limit),body,16,302,606,muted);
+            RightLabel("X   Drop stack     ·     Shift + X   Drop one",body,16,830,606,muted);
+            return;
+        }
         Label("In your bag",bold,17,252,606,parchment);
         void Needed(int x,string key,string name){
             bool ready=Game.Have(key)>0;
@@ -65,13 +71,21 @@ public partial class FieldGuide {
             DrawItem(item,new(Left+48,Top+y-6),29);
             Label(text,body,16,76,y,parchment);
         }
-        Heading(140,"A place to settle","Choose dry ground with room to turn a mount.");
-        Step(172,"axe","Gather flint and driftwood with E. Press C and double-click the flint axe.");
-        Step(201,"timber","Cut fallen logs with E. Each shoreline pair yields 4 timber. Press B to build.");
-        Step(230,"wood","A chest costs 4 timber. Press F to open and T to store. Build a shelter for 8 or design your own.");
+        if(Game.Wilderness){
+            Heading(140,"Gathering and building","E   Gather     ·     C   Crafting     ·     B   Build");
+            Step(172,"axe","Finding materials reveals recipes for everyone. Double-click a known recipe to craft it.");
+            Step(201,"timber",$"A flint axe cuts fallen logs. Each piece of timber weighs {Cargo.Kg(Cargo.Mass("timber"))}.");
+            Step(230,"wood",$"F opens a chest. T transfers a stack. Building uses timber from chests within {Game.StorageReach} m.");
+        }else{
+            Heading(140,"A place to settle","Choose dry ground with room to turn a mount.");
+            Step(172,"axe","Gather flint and driftwood with E. Press C and double-click the flint axe.");
+            Step(201,"timber","Cut fallen logs with E. Each shoreline pair yields 4 timber. Press B to build.");
+            Step(230,"wood","A chest costs 4 timber. Press F to open and T to store. Build a shelter for 8 or design your own.");
+        }
         Separator(248);
 
-        Heading(281,"The meadow herd","Look north of the landing. Hold Alt to walk quietly.");
+        if(Game.Wilderness)Heading(281,"Parasaur traits","Alt   Walk quietly");
+        else Heading(281,"The meadow herd","Look north of the landing. Hold Alt to walk quietly.");
         VLine(429,296,420);
         void Route(float x,string key,Color accent,string heading,string a,string b,string c,string d){
             DrawItem(key,new(Left+x+12,Top+308),31);
@@ -93,10 +107,13 @@ public partial class FieldGuide {
             "Press E to feed a Sunbloom before it wakes.");
         Separator(434);
 
-        Heading(466,"Ride or haul",$"Best delivery   ·   {Game.Stock.LargestHaul} timber     /     Goal   ·   {Cargo.Haul} in a harness");
+        if(Game.Wilderness)Heading(466,"Riding and cargo","F   Pack     ·     T   Transfer timber");
+        else Heading(466,"Ride or haul",$"Best delivery   ·   {Game.Stock.LargestHaul} timber     /     Goal   ·   {Cargo.Haul} in a harness");
         var saddle=Game.PlanFor("saddle").Cost;
         Step(495,"harness","F   Fit gear. E   Ride with a saddle. Q   Lead one tame. Shift + Q   Call or stop the group.");
         Step(521,"saddle",$"A harness takes {Game.PlanFor("harness").Cost["reed"]} fiber. A saddle needs a knife, {saddle["wood"]} driftwood, {saddle["reed"]} fiber and {saddle["timber"]} timber.");
-        Step(547,"timber",$"Face a tame. T loads timber or unloads within {Game.StorageReach} m of a chest. N points home. Z draws danger away.");
+        Step(547,"timber",Game.Wilderness?
+            $"Face a tame. T loads your timber into its pack or unloads the pack within {Game.StorageReach} m of a chest.":
+            $"Face a tame. T loads timber or unloads within {Game.StorageReach} m of a chest. N points home. Z draws danger away.");
     }
 }

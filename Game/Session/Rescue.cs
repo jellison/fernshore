@@ -29,7 +29,7 @@ public partial class Expedition {
         DropBag(u.Id,u.Body.Position,u.Bag);
         if(LeaderId==u.Id){LeaderId=null;ResetFollower(DinoId);}
         foreach(var b in herd)if(b.State.Leader==u.Id){b.State.Leader=null;b.State.Mood="wait";ResetFollower(b.State.Id);}
-        u.Body.Position=Surface(new(0,8.3f),.04f);u.Body.Velocity=Vector3.Zero;
+        u.Body.Position=Surface(Land.Landing,.04f);u.Body.Velocity=Vector3.Zero;
         u.Hp=100;u.Energy=1;u.Tired=false;u.StepEnd=0;u.Deaths++;u.Control=new();
         EnsureSpace(u);
         if(me==u)AfterDeath();

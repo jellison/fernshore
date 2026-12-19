@@ -172,7 +172,7 @@ public partial class FieldGuide : Control {
     }
 
     public override void _Draw(){
-        if(Game?.Stock==null)return;
+        if(Game?.Stock==null || Game.InMenu)return;
         if(Game.IsPaused){Guide();return;}
         if(BuildOpen){
             Compass();
@@ -194,7 +194,9 @@ public partial class FieldGuide : Control {
         Backdrop(true,135);Backdrop(false,178);
         float h=Size.Y,w=Size.X;
         bool threat=ThreatVisible();
-        DrawGoal(threat);
+        // Only the original coasts use the expedition route. Avoid solving
+        // it at all for free play, including during a rescue.
+        if(!Game.Wilderness)DrawGoal(threat);
         Compass();
         DrawObservation();
         if(threat)DrawThreat();
@@ -248,10 +250,14 @@ public partial class FieldGuide : Control {
             DrawRect(new Rect2(34,h-23,220*Game.Stamina,5),Game.Exhausted?new Color("ff946c"):amber);
             if(Game.Exhausted)Ink(Game.Stamina>=.25f?"Release Shift":"Recovering",bold,14,267,h-16,parchment);
         }
-        string instructions=Game.Tip.Length==0?"WASD   Move   ·   Alt   Walk   ·   Shift   Sprint":Game.Tip;
+        string instructions=!Game.Wilderness && Game.Tip.Length==0?"WASD   Move   ·   Alt   Walk   ·   Shift   Sprint":Game.Tip;
         if(Game.Mounted && transfer!=null)instructions=transfer+"     ·     "+instructions;
-        if(threat && !Game.Mounted && Game.Danger.Hunter.Mode is "warning" or "chase" && Game.Danger.Hunter.Target==Game.PlayerId)
+        if(!Game.Wilderness && threat && !Game.Mounted && Game.Danger.Hunter.Mode is "warning" or "chase" && Game.Danger.Hunter.Target==Game.PlayerId)
             instructions=Searching?"Use trees and walls for cover":CanStep?"Shift   Sprint     ·     Ctrl   Dodge":"Move across its path";
+        if(Game.Wilderness && threat && !Game.Mounted && Game.Danger.Hunter is {Mode:"warning" or "chase",Target:{} prey}
+            && prey!=Game.PlayerId && Game.WhistleCooldown==0 && Game.Walker.Position.DistanceTo(Game.Danger.Hunter.Pos.Vec())<=24)
+            instructions="Z   Whistle";
+        if(instructions.Length==0)return;
         float available=Game.Mounted?w-420:cx-325;
         int size=17;
         while(size>12 && Width(instructions,bold,size)>available)size--;

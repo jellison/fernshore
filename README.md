@@ -1,14 +1,27 @@
-# Fernshore · The timber run
+# Fernshore · Wilderness
 
-**P4.9 · Desktop prototype 0.5.9**  |  19 December 2026  |  Solo and private LAN co-op
+**P4.10 · Desktop prototype 0.5.10**  |  19 December 2026  |  Solo and private LAN co-op
 
-You wake on a bare coast. Four wild Parasaurs graze to the north. Farther up the trail a Utahraptor patrols the best timber. Can you bring home **24 timber in one trip**?
+Unpack the complete archive and launch **Fernshore.exe** on Windows or **Fernshore.app** on Apple silicon. Choose **New world**, give it a name, and press **Start game**. Use the suggested seed, roll another or type a signed 32-bit integer. A blank seed picks one for you. Try **11209** for a view over the valley. [PLAY.txt](PLAY.txt) lists the controls.
 
-Unpack the entire archive and launch **Fernshore.exe** on Windows or **Fernshore.app** on an Apple silicon Mac. A first launch opens **Survival** on seed **417**. [PLAY.txt](PLAY.txt) has the full route and controls.
+![Fernshore title screen](Results/P410/Title.png)
 
-**Returning to a P4.7 or P4.8 world?** Resume in the same mode and seed. For Bracken or a pre-P4.7 save, press **H**, then **L** in offline solo play to switch to **Sandbox**. Repeat to switch back. Each mode keeps its own worlds, characters and last seed. **Home** returns you to the clearing in Sandbox only. **H**, then **P** opens a temporary rescue exercise in either mode.
+## The woodland
 
-## Take a pack inland
+One bounded woodland, roughly 220 m across, contains ridges, valleys, clearings and two groups of wild Parasaurs. The seed determines the terrain, your starting area, forest, resource clusters, animals and Utahraptor patrol. Mountains beyond the playable area are scenery. There is no fixed route, coastline, quest marker or required delivery. A level clearing, starter supplies and some distance from the predator give you a chance to get established. **H** opens controls. **H** then **J** opens optional notes.
+
+[New world](Results/P410/Create.png) · [Seed 11209 at spawn](Results/P410/Woodland.png) · [Pause menu](Results/P410/Pause.png) · [Load world](Results/P410/Load.png) · [P4.10 verification](Results/P410/Checks.md)
+
+## Your worlds
+
+- **Continue** resumes the latest local save. **Load world** lists named woodlands, classic Survival coasts and Sandbox games in order of last save. Click a world to open it. The wheel or paging buttons show more saves.
+- **Esc** closes an open panel or puts away a tool first. In Explore it opens the game menu. **Save game** and **F5** update the current world. It also saves on creation, after edits, about every 30 seconds during play and on normal exit.
+- A new name gives you a separate world, even if the seed is identical. Characters, inventories, buildings, terrain edits and tames stay with that world. Pick **New world** to start over. Old worlds remain in the list.
+- **Sandbox** opens the classic Bracken build. Existing Survival and Sandbox files retain their original layouts. Older coastal routes and tests are documented below. References to the beach, trail, northbound bearings, reset keys and rescue practice apply to classic maps.
+
+## The classic timber run
+
+Open a classic Survival world (or launch with `-- --survival --seed=417`). On the coast the optional goal is to bring home **24 timber in one trip**.
 
 Build a chest and leave at least 96 kg of space in it. Tame a Parasaur and equip a harness. Press **H** then **J** to check for an axe and the two items you need to save a companion. Carry a spare Fiber and Sunbloom in your own bag. Nearby storage can supply construction and crafting. Treatment comes out of your bag.
 
@@ -42,13 +55,13 @@ On foot in Explore, face a tame and press **Q** to have it follow or wait. Use *
 
 ## From empty hands to a riding saddle
 
-1. **Make an axe.** Follow the on-screen bearings. Gather loose driftwood, flint and blue reeds with **E**. Press **C**, double-click the flint axe, then close with **Tab**. Discovering a material unlocks plans for the whole group.
-2. **Start with a chest.** Use **E** with the axe in your bag at a pair of pale fallen logs. Each of four coastal sites yields **4 timber** at **16 kg**. Two bundles put you over 30 kg and slow you to a crawl. Build a chest with **B**, **0**, left-click. Right-click to leave building.
+1. **Make an axe.** Gather loose driftwood, flint and blue reeds with **E**. Press **C**, double-click the flint axe, then close with **Tab**. Discovering a material unlocks plans for the whole group.
+2. **Start with a chest.** Use **E** with the axe in your bag at a pair of pale fallen logs. Each of four small sites yields **4 timber** at **16 kg**. Two bundles put you over 30 kg and slow you to a crawl. Build a chest with **B**, **0**, left-click. Right-click to leave building.
 3. **Raise a shelter.** Cut a second pair, face the chest, press **F** and hover over your timber. Press **T** to store it. Close with **Tab**. Carry the third bundle to a dry spot within 12 m of the chest. **B**, **6** selects an 8-timber shelter. Keep the fourth bundle for a saddle.
-4. **Earn a companion.** Walk north. Stop 4–6 m from a grazing Parasaur and offer a yellow Sunbloom with **E**. Hold still until it eats. Back up and repeat for three accepted offerings. A Contented tame regains stamina faster. For faster recovery from exhaustion, use a sleep dart, guard the sleeper and feed it to earn the Resilient trait.
+4. **Earn a companion.** Find the herd. Stop 4–6 m from a grazing Parasaur and offer a yellow Sunbloom with **E**. Hold still until it eats. Back up and repeat for three accepted offerings. A Contented tame regains stamina faster. For faster recovery from exhaustion, use a sleep dart, guard the sleeper and feed it to earn the Resilient trait.
 5. **Choose gear.** A pack harness costs 3 Fiber and carries the full inland haul. To ride, make a flint knife and craft a saddle for 2 driftwood, 6 Fiber and 2 timber. You keep the knife. Open the tame’s pack with **F** on foot and fit the gear. Keep a spare Fiber and Sunbloom for field treatment.
 
-The coastal logs return after 15 minutes of active play. Other supplies, including larger inland windfalls, return after 150 seconds. **H**, then **J** opens field notes.
+The smaller logs return after 15 minutes of active play. Other supplies, including larger inland windfalls, return after 150 seconds. **H**, then **J** opens field notes.
 
 [P4.7 test records](Results/P47/Checks.md)
 
@@ -120,7 +133,7 @@ A fresh Sandbox world includes a saddled Bracken near the gate, 44 timber at the
 - On foot, drag a stack to **Drop here** or hover and press **X**. Shift drops one item. Aim at the pouch and press **E** to collect it. Pouches persist in this world and friends can recover them. Sending the last item elsewhere clears its binding. An accidental drag over the landscape cancels safely.
 - Press **V** on foot for third person. Walk, sprint and turn to see the revised running motion. A riding Parasaur shifts from a four-legged trot to a rear-leg sprint. The Utahraptor plants its toes and shifts its weight before lunging.
 
-## Try a rescue
+## Try a rescue on a classic coast
 
 In solo play, press **H**, then **P**. Practice starts on a temporary coast with a loaded Parasaur, a nearby hunter and treatment supplies. Repeat **H**, then **P** to return to your saved coast. Practice changes stay on the temporary island. To try first aid, let the hunter bring down the Parasaur before you whistle.
 
@@ -129,9 +142,9 @@ In solo play, press **H**, then **P**. Practice starts on a temporary coast with
 3. **Stop the bleeding.** A downed tame has up to 150 seconds. Each further hit costs 35 seconds. Keep the hunter at least 8 m away from the animal. On foot in Explore, get within 3.5 m of the tame, press **E** once and stay close for 2 seconds. Successful treatment consumes **1 Fiber and 1 Sunbloom** from your satchel.
 4. **Guard the recovery.** The animal rests for 9 seconds, then can follow slowly for 45 seconds before it can be ridden again. Another bite during recovery is fatal. Press **Q** to lead it home.
 
-Bleeding continues out of sight while the world runs. The solo guide pauses the clock. Co-op stays live until the last player leaves. A dead animal is permanently lost. Anyone can recover its gear and cargo at the marked bag with **E** on foot. If you die, you return to the starting beach and your supplies stay in a separate marked bag.
+Bleeding continues out of sight while the world runs. The solo guide pauses the clock. Co-op stays live until the last player leaves. A dead animal is permanently lost. Anyone can recover its gear and cargo at the marked bag with **E** on foot. If you die, you return to the starting area and your supplies stay in a separate marked bag.
 
-## Take the trail
+## Take the classic trail
 
 - Fit a harness and use **Q** in Explore to lead your Parasaur north. If you built a gate, widen it with **R** and open it with **E**. Follow the west side of the last bend and watch the trees to your right. Back away when the hunter warns.
 - Carry your axe. Use **E** on each inland log pile for 6 timber. Face your tame, press **F**, hover over the timber in your bag and press **T** to load. A harnessed Parasaur can carry all four bundles, **96 kg**, in one trip.
@@ -139,16 +152,20 @@ Bleeding continues out of sight while the world runs. The solo guide pauses the 
 
 ## Saves and co-op
 
-Use P4.9 on the host and all clients for matching commands and rescue hints. Press **H**, then **Tab** for World & co-op. Guests enter the host’s world. Keep TCP 27417 on a trusted private network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and transfers.
+Use P4.10 on the host and guests. Open **Esc → World & co-op → Host this world**. Friends select **Join LAN game** on the title and type your local address. Solo pauses in the menu. A co-op session continues while players are connected. The host saves everyone's shared progress. Keep TCP 27417 private. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups, transfers and recovery.
 
-Back up the save directory before upgrading. P4.9 keeps the P4.8 save format and network protocol at **7**. A normal launch resumes Survival unless `last-mode.txt` contains `sandbox`. The launch options `--survival` and `--sandbox` work after the `--` separator on desktops and dedicated servers.
+Each named world has its own stable ID and format 8 file under `user://coasts/worlds/`. Back up the entire game data directory before moving it. Keep your private profile on your own machine when sharing worlds. From a terminal the arguments below go **after** the Godot `--` separator. A dedicated server uses `user://server` by default.
 
-| Mode | World on seed 417 | Last seed |
+| Purpose | Example | Save path relative to the chosen folder |
 | --- | --- | --- |
-| Survival | `survival-417.json` | `last-survival-seed.txt` |
-| Sandbox, including all pre-P4.7 saves | `coast-417.json` | `last-seed.txt` |
+| Create a fresh woodland | `"--new-world=Aspen Vale" --seed=11209` | `worlds/<id>.json` |
+| Reopen that woodland | `--world=<id>` using the 32-character filename stem | `worlds/<id>.json` |
+| Classic Survival | `--survival --seed=417` | `survival-417.json` |
+| Sandbox and pre-P4.7 saves | `--sandbox --seed=417` | `coast-417.json` |
 
-The first save of a pre-P4.7 world keeps the original once, separate from the rotating `.bak` file. P4.6 creates `.p6`, P4.1–P4.5 create `.p5`, P4 creates `.p4`, P3 and P3.1 create `.p3`, and earlier worlds get `.p1` or `.p2`. P4.7 and P4.8 worlds already use format 7 and keep the usual rotating backup.
+The first command creates a new world on every invocation. Reuse the ID to continue it. A bare `--seed` option selects the last classic mode for compatibility.
+
+The first save of a pre-P4.7 world keeps the original once, separate from the rotating `.bak` file. P4.6 creates `.p6`, P4.1–P4.5 create `.p5`, P4 creates `.p4`, P3 and P3.1 create `.p3`, and earlier worlds get `.p1` or `.p2`. P4.7 through P4.9 worlds already use format 7 and keep the usual rotating backup.
 
 Read the [P4.1 test record](Results/P41/Checks.md). Earlier records include [P4 expedition tests](Results/P4/Checks.md), [P3.1 checks](Results/P31/Checks.md), [inventory](Results/P31/packs.png), [crafting](Results/P31/craft.png), [P3 hauling tests](Results/P3/P3.md), [the loaded harness](Results/P3/timber.png) and [the earlier cargo screen](Results/P3/cargo.png).
 
@@ -168,6 +185,19 @@ dotnet build Fernshore.sln
 "$GODOT" --path .
 ```
 
+### Check world creation and saving
+
+From `Game`, run the following to sample 42 seeds, exercise the graphical menu in a fresh disposable save directory, and test dedicated creation and a returning LAN guest. The second command requires a graphical display.
+
+```sh
+"$GODOT" --headless --fixed-fps 60 -- --verify --wild-only --many-worlds
+folder=$(mktemp -d)
+FERNSHORE_MENU_SHOTS="$folder/images" "$GODOT" --resolution 1440x810 --fixed-fps 60 -- --loopback --save-dir="$folder/save" --menu-test
+python3 -B ../Tools/worlds_test.py
+```
+
+To check a P4.9 upgrade set `FERN_P49` to its standalone executable and run `python3 -B ../Tools/p49_save_test.py`. The old executable is external. The check creates and resumes a disposable coastal save.
+
 ### Reproduce the checks
 
 Run from `Game` after building. The first command checks game logic, including dodge timing, rescue and shelter. The second captures staged in-game views and requires a graphics display. Use normal play without a fixed timestep to evaluate performance.
@@ -177,7 +207,7 @@ Run from `Game` after building. The first command checks game logic, including d
 FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1600x900 --fixed-fps 15 -- --shoot --build-only
 ```
 
-The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.9 executable.
+The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.10 executable.
 
 ```sh
 python3 -B ../Tools/trail_test.py
@@ -290,6 +320,8 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 ```
 
 ## Where to work
+
+The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are in `Game/Session/WorldSessions.cs`, `WorldStore.cs` and `WorldCatalog.cs`. Terrain and clearings live in `Game/World/Wilderness.cs`. `Game/Session/Habitat.cs` scatters resources and chooses grazing and patrol areas. Their inputs and iteration order determine layout. Preserve these for format 8 when adding another generator. `Game/Session/WildernessChecks.cs` and `MenuTest.cs` cover the playable start and menu.
 
 | Folder or file | Responsibility |
 | --- | --- |

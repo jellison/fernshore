@@ -10,7 +10,7 @@ public partial class Expedition {
         if(IsGuest||Connecting||Hosting||Dedicated)return;
         if(Training){
             var original=drillOrigin;drillOrigin=null;
-            Rebuild(original.State.Seed,original.State.Camp.Survival);LoadDisk(original);
+            Rebuild(original.State.Seed,original.State.Camp.Survival,original.State.WorldName);LoadDisk(original);
             SetPause(false);Tell("Back on your coast");return;
         }
         if(!SaveWorld())return;

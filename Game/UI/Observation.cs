@@ -3,16 +3,19 @@ using Godot;
 
 public partial class FieldGuide {
     void DrawObservation(){
-        Box(29,114,329,42,Shade(.79f));
-        string load=Cargo.Kg(Game.BagWeight)+" / 30 kg";
-        Ink("Tab",bold,16,43,141,amber,false,false);
-        Ink(load,bold,16,81,141,Game.BagWeight>Cargo.Limit?new Color("ffa688"):parchment,false,false);
-        if(Game.Survival && Game.NearestChestPosition!=null && Game.TameCount>0){
-            Ink("N",bold,16,237,141,amber,false,false);
-            Ink(Game.TrackingCamp?"Trail":"Camp",body,16,258,141,parchment,false,false);
+        float top=Game.Wilderness?27:114;
+        float baseline=top+(Game.Wilderness?30:27);
+        Box(29,top,329,Game.Wilderness?45:42,Shade(.79f));
+        string load=Cargo.Kg(Game.BagWeight)+" / "+Cargo.Kg(Cargo.Limit);
+        Ink("Tab",bold,16,43,baseline,amber,false,false);
+        Ink(load,bold,16,81,baseline,Game.BagWeight>Cargo.Limit?new Color("ffa688"):parchment,false,false);
+        if(!Game.Wilderness && Game.Survival && Game.NearestChestPosition!=null && Game.TameCount>0){
+            Ink("N",bold,16,237,baseline,amber,false,false);
+            Ink(Game.TrackingCamp?"Trail":"Camp",body,16,258,baseline,parchment,false,false);
         }else{
-            Ink("C",bold,16,243,141,amber,false,false);
-            Ink("Crafting",body,16,263,141,parchment,false,false);
+            if(Game.Wilderness)Stroke(new(226,top+11),new(226,top+34),rule,1);
+            Ink("C",bold,16,243,baseline,amber,false,false);
+            Ink("Crafting",body,16,263,baseline,parchment,false,false);
         }
         if(Game.Mounted)return;
         var a=Game.Inspected;if(a==null)return;
@@ -31,7 +34,7 @@ public partial class FieldGuide {
             motion=wound.Stage switch {"critical"=>"Critical","stable"=>"Stabilized","wounded"=>"Wounded",_=>motion};
         }
         var accent=hp<=35?dangerRed:tame && motion!="Blocked"?mint:amber;
-        Box(x,y,303,tame?190:139,Shade(.86f),7);
+        Box(x,y,303,tame?190:Game.Wilderness?122:139,Shade(.86f),7);
         void Text(string s,Font f,int sz,float dx,float dy,Color c)=>Ink(s,f,sz,x+dx,y+dy,c,false,false);
         float distance=Expedition.Flat(a.Pos.Vec()).DistanceTo(Expedition.Flat(Game.Walker.Position));
         Text(CoastKit.Names[a.Pattern],title,24,18,34,parchment);
@@ -53,7 +56,7 @@ public partial class FieldGuide {
             string label=gear==null?"No gear   ·   F   Fit harness or saddle":(gear=="saddle"?"Saddle":"Harness")+"   ·   "+
                 Cargo.Kg(Cargo.Weight(a.Pack.Items))+" / "+Cargo.Kg(Cargo.Capacity(gear,a));
             Text(label,bold,15,18,176,amber);
-        }else{
+        }else if(!Game.Wilderness){
             string tip=a.Mood switch {
                 "resting"=>"Feed one Sunbloom before it wakes",
                 "flee"=>"Keep your distance",

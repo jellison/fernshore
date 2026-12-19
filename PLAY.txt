@@ -1,4 +1,4 @@
-FERNSHORE   /   THE TIMBER RUN                              P4.9   0.5.9
+FERNSHORE   /   WILDERNESS                                  P4.10   0.5.10
 Solo and local co-op   •   December 19, 2026
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
@@ -7,32 +7,47 @@ Fernshore.app. These are private development builds. Windows is unsigned.
 The Mac build has an ad hoc signature and is not notarized. If macOS
 blocks it, the source package can also run from Godot .NET on your Mac.
 
-SURVIVAL   /   FROM BEACH TO CAMP
+PLAY A WORLD
 
-  Start on 417 or resume your coast. The upper left arrow turns with
-  the camera. It points to a destination and leaves the path to you.
-  H then J checks the axe, Fiber and Sunbloom in your own bag.
+  New world     Enter a name and use the seed shown, roll another with
+                Random, or type a whole number. Blank picks a random seed.
+                Try 11209 for a view across the valley. Press Start game.
+  Continue      Resume the most recently saved world on this computer.
+  Load world    Select a row to open it. Use the wheel or page buttons
+                to browse if you have more than five worlds.
+  Join LAN game Visit a friend on your private network. The host saves.
+  Sandbox       Open the classic coast with Bracken and the starter gate.
 
-  T   In Explore, face a tame within reach to load timber. It takes as
-      much as fits, leaving the rest in your bag. In the saddle, T can
-      move your timber into that saddle. No food or tools move.
-      When your bag holds no timber, T on foot unloads the aimed pack
-      into storage within 12 m of both you and the tame. With a menu
-      open, T still transfers the item under the cursor.
+  Esc opens the game menu. It closes the current panel or puts away a
+  tool first. Choose Save game, Load world, New world or Save & main
+  menu. Use F5 to save without leaving play. Solo pauses in the menu.
+  Co-op stays live. Stop hosting or disconnect before switching worlds.
 
-  N   In Explore, point home. Face a particular chest to mark it or
-      use N in the field to pick nearby storage. N again resumes the
-      trail. This is your own temporary bearing. It clears on unload
-      or reload. Inside the pause menu N retains its coast controls.
+  Your world saves as you play. Reusing a seed with a different name
+  gives you the same landscape and a separate character and save.
+  The seed fixes the initial layout. It does not copy anyone's progress.
 
-  The pack meter shows one section per six timber. You can come back
-  with a smaller load at any time. A harness has room for all four
-  bundles. Leave 96 kg free across your camp chests to receive them.
+WOODLAND SURVIVAL
 
-  If the hunter spots a companion, press Z on foot to draw it away.
-  Wait for the head to dip, then hold A or D and tap Ctrl. For a fallen
-  tame, follow the aid cue and carry one Fiber and one Sunbloom. Keep
-  the hunter away while you treat it. After recovery use Q to regroup.
+  Start on foot with an empty bag. Where to go and what to build are
+  up to you. Each seed changes the terrain, trees, clearings, supplies,
+  grazers and hunting grounds. There is no fixed beach, northbound
+  trail or objective arrow. The compass still gives you directions.
+  Use H for controls or H then J for optional field notes.
+
+  E gathers nearby plants and loose resources. C opens known recipes.
+  Face your tame and use F for its pack or T to load timber. Bring it
+  to storage, empty your hands of timber and use T again to unload.
+  Keep Fiber and Sunbloom on you if you want to treat a downed tame.
+
+CLASSIC WORLDS
+
+  Load world lists existing Survival and Sandbox saves alongside the
+  new worlds. Only classic coasts have fixed landmarks. Only classic
+  Survival has the optional 24-timber route and N bearing. Sections
+  mentioning the beach, a gate at spawn or paths north refer to those
+  layouts. The regular gathering, taming and building controls work in
+  the woodland too. Classic worlds keep their previous layout.
 
 LEADING THE HERD
 
@@ -54,23 +69,20 @@ LEADING THE HERD
   to switch between Survival and Sandbox. P4.7 saves stay in their
   original mode.
 
-YOUR FIRST COAST
+FROM EMPTY HANDS TO A SADDLE
 
-  Survival starts on seed 417 with an empty satchel, bare ground and
-  four wild Parasaurs. Try to bring 24 timber home in one trip. Your
-  route is up to you. The guide suggests nearby supplies as you play.
+  Try the following in a fresh world. On classic Survival seed 417 the
+  compass can point you to the next supply. On woodland seeds, explore
+  near the clearing and look for the resource prompts.
 
-  Each mode keeps its own worlds and last seed. H then P opens
-  temporary rescue practice. H then J shows field notes.
-
-  1   Aim down and press E to gather loose driftwood and flint west of
+  1   Aim down and press E to gather loose driftwood and flint near
       the starting spot. Collect blue reeds for Fiber. Press C and
       double-click the flint axe or press 6. Tab closes the panel.
       Your group learns recipes by discovering the materials.
 
   2   Find a pair of pale fallen logs near the clearing. Keep the axe
       in your satchel, aim at the logs and press E. You can also equip
-      the axe on your hotbar and left-click. Each of the four coastal
+      the axe on your hotbar and left-click. Each of the four smaller
       sites gives 4 timber, or 16 kg. Two loads will slow you down.
 
   3   Press B, then 0 and place a chest on dry ground with a left click.
@@ -80,9 +92,9 @@ YOUR FIRST COAST
       shelter within 12 m of the chest. The 8 timber come from both
       the chest and your bag. Save the last bundle for a saddle.
 
-  4   Collect yellow Sunblooms and walk north to the meadow. Offer
+  4   Collect yellow Sunblooms and look for grazers. Offer
       three flowers one at a time, or use a sleep dart and guard the
-      sleeping animal before feeding it. See FIND THE HERD below.
+      sleeping animal before feeding it. See GENTLE FEEDING below.
 
   5   Craft a pack harness for 3 Fiber to haul cargo. To ride instead,
       craft a saddle for 2 driftwood, 6 Fiber and 2 timber. You need
@@ -219,7 +231,7 @@ HOTBAR AND DROPS
   • Press V on foot to see your stride. Hold Shift to sprint. Ride
     a saddled Parasaur with E and try walking, trotting and sprinting.
 
-PRACTICE A RESCUE
+PRACTICE A RESCUE   /   CLASSIC ONLY
 
   In solo play, press H, then P. A Utahraptor is approaching a loaded
   Parasaur on a temporary island. Try leading the hunter away. If your
@@ -274,22 +286,20 @@ FIELD RESCUE
 
 SAVING AND CO-OP
 
-  • F5 saves. The host also saves on normal exit, after a world edit and
-    about every 30 seconds of active play. Launching normally resumes
-    the last mode and its last seed. P4.6 worlds open in Sandbox. The
-    first save keeps the original file with a .p6 suffix. See HOSTING.txt
-    for older versions and recovery instructions. Use P4.9 on the host
-    and all clients for the same follower controls and hints.
-  • Press H, then Tab to open World & co-op. Choose Host this coast.
-    A friend on your trusted local network can enter your host address
-    on the same screen and choose Join a host.
+  • Save with Esc then Save game, or F5. The host also saves on normal
+    exit, after a world edit and about every 30 seconds of active play.
+    New worlds use unique files. See HOSTING.txt for backups, moving
+    a world and recovery. Use P4.10 on the host and all guests.
+  • Press Esc then World & co-op and choose Host this world. A friend
+    can choose Join LAN game from the title and enter your address.
+
   • The connection uses TCP 27417 with no authentication or encryption.
     Anyone who can reach the listening port can join and change the world.
     Use a private network. Keep the port closed to the public internet.
   • H pauses solo play, including bleeding. Co-op stays live while
     the guide is open. The clock stops when nobody is playing. Everyone
     shares animals, discoveries and chests. Each saddle takes one rider.
-    A guest who disconnects returns to their separate private coast.
+    Guests return to the menu or the local world they joined from.
   • The host saves and disconnects guests on normal exit. A dedicated
     host is also available. See HOSTING.txt for details.
 
@@ -319,7 +329,7 @@ INVENTORY AND CRAFTING
   • On foot, click Harness, Saddle or Remove below the pack to change
     gear. You can also drag gear onto its matching button to fit it.
 
-THE TIMBER RUN
+THE TIMBER RUN   /   CLASSIC ROUTE
 
   1   Bring a flint axe and a pack harness. Use C, then 6 for the axe
       or 4 for the harness. Check for a spare Fiber and Sunbloom.
@@ -360,7 +370,7 @@ THE TIMBER RUN
   Only the rider can transfer items while mounted.
   Moving items between them leaves the total riding load unchanged.
 
-FIND THE HERD
+FIND THE HERD   /   CLASSIC ROUTE
 
   Look for bright yellow flowers near the north edge of the clearing.
   Press E in Explore. One patch gives three Sunblooms.
@@ -371,7 +381,7 @@ FIND THE HERD
   keeps its markings, stats and progress.
 
   The group shares plans. Supplies stay with whoever picked them up.
-  Coastal logs recover in 15 minutes of active play. Other patches,
+  Smaller logs recover in 15 minutes of active play. Other patches,
   including inland timber, recover in 150 seconds. A building piece
   can cover a spot until you move the piece.
 
@@ -438,26 +448,25 @@ CONTROLS
   Shift + Q   Call waiting tames or stop all your followers
   B           Build menu               F           Tame pack or chest
   Tab         Inventory or close       C           Crafting
-  G           End feeding attempt      H then L    Switch mode offline
-  N           Camp / trail             T           Timber in Explore
+  G           End feeding attempt      Esc         Game menu
+  N           Classic bearing             T           Timber in Explore
   T           Transfer stack           Shift + T   Transfer one
   X           Drop stack               Shift + X   Drop one
   1–8         Select hotbar slot       Wheel       Cycle slots
   Left click  Use tool or fire         Right click Aim pipe or exit build
   Q           Rotate piece             R           Change gate width
   V           Change view              Home        Return in Sandbox
-  H / Esc     Field guide              H then P    Practice / return
+  H           Controls                 H then P    Classic practice
   H then J    Field notes              H then Tab  World and co-op
-  F5          Save this coast          M           Toggle sound
+  F5          Save this world          M           Toggle sound
   F11         Fullscreen               F1          Toggle interface
 
   Default slots     1 Explore   2 Level   3 Wall   4 Gate
                     5 Salvage   6 Shelter
 
-In the guide, R twice clears the current seed in the active mode.
-N twice switches between 417 and 932. Switch back to reopen your build.
-Both actions are available offline. Use Quit game to exit. Escape closes
-open panels or puts away a tool before opening the guide.
+Only on classic coasts, offline, H then L switches modes. In the classic
+guide, R twice clears the current seed in that mode. N twice switches
+between seeds 417 and 932. Use the menus for woodland worlds.
 
 If you run out of stamina, release Shift and wait until the bar reaches
 a quarter. Holding Shift continuously leaves you at normal speed.
@@ -467,7 +476,7 @@ WHAT TO EXPECT
 Modular buildings support one storey. Place a single roof tile on
 each cell you want to shelter.
 
-The headland has boundaries and the mountains are scenery. If a follower
+The current maps have boundaries and the mountains are scenery. If a follower
 gets caught on a rock, guide it around in smaller steps or ride it clear.
 In Sandbox, Home returns you to the clearing. This shortcut is disabled
 while threatened, when carrying timber or when riding an animal with

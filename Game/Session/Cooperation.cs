@@ -24,14 +24,14 @@ public partial class Expedition
     InputState lastInput=new();
 
     public void StartHosting(){
-        if(Training||link!=null || !SaveWorld())return;
+        if(AtTitle||Training||link!=null || !SaveWorld())return;
         try {
             link=new Lan();
             link.Listen(port,loopback?IPAddress.Loopback:IPAddress.Any);
             LocalAddress=loopback?"127.0.0.1":Lan.LocalAddress();
             Hosting=true;
             NetStatus="Hosting on "+LocalAddress+"   ·   TCP "+port;
-            Tell("Hosting this coast");
+            Tell("Hosting this world");
             GD.Print($"LISTEN port={port} world={WorldId} dedicated={Dedicated}");
         } catch(Exception e) {
             link?.Dispose();link=null;
@@ -41,7 +41,8 @@ public partial class Expedition
     }
     public void JoinHost(string address){
         if(Training||link!=null||Dedicated||!SaveWorld())return;
-        localBackup=DiskImage();
+        localBackup=AtTitle?null:DiskImage();
+        visitingFromTitle=AtTitle;
         link=new Lan();
         HostAddress=address;NetStatus="Joining "+address;Connecting=true;endReason=null;
         try{link.Connect(address,port);}
@@ -62,10 +63,13 @@ public partial class Expedition
         bool restore=IsGuest;
         Connecting=IsGuest=false;latest=null;
         if(restore&&localBackup!=null){
-            Rebuild(localBackup.State.Seed,localBackup.State.Camp.Survival);
+            Rebuild(localBackup.State.Seed,localBackup.State.Camp.Survival,localBackup.State.WorldName);
             LoadDisk(localBackup);
         }
-        if(restore)SetPause(true);
+        if(visitingFromTitle){
+            visitingFromTitle=false;
+            TitleScreen(reason);
+        }else if(restore)SetPause(true);
         localBackup=null;
         NetStatus=reason;
         endReason=null;
@@ -96,7 +100,7 @@ public partial class Expedition
     }
     void ProcessClient(int peer,Packet p){
         if(!peerUsers.TryGetValue(peer,out var id)){
-            if(p.Type!="hello"||p.Seq!=RecordFormat.Version||!RecordFormat.IsId(p.Profile)){
+            if(p.Type!="hello"||(p.Seq!=RecordFormat.WildernessVersion && (Wilderness || p.Seq!=RecordFormat.Version))||!RecordFormat.IsId(p.Profile)){
                 Reject(peer,"Use the same version of Fernshore");return;
             }
             id=UserKey(p.Profile.ToLowerInvariant());
@@ -132,18 +136,18 @@ public partial class Expedition
             link.Drop(0);return;
         }
         if(Connecting){
-            if(p.Type!="welcome"||p.State?.Version!=RecordFormat.Version||!RecordFormat.Valid(p.State)||!RecordFormat.IsId(p.Player)||
+            if(p.Type!="welcome"||p.State?.Version is not (RecordFormat.Version or RecordFormat.WildernessVersion)||!RecordFormat.Valid(p.State)||!RecordFormat.IsId(p.Player)||
                !p.State.Frame.Users.Any(a=>a.Id==p.Player)||p.Seq<0)throw new InvalidDataException();
             IsGuest=true;Connecting=false;
-            Rebuild(p.State.Seed,p.State.Camp.Survival);
+            Rebuild(p.State.Seed,p.State.Camp.Survival,p.State.WorldName);
             RestoreLand(p.State);
             PlayerId=p.Player;localSeq=p.Seq;
             me=new Member(PlayerId,Walker,traveler);
             players.Clear();players[PlayerId]=me;
             ReceiveFrame(p.State.Frame,true);
             lastInput=new();inputTime=.2f;
-            SetView(false);UpdateObjective();SetPause(false);
-            NetStatus="Connected to "+HostAddress;Tell("Joined coast "+Seed);
+            SetView(false);UpdateObjective();AtTitle=false;ResumeSession();
+            NetStatus="Connected to "+HostAddress;Tell("Joined "+DisplayName);
             GD.Print($"JOIN world={WorldId} player={PlayerId} rev={Revision}");
             return;
         }
@@ -163,7 +167,7 @@ public partial class Expedition
     }
     void PollNetwork(){
         link?.Poll(
-            peer=>{if(Connecting)Send(0,new Packet("hello",Profile:profile,Seq:RecordFormat.Version));},
+            peer=>{if(Connecting)Send(0,new Packet("hello",Profile:profile,Seq:RecordFormat.WildernessVersion));},
             (peer,text)=>{
                 try{
                     if(Hosting && text.Length>2048)throw new InvalidDataException();

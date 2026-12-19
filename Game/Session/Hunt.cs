@@ -35,15 +35,16 @@ public partial class Expedition {
     void SpawnDanger(){
         heard=0;lastPrey=null;Danger=new();bundles.Clear();raptor=null;
         baselineRun=Baseline;
-        // Follow the inland shoulder of the same bend, regardless of seed.
-        for(int i=0;i<4;i++){
+        // OpenHabitat chose a circuit on the original terrain. Rebuilding that
+        // circuit before applying saved edits also keeps waypoint indices stable.
+        if(!Wilderness)for(int i=0;i<4;i++){
             float z=new float[]{-49,-62,-58,-45}[i];
             float side=new float[]{3.2f,5,12,10}[i];
             var p=new Vector2(Land.Trail(z)+side,z);
             circuit[i]=MeadowSite(p,.62f,v=>v.Y< -40 && v.X>Land.Trail(v.Y)+1);
         }
         hunter=Person("Utahraptor",.53f,1.94f,32,7,circuit[0]);
-        Hunt.Pos=new Point(hunter.Position);Hunt.Angle=2.7f;Hunt.Waypoint=1;
+        Hunt.Pos=new Point(hunter.Position);Hunt.Angle=Wilderness?Face(circuit[1]-circuit[0]):2.7f;Hunt.Waypoint=1;
         hunter.Rotation=new(0,Hunt.Angle,0);
         if(!Dedicated)hunter.AddChild(raptor=new RaptorVisual{Ground=Land.Height});
     }
@@ -173,7 +174,7 @@ public partial class Expedition {
             // Prefer clear ground around the trail bend. Avoid steering a
             // committed leap and never translate through a tree or a gate.
             var goal=here+diff;
-            if(Abs(diff.Y)>5 && Land.TrailDistance(here.X,here.Y)<5 && Land.TrailDistance(goal.X,goal.Y)<5){
+            if(!Wilderness && Abs(diff.Y)>5 && Land.TrailDistance(here.X,here.Y)<5 && Land.TrailDistance(goal.X,goal.Y)<5){
                 float z=here.Y+Sign(diff.Y)*3.6f;
                 diff=new Vector2(Land.Trail(z),z)-here;
             }
@@ -236,7 +237,7 @@ public partial class Expedition {
                 break;
             case "chase":
                 h.Pursuit+=dt;
-                if(h.Lost>2.2f||h.Blocked>1.2f||range>24||h.Pursuit>13||hunter.Position.Z> -7){
+                if(h.Lost>2.2f||h.Blocked>1.2f||range>24||h.Pursuit>13||(!Wilderness && hunter.Position.Z> -7)){
                     State("distracted",5.5f);break;
                 }
                 if(h.Lost>0){

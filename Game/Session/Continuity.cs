@@ -54,7 +54,31 @@ public partial class Expedition
         bool survival=!IsTesting && !args.Contains("--sandbox") &&
             (args.Contains("--survival") || (store?.LastSurvival??true));
         if(!custom && store!=null)seed=survival?store.LastSurvivalSeed:store.LastSeed;
-        OpenWorld(seed,survival);
+        string world=Option("--world");
+        string newName=Option("--new-world")?.Trim();
+        bool direct=Dedicated || IsTesting || custom || world!=null || newName!=null ||
+            args.Contains("--host") || args.Contains("--sandbox") || args.Contains("--survival") ||
+            Option("--join")!=null || loopback && Option("--probe")!=null;
+        if(!direct){
+            TitleScreen();
+            if(loopback && Option("--save-dir")!=null && args.Contains("--menu-test"))MenuTest();
+            return;
+        }
+        if(!IsTesting && (world!=null || newName!=null)){
+            AtTitle=true;
+            string problem;
+            if(world!=null){
+                try{
+                    var data=store?.ReadNamed(world);
+                    problem=data==null?"World not found":EnterSession(data);
+                }catch(Exception e){SaveError(e);problem=SaveStatus;}
+            }else problem=NewSession(newName,custom?seed:RollSeed());
+            if(problem!=null){
+                GD.PrintErr(problem);
+                if(Dedicated)RequestExit(2);else TitleScreen(problem);
+                return;
+            }
+        }else OpenWorld(seed,survival);
         if(IsTesting)return;
         if(Dedicated && saveBlocked){ RequestExit(2);return; }
         if(!saveBlocked && SaveStatus=="New coast" && !SaveWorld() && Dedicated){ RequestExit(2);return; }
@@ -74,7 +98,7 @@ public partial class Expedition
         saveBlocked|=protect;
         SaveStatus=ex is InvalidDataException?"Save unreadable. Original preserved.":
             ex is UnauthorizedAccessException?"Save folder is not writable.":
-            protect?"Save unavailable. Check other running sessions.":"Could not save this coast.";
+            protect?"Save unavailable. Check other running sessions.":"Could not access this save.";
         GD.PrintErr(SaveStatus+" "+ex.Message);
         Tell(SaveStatus,6);
     }
@@ -98,7 +122,7 @@ public partial class Expedition
         } else if(saveBlocked)Tell(SaveStatus,7);
     }
     void RestoreLand(CoastState state){
-        if(state.Camp.Survival!=Survival || !(state.Version<3 ? CoastKit.LegacyValid(state) : RecordFormat.Valid(state)))throw new InvalidDataException("Invalid world snapshot");
+        if(state.WorldName!=WorldName || state.Camp.Survival!=Survival || !(state.Version<3 ? CoastKit.LegacyValid(state) : RecordFormat.Valid(state)))throw new InvalidDataException("Invalid world snapshot");
         WorldId=state.World;DinoId=state.Frame.Dino?.Id;Revision=state.Revision;
         Land.RestoreEdits(state.Terrain);
         if(!Dedicated&&!Survival)island.GetNode<Node3D>("TimberStore").Position=Surface(Camp.Depot);
@@ -154,23 +178,23 @@ public partial class Expedition
         var dino=Survival?null:new AnimalPose(DinoId,new Point(Dino.Position),Dino.Rotation.Y,angleGlide,SeatId,LeaderId,brackenPack);
         return new SceneFrame(dino,poses.ToArray(),Finished,Blocked,Seconds,RecordHerd(),Danger,disk?null:RouteReport());
     }
-    CoastState Snapshot(bool disk=false)=>new(RecordFormat.Version,WorldId,Seed,Revision,Stock.Capture(),
-        Land.CaptureEdits(),CaptureFrame(disk),field);
+    CoastState Snapshot(bool disk=false)=>new(Wilderness?RecordFormat.WildernessVersion:RecordFormat.Version,WorldId,Seed,Revision,Stock.Capture(),
+        Land.CaptureEdits(),CaptureFrame(disk),field,WorldName);
     DiskWorld DiskImage()=>new(Snapshot(true),history.Values.SelectMany(l=>l).ToArray(),DateTime.UtcNow);
     bool SaveWorld(bool reset=false){
-        if(IsTesting||Training)return true;
+        if(IsTesting||Training||AtTitle)return true;
         if(store==null||saveBlocked||Connecting||IsGuest)return false;
         autosave=0;
         try {
-            if(reset)store.Reset(DiskImage());else store.Write(DiskImage());
+            if(reset && !Wilderness)store.Reset(DiskImage());else store.Write(DiskImage());
             SaveStatus="Saved at "+DateTime.Now.ToString("HH:mm:ss")+" on this computer";
             return true;
         } catch(Exception ex) {SaveError(ex);return false;}
     }
     public void SaveNow(){
         if(Training){Tell("Practice is temporary   ·   H then P to leave");return;}
-        if(IsGuest||Connecting){Tell("The host saves this coast");return;}
-        if(SaveWorld()) Tell("Coast saved");
+        if(IsGuest||Connecting){Tell("The host saves this world");return;}
+        if(SaveWorld()) Tell("Game saved");
         else Tell(SaveStatus);
     }
     public void SwitchMode(){
@@ -178,7 +202,7 @@ public partial class Expedition
         ChangeCoast(seed,false,!Survival);
     }
     public void ChangeCoast(int seed,bool reset,bool? mode=null){
-        if(Training||IsGuest||Connecting||Hosting||Dedicated || !SaveWorld())return;
+        if(AtTitle||Training||IsGuest||Connecting||Hosting||Dedicated || !SaveWorld())return;
         bool survival=mode??Survival;
         DiskWorld target=null;
         try {
@@ -188,7 +212,7 @@ public partial class Expedition
         Rebuild(seed,survival);
         if(target!=null)LoadDisk(target);
         if(!SaveWorld(reset)){
-            Rebuild(previous.State.Seed,previous.State.Camp.Survival);
+            Rebuild(previous.State.Seed,previous.State.Camp.Survival,previous.State.WorldName);
             LoadDisk(previous);return;
         }
         SetPause(false);Tell((reset?"Restarted ":"Opened ")+(Survival?"Survival":"Sandbox")+"   ·   "+seed);

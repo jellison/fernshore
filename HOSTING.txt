@@ -1,14 +1,11 @@
-FERNSHORE    /    PRIVATE CO-OP                            P4.9   0.5.9
+FERNSHORE    /    PRIVATE CO-OP                            P4.10   0.5.10
 
-Start the coast you want to share. Survival opens with empty hands.
-Sandbox includes Bracken and the starter gate. To host a pre-P4.7 save,
-switch to Sandbox with H then L while offline. Choose the right seed
-before you host. H then N twice switches between seeds 417 and 932.
-
-Press H, then Tab. Choose Host this coast. Friends open the same screen,
-enter your reachable IPv4 address and choose Join a host. They join the
-host's mode and seed. If you have several network adapters, use the
-address for your shared network.
+Open or create a world. Press Esc and choose World & co-op, then
+Host this world. Guests choose Join LAN game on the title screen and
+enter the host's IPv4 address. If you have several adapters, use the
+address for your shared network. H then Tab opens the same co-op
+panel while playing. Guests who join from the title go back to the
+title when they disconnect. The host stores each player's progress.
 
 This prototype trusts everyone on the local network. There is no lobby,
 password, encryption, account verification, matchmaking or online relay.
@@ -18,19 +15,17 @@ including the playing host. Capacity and frame rate at ten are unmeasured.
 
 SAVES AND COMPANIONS
 
-Use P4.9 on the host and all clients for matching expedition controls
-and rescue hints. The save format and network protocol remain at 7.
-P4.7 and P4.8 worlds reopen in the same mode and seed. Back up the save directory
-before upgrading or moving a coast. Builds before P4.7 cannot reopen
-format 7 worlds.
-
-Each mode has separate saves, even on the same seed.
+Use P4.10 on every machine. Back up the save folder before upgrading.
+New woodland games use format 8 in worlds/<id>.json. The 32-character
+ID distinguishes different saves with the same seed. Your name for
+the world appears in the Load world list. The latest save comes first.
+Older games use their original terrain and separate format 7 files.
 
   Mode       World on seed 417   Last seed
   Survival   survival-417.json   last-survival-seed.txt
   Sandbox    coast-417.json      last-seed.txt
 
-A normal launch opens Survival unless last-mode.txt contains sandbox.
+A normal launch opens the menu. The options below select classic maps.
 Each mode remembers its last seed, starting at 417. On a desktop launch
 or dedicated server, you can choose --survival or --sandbox and pass
 --seed=417 after the -- separator. This opens Sandbox on Windows.
@@ -102,12 +97,23 @@ CO-OP RESCUE
     away from the injured animal or reading the guide. When the last
     player leaves, the clock stops. Death persists across sessions.
     Anyone in the group can collect marked gear bags with E on foot.
-  • Practice is solo only. Return to your private coast and press H,
+  • Practice is classic solo only. Open a classic world and press H,
     then P. Repeat to leave the temporary island.
 
 DEDICATED SERVER
 
-Use a separate save directory. The examples below open Survival on seed
+Use a separate save directory. For a NEW woodland game, replace the
+--survival --seed=417 part of either command below with
+
+  "--new-world=Aspen Vale" --seed=11209
+
+Record the ID printed after CREATED world= or LISTEN ... world=.
+For EVERY RESTART replace both arguments above with --world=<id>
+using the actual ID without brackets. You can also get the ID from
+the filename under worlds/. Each --new-world invocation creates a
+new, independent save, even when reusing a name on the command line.
+
+The examples below open classic Survival on seed
 417, creating that coast if needed. To host a Sandbox save, substitute
 --sandbox for --survival and select its seed. Run these commands beside
 the extracted executable or .app. Remove any old stop file first.
@@ -142,12 +148,14 @@ project's user data folder. The folder contains each saved coast, the
 mode and seed selections, profile.txt for local identity and a writer lock.
 
 1. Save the game and shut down the old host and destination game.
-2. Copy the desired survival-417.json or coast-417.json, substituting
+2. For woodland copy worlds/<id>.json into worlds/ in the new directory.
+   For classic copy survival-417.json or coast-417.json, substituting
    your seed, to an empty directory on the new host. Keep the filename.
    Keep profile.txt on the original machine. The coast file includes
    player records for that world.
-3. Launch the new host with the destination directory, matching mode
-   and seed. Returning players should use their original profiles.
+3. Open the destination directory using --save-dir and select Load world.
+   On a server pass --world=<id> or the classic mode and seed.
+   Returning players should use their original profiles.
    A new profile receives a new character. Worlds cannot be merged.
 4. To roll back, close the game and back up both files. Copy the .json.bak
    file to the matching .json filename. This goes back one save. A damaged

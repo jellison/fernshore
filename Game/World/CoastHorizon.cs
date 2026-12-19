@@ -11,6 +11,7 @@ public partial class Coast
 
     private void RefreshSeabed()
     {
+        if(Wilderness)return;
         // The offshore stacks are scenery. Their submerged ledges tint the
         // shallows and catch surf without adding to the walking surface.
         var bed=(float[])_surface.Clone();
@@ -65,6 +66,7 @@ public partial class Coast
             AddChild(_shoal);
         }
 
+        _sea.Visible=_shoal.Visible=!Wilderness;
         var rng=new Random(seed);
         var vertices=new List<Vector3>();
         var normals=new List<Vector3>();
@@ -91,13 +93,13 @@ public partial class Coast
             {
                 float a=Mathf.Tau*j/slices;
                 float ax=MathF.Cos(a),az=MathF.Sin(a);
-                float openWater=Ease(.51f,.94f,-az);
+                float openWater=Wilderness?0:Ease(.51f,.94f,-az);
                 float relief=Noise(2+ax*4,az*4);
                 float folds=Noise(ax*23,12+az*23);
                 float spine=Noise(ax*38+16,az*38)*5+Noise(ax*59,az*59)*3.5f;
                 float peak=(far?88:34)+relief*(far?30:13)+folds*(far?19:9);
                 if (a>MathF.PI) a-=Mathf.Tau;
-                if (far)
+                if (far && !Wilderness)
                 {
                     float hero=Math.Max(0f,1f-MathF.Abs(a+.205f)/.435f);
                     float tooth=Math.Max(0f,1f-MathF.Abs(a-.37f)/.305f);
@@ -169,6 +171,7 @@ public partial class Coast
         Mountains(265,true);
         Mountains(171,false);
         _backdrop.Mesh=MeshOf(vertices.ToArray(),normals.ToArray(),colors.ToArray());
+        if(Wilderness)return;
         vertices.Clear(); normals.Clear(); colors.Clear();
 
         // Broken basalt stacks in the tidal shallows. The broad side of each stack
@@ -230,7 +233,6 @@ public partial class Coast
         }
         _shoal.Mesh=MeshOf(vertices.ToArray(),normals.ToArray(),colors.ToArray());
         RefreshSeabed();
-        if (!_built)
-            ((ShaderMaterial)_sea.MaterialOverride).SetShaderParameter("sea_floor",_bed);
+        ((ShaderMaterial)_sea.MaterialOverride).SetShaderParameter("sea_floor",_bed);
     }
 }

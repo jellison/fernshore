@@ -110,7 +110,22 @@ public partial class FieldGuide {
     void DrawTrackers(){
         var d=Game.Danger;
         if(d==null)return;
-        float x=SatchelOpen?cx-164.5f:29,y=SatchelOpen?138:163;
+        float x=SatchelOpen?cx-164.5f:29,y=SatchelOpen?138:Game.Wilderness?80:163;
+        // A blocked follower is an exception worth reporting even without
+        // a route marker, particularly when the player has several tames.
+        if(Game.Wilderness && !SatchelOpen && Game.BlockedId is {} blocked){
+            string reason=Game.BlockedAdvice switch {
+                "Open the gate"=>"Gate closed",
+                "Widen the gate"=>"Gate too narrow",
+                _=>"Path blocked"
+            };
+            Box(x,y,329,40,Shade(.85f),6);
+            Diamond(x+18,y+20,5,amber);
+            Ink(Game.AnimalName(blocked),bold,16,x+34,y+26,parchment,false,false);
+            Ink(reason,body,16,x+116,y+26,amber,false,false);
+            RightText(DistanceText(Game.AnimalPosition(blocked)),bold,16,x+313,y+26,parchment);
+            y+=47;
+        }
         // Keep every active deadline visible, even outside simulation range.
         foreach(var (id,wound) in d.Wounds){
             if(wound.Stage=="well" && wound.Hp<100){

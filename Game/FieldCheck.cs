@@ -18,7 +18,8 @@ public partial class FieldCheck : Node
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (verify)
             {
-                if(OS.GetCmdlineUserArgs().Contains("--trail-only")){
+                if(OS.GetCmdlineUserArgs().Contains("--wild-only")){await Worlds();}
+                else if(OS.GetCmdlineUserArgs().Contains("--trail-only")){
                     await Trail();
                 }else if(OS.GetCmdlineUserArgs().Contains("--routes-only")){
                     checkedCount+=await Game.CheckRoutes();
@@ -34,7 +35,7 @@ public partial class FieldCheck : Node
                 }else if(OS.GetCmdlineUserArgs().Contains("--chests-only")){
                     checkedCount+=await Game.CheckChests();
                 }else await Verify();
-                GD.Print($"PASS  Fernshore P4.9: {checkedCount} checks");
+                GD.Print($"PASS  Fernshore P4.10: {checkedCount} checks");
             }
             else
             {
@@ -174,6 +175,11 @@ public partial class FieldCheck : Node
         checkedCount+=await Game.CheckSurvival();
         await Behavior();
         await Trail();
+        await Worlds();
+    }
+    async Task Worlds(){
+        checkedCount+=await Game.CheckWilderness(OS.GetCmdlineUserArgs().Contains("--many-worlds")?42:6);
+        checkedCount+=Game.CatalogTests();
     }
     async Task Trail(){
         checkedCount+=await Game.CheckTrailTransfer();
@@ -337,6 +343,7 @@ public partial class FieldCheck : Node
         folder = ProjectSettings.GlobalizePath(folder);
         System.IO.Directory.CreateDirectory(folder);
         Game.ShowHud = true;
+        if(OS.GetCmdlineUserArgs().Contains("--landscapes")){await Game.Landscapes(folder);return;}
         if(OS.GetCmdlineUserArgs().Contains("--behavior-only")){await Game.BehaviorStudy(folder);return;}
         if(OS.GetCmdlineUserArgs().Contains("--survival-only")){
             Game.Rebuild(417,true);await Advance(8);

@@ -12,7 +12,9 @@ public partial class CoastAudio : Node
     private readonly AudioStreamPlayer3D[] _spatial = new AudioStreamPlayer3D[16];
     private readonly Dictionary<string, (AudioStreamWav clip, float db, float reach)> _cues = new();
     private int _nextSpatial;
-    private AudioStreamPlayer _water = null!;
+    private AudioStreamPlayer _ambience = null!;
+    private bool _forest;
+    private bool? _playingForest;
     private AudioStreamPlayer _timber = null!;
     private AudioStreamPlayer _salvage = null!;
     private AudioStreamPlayer _gate = null!;
@@ -30,13 +32,43 @@ public partial class CoastAudio : Node
             if (_muted == value) return;
             _muted = value;
             if (!IsNodeReady()) return;
-            _water.VolumeDb = value ? -80f : SeaDb;
+            _ambience.VolumeDb = value ? -80f : FadeFloor;
             if (!value) return;
             StopCues();
         }
     }
 
-    private const float SeaDb = -11.5f;
+    private const float FadeFloor = -56f;
+    public void SetForest(bool forest) => _forest = forest;
+
+    // The title scene and generated woodland share one looping voice.
+    // Delay the choice until the first frame so a fresh launch never starts
+    // playing ocean ambience while the game is still opening the forest.
+    private void UpdateAmbience(float dt)
+    {
+        if (_muted) return;
+        if (_forest != _playingForest)
+        {
+            if (_playingForest.HasValue && _ambience.VolumeDb > FadeFloor)
+            {
+                _ambience.VolumeDb = Mathf.MoveToward(_ambience.VolumeDb, FadeFloor, 320f * dt);
+                return;
+            }
+            _ambience.Stop();
+            var clip = _forest ? "Forest/forest" : "shore";
+            var stream = GD.Load<AudioStreamWav>($"res://Audio/{clip}.wav");
+            stream.LoopBegin = 0;
+            stream.LoopEnd = Mathf.RoundToInt((float)stream.GetLength() * stream.MixRate);
+            stream.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
+            _ambience.Stream = stream;
+            _ambience.Play(_rng.RandfRange(0f, (float)stream.GetLength() * .85f));
+            _playingForest = _forest;
+        }
+        var volume = _forest ? -16.5f : -11.5f;
+        if (_ambience.VolumeDb != volume)
+            _ambience.VolumeDb = Mathf.MoveToward(_ambience.VolumeDb, volume, 140f * dt);
+    }
+
     private AudioStreamPlayer Voice(string clip, float db)
     {
         var player = new AudioStreamPlayer
@@ -53,12 +85,8 @@ public partial class CoastAudio : Node
     public override void _Ready()
     {
         _rng.Randomize();
-        _water = Voice("shore", _muted ? -80f : SeaDb);
-        var stream = (AudioStreamWav)_water.Stream;
-        stream.LoopBegin = 0;
-        stream.LoopEnd = Mathf.RoundToInt((float)stream.GetLength() * stream.MixRate);
-        stream.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
-        _water.Play(_rng.RandfRange(0f, (float)stream.GetLength() * .85f));
+        _ambience = new AudioStreamPlayer { Name = "Ambience", VolumeDb = FadeFloor };
+        AddChild(_ambience);
         for (int i = 0; i < _foot.Length; ++i)
             _foot[i] = Voice($"step{i}", -9.5f);
         for (int i = 0; i < _hoof.Length; ++i)
@@ -127,6 +155,7 @@ public partial class CoastAudio : Node
 
     public override void _Process(double delta)
     {
+        UpdateAmbience((float)delta);
         _soilDelay -= delta;
         _callDelay -= delta;
         _birdDelay -= delta;
@@ -140,7 +169,7 @@ public partial class CoastAudio : Node
     private void StopCues()
     {
         foreach (var node in GetChildren())
-            if (node is AudioStreamPlayer player && player != _water)
+            if (node is AudioStreamPlayer player && player != _ambience)
                 player.Stop();
         foreach (var source in _spatial) source.Stop();
     }
@@ -149,7 +178,7 @@ public partial class CoastAudio : Node
     {
         _muted=true;
         SetProcess(false);
-        _water.Stop();
+        _ambience.Stop();
         StopCues();
     }
 

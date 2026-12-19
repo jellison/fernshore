@@ -32,6 +32,10 @@ public partial class Coast
     }
     void Verge(float minZ=-110,float maxZ=110)
     {
+        if(Wilderness){
+            foreach(var edge in margins.Values)edge.Visible=false;
+            return;
+        }
         for(int chunk=Math.Max(-10,(int)Floor((minZ-1.5f)/12));chunk<=Math.Min(9,(int)Floor((maxZ+1.5f)/12));chunk++)
         {
             if(!margins.TryGetValue(chunk,out var mesh)){
@@ -41,6 +45,7 @@ public partial class Coast
                 margins[chunk]=mesh;
                 AddChild(mesh);
             }
+            mesh.Visible=true;
             var rng=new Random(unchecked(_seed*251+chunk*229+382));
             float Range(float a,float b)=>a+(b-a)*rng.NextSingle();
             var positions=new List<Vector3>(); var colors=new List<Color>(); var normals=new List<Vector3>();

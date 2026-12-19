@@ -68,7 +68,7 @@ public partial class Flora : Node3D
     }
 
     public void Populate(int seed, Func<float, float, float> height,
-        Func<float, float, bool> clear, Func<float, float, float> trailDistance = null)
+        Func<float, float, bool> clear, Func<float, float, float> trailDistance = null, bool wilderness=false)
     {
         foreach (Node child in GetChildren())
         {
@@ -83,13 +83,17 @@ public partial class Flora : Node3D
         _solids = new StaticBody3D { Name = "Forest", CollisionLayer = 2, CollisionMask = 0 };
         AddChild(_solids);
         float phase = Pick(-60, 60);
-        float Forest(float x, float z) =>
+        // The grove map samples a separate random field so changing the tree
+        // budget cannot move the openings in the canopy. Use old coastal masks
+        // for previous saves to preserve every trunk and collision shape.
+        var grove = wilderness ? new Grove(seed) : null;
+        float Forest(float x, float z) => wilderness ? grove.Density(x,z) :
             Sin(.142f * x + phase) * Cos(.163f * z + phase * 2) + .48f * Sin((x - z) * .236f);
 
         // Check the whole footprint. In particular, do not pinch off a narrow path.
         bool Room(float x, float z, float r)
         {
-            if (clear(x, z) || Blocked(x, z, r + .32f)) return false;
+            if (clear(x, z) || Blocked(x, z, wilderness ? Max(r,1.15f)+2.1f : r+.32f)) return false;
             for (int i = 0; i < 8; ++i)
             {
                 var edge = Radial(i * Tau / 8) * r;
@@ -109,15 +113,17 @@ public partial class Flora : Node3D
             if (y < -1.3f) continue;
             float density = Forest(x, z);
             float roll = Pick(0, 1);
-            if (roll < (y < 1.75f ? .19f : .055f))
+            if (roll < (wilderness ? .032f+.043f*Max(0,-density) : y < 1.75f ? .19f : .055f))
             {
                 float scale = Pick(.52f, 1.54f) * (y < .65f ? 1.5f : 1f);
                 if (!Room(x, z, 1.08f * scale)) continue;
                 Place(_rng.Next(2) == 0 ? Form.Boulder : Form.Granite, x, z, scale, .87f, .84f);
             }
-            else if (y >= 1.8f && roll < .50f + .29f * density)
+            else if (y >= 1.8f && roll < (wilderness ? .42f+.53f*density : .50f+.29f*density))
             {
-                bool broad = y < 7 && Sin(x * .104f - phase) + Cos(z * .11f) + Pick(-1, 1) > .8f;
+                bool broad = wilderness ?
+                    grove.Density(z,-x)+Pick(-.62f,.62f) > .30f+.035f*(y-12) :
+                    y < 7 && Sin(x * .104f - phase) + Cos(z * .11f) + Pick(-1, 1) > .8f;
                 float scale = Pick(.65f, 1.35f);
                 if (!Room(x, z, scale * (broad ? 1.75f : 1.28f))) continue;
                 var kind = broad ? (Form)_rng.Next((int)Form.Oak, (int)Form.Birch + 1)
@@ -191,6 +197,29 @@ public partial class Flora : Node3D
                 ExtraCullMargin = detail ? .35f : 0
             });
         }
+    }
+
+    private sealed class Grove
+    {
+        readonly float[,] shade = new float[32,32];
+        public Grove(int seed)
+        {
+            var scatter = new System.Random(seed ^ 0x2187B5);
+            for(int x=0;x<32;x++)
+            for(int z=0;z<32;z++) shade[x,z]=scatter.NextSingle()*2-1;
+        }
+        float At(float x,float z)
+        {
+            int i=(int)Floor(x), j=(int)Floor(z);
+            float u=x-i, v=z-j;
+            i&=31;j&=31;
+            int next=(i+1)&31, row=(j+1)&31;
+            float a=Mathf.Lerp(shade[i,j],shade[next,j],u);
+            float b=Mathf.Lerp(shade[i,row],shade[next,row],u);
+            return Mathf.Lerp(a,b,v);
+        }
+        public float Density(float x,float z)=>
+            At(.04f*x,.04f*z)*1.76f + At(.098f*z+13,.098f*x+7)*.66f;
     }
 
     private void Place(Form form, float x, float z, float size,

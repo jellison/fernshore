@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Open real P4.7 mounted worlds on P4.9, retaining save format 7.
+"""Open real P4.7 mounted worlds on P4.10, retaining save format 7.
 
 Set FERN_P47 to the previous release and FERN_EXE to this release, or
 use GODOT for the current built source tree. Uses a disposable profile.
@@ -51,7 +51,7 @@ def exercise(folder):
     assert acquired["Frame"]["Herd"][0]["Trait"] == "Contented"
     assert prepared["Terrain"] and prepared["Camp"]["TimberLeft"] == 40
 
-    # The unflagged first start must remember the previous release's last mode.
+    # The title must preserve both files. A seed-only launch must remember the prior mode.
     reopen(pen, coast)
     compare(prepared, json.loads(pen.read_bytes())["State"])
     reopen(coast, pen, "--survival", "--seed=417")

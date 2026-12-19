@@ -16,7 +16,7 @@ public partial class FieldGuide
     private bool Disconnected => !Online && Time.GetTicksMsec()<disconnectedUntil;
     private string SessionState => Game.Connecting?"Connecting…":Game.Hosting?"Host · "+Players:
         Game.IsGuest?"Guest · "+Players:Disconnected?"Disconnected":"Paused";
-    private bool CanType => Game.IsPaused && sessionPage && !Online;
+    private bool CanType => Game.IsPaused && !Game.InMenu && sessionPage && !Online;
     public bool Typing => address?.HasFocus()==true;
     private string Players => Game.PlayerCount==1?"1 player":Game.PlayerCount+" players";
     private float Left => cx-432;
@@ -58,6 +58,7 @@ public partial class FieldGuide
         targets.Clear();
         QueueRedraw();
     }
+    public void OpenWorldPanel()=>Page(true);
     private void Page(bool world,bool notes=false){
         sessionPage=world;
         notesPage=notes;
@@ -110,7 +111,7 @@ public partial class FieldGuide
         Feedback("Address copied.");
     }
     public override void _Input(InputEvent e){
-        if(Game==null || !Game.IsPaused)return;
+        if(Game==null || Game.InMenu || !Game.IsPaused)return;
         if(Typing && e is InputEventKey k && k.Pressed){
             var key=k.PhysicalKeycode==Key.None?k.Keycode:k.PhysicalKeycode;
             if(key is Key.Escape or Key.Tab or Key.Enter or Key.KpEnter){
@@ -136,12 +137,12 @@ public partial class FieldGuide
     }
     public void HandleKey(Key key) {
         if(Typing)return;
-        if(key==Key.L&&!Online&&!Game.Training){Clearing=false;Game.SwitchMode();return;}
-        if(key==Key.P&&!Online){Game.Practice();return;}
+        if(key==Key.L&&!Game.Wilderness&&!Online&&!Game.Training){Clearing=false;Game.SwitchMode();return;}
+        if(key==Key.P&&!Game.Wilderness&&!Online){Game.Practice();return;}
         if(key==Key.Tab&&!Game.Training){Page(!sessionPage);return;}
         if(key==Key.J){Page(false,!notesPage);return;}
         if(key is Key.Escape or Key.Enter or Key.KpEnter){Game.SetPause(false);return;}
-        if(!Online && !Game.Training && (key is Key.R or Key.N)){
+        if(!Game.Wilderness && !Online && !Game.Training && (key is Key.R or Key.N)){
             int seed=key==Key.R?Game.Seed:(Game.Seed==417?932:417);
             if(Clearing && seed==nextSeed){
                 Clearing=false;
@@ -176,7 +177,7 @@ public partial class FieldGuide
         Box(Left,Top,864,658,Shade(.97f),13);
         DrawTextureRect(crest,new Rect2(Left+34,Top+25,57,57),false);
         Ink("Fernshore",title,31,Left+106,Top+53,parchment,false,false);
-        Ink("P4.9    ·    "+(Game.Training?"PRACTICE":Game.Survival?"SURVIVAL":"SANDBOX")+"    ·    "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
+        Ink("P4.10    ·    "+(Game.Training?"PRACTICE":Game.Wilderness?"WILD":Game.Survival?"SURVIVAL":"SANDBOX")+"    ·    "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
         var stateColor=Game.Connecting || Disconnected?amber:Online?mint:muted;
         Diamond(Left+278,Top+54,4,stateColor);
         Ink(SessionState,bold,15,Left+291,Top+60,stateColor,false,false);
@@ -194,7 +195,7 @@ public partial class FieldGuide
         Footer();
     }
     private void ControlPanel(){
-        Ink(Game.Survival?"Tab   Bag     C   Craft     F   Pack     T   Load / unload timber     N   Camp / trail     J   Notes":
+        Ink(Game.Wilderness?"Tab   Inventory     C   Crafting     F   Pack or chest     T   Transfer timber     J   Notes":Game.Survival?"Tab   Bag     C   Craft     F   Pack     T   Load / unload timber     N   Camp / trail     J   Notes":
             "Tab   Inventory      C   Crafting      F   Tame inventory      J   Field notes",body,Game.Survival?18:20,Left+34,Top+148,parchment);
         Ink("Z   Divert    ·    Ctrl   Dodge    ·    E   Treat with 1 Fiber + 1 Sunbloom or recover gear",body,18,Left+34,Top+177,parchment);
         for(int i=0;i<keys.Length;i++){
@@ -205,7 +206,7 @@ public partial class FieldGuide
     }
     private void WorldPanel(){
         bool local=!Game.IsGuest && !Game.Connecting;
-        Ink((Game.Survival?"Survival":"Sandbox")+"   ·   Coast "+Game.Seed,title,25,Left+34,Top+148,parchment,false,false);
+        Ink(Game.Wilderness?"Woodland   ·   Seed "+Game.Seed:(Game.Survival?"Survival":"Sandbox")+"   ·   Coast "+Game.Seed,title,25,Left+34,Top+148,parchment,false,false);
         TextRow(Game.IsGuest?"The host saves this world.":Game.SaveStatus,178,575,muted);
         Button(635,131,195,"F5   Save now",()=>{Clearing=false;Game.SaveNow();},false,local);
         Separator(206);
@@ -214,16 +215,16 @@ public partial class FieldGuide
         Ink(port,bold,16,Left+830-Width(port,bold,16),Top+247,mint,false,false);
         if(!Online){
             TextRow("Play with friends on the same trusted network. The host keeps the world save.",281,796,muted);
-            Button(34,305,195,"Host this coast",()=>{Clearing=false;entryHint="";Game.StartHosting();},true);
+            Button(34,305,195,"Host this world",()=>{Clearing=false;entryHint="";Game.StartHosting();},true);
             TextRow("Your address     "+Game.LocalAddress,334,565,parchment,252);
             Button(635,377,195,"Join a host",Join);
         }else {
             bool host=Game.Hosting;
-            TextRow(Game.Connecting?"Looking for the host…":host?"Give friends this address to join your coast.":"You are playing in a friend's world.",281,796,muted);
+            TextRow(Game.Connecting?"Looking for the host…":host?"Give friends this address to join your world.":"You are playing in a friend's world.",281,796,muted);
             Box(Left+34,Top+306,581,46,new Color("102321"));
             TextRow(host?Game.LocalAddress:Game.HostAddress,336,552,parchment,48,19);
             Button(635,306,195,"Copy address",CopyAddress,false,!Game.Connecting);
-            TextRow(host?"Stopping the host disconnects all guests.":Game.Connecting?"You can cancel and stay on your coast.":"Disconnect to return to your own coast.",404,570,muted);
+            TextRow(host?"Stopping the host disconnects all guests.":Game.Connecting?"You can cancel and stay in your world.":"Disconnect to leave this session.",404,570,muted);
             Button(635,377,195,host?"Stop hosting":Game.Connecting?"Cancel":"Disconnect",()=>{
                 entryHint="";Game.DisconnectSession();
             });
@@ -235,6 +236,13 @@ public partial class FieldGuide
         }
     }
     private void Footer(){
+        if(Game.Wilderness){
+            Ink(Online?"The world stays live during co-op.":Game.DisplayName+"    ·    Autosave every 30 seconds",body,17,cx,Top+551,muted,true,false);
+            Button(34,579,240,"Esc   Resume",()=>Game.SetPause(false),true);
+            Button(293,579,256,"World & co-op",()=>Page(true));
+            Button(568,579,262,"Game menu",()=>Game.PauseMenu());
+            return;
+        }
         bool reset=Clearing && nextSeed==Game.Seed;
         string status=Game.Training?"Temporary coast    ·    Your home save is safe    ·    P   Leave practice":Clearing?
             (reset?"Press R again to erase all progress on coast "+Game.Seed+" and restart.":"Press N again to open coast "+nextSeed+". Both coasts keep their progress."):

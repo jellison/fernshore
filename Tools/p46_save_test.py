@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Upgrade a live P4.6 coast and keep both modes isolated on the same seed.
 
-Set FERN_P46 to the old executable and FERN_EXE to P4.9, or use GODOT for
-the built P4.9 source tree. The test only writes to a temporary profile.
+Set FERN_P46 to the old executable and FERN_EXE to P4.10, or use GODOT for
+the built P4.10 source tree. The test only writes to a temporary profile.
 """
 import json
 import os
@@ -34,6 +34,12 @@ def launch(folder, *options, reject=False):
 def reopen(active, other, *options):
     # Check actual writes, independent of how the launcher stores its selection.
     before, untouched = active.read_bytes(), other.read_bytes()
+    if not options:
+        # A normal launch now waits at the title. Opening and closing the
+        # catalog must leave both saves intact. Seed alone loads the last mode.
+        launch(active.parent)
+        assert active.read_bytes() == before and other.read_bytes() == untouched
+        options = (f"--seed={json.loads(before)['State']['Seed']}",)
     launch(active.parent, *options)
     after = active.read_bytes()
     assert after != before and other.read_bytes() == untouched, f"Expected only {active.name} to change"
@@ -63,7 +69,7 @@ def exercise(folder):
     assert state["Frame"]["Users"][0]["Id"] != before["Frame"]["Users"][0]["Id"]
     reopen(survival, sandbox)
     assert sandbox.read_bytes() == raw and not backup.exists()
-    print("PASS  Fresh survival and an unflagged restart left the P4.6 coast untouched.", flush=True)
+    print("PASS  Fresh Survival, title-only launch and seed-only restart left the P4.6 coast untouched.", flush=True)
 
     saved_survival = survival.read_bytes()
     # The resume probe dismounts the original rider and visits another seed.

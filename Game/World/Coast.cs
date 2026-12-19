@@ -4,7 +4,7 @@ using System;
 /// <summary>
 /// A 1 m heightfield. The collision triangles, sampling and rendered surface share
 /// one diagonal per cell. A brush rebuilds only the tiles it touches (+ normal apron).
-/// Local XZ and world XZ coincide. The origin overlooks the west-facing bay.
+/// Local XZ and world XZ coincide. Legacy worlds retain the original coast.
 /// </summary>
 public partial class Coast : Node3D
 {
@@ -57,9 +57,11 @@ public partial class Coast : Node3D
         Ease(4, 50, -z) * (12 + 6 * MathF.Sin(z * .112f + _phase)) -
         Ease(6, 39, z) * (12 + 5 * MathF.Sin(z * .12f - _phase));
 
-    public float TrailDistance(float x, float z) => MathF.Abs(x - Trail(z));
+    public bool Wilderness { get; private set; }
+    public Vector2 Landing { get; private set; } = new(0,8.3f);
+    public float TrailDistance(float x, float z) => Wilderness ? float.MaxValue : MathF.Abs(x - Trail(z));
 
-    public bool Clear(float x,float z) =>
+    public bool Clear(float x,float z) => Wilderness ? Glade(x,z) :
         x*x + z*z < 13f*13f || TrailDistance(x,z) < 3.3f ||
         (x < -2 && z < -8 && z > -22 && x < -2 + (z + 8) * .14f);
 
@@ -92,13 +94,19 @@ public partial class Coast : Node3D
         return h;
     }
 
-    public void Generate(int seed)
+    public void Generate(int seed, bool wilderness=false)
     {
         _seed = seed;
         _phase = Hash(428,719) * MathF.PI;
-        for (int z=-Half; z<=Half; z++)
-        for (int x=-Half; x<=Half; x++)
-            _surface[(z+Half)*Side+x+Half] = Sample(x,z);
+        Wilderness=wilderness;
+        if (Wilderness) GenerateValleys();
+        else
+        {
+            Landing=new(0,8.3f);
+            for (int z=-Half; z<=Half; z++)
+            for (int x=-Half; x<=Half; x++)
+                _surface[(z+Half)*Side+x+Half] = Sample(x,z);
+        }
 
         Array.Copy(_surface,_generated,_surface.Length);
         _edits.Clear();
@@ -174,6 +182,7 @@ public partial class Coast : Node3D
         float slope = 1f-normal.Y;
         Color meadow = Moss.Lerp(Clover,Ease(-.55f,-.08f,mottling))
                            .Lerp(Straw,Ease(-.1f,.48f,mottling));
+        if(Wilderness) return Heath(x,z,h,slope,meadow,mottling);
         float rut=TrailDistance(x,z)+.25f*Noise(x*.5f,z*.75f);
         float width=1.2f+.25f*MathF.Sin(z*.43f+_phase);
         meadow = meadow.Lerp(Ochre.Lerp(Sand,.2f + .29f*mottling),1f-Ease(width-.52f,width+.7f,rut));

@@ -8,7 +8,7 @@ public partial class Expedition {
     // The only session preference is the chest chosen by the player. Everything
     // else comes from real packs, positions and resource sites, even after a join.
     string trailChestId;
-    internal bool TrackingCamp=>trailChestId!=null && FindChest(trailChestId)!=null;
+    internal bool TrackingCamp=>!Wilderness && trailChestId!=null && FindChest(trailChestId)!=null;
     internal readonly record struct TrailCue(string Heading,string Goal,Vector2? Where=null,int Load=-1);
     TrailCue Towards(string title,string action,Vector2 target,int load=-1)=>
         new(title,action+"   ·   "+BearingTo(target),target,load);
@@ -51,6 +51,7 @@ public partial class Expedition {
     }
 
     void ToggleBearing(){
+        if(Wilderness)return;
         if(TrackingCamp){trailChestId=null;Tell("Following the trail");return;}
         var chosen=Focus?.Site.Kind==Piece.Chest?Focus:DeliveryChest(WoodLoad(TrailMate()));
         if(chosen==null){Tell("Build a chest to mark camp");return;}
@@ -146,6 +147,7 @@ public partial class Expedition {
     }
 
     internal TrailCue SurvivalAdvice(){
+        if(Wilderness)return new("","");
         if(Mode!=Tool.Explore)return new("Building","B   Choose a tool   ·   Right click   Exit");
         var b=TrailMate();
         var a=b?.State;

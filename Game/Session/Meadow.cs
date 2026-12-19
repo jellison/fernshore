@@ -41,8 +41,25 @@ public partial class Expedition {
     }
     void OpenMeadow(){
         herd.Clear();patchArt.Clear();ClearSelection();field=null;
-        var rng=new System.Random(Seed^0x638B);
         var originals=new List<HerdPose>();
+        SetField(Wilderness?OpenHabitat(originals):CoastalField(originals));
+        foreach(var a in originals){
+            var actor=Person(Names[a.Pattern],DinoRadius,2.38f,16,31,Flat(a.Pos.Vec()));
+            BrackenVisual skin=null;
+            if(!Dedicated){
+                skin=new BrackenVisual();
+                skin.SetGear(null,0);
+                actor.AddChild(skin);
+                skin.SetWild(a.Pattern);
+                foreach(var node in skin.FindChildren("*","MeshInstance3D",true,false))((MeshInstance3D)node).Layers=3;
+            }
+            herd.Add(new Beast{Body=actor,Skin=skin,State=a});
+        }
+        if(!Survival && Dino!=null)Dino.CollisionMask|=16;
+        ReceiveHerd(new SceneFrame(null,null,false,false,0,originals.ToArray()),true);
+    }
+    FieldData CoastalField(List<HerdPose> originals){
+        var rng=new System.Random(Seed^0x638B);
         // Two grazers near the coastal rim and two across the trail. Leave room
         // between them for a player to approach one without cornering the next.
         (float x,float z,float angle)[] anchors={(-2.5f,-19.6f,1.19f),(6,-22,1.17f),(-1,-29,2.4f),(9,-32,.58f)};
@@ -83,21 +100,7 @@ public partial class Expedition {
                 Plot(k,Land.Trail(z)+side*(3+rng.NextSingle()*7),z-3.5f+rng.NextSingle()*7);
             }
         }
-        SetField(AddWoodland(new FieldData(spots.ToArray(),Array.Empty<string>())));
-        foreach(var a in originals){
-            var actor=Person(Names[a.Pattern],DinoRadius,2.38f,16,31,Flat(a.Pos.Vec()));
-            BrackenVisual skin=null;
-            if(!Dedicated){
-                skin=new BrackenVisual();
-                skin.SetGear(null,0);
-                actor.AddChild(skin);
-                skin.SetWild(a.Pattern);
-                foreach(var node in skin.FindChildren("*","MeshInstance3D",true,false))((MeshInstance3D)node).Layers=3;
-            }
-            herd.Add(new Beast{Body=actor,Skin=skin,State=a});
-        }
-        if(!Survival && Dino!=null)Dino.CollisionMask|=16;
-        ReceiveHerd(new SceneFrame(null,null,false,false,0,originals.ToArray()),true);
+        return AddWoodland(new FieldData(spots.ToArray(),Array.Empty<string>()));
     }
     // Append only. P2 patch IDs, foraging progress and regeneration deadlines
     // stay intact. Follow the actual trail on each seed, beyond the grazers.
@@ -191,14 +194,14 @@ public partial class Expedition {
         if(!Cargo.HasRoom(bag,kind,amount))return "Satchel is full";
         var before=Plans.Keys.Where(Known).ToArray();
         Cargo.Add(bag,kind,amount);
-        // Small beach windfalls recover slowly, keeping inland freight worthwhile.
+        // Light windfalls recover slowly, keeping longer hauls worthwhile.
         field.Spots[at]=patch with {Ready=Seconds+(patch.Shore?6:1)*Regrow};
         bool first=!Known(kind);
         if(first)field=field with {Discoveries=field.Discoveries.Append(kind).ToArray()};
         string unlock=Plans.Keys.FirstOrDefault(k=>Known(k)&&!before.Contains(k));
         note=kind=="timber"?"+"+amount+" timber   ·   "+Cargo.Kg(Cargo.Mass(kind)*amount):"+"+amount+" "+material.Label;
-        if(unlock!=null)note+="     ·     C   New plan   "+PlanFor(unlock).Label;
-        else if(kind=="timber"&&!patch.Shore)note+=Survival?"    ·    Face a tame and press T":"    ·    F   Load a nearby pack";
+        if(unlock!=null)note+=(Wilderness?"     ·     New plan   ":"     ·     C   New plan   ")+PlanFor(unlock).Label;
+        else if(!Wilderness&&kind=="timber"&&!patch.Shore)note+=Survival?"    ·    Face a tame and press T":"    ·    F   Load a nearby pack";
         else if(first)note+="     ·     Discovered for everyone";
         FieldChanged();return null;
     }

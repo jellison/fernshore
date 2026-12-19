@@ -77,8 +77,10 @@ public partial class Expedition : Node3D
             PhysicsInterpolationMode=PhysicsInterpolationModeEnum.Off;
             GetTree().PhysicsInterpolation=true;
         }
+        layer.AddChild(menu=new WorldMenu{Game=this,Visible=false});
+        menu.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         StartSession(args);
-        if(!IsTesting&&!Dedicated)Input.MouseMode=Input.MouseModeEnum.Captured;
+        if(!IsTesting&&!Dedicated&&!InMenu)Input.MouseMode=Input.MouseModeEnum.Captured;
         if(trailTake)TrailTake(args);
         else if(rideTake)RideTake(args);
         else if(IsTesting)AddChild(new FieldCheck {Game=this});
@@ -95,23 +97,26 @@ public partial class Expedition : Node3D
     }
     public Vector3 Surface(Vector2 p,float h=0)=>new(p.X, Land.Height(p.X,p.Y)+h,p.Y);
     public bool Survival {get;private set;}
-    public void Rebuild(int seed,bool survival=false)
+    public string WorldName {get; private set;}
+    public bool Wilderness=>WorldName!=null;
+    public void Rebuild(int seed,bool survival=false,string worldName=null)
     {
         Hud.CloseBuild();Hud.CloseInventory();
         if(island!=null){SilenceHerd();RemoveChild(island);island.QueueFree();}
-        Seed=seed;Survival=survival;
+        Seed=seed;Survival=survival;WorldName=worldName;
+        audio.SetForest(Wilderness);
         Dino=null;art=null;Starter=null;
         herd.Clear();patchArt.Clear();ClearSelection();
         island=new Node3D{Name="Island"};AddChild(island);
-        island.AddChild(Land=new Coast {Name="Coast"});Land.Generate(Seed);
-        island.AddChild(Trees=new Flora {Name="Flora"});Trees.Populate(Seed,Land.Height,Land.Clear,Land.TrailDistance);
+        island.AddChild(Land=new Coast {Name="Coast"});Land.Generate(Seed,Wilderness);
+        island.AddChild(Trees=new Flora {Name="Flora"});Trees.Populate(Seed,Land.Height,Land.Clear,Land.TrailDistance,Wilderness);
         island.AddChild(marker=new Marker {Visible=false});
         Finished=Blocked=seenPass=canRide=rotate=press=jump=shoulder=lookBack=false;
         trailChestId=lastTrailLoad=null;trailLoadedAt=0;
         ResetRoutes(); ghost=null;ghostKind=null;Focus=null;
         noticeLife=strokeDelay=angleGlide=0;
         Notice=Hint=Tip=""; Mode=Tool.Explore;Wide=false; heldHeight=null;
-        Walker=Person("Walker",PlayerRadius,1.79f,8,23,new(0,8.3f));
+        Walker=Person("Walker",PlayerRadius,1.79f,8,23,Land.Landing);
         Walker.AddChild(traveler=new WalkerVisual{Visible=false});
         if(!Survival){
             Dino=Person("Bracken",DinoRadius,2.38f,16,15,new(2.25f,1.6f));
@@ -179,7 +184,7 @@ public partial class Expedition : Node3D
     }
     public override void _Notification(int what) {
         if(what==NotificationWMCloseRequest && IsNodeReady()) RequestExit();
-        if(what==NotificationApplicationFocusOut && !IsTesting && !Dedicated && IsNodeReady()) SetPause(true);
+        if(what==NotificationApplicationFocusOut && !IsTesting && !Dedicated && !InMenu && IsNodeReady()) SetPause(true);
     }
     public void SetTool(Tool tool) {
         if(Mounted && tool!=Tool.Explore){Tell("Dismount to build");return;}
@@ -195,6 +200,7 @@ public partial class Expedition : Node3D
     public override void _Input(InputEvent input)
     {
         if(shuttingDown||Dedicated||Hud.Typing)return;
+        if(InMenu){menu.Handle(input);return;}
         if(Hud.BuildOpen){
             if(input is InputEventKey pressed && pressed.Pressed && !pressed.Echo &&
                (pressed.PhysicalKeycode==Key.None?pressed.Keycode:pressed.PhysicalKeycode) is Key.Tab or Key.F or Key.C or Key.H or Key.F5)
@@ -211,6 +217,7 @@ public partial class Expedition : Node3D
             if(key==Key.Escape && Hud.SatchelOpen){Hud.CloseInventory();return;}
             if(key==Key.H || key==Key.Escape){
                 if(!IsPaused && (Mode!=Tool.Explore||HeldItem!=null) && key==Key.Escape)SetTool(Tool.Explore);
+                else if(key==Key.Escape && !IsPaused && !IsTesting && !Training)PauseMenu();
                 else SetPause(!IsPaused);
                 return;
             }
@@ -231,7 +238,7 @@ public partial class Expedition : Node3D
             }
             if(!Connecting && Survival && Mode==Tool.Explore){
                 if(key==Key.T){TrailTransfer();return;}
-                if(key==Key.N){ToggleBearing();return;}
+                if(key==Key.N&&!Wilderness){ToggleBearing();return;}
             }
             if(key==Key.Ctrl)DodgeKey();
             if(key==Key.Z)Issue(new Operation("lure"));
@@ -286,7 +293,7 @@ public partial class Expedition : Node3D
         var next=Flat(actor.Position+planar*dt);
         if(!Dry(next)) {
             planar=Vector3.Zero;
-            if(actor==Walker||actor==RideBody(me))Tell("Edge of the coastal trail",.55f);
+            if(actor==Walker||actor==RideBody(me))Tell(Wilderness?"Edge of the valley":"Edge of the coastal trail",.55f);
         }
         float y=leap&&actor.IsOnFloor()?5.9f:actor.IsOnFloor()&&velocity.Y<=0?-.45f:velocity.Y-18*dt;
         actor.Velocity=new Vector3(planar.X,y,planar.Z);
@@ -329,7 +336,7 @@ public partial class Expedition : Node3D
             RequestExit();return;
         }
         PollNetwork();
-        if(Connecting || (IsPaused&&!Hosting&&!IsGuest) || (Dedicated&&players.Count==0))return;
+        if(AtTitle || Connecting || (IsPaused&&!Hosting&&!IsGuest) || (Dedicated&&players.Count==0))return;
         float dt=(float)delta;
         noticeLife-=dt;if(noticeLife<=0)Notice="";
         var move=IsPaused||Dedicated?Vector2.Zero:Input.GetVector("walk_a","walk_d","walk_w","walk_s");
