@@ -29,6 +29,7 @@ public partial class FieldGuide {
         }
         if(!PackOpen)return false;
         if(CloseBox(true).HasPoint(cursor)){DropPack();return true;}
+        if(ChestOpen)return false;
         foreach(string next in fittings)if(GearBox(next).HasPoint(cursor)){Fit(next);return true;}
         if(Game.UnloadReady && UnloadBox.HasPoint(cursor)){Game.Unload();return true;}
         return false;
@@ -58,14 +59,30 @@ public partial class FieldGuide {
         Ink(text,bold,15,r.GetCenter().X+(icon!=null?15:0),r.GetCenter().Y+5,
             active?mint:enabled?hot?amber:parchment:muted,true,false);
     }
-    int InventoryHeight(bool pack)=>pack?(Game.UnloadReady?377:325):
-        Crafting?(PackOpen?253:209):Game.AtStockpile?377:320;
+    int InventoryHeight(bool pack){
+        if(pack)return ChestOpen?299:Game.UnloadReady?377:325;
+        if(Crafting)return (PackOpen?253:209)+(Game.NearbyChestCount>0?27:0);
+        return Game.AtStockpile?377:320;
+    }
+    void ChestGlyph(float x,float y,Color accent){
+        // Raised lid, twin bindings, brass catch.
+        Box(x-16,y-12,32,24,accent,4);
+        Box(x-14,y-10,28,20,night,3);
+        Stroke(new(x-15,y-3),new(x+15,y-3),accent);
+        foreach(int d in new[]{-1,1})Stroke(new(x+9*d,y-11),new(x+9*d,y+11),accent);
+        Box(x-4,y-5,8,9,accent,1);
+        DrawCircle(new(x,y-1),1.5f,night);
+    }
     void PanelHeader(bool pack){
         int height=InventoryHeight(pack);
         float x=Start(pack),y=Margin;
         Plate(x,y,PanelWidth,height,new Color("709486"));
         Stroke(new(x+Pad,y+54),new(x+PanelWidth-Pad,y+54),rule,1);
-        if(pack){
+        if(pack&&ChestOpen){
+            ChestGlyph(x+34,y+28,amber);
+            Ink(Game.CargoName??"Timber chest",title,24,x+64,y+36,parchment,false,false);
+            RightText("SHARED",bold,13,x+PanelWidth-60,y+33,mint);
+        }else if(pack){
             DrawTextureRect(crest,new Rect2(x+16,y+9,37,37),false);
             Ink(Game.CargoName??"Pack",title,24,x+64,y+36,parchment,false,false);
             RightText(Game.Mounted?"RIDING":Game.PackBusy?"IN USE":Game.Gear?.ToUpperInvariant()??"NO GEAR",
@@ -96,7 +113,7 @@ public partial class FieldGuide {
         int load=mass+(pack&&Game.Mounted?Game.BagWeight:0);
         var c=load>limit?coral:mint;
         float x=Start(pack)+Pad,y=Margin;
-        var heading=pack?(Game.Mounted?"Riding load":"Pack weight"):mass>limit?"Overloaded":"Carry weight";
+        var heading=pack?(ChestOpen?"Stored weight":Game.Mounted?"Riding load":"Pack weight"):mass>limit?"Overloaded":"Carry weight";
         Ink(heading,bold,15,x,y+79,muted,false,false);
         RightText(limit>0?Cargo.Kg(load)+"  /  "+Cargo.Kg(limit):"Fit equipment to carry supplies",bold,15,x+402,y+79,c);
         DrawRect(new Rect2(x,y+88,402,4),jade);
@@ -112,7 +129,7 @@ public partial class FieldGuide {
             var r=Cell(pack,i);var p=r.Position;
             bool over=r.HasPoint(cursor)&&(key!=null||Dragging);
             bool source=Dragging&&held.Slot<0&&key!=null&&held.Source==new Tile(key,pack,plan);
-            bool ready=key!=null&&plan&&Missing(key)==null;
+            bool ready=key!=null&&plan&&CraftIssue(key)==null;
             Color line=over?amber:ready?mint:key!=null?new("50736a"):rule;
             DrawRect(r,line);
             DrawRect(r.Grow(over?-2:-1),over?new Color("425448"):key!=null?new Color("223f3c"):new Color("142e2b"));
@@ -143,12 +160,18 @@ public partial class FieldGuide {
         float x=Start(false)+Pad,y=Margin;
         PanelHeader(false);
         if(Crafting){
-            int ready=discovered.FindAll(k=>Missing(k)==null).Count;
+            int ready=0;
+            foreach(var key in discovered)if(CraftIssue(key)==null)ready++;
+            int nearby=Game.NearbyChestCount;
             Ink("Known recipes",bold,15,x,y+82,muted,false,false);
             RightText(Game.Mounted?"Dismount to craft":ready+" ready  /  "+discovered.Count+" known",bold,15,x+402,y+82,mint);
             Grid(false);
             Ink(discovered.Count==0?"Gather materials to discover your first recipe.":"Double-click to craft    ·    Hover for requirements",
                 body,16,x,y+191,parchment,false,false);
+            if(nearby>0){
+                string source=nearby==1?"1 chest":nearby+" chests";
+                Ink("Supplies from your bag and "+source+" within "+Game.StorageReach+" m",bold,15,x,y+218,mint,false,false);
+            }
             return;
         }
         Capacity(false);Grid(false);
@@ -156,7 +179,7 @@ public partial class FieldGuide {
         string tip=stock?"Click for all timber    ·    Shift-click for one":
             PackOpen?"Drag or T to transfer    ·    Shift + T for one":
             Game.BagWeight==0?"Gather supplies with E to fill your inventory.":
-            "Drag gear to the hotbar    ·    F   Open a tame’s pack";
+            "Drag gear to the hotbar    ·    F   Chest or tame";
         Ink(tip,body,16,x,y+259,parchment,false,false);
         if(!camp)return;
         Stroke(new(x,y+270),new(x+402,y+270),rule,1);
@@ -167,9 +190,16 @@ public partial class FieldGuide {
         ActionChip(StoreBox(false),"Take",Game.Stock.TimberLeft>0);
     }
     void DrawPack(){
-        bool unload=Game.UnloadReady;
         PanelHeader(true);
         Capacity(true);Grid(true);
+        if(ChestOpen){
+            float x=Start(true)+Pad;
+            Ink("Crafting and building",bold,16,x,Margin+258,mint,false,false);
+            RightText("Within "+Game.StorageReach+" m",bold,15,x+402,Margin+258,mint);
+            Ink(Game.PackWeight>0?"Empty this chest before dismantling it.":"Drag supplies here or press T over a stack.",
+                body,15,x,Margin+282,parchment,false,false);
+            return;
+        }
         string gear=Game.Gear;
         int mass=Game.BagWeight+Game.PackWeight,limit=Game.PackCapacity("saddle");
         string tip=Game.PackBusy?"Another player is riding this tame.":
@@ -189,7 +219,7 @@ public partial class FieldGuide {
             }
         }
         Ink(tip,body,16,Start(true)+Pad,Margin+309,!Game.Mounted&&gear=="saddle"&&mass>limit?coral:parchment,false,false);
-        if(unload)ActionChip(UnloadBox,"Unload "+Game.PackCount("timber")+" timber to camp",true);
+        if(Game.UnloadReady)ActionChip(UnloadBox,"Unload "+Game.PackCount("timber")+" timber to camp",true);
     }
     void DrawInventory(){
         DrawSatchel();

@@ -25,7 +25,7 @@ public partial class Expedition {
         return i>=0?i+1:null;
     }
     public string HeldItem=>Mounted||Mode!=Tool.Explore?null:me?.Held;
-    public int ActiveSlot=>HeldItem!=null?me.Selected:SlotItem((int)Mode)==null?(int)Mode:-1;
+    public int ActiveSlot=>HeldItem!=null?me.Selected:(int)Mode<6&&SlotItem((int)Mode)==null?(int)Mode:-1;
     public void BindSlot(int slot,string kind)=>Issue(new Operation("bind",Slot:slot,Item:kind));
     public void SwapSlots(int a,int b)=>Issue(new Operation("swap",Slot:a,Other:b));
     string BeltAction(Member u,Operation op,out string note){
@@ -81,7 +81,7 @@ public partial class Expedition {
     public bool ShotReady{get;private set;}
     float Recoil(Member u)=>Math.Clamp(1-(float)(Seconds-u.LastShot)/.3f,0,1);
     void ShowGear(float dt){
-        if(Mode!=Tool.Explore&&SlotItem((int)Mode)!=null)ResetTool(Tool.Explore);
+
         if(HeldItem!="pipe")aimHeld=false;
         Camera.Fov=Mathf.Lerp(Camera.Fov,Aiming?50:66,1-Mathf.Exp(-14*dt));
         if(handGear==null)return;

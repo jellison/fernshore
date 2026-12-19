@@ -20,7 +20,7 @@ public partial class Expedition {
         bag.Clear();
     }
     void AfterDeath(){
-        Hud.CloseInventory();ResetTool(Tool.Explore);lookBack=false;
+        Hud.CloseBuild();Hud.CloseInventory();ResetTool(Tool.Explore);lookBack=false;
         pitch=-.075f;yaw=.065f;
         Tell("Back at camp   ·   Recover any dropped gear at the marker",6);
     }

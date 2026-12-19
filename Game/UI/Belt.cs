@@ -99,7 +99,7 @@ public partial class FieldGuide {
             Ink(caption,bold,15,cx,Size.Y-13,parchment,true,false);
         }else {
             string key=Game.HeldItem;
-            caption=key==null?tools[(int)Game.Mode]:Cargo.Label(key);
+            caption=key==null?Game.Mode.ToString():Cargo.Label(key);
             if(key=="pipe"){
                 int shots=Game.Have("dart");
                 caption+="   ·   "+shots+" sleep dart"+(shots==1?"":"s");

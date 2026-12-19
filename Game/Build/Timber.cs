@@ -32,7 +32,7 @@ public static class Timber
         return Instance(hut,"GabledShelter",preview);
     }
 
-    private static Node3D Instance(ArrayMesh mesh,string name,Color? preview)
+    internal static Node3D Instance(ArrayMesh mesh,string name,Color? preview)
     {
         var model = new MeshInstance3D { Mesh = mesh, Name = name };
         if (preview is Color tint)
@@ -58,7 +58,7 @@ public static class Timber
         return model;
     }
 
-    private sealed class Builder
+    internal sealed class Builder
     {
         private readonly List<Vector3> _points = new();
         private readonly List<Vector3> _normals = new();
@@ -79,12 +79,12 @@ public static class Timber
         // Make one mipmapped strip atlas, shared by every piece. Strip zero stays
         // white for untextured fittings. The other strips carry long fibres that
         // bend and bunch up around the cut ends of small branches.
-        const int Strips=9;
+        internal const int Strips=9;
         static Texture2D _wood;
         readonly List<Vector2> _uv = new();
         int variety;
 
-        static Texture2D WoodAtlas()
+        internal static Texture2D WoodAtlas()
         {
             if (_wood != null) return _wood;
             const int band=80, height=704, width=Strips*band;

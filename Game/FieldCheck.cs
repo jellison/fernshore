@@ -21,8 +21,12 @@ public partial class FieldCheck : Node
                 if(OS.GetCmdlineUserArgs().Contains("--equipment-only")){
                     checkedCount+=await Game.CheckBelt();
                     checkedCount+=await Game.CheckDrops();
+                }else if(OS.GetCmdlineUserArgs().Contains("--building-only")){
+                    checkedCount+=await Game.CheckHouse();
+                }else if(OS.GetCmdlineUserArgs().Contains("--chests-only")){
+                    checkedCount+=await Game.CheckChests();
                 }else await Verify();
-                GD.Print($"PASS  Fernshore P4.5: {checkedCount} checks");
+                GD.Print($"PASS  Fernshore P4.6: {checkedCount} checks");
             }
             else
             {
@@ -157,6 +161,8 @@ public partial class FieldCheck : Node
         checkedCount+=await Game.CheckSafety();
         checkedCount+=await Game.CheckDrops();
         checkedCount+=await Game.CheckBelt();
+        checkedCount+=await Game.CheckChests();
+        checkedCount+=await Game.CheckHouse();
     }
 
     private static void KeyEvent(Key key, bool pressed)
@@ -309,6 +315,24 @@ public partial class FieldCheck : Node
         folder = ProjectSettings.GlobalizePath(folder);
         System.IO.Directory.CreateDirectory(folder);
         Game.ShowHud = true;
+        if(OS.GetCmdlineUserArgs().Contains("--build-only")){
+            Game.HouseStudy();await Advance(4);
+            await Capture(folder,"Home.png");
+            Game.ShowHud=true;Tap(Key.B);await Advance(3);
+            using(var move=new InputEventMouseMotion{Position=Game.Hud.BuildCell(Tool.Chest).GetCenter()})Game.Hud.BuildInput(move);
+            await Capture(folder,"Build.png");
+            Tap(Key.Escape);
+            Game.ChestStudy();await Advance(5);Tap(Key.F);await Advance(4);
+            if(!Game.Hud.ChestOpen)throw new InvalidOperationException("No chest at sight");
+            await Capture(folder,"Store.png");
+            Tap(Key.C);await Advance(3);
+            using(var move=new InputEventMouseMotion{Position=Game.Hud.GridItem("pipe").GetCenter()})Game.Hud.InventoryInput(move);
+            await Advance(26);
+            await Capture(folder,"Craft.png");
+            Tap(Key.Tab);Game.Walker.Position=Game.Surface(new(-.55f,12.85f),.04f);Game.SetCamera(.73f,-.245f);Game.SetTool(Tool.Roof);
+            await Capture(folder,"Preview.png");
+            return;
+        }
         if(OS.GetCmdlineUserArgs().Contains("--gear-only")){
             Game.PipeFrame(true);await Advance(20);
             await Capture(folder,"hotbar.png");

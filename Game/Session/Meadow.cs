@@ -165,15 +165,7 @@ public partial class Expedition {
         var bag=u.Bag;
         if(op.Op=="craft"){
             if(!Plans.TryGetValue(op.Id,out var plan)||!Known(op.Id))return "Discover the materials first";
-            if(plan.NeedsKnife && bag.GetValueOrDefault("knife")==0)return "Make a flint knife first";
-            if(plan.Product!="dart" && bag.GetValueOrDefault(plan.Product)>0)return "Tool already in your satchel";
-            if(bag.GetValueOrDefault(plan.Product)>=99999)return "Satchel is full";
-            foreach(var (key,n) in plan.Cost)
-                if(bag.GetValueOrDefault(key)<n)return "Need "+n+" "+Materials[key].Label;
-            foreach(var (key,n) in plan.Cost)bag[key]-=n;
-            bag[plan.Product]=bag.GetValueOrDefault(plan.Product)+1;
-            note="Made   ·   "+plan.Label;
-            return null;
+            return CraftFrom(u,plan,out note);
         }
         int at=Array.FindIndex(field.Spots,s=>s.Id==op.Id);
         if(at<0||!Harvestable(field.Spots[at]))return "Already gathered";

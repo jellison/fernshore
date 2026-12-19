@@ -24,8 +24,8 @@ public partial class Expedition {
     // Lock one identity for the whole menu. A follower walking past an open
     // cargo screen can never redirect a transfer intended for a different tame.
     public string CargoId=>cargoId;
-    public bool CanAccessCargo=>Selected.Body!=null;
-    public void ClearCargo(){cargoId=null;preview=default;}
+    public bool CanAccessCargo=>ChestOpen?ViewedChest!=null:Selected.Body!=null;
+    public void ClearCargo(){cargoId=null;preview=default;ChestOpen=false;chestPreview=null;}
     public bool SelectCargo(){
         ClearCargo();
         bool Choose(Carrier c){
@@ -33,6 +33,7 @@ public partial class Expedition {
             cargoId=c.Id;return true;
         }
         if(Mounted)return Choose(RideHerd(me) is {} mount?CompanionPack(mount):Bracken);
+        if(Focus?.Site.Kind==Piece.Chest)return OpenChest(FindChest(Focus.Id));
         // A direct hit wins even when a closer companion is following us.
         // canRide alone also matches Bracken behind the camera.
         using var ray=PhysicsRayQueryParameters3D.Create(Camera.Position,
@@ -41,6 +42,7 @@ public partial class Expedition {
         if(hit.Count!=0){
             var body=hit["collider"].AsGodotObject();
             if(body==Dino)return Choose(Bracken);
+            foreach(var p in Stock.Parts)if(body==p.Body && p.Site.Kind==Piece.Chest)return OpenChest(p);
             foreach(var b in herd)if(body==b.Body)
                 return b.State.Trait!=null && Choose(CompanionPack(b));
         }
@@ -62,6 +64,7 @@ public partial class Expedition {
     Carrier preview;
     Carrier Selected {
         get {
+            if(cargoId==null || ChestOpen)return default;
             ulong frame=Engine.GetProcessFrames();
             if(previewFrame==frame && preview.Id==cargoId && preview.Body!=null)return preview;
             previewFrame=frame;
@@ -74,12 +77,12 @@ public partial class Expedition {
         Flat(c.Body.Position).DistanceTo(Camp.Depot)<=9 && c.Pack.Items.GetValueOrDefault("timber")>0;
     public bool AtStockpile=>NearStack(me);
     public bool UnloadReady=>CanUnload(me,Selected);
-    public string CargoName=>Selected.Name;
+    public string CargoName=>ChestOpen?"Timber chest":Selected.Name;
     public bool PackBusy=>Selected.Rider is {} rider && rider!=PlayerId;
     public string Gear=>Selected.Pack?.Gear;
-    public int PackCount(string key)=>Selected.Pack?.Items.GetValueOrDefault(key)??0;
-    public int PackWeight=>Selected.Pack is {} pack?Cargo.Weight(pack.Items):0;
-    public int PackCapacity(string gear)=>Cargo.Capacity(gear,Selected.Animal);
+    public int PackCount(string key)=>(ChestOpen?ViewedChest?.Items:Selected.Pack?.Items)?.GetValueOrDefault(key)??0;
+    public int PackWeight=>(ChestOpen?ViewedChest?.Items:Selected.Pack?.Items) is {} items?Cargo.Weight(items):0;
+    public int PackCapacity(string gear)=>ChestOpen?ChestCapacity:Cargo.Capacity(gear,Selected.Animal);
     public int BagWeight=>Cargo.Weight(me.Bag);
     Beast ActiveHerd=>RideHerd(me)??herd.Find(b=>b.State.Leader==PlayerId);
     public string ActiveName=>SeatId==PlayerId?"Bracken":ActiveHerd?.Name??"Bracken";
@@ -113,12 +116,19 @@ public partial class Expedition {
         if(c.Rider!=null)return c.Pack.Gear=="saddle" && Cargo.Weight(u.Bag)<=free ? count:0;
         return toPack?Math.Min(count,Math.Max(0,free)/Cargo.Mass(item)):count;
     }
-    public int Transferable(string item,bool toPack)=>TransferLimit(me,Selected,item,toPack);
+    public int Transferable(string item,bool toPack)=>ChestOpen?ChestLimit(me,ViewedChest,item,toPack):TransferLimit(me,Selected,item,toPack);
     // Bind requests to the gear, rider and two stack counts shown at issue time.
     // This uses the existing command field so v3 save files stay compatible.
     static string StackStamp(Member u,Carrier c,string item)=>
         FormattableString.Invariant($"{c.Pack.Gear}|{c.Rider}|{u.Bag.GetValueOrDefault(item)}|{c.Pack.Items.GetValueOrDefault(item)}");
     public void TransferAmount(string kind,bool toPack,int count){
+        if(ChestOpen){
+            var chest=ViewedChest;
+            if(chest==null || kind==null){Tell("Stand within reach of the chest");return;}
+            Issue(new Operation("transfer",chest.Id,Item:kind,Incoming:toPack,Count:count,
+                Expected:ChestStamp(me,chest,kind)));
+            return;
+        }
         var c=Selected;
         if(c.Body==null || kind==null){Tell("Stand within reach of the tame");return;}
         Issue(new Operation("transfer",c.Id,Item:kind,Incoming:toPack,Count:count,
@@ -153,6 +163,8 @@ public partial class Expedition {
             note=(op.Incoming?"Stored ":"Took ")+amount+" timber";
             Changed();return null;
         }
+        if(op.Op=="transfer" && FindChest(op.Id) is {} chest)
+            return ChestTransfer(u,chest,op,out note);
         var target=FindPack(op.Id);
         if(!Accessible(u,target))return "Stand within reach of the tame";
         if(target.Rider!=null && target.Rider!=u.Id)return "Wait until the rider dismounts";
@@ -188,24 +200,6 @@ public partial class Expedition {
         Cargo.Add(source,op.Item,-op.Count);
         Cargo.Add(dest,op.Item,op.Count);
         note=(op.Incoming?"Loaded ":"Took ")+op.Count+" "+Cargo.Label(op.Item);
-        return null;
-    }
-
-    // The camp ledger tracks material in structures even at a distant site.
-    // Bring timber in by hand there. Move refunds back into the same satchel.
-    int BuildBudget(Member u,Site site)=>u.Bag.GetValueOrDefault("timber")+(Camp.InRange(site)?Stock.TimberLeft:0);
-    string BuildFrom(Member u,Site site,int cost,Func<string> build){
-        if(cost>BuildBudget(u,site))return Camp.InRange(site)?"Need more timber":"Carry timber here   ·   Outside camp";
-        int brought=Camp.InRange(site)?Math.Max(0,cost-Stock.TimberLeft):cost;
-        if(brought<0 && !Cargo.HasRoom(u.Bag,"timber",-brought))return "Make room for the refund";
-        if(brought>0 && !Stock.Exchange(brought))return "Stockpile full";
-        string problem=build();
-        if(problem!=null){
-            if(brought>0)Stock.Exchange(-brought);
-            return problem;
-        }
-        if(brought<0)Stock.Exchange(brought);
-        if(brought!=0)Cargo.Add(u.Bag,"timber",-brought);
         return null;
     }
 }

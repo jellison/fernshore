@@ -1,4 +1,4 @@
-FERNSHORE    /    PRIVATE CO-OP                            P4.5   0.5.5
+FERNSHORE    /    PRIVATE CO-OP                            P4.6   0.5.6
 
 The simplest setup is a player host. Press H, then Tab. Choose Host this
 coast. Friends enter the host computer's reachable IPv4 address and choose
@@ -13,14 +13,19 @@ including the playing host. Capacity and frame rate at ten are unmeasured.
 
 SAVES AND COMPANIONS
 
-Use P4.5 on the host and every client. This build uses save format 5
-and network protocol 5. Back up the save directory before upgrading
-or transferring a coast.
+Use P4.6 on the host and every client. This build uses save format 6
+and network protocol 6. Back up the save directory before upgrading or
+transferring a coast. Older builds cannot reopen a format 6 world.
 
-P4.1–P4.4 saves open directly. Upgrading a P4 save keeps a backup. A P4
-world on seed 417 gets coast-417.json.p4. P3 and P3.1 both use .p3.
-Older coasts get .p1 or .p2. Each original is separate from the rotating
-.bak file. P4 and earlier builds cannot load a format 5 save.
+On its first save, P4.6 keeps the original P4.1–P4.5 file with a .p5
+suffix. For example, a P4.5 coast on seed 417 gets coast-417.json.p5.
+A P4 save gets .p4. P3 and P3.1 get .p3. Older coasts get .p1 or .p2.
+Each original is separate from the rotating .bak backup.
+
+Chests and structures belong to everyone on this coast. The host
+validates the selected chest, player reach, capacity, stack counts and
+available ingredients before committing each transfer or craft. A friend
+can spend shared supplies while you have the chest open.
 
 To return to the previous build, shut down the game. In a separate
 directory, copy the matching original backup and your profile.txt.

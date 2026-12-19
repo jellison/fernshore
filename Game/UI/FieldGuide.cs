@@ -15,7 +15,7 @@ public partial class FieldGuide : Control {
     private static readonly string[] dirs={"N","NE","E","SE","S","SW","W","NW"};
     private static readonly (string,string)[] keys={
         ("W A S D","Move"),("Mouse","Look"),("Shift","Sprint"),("Space","Jump on foot"),("E","Gather, offer, ride or use gate"),("Q","Follow or wait in Explore"),("V","Change view / look behind"),("Home","Return without timber"),
-        ("1 – 8","Choose hotbar slot"),("Left click","Use tool or fire dart"),("Right click","Focus pipe or exit build mode"),("Q","Rotate piece"),("R","Widen or narrow gate"),("Ctrl","Dodge in movement direction"),("Z","Whistle to draw a predator away"),("M / F1 / F11","Sound / HUD / fullscreen")};
+        ("1 – 8  /  B","Hotbar  /  Build menu"),("Left click","Use tool or fire dart"),("Right click","Focus pipe or exit build mode"),("Q","Rotate piece"),("R","Widen or narrow gate"),("Ctrl","Dodge in movement direction"),("Z","Whistle to draw a predator away"),("M / F1 / F11","Sound / HUD / fullscreen")};
     public override void _Ready(){
         MouseFilter=MouseFilterEnum.Ignore;
         body=GD.Load<Font>("res://UI/DMSans_400Regular.ttf");
@@ -94,6 +94,12 @@ public partial class FieldGuide : Control {
     public override void _Draw(){
         if(Game?.Stock==null)return;
         if(Game.IsPaused){Guide();return;}
+        if(BuildOpen){
+            Compass();
+            DrawBuild();
+            if(ThreatVisible())DrawThreat();
+            return;
+        }
         if(SatchelOpen){
             Compass();
             DrawInventory();
@@ -122,9 +128,15 @@ public partial class FieldGuide : Control {
         if(Game.Danger!=null)DrawVitals(threat);
         Box(w-205,27,176,45,Shade(.78f));
         Glyph(-1,w-179,51,amber);
-        Ink(Game.Stock.TimberLeft.ToString(),bold,Game.Stock.TimberLeft>999?14:21,w-158,57,parchment,false,false);
+        var count=Game.MenuTimber;
+        Ink(count.ToString(),bold,count>999?14:21,w-158,57,parchment,false,false);
         Stroke(new(w-119,38),new(w-119,61),new Color(1,1,1,.34f),1);
         Ink("H",bold,17,w-105,56,amber,false,false);Ink("Guide",body,17,w-85,56,parchment,false,false);
+        if(!Game.Mounted){
+            Box(w-305,27,94,45,Shade(.78f));
+            Ink("B",bold,17,w-291,56,amber,false,false);
+            Ink("Build",body,17,w-269,56,parchment,false,false);
+        }
         if(Online || Disconnected){
             string mode=SessionState;
             float span=Width(mode,bold,15)+40;

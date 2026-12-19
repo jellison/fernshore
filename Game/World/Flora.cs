@@ -17,7 +17,9 @@ public partial class Flora : Node3D
     private const float Cell = 32f;
     private static readonly Vector3 Up = Vector3.Up;
 
-    private readonly record struct Plant(Transform3D Pose, CollisionShape3D Hit);
+    private readonly record struct Plant(Transform3D Pose, CollisionShape3D Hit, int Covers=0){
+        public Transform3D Display=>Covers==0?Pose:new Transform3D(Basis.Identity,new Vector3(Pose.Origin.X,-23,Pose.Origin.Z));
+    }
     private readonly record struct Obstacle(float X, float Z, float Radius);
     private sealed class Batch
     {
@@ -209,6 +211,25 @@ public partial class Flora : Node3D
         batch.Items.Add(new Plant(pose, hit));
     }
 
+    // Preserve the actual seeded plant below overlapping buildings. Removing a
+    // floor over a foundation must not bring the grass back through the base.
+    internal void Cover(Site site,int delta){
+        if(site.Kind==Piece.Roof)return;
+        var center=site.Xz;
+        foreach(var (key,batch) in _batches){
+            var (kind,cx,cz)=key;
+            if(kind<Form.Driftwood || center.X<cx*Cell-3 || center.X>(cx+1)*Cell+3 ||
+               center.Y<cz*Cell-3 || center.Y>(cz+1)*Cell+3)continue;
+            for(int i=0;i<batch.Items.Count;i++){
+                var plant=batch.Items[i];var at=plant.Pose.Origin;
+                if(!site.Near(new(at.X,at.Z),kind==Form.Shrub?.78f:.33f))continue;
+                var now=plant with {Covers=plant.Covers+delta};
+                batch.Items[i]=now;
+                if(plant.Covers==0 || now.Covers==0)batch.Buffer.SetInstanceTransform(i,now.Display);
+            }
+        }
+    }
+
     public void GroundChanged(Vector2 center, float radius) => GroundChanged(center,radius,null);
 
     // Full snapshots can touch thousands of samples. Inspect the batch list
@@ -259,7 +280,7 @@ public partial class Flora : Node3D
                     // keeps the MultiMesh's live instances in a compact prefix.
                     int last = batch.Items.Count - 1;
                     batch.Items[i] = batch.Items[last];
-                    batch.Buffer.SetInstanceTransform(i, batch.Items[i].Pose);
+                    batch.Buffer.SetInstanceTransform(i, batch.Items[i].Display);
                     batch.Items.RemoveAt(last);
                     batch.Buffer.VisibleInstanceCount = last;
                 }

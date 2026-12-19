@@ -67,7 +67,7 @@ public sealed class WorldStore : IDisposable
         if (save?.State == null || save.SavedUtc == default || save.History == null)
             throw new InvalidDataException("Incomplete coast save.");
         bool legacy=reading && save.State.Version is 1 or 2;
-        if (!legacy && !(reading && save.State.Version is 3 or 4) && save.State.Version != RecordFormat.Version)
+        if (!legacy && !(reading && save.State.Version is 3 or 4 or 5) && save.State.Version != RecordFormat.Version)
             throw new InvalidDataException("Unsupported coast save version.");
         if (!(legacy ? CoastKit.LegacyValid(save.State) : RecordFormat.Valid(save.State))) throw new InvalidDataException("Invalid coast save.");
         var keys = new HashSet<(string, long)>();
@@ -105,7 +105,7 @@ public sealed class WorldStore : IDisposable
             (previous.World != saved.State.World || previous.Revision > saved.State.Revision))
             throw new InvalidDataException("The saved coast has changed.");
         // Pin the original once, separate from the rotating backup.
-        if (previous?.Version is 1 or 2 or 3 or 4) {
+        if (previous?.Version is 1 or 2 or 3 or 4 or 5) {
             string original=CoastPath(seed)+".p"+previous.Version;
             if(!File.Exists(original))File.Copy(CoastPath(seed),original);
         }

@@ -27,7 +27,7 @@ public record Operation(string Op,string Id=null, float X=0,float Z=0,Piece Kind
 public record Packet(string Type, string Profile=null, string Player=null,long Seq=0, Operation Action=null,
     InputState Input=null, Receipt Result=null, CoastState State=null, SceneFrame Frame=null, Edit Change=null,string Note=null);
 public static class RecordFormat {
-    public const int Version=5;
+    public const int Version=6;
     public static readonly JsonSerializerOptions Json = new() {
         DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull, MaxDepth=18
     };
@@ -58,6 +58,6 @@ public static class RecordFormat {
         }
         return (version==3?f.Danger==null:f.Danger?.Valid(f)==true) && ValidSeat(a.Pack,a.Rider) && f.Herd.All(h=>ValidSeat(h.Pack,h.Rider,h));
     }
-    public static bool Valid(CoastState s)=>s!=null && s.Version is 3 or 4 or Version && IsId(s.World) && s.Revision>=0 &&
+    public static bool Valid(CoastState s)=>s!=null && s.Version is 3 or 4 or 5 or Version && IsId(s.World) && s.Revision>=0 &&
         Valid(s.Frame,s.Version) && CoastKit.ValidField(s.Field) && s.Field.Spots.Count(p=>p.Kind=="timber")>=4 && Camp.Valid(s.Camp) && Coast.ValidEdits(s.Terrain);
 }

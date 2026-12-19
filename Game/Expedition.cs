@@ -4,7 +4,7 @@ using System;
 using System.Linq;
 using static System.MathF;
 
-public enum Tool { Explore, Level, Wall, Gate, Salvage, Shelter }
+public enum Tool { Explore, Level, Wall, Gate, Salvage, Shelter, Foundation, Floor, Roof, Door, Chest }
 
 public partial class Expedition : Node3D
 {
@@ -19,6 +19,8 @@ public partial class Expedition : Node3D
     public string Notice {get; private set;}="";
     public string Goal {get; private set;}="";
     public string Tip {get; private set;}="";
+    public int MenuTimber=>BuildBudget(me,new Site(Flat(Walker.Position),false,Piece.Wall));
+    public bool Placing=>Mode is not (Tool.Explore or Tool.Level or Tool.Salvage);
     public bool Valid {get; private set;}
     public bool Wide {get; private set;}
     public float DinoDistance=>Walker.GlobalPosition.DistanceTo(Dino.GlobalPosition);
@@ -43,7 +45,7 @@ public partial class Expedition : Node3D
     Node3D island,ghost;
     Marker marker;
     Piece? ghostKind;
-    bool ghostOkay, rotate,press,canRide,jump,shoulder,lookBack;
+    bool ghostOkay, ghostSiding, rotate,press,canRide,jump,shoulder,lookBack;
     bool seenPass;
     float passedFrom;
     float pitch,yaw,noticeLife,blockedTime,strokeDelay,angleGlide;
@@ -96,7 +98,7 @@ public partial class Expedition : Node3D
     public Vector3 Surface(Vector2 p,float h=0)=>new(p.X, Land.Height(p.X,p.Y)+h,p.Y);
     public void Rebuild(int seed)
     {
-        Hud.CloseInventory();
+        Hud.CloseBuild();Hud.CloseInventory();
         if(island!=null){SilenceHerd();RemoveChild(island);island.QueueFree();}
         Seed=seed;
         herd.Clear();patchArt.Clear();ClearSelection();
@@ -152,7 +154,7 @@ public partial class Expedition : Node3D
     }
     public void Tell(string msg,float life=2.3f) {Notice=msg;noticeLife=life;}
     public void SetPause(bool pause) {
-        Hud.CloseInventory();
+        Hud.CloseBuild();Hud.CloseInventory();
         IsPaused=pause; aimHeld=false;press=false;heldHeight=null;jump=false;Hud.ResetPage();
         Input.MouseMode=pause?Input.MouseModeEnum.Visible:Input.MouseModeEnum.Captured;
         Hud.QueueRedraw();
@@ -181,13 +183,23 @@ public partial class Expedition : Node3D
     }
     void ResetTool(Tool tool) {
         aimHeld=false;
-        ClearSelection();Mode=tool; heldHeight=null;press=Valid=false; if(ghost!=null)ghost.Visible=false;
+        HideSnap();ClearSelection();Mode=tool; heldHeight=null;press=Valid=false; if(ghost!=null)ghost.Visible=false;
         marker.Visible=false;
     }
     public void SetCamera(float y,float p) {yaw=y;pitch=p;SetView(true);}
     public override void _Input(InputEvent input)
     {
         if(shuttingDown||Dedicated||Hud.Typing)return;
+        if(Hud.BuildOpen){
+            if(input is InputEventKey pressed && pressed.Pressed && !pressed.Echo &&
+               (pressed.PhysicalKeycode==Key.None?pressed.Keycode:pressed.PhysicalKeycode) is Key.Tab or Key.F or Key.C or Key.H or Key.F5)
+                Hud.CloseBuild();
+            else {
+                Hud.BuildInput(input);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+        }
         if(input is InputEventKey k && k.Pressed && !k.Echo) {
             var key=k.PhysicalKeycode==Key.None?k.Keycode:k.PhysicalKeycode;
             if(key==Key.F5){SaveNow();return;}
@@ -203,7 +215,7 @@ public partial class Expedition : Node3D
                 aimHeld=false;press=false;heldHeight=null;
                 if(ghost!=null)ghost.Visible=false;
                 marker.Visible=false;
-                Hud.ToggleInventory(key);
+                if(key==Key.B)Hud.ToggleBuild();else Hud.ToggleInventory(key);
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -226,7 +238,7 @@ public partial class Expedition : Node3D
             }
             if(key==Key.V) {if(Mounted)lookBack=!lookBack;else {shoulder=!shoulder; traveler.Rotation=new(0,yaw,0);}}
             if(key==Key.Space)jump=true;
-            if(key==Key.Q && (Mode==Tool.Gate||Mode==Tool.Shelter||Mode==Tool.Wall)){rotate=!rotate;Valid=false;}
+            if(key==Key.Q && Placing){rotate=!rotate;Valid=false;}
             if(key>=Key.Key1 && key<=Key.Key8)SelectSlot((int)key-(int)Key.Key1);
             if(key==Key.Home)Issue(new Operation("home"));
         }
@@ -377,7 +389,8 @@ public partial class Expedition : Node3D
         if(!IsPaused){
             Target();
             HandHint();
-            if(Hud.SatchelOpen){
+            if(Hud.SatchelOpen || Hud.BuildOpen){
+                if(Hud.BuildOpen)Hud.QueueRedraw();
                 marker.Visible=false;
                 if(ghost!=null)ghost.Visible=false;
                 return;
@@ -413,10 +426,11 @@ public partial class Expedition : Node3D
         return site.DistanceTo(position);
     }
     void Target() {
-        ClearSelection();
+        HideSnap();ClearSelection();
         Focus=null;canRide=false;Hint="";Tip="";Valid=false;
         marker.Visible=false;
         if(ghost!=null)ghost.Visible=false;
+        if(Hud.BuildOpen||Hud.SatchelOpen && Mode!=Tool.Explore)return;
         if(Mounted) {
             Tip="Alt   Walk     ·     Shift   Sprint     ·     E   Dismount     ·     F   Pack     ·     V   Rear view";
             return;
@@ -424,7 +438,7 @@ public partial class Expedition : Node3D
         var origin=Camera.Position;
         var dir=-Camera.Basis.Z;
         var from=Flat(Walker.Position);
-        bool building= Mode==Tool.Wall||Mode==Tool.Gate||Mode==Tool.Shelter||Mode==Tool.Level;
+        bool building=Placing||Mode==Tool.Level;
         using var query=PhysicsRayQueryParameters3D.Create(origin,origin+dir*17,building?1u:23u);
         var hit=GetWorld3D().DirectSpaceState.IntersectRay(query);
         var at=hit.Count>0?(Vector3)hit["position"]:origin+dir*17;
@@ -443,19 +457,29 @@ public partial class Expedition : Node3D
                 Tip="Hold left mouse to flatten     ·     Right click to exit";
                 return;
             }
-            var kind=Mode==Tool.Shelter?Piece.Shelter:Mode==Tool.Wall?Piece.Wall:Wide?Piece.StockGate:Piece.FootGate;
+            var kind=Mode switch {
+                Tool.Shelter=>Piece.Shelter,Tool.Wall=>Piece.Wall,Tool.Foundation=>Piece.Foundation,
+                Tool.Floor=>Piece.Floor,Tool.Door=>Piece.Door,Tool.Roof=>Piece.Roof,Tool.Chest=>Piece.Chest,
+                _=>Wide?Piece.StockGate:Piece.FootGate
+            };
             Proposal=Stock.Snap(Aim,rotate,kind);
-            var error=Stock.Check(Proposal,BuildBudget(me,Proposal));
+            int available=BuildBudget(me,Proposal);
+            var error=Stock.Check(Proposal,available);
             Valid=error==null;
-            if(ghostKind!=kind||ghostOkay!=Valid||ghost==null){
+            bool siding=Stock.SidingAt(Proposal);
+            if(ghostKind!=kind||ghostOkay!=Valid||ghost==null||ghostSiding!=siding){
+                ghostSiding=siding;
                 ghost?.QueueFree();ghostKind=kind;ghostOkay=Valid;
-                ghost=Camp.Model(kind,false,Valid?new Color(.33f,1,.76f,.59f):new Color(1,.29f,.12f,.62f));
+                var tint=Valid?new Color(.33f,1,.76f,.59f):new Color(1,.29f,.12f,.62f);
+                ghost=siding?Joinery.Model(kind,false,tint):Camp.Model(kind,false,tint);
                 island.AddChild(ghost);
             }
             ghost.Visible=true;
             Camp.Pose(ghost,Proposal,Stock.HeightAt(Proposal));
-            Hint=error??((Mode==Tool.Shelter?"Trail shelter":Mode==Tool.Wall?"Timber wall":Wide?"Wide gate":"Narrow gate")+"   ·   "+Proposal.Cost+" timber");
-            Tip=Mode==Tool.Gate?"Click to place    ·    Q   Rotate    ·    R   Width":"Click to place    ·    Q   Rotate";
+            string pieceName=Mode switch {Tool.Shelter=>"Trail shelter",Tool.Gate=>Wide?"Wide gate":"Narrow gate",_=>Mode.ToString()};
+            Hint=error??$"{pieceName}   ·   {Proposal.Cost} timber   ·   {available} available";
+            Tip=Mode==Tool.Gate?"Click   Place    ·    Q   Rotate    ·    R   Width":"Click   Place    ·    Q   Rotate    ·    B   Build";
+            ShowSnap(Proposal,Valid);
             return;
         }
         if(hit.Count>0){
@@ -465,11 +489,11 @@ public partial class Expedition : Node3D
         }
         // An open gate is usable even when the ray goes between the posts.
         foreach(var gate in Stock.Parts) {
-            if(!gate.Open||!gate.Site.IsGate||EdgeDistance(gate.Site,from)>(Mode==Tool.Salvage?10.8f:5.8f))continue;
+            if(!gate.Open||!gate.Site.Opens||EdgeDistance(gate.Site,from)>(Mode==Tool.Salvage?10.8f:5.8f))continue;
             Vector2 a=gate.Site.Local(Flat(origin)), v=gate.Site.Local(Flat(origin+dir))-a;
             if(Abs(v.Y)<.001f)continue;
             float t=-a.Y/v.Y, y=origin.Y+t*dir.Y-gate.Y;
-            if(t>.01f && t<reach && Abs(a.X+v.X*t)<2.1f && y>-.2f&&y<3.6f) {Focus=gate;reach=t;}
+            if((Focus==null||Focus.Site.Kind!=Piece.Chest)&&t>.01f && t<reach && Abs(a.X+v.X*t)<gate.Site.Width*.5f+.1f && y>-.2f&&y<(gate.Site.IsGate?3.6f:2.15f)) {Focus=gate;reach=t;}
         }
         if(Mode==Tool.Salvage) {
             // The cursor can rest slightly in front of a snapped wall at ground level.
@@ -483,9 +507,19 @@ public partial class Expedition : Node3D
                     if(cell==piece.Site && separation<closest){Focus=piece;closest=separation;}
                 }
             }
-            Valid=Focus!=null;
-            Hint=Valid?"Recover "+Focus.Site.Cost+" timber":"Aim at a timber piece";
+            string blocked=Focus==null?"Aim at a timber piece":Stock.CanRemove(Focus);
+            Valid=blocked==null;
+            Hint=blocked??$"Recover {Focus.Site.Cost} timber   ·   {Focus.Site.Kind}";
             Tip="Click to dismantle     ·     Right click to exit";
+            return;
+        }
+        if(Focus?.Site.Kind==Piece.Chest){
+            Hint="F   Open chest   ·   "+Cargo.Kg(Cargo.Weight(Focus.Items))+" / 300 kg";
+            Tip="E   Open    ·    B   Build";
+            return;
+        }
+        if(Focus?.Site.Kind==Piece.Door){
+            Hint=Focus.Open?"E   Close door":"E   Open door";
             return;
         }
         if(TargetRecovery()||TargetMeadow(origin,dir,reach)) {Focus=null;canRide=false;return;}

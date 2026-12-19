@@ -10,6 +10,26 @@ public partial class Coast
     readonly Dictionary<int,MeshInstance3D> margins=new();
     static readonly Color[] petalColors={new("e89b44"),new("f6e2c4"),new("b3a5da"),new("e7bf61")};
     static readonly Color[] stones={new("97785d"),new("b59c77"), new("a89b83"),new("847869")};
+    // Trail decorations use their own mesh, separate from Flora's grass.
+    // Coalesce overlapping edits in the same tick, particularly on reconnect.
+    readonly HashSet<Site> builtOver=new();
+    float dirtyLow=float.PositiveInfinity,dirtyHigh=float.NegativeInfinity;
+    internal void CoverTrail(Site s,int delta){
+        if(s.Kind==Piece.Roof||TrailDistance(s.Xz.X,s.Xz.Y)>11)return;
+        if(delta>0)builtOver.Add(s);else builtOver.Remove(s);
+        if(float.IsPositiveInfinity(dirtyLow))Callable.From(RefreshTrail).CallDeferred();
+        dirtyLow=Min(dirtyLow,s.Xz.Y-2.5f);
+        dirtyHigh=Max(dirtyHigh,s.Xz.Y+2.5f);
+    }
+    void RefreshTrail(){
+        if(IsInsideTree())Verge(dirtyLow,dirtyHigh);
+        dirtyLow=float.PositiveInfinity;dirtyHigh=float.NegativeInfinity;
+    }
+    bool HiddenAt(Vector3 foot){
+        var p=new Vector2(foot.X,foot.Z);
+        foreach(var site in builtOver)if(site.Near(p,.34f))return true;
+        return false;
+    }
     void Verge(float minZ=-110,float maxZ=110)
     {
         for(int chunk=Math.Max(-10,(int)Floor((minZ-1.5f)/12));chunk<=Math.Min(9,(int)Floor((maxZ+1.5f)/12));chunk++)
@@ -26,8 +46,11 @@ public partial class Coast
             var positions=new List<Vector3>(); var colors=new List<Color>(); var normals=new List<Vector3>();
             Vector3 up=Vector3.Up;
             Vector3 Along(float angle)=>new(Cos(angle),0,Sin(angle));
+            // Still consume the same seeded random draws for covered plants.
+            bool hidden=false;
             void Face(Vector3 a,Vector3 b,Vector3 c, Color baseColor,Color tip)
             {
+                if(hidden)return;
                 Vector3 n=(b-a).Cross(c-a).Normalized();
                 if(n.Y<0)n=-n;
                 n=(n+up*.44f).Normalized();
@@ -39,6 +62,7 @@ public partial class Coast
             void Gravel(float x,float z,float r){
                 if(Height(x,z)<.6f)return;
                 var center=Surface(x,z)-up*r*.12f;
+                hidden=HiddenAt(center);
                 float angle=Range(0,6.28f);
                 var axis=Along(angle)*r;var side=axis.Cross(up)*Range(.5f,.88f);
                 var apex=center+up*r*Range(.38f,.67f)+axis*.2f;
@@ -52,6 +76,7 @@ public partial class Coast
             }
             void Bloom(Vector3 foot,float height,float angle, Color tint){
                 if(foot.Y<1.9f)return;
+                hidden=HiddenAt(foot);
                 Vector3 top=foot+up*height+Along(angle)*height*.34f;
                 Color leaf=new("85934c");
                 for(int k=0;k<2;k++){

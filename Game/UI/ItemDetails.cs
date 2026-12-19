@@ -3,7 +3,7 @@ using Godot;
 
 public partial class FieldGuide {
     static string UseFor(string key)=>key switch {
-        "timber"=>"Build at camp or deliver to the stockpile.",
+        "timber"=>"Build from your bag or nearby storage.",
         "wood"=>"Shape into handles, pipes and saddles.",
         "stone"=>"Chip into a blade for a knife or an axe.",
         "reed"=>"Bind a harness, saddle, pipe or dart.",
@@ -47,19 +47,29 @@ public partial class FieldGuide {
         Ink(UseFor(key),body,15,x+15,y+70,parchment,false,false);
         Stroke(new(x+15,y+82),new(x+w-15,y+82),rule,1);
         if(item.Plan){
+            bool shared=Game.NearbyChestCount>0;
             Ink("Required",bold,14,x+15,y+103,muted,false,false);
-            RightText("Have / Need",bold,14,x+w-15,y+103,muted);
+            if(shared){
+                RightText("Bag",bold,14,x+245,y+103,muted);
+                RightText("Chests",bold,14,x+333,y+103,muted);
+                RightText("Need",bold,14,x+w-15,y+103,muted);
+            }else RightText("Have / Need",bold,14,x+w-15,y+103,muted);
             float top=y+127;
             void Ingredient(string ingredient,int n,bool tool=false){
-                int have=Game.Have(ingredient);
+                int have=Game.CraftCount(ingredient);
                 DrawItem(ingredient,new(x+29,top-4),28);
                 Ink(Cargo.Label(ingredient)+(tool?"   ·   kept":""),body,16,x+53,top+2,parchment,false,false);
-                RightText(have+"  /  "+n,bold,16,x+w-15,top+2,have<n?coral:mint);
+                if(shared){
+                    int carried=Game.Have(ingredient);
+                    RightText(carried.ToString(),bold,16,x+245,top+2,carried>0?parchment:muted);
+                    RightText((have-carried).ToString(),bold,16,x+333,top+2,have>carried?parchment:muted);
+                    RightText(n.ToString(),bold,16,x+w-15,top+2,have<n?coral:mint);
+                }else RightText(have+"  /  "+n,bold,16,x+w-15,top+2,have<n?coral:mint);
                 top+=32;
             }
             foreach(var (material,n) in plan.Cost)Ingredient(material,n);
             if(plan.NeedsKnife)Ingredient("knife",1,true);
-            string reason=Missing(key);
+            string reason=CraftIssue(key);
             Ink(reason??"Ready to craft",bold,15,x+15,y+h-14,reason==null?mint:amber,false,false);
             RightText(Cargo.Kg(Cargo.Mass(key)),bold,15,x+w-15,y+h-14,muted);
         }else{
@@ -68,8 +78,8 @@ public partial class FieldGuide {
             RightText(count+"  ·  "+Cargo.Kg(mass*count)+" total",bold,15,x+w-15,y+105,mint);
             if(PackOpen){
                 int n=Game.Transferable(key,!item.Pack);
-                string hint=n>0?"T    Move "+n+(item.Pack?" to inventory":" to pack"):
-                    Game.PackBusy?"Another player is riding this tame.":Game.Gear==null?"Fit equipment first.":"No room for this item.";
+                string hint=n>0?"T    Move "+n+(item.Pack?" to inventory":ChestOpen?" to chest":" to pack"):
+                    TransferIssue(item.Pack);
                 Ink(hint,bold,15,x+15,y+136,amber,false,false);
             }
         }

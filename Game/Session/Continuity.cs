@@ -78,7 +78,8 @@ public partial class Expedition
     }
     void ResetMembers(){
         WorldId=RecordFormat.Id(); DinoId=RecordFormat.Id(); PlayerId=UserKey(profile);
-        brackenPack=new PackData { Gear="saddle" };cargoId=null;
+        brackenPack=new PackData { Gear="saddle" };ClearCargo();
+        recipeChests.Clear();recipeCamp=null;
         LeaderId=SeatId=null; Revision=localSeq=0;Seconds=autosave=0;
         sleeping.Clear();history.Clear();players.Clear();peerUsers.Clear();
         me=new Member(PlayerId,Walker,traveler);

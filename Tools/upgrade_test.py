@@ -48,7 +48,7 @@ def heavy_rider(folder, old):
     initial = json.dumps(doc).encode()
     (branch / "coast-417.json").write_bytes(initial)
     after = play(branch, os.environ.get("FERN_EXE"), None)["State"]
-    assert after["Version"] == 5 and (branch / "coast-417.json.p2").read_bytes() == initial
+    assert after["Version"] == 6 and (branch / "coast-417.json.p2").read_bytes() == initial
     mount = after["Frame"]["Dino"]
     current = after["Frame"]["Users"][0]
     assert not mount.get("Rider") and mount["Pack"]["Gear"] == "saddle"
@@ -65,7 +65,7 @@ def exercise(version, create, reopen):
         old = save.read_bytes()
         upgrade = play(folder, os.environ.get("FERN_EXE"), reopen)
         before, after = original["State"], upgrade["State"]
-        assert (before["Version"], after["Version"]) == (version, 5)
+        assert (before["Version"], after["Version"]) == (version, 6)
         assert (folder / f"coast-417.json.p{version}").read_bytes() == old
         assert all(before[k] == after[k] for k in ("Seed", "World", "Terrain"))
         assert all(after["Camp"][k] == value for k, value in before["Camp"].items())

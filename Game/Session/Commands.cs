@@ -105,6 +105,7 @@ public partial class Expedition
                 if(part==null || part.Site.Kind!=op.Kind || part.Open!=op.Open)return "That piece changed";
                 if(EdgeDistance(part.Site,pos)>(op.Op=="remove"?11f:7.2f))return "Move closer to the piece";
                 if(op.Op=="remove"){
+                    if(Stock.CanRemove(part) is string denial)return denial;
                     note="Recovered "+part.Site.Cost+" timber";
                     var failure=BuildFrom(u,part.Site,-part.Site.Cost,()=>{Stock.Remove(part);return null;});
                     if(failure!=null)return failure;
@@ -144,9 +145,11 @@ public partial class Expedition
     public void Widen(Segment gate)=>Issue(ForPiece("refit",gate));
     public void Use(){
         if(Mounted)Issue(new Operation("dismount",DinoId));
+        else if(Mode==Tool.Explore && Focus?.Site.Kind==Piece.Chest)Hud.ToggleInventory(Key.F);
+        else if(Mode==Tool.Explore && Focus?.Site.Kind==Piece.Door)Issue(ForPiece("gate",Focus));
         else if(Mode==Tool.Explore && UseRecovery())return;
         else if(Mode==Tool.Explore && UseMeadow())return;
-        else if(Focus!=null&&Focus.Site.IsGate)Issue(ForPiece("gate",Focus));
+        else if(Focus!=null&&Focus.Site.Opens)Issue(ForPiece("gate",Focus));
         else if(canRide)Issue(new Operation("mount",DinoId));
         else Tell("Approach Bracken or a gate",1.4f);
     }

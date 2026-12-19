@@ -9,6 +9,9 @@ public partial class FieldGuide {
     public bool SatchelOpen {get;private set;}
     public bool Crafting {get;private set;}
     public bool PackOpen {get;private set;}
+    // A chest shares the cargo grid and drag logic. Capture its kind along
+    // with the selected cargo ID, so loss of reach closes the right panel.
+    public bool ChestOpen {get;private set;}
     public string HoverDetail=>hoverSeconds>=.32 && held==null ? hover.Key:null;
 
     static readonly string[] inventoryOrder={"timber","wood","stone","reed","bloom","poppy","knife","axe","pipe","dart","harness","saddle"};
@@ -18,7 +21,7 @@ public partial class FieldGuide {
     readonly List<string> discovered=new();
     readonly Dictionary<string,Texture2D> artItems=new();
     readonly record struct Tile(string Key,bool Pack,bool Plan);
-    record Grab(Tile Source,int Count,int Destination,string Animal,string Gear,Vector2 Origin,bool One,int Slot=-1);
+    record Grab(Tile Source,int Count,int Destination,string CargoId,string Gear,Vector2 Origin,bool One,int Slot=-1);
     Grab held;
     Tile hover;
     double hoverSeconds;
@@ -58,7 +61,7 @@ public partial class FieldGuide {
         QueueRedraw();
     }
     void DropPack(){
-        Game.ClearCargo();PackOpen=false;Array.Clear(freight);CancelPointer();
+        Game.ClearCargo();PackOpen=ChestOpen=false;Array.Clear(freight);CancelPointer();
     }
     public void CloseInventory(){
         if(!SatchelOpen)return;
@@ -69,12 +72,12 @@ public partial class FieldGuide {
     }
     public void ToggleInventory(Key key){
         if(key==Key.Tab && SatchelOpen || key==Key.F && PackOpen ||
-           (key is Key.C or Key.B) && Crafting){
+           (key==Key.C) && Crafting){
             CloseInventory();return;
         }
         if(key==Key.F){
-            if(!Game.SelectCargo()){Game.Tell("Face a nearby tame to open its pack");return;}
-            PackOpen=true;aboard=Game.Mounted;
+            if(!Game.SelectCargo()){Game.Tell("Face a nearby chest or tame to open it");return;}
+            PackOpen=true;ChestOpen=Game.ChestOpen;aboard=Game.Mounted;
             Array.Clear(freight);
         }
         if(!SatchelOpen){
@@ -83,7 +86,7 @@ public partial class FieldGuide {
             Input.MouseMode=Input.MouseModeEnum.Visible;
             cursor=GetLocalMousePosition();
         }
-        ChooseCrafting(key is Key.C or Key.B);
+        ChooseCrafting(key==Key.C);
     }
     Tile UnderPointer(){
         if(!SatchelOpen)return default;
@@ -105,34 +108,41 @@ public partial class FieldGuide {
     }
     void InventoryTick(double delta){
         if(PackOpen && (aboard!=Game.Mounted || !Game.CanAccessCargo)){
+            var label=ChestOpen?"Chest":"Pack";
             DropPack();
-            Game.Tell("Pack closed   ·   Out of reach",1.8f);
+            Game.Tell(label+" closed   ·   Out of reach",1.8f);
         }
         RefreshContents();UpdateHover(delta);QueueRedraw();
     }
-    string Missing(string key){
-        var plan=CoastKit.Plans[key];
+    public string CraftIssue(string key){
+        if(!CoastKit.Plans.TryGetValue(key,out var plan))return "Unknown recipe";
         if(Game.Mounted)return "Dismount to craft";
         if(!Game.Known(key))return "Find the materials first";
         if(plan.Product!="dart"&&Game.Have(key)>0)return "Already in your inventory";
         if(Game.Have(key)>=Cargo.MaxStack)return "Stack full";
-        if(plan.NeedsKnife && Game.Have("knife")==0)return "A flint knife is required";
-        foreach(var (item,n) in plan.Cost)
-            if(Game.Have(item)<n)return "Missing "+(n-Game.Have(item))+" "+Cargo.Label(item);
+        if(plan.NeedsKnife && Game.CraftCount("knife")==0)return "A flint knife is required";
+        foreach(var (item,n) in plan.Cost){
+            int available=Game.CraftCount(item);
+            if(available<n)return "Missing "+(n-available)+" "+Cargo.Label(item);
+        }
         return null;
     }
     void Make(string key){
         if(!Crafting || !discovered.Contains(key))return;
-        var problem=Missing(key);
+        var problem=CraftIssue(key);
         if(problem==null)Game.Craft(key);else Game.Tell(problem);
         RefreshContents();
+    }
+    string TransferIssue(bool fromCargo){
+        if(ChestOpen)return fromCargo?"Inventory stack full":"No room in this chest";
+        return Game.PackBusy?"Wait for the rider to dismount":Game.Gear==null?"Fit a harness or saddle first":"No room for that item";
     }
     void MoveItem(Tile source,bool one){
         if(!PackOpen||source.Plan||source.Key==null)return;
         if(!Game.CanAccessCargo){DropPack();return;}
         int n=Game.Transferable(source.Key,!source.Pack);
         if(n==0){
-            Game.Tell(Game.PackBusy?"Wait for the rider to dismount":Game.Gear==null?"Fit a harness or saddle first":"No room for that item");
+            Game.Tell(TransferIssue(source.Pack));
             return;
         }
         Game.TransferAmount(source.Key,!source.Pack,one?1:n);
@@ -143,7 +153,7 @@ public partial class FieldGuide {
         var start=held;bool moving=Dragging;held=null;
         if(!moving)return;
         var item=start.Source;
-        if(Amount(item.Key,item.Pack)!=start.Count || start.Animal!=Game.CargoId || start.Gear!=Game.Gear ||
+        if(Amount(item.Key,item.Pack)!=start.Count || start.CargoId!=Game.CargoId || start.Gear!=Game.Gear ||
             PackOpen&&Amount(item.Key,!item.Pack)!=start.Destination){
             Game.Tell("Stack changed   ·   Try again");return;
         }
@@ -164,7 +174,7 @@ public partial class FieldGuide {
             return;
         }
         if(!PackOpen)return;
-        if(!item.Pack && item.Key is "harness" or "saddle" && GearBox(item.Key).HasPoint(cursor)){
+        if(!ChestOpen && !item.Pack && item.Key is "harness" or "saddle" && GearBox(item.Key).HasPoint(cursor)){
             Fit(item.Key);return;
         }
         if(item.Pack&&Crafting){Game.Tell("Switch to Inventory to drop items here");return;}

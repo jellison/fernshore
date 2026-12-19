@@ -28,7 +28,7 @@ def require(value, explanation):
 
 def conserved(camp):
     parts = camp["Parts"]
-    spent = sum((4, 8, 12, 8)[p["Kind"]] for p in parts)
+    spent = sum((4, 8, 12, 8, 3, 2, 3, 4, 4)[p["Kind"]] for p in parts)
     require(spent + camp["TimberLeft"] == 64 + camp["Delivered"], f"Unbalanced camp: {camp}")
     require(len({camp["StackId"], *(p["Id"] for p in parts)}) == len(parts) + 1,
             "Stack or part identity was duplicated")
@@ -41,7 +41,7 @@ class Client:
         self.acks = []
         self.edits = []
         self.state = self.frame = None
-        self.send(Type="hello", Profile=profile, Seq=5)
+        self.send(Type="hello", Profile=profile, Seq=6)
 
     def send(self, **packet):
         body = json.dumps(packet, separators=(",", ":")).encode()

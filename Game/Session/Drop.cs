@@ -24,7 +24,11 @@ public partial class Expedition
         if(Riding(u))return "Dismount to drop items";
         if(op.Item==null||op.Count is <1 or >Cargo.MaxStack)return "Choose a stack";
         var bag=u.Bag;
-        if(op.Id!=u.Id){
+        var chest=FindChest(op.Id);
+        if(chest!=null){
+            if(!CanReachChest(u,chest))return "Move closer to the chest";
+            bag=chest.Items;
+        }else if(op.Id!=u.Id){
             var target=FindPack(op.Id);
             if(!Accessible(u,target))return "Stand within reach of the tame";
             if(target.Rider!=null)return "Wait until the rider dismounts";
@@ -55,6 +59,7 @@ public partial class Expedition
                     new(){{op.Item,op.Count}},Loose:true));
             }
             Cargo.Add(bag,op.Item,-op.Count);
+            if(chest!=null)Changed();
             note="Dropped "+Cargo.Label(op.Item)+"   × "+op.Count+"   ·   Aim at the pouch and press E";
             return null;
         }

@@ -1,4 +1,4 @@
-FERNSHORE   /   THE COAST IN MOTION                        P4.5   0.5.5
+FERNSHORE   /   BUILDING AND STORAGE                        P4.6   0.5.6
 Solo and local co-op   •   December 18, 2026
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
@@ -6,6 +6,64 @@ and keep the .pck and data folder beside it. On an Apple silicon Mac, open
 Fernshore.app. These are private development builds. Windows is unsigned.
 The Mac build has an ad hoc signature and is not notarized. If macOS
 blocks it, the source package can also run from Godot .NET on your Mac.
+
+BUILD A HOME
+
+  Press B on foot. Click a tool or press its number while the menu is
+  open. These shortcuts work even when you have filled the hotbar.
+
+    1  Foundation     3 timber         6  Trail shelter   8 timber
+    2  Level          Free             7  Floor           2 timber
+    3  Wall           4 timber         8  Door            4 timber
+    4  Gate           8 or 12 timber   9  Roof            3 timber
+    5  Salvage        Full refund      0  Chest           4 timber
+
+  Aim at the ground. A green outline marks a valid site. An orange
+  outline explains what needs to change. Left-click to place, Q to
+  rotate a quarter turn, R to change gate width. Right-click or Esc
+  returns to Explore. Press B again to pick the next piece.
+
+  Try a 2 m square storehouse with the 44 timber left at the starter
+  camp. Leave room in front of the door for access.
+
+  1   Choose a dry patch and level it. Place a foundation, then aim at
+      the same square to add a floor. On flat ground you can also lay
+      a floor directly. Keep your character outside the tile.
+
+  2   Place three walls and a door around the edges. Q switches the
+      alignment. Aim at the floor to place the roof. The roof turns
+      the exposed palisade into solid siding. E opens and closes the
+      door. Use a wide gate in the enclosure for your Parasaur.
+
+  3   Place a chest outside the door or just beside the house. The
+      complete example costs 28 timber and leaves 16. Build outward
+      on the same 2 m grid. Every connected roof must touch a wall or
+      door somewhere along its edges. No support colors to manage.
+
+  4   To change the floor plan, select Salvage. Aim at a piece to see
+      the refund. Empty a chest before removing it. Take up the boards
+      before the foundation. Add a second support or remove the roof
+      before removing the last supporting wall. Salvage pays back the
+      full timber cost. Save with F5.
+
+SHARED STORAGE
+
+  Face a chest on foot and press F, or press E in Explore. A chest
+  carries 300 kg. Everyone on this coast can use it. Drag between
+  panels, hover and press T for a stack or Shift + T for one item.
+  Press X to drop a stack into a pouch. Tab closes both panels.
+
+  Press C to craft. Hover a recipe to see the supplies in your bag and
+  nearby chests. Crafting uses your bag first and then chests within
+  12 m of you, nearest first. A stored knife can satisfy a recipe and
+  stays in place. Bring your own tools when gathering in the field.
+
+  Building checks the placement point. Within 21 m of the starting
+  stockpile it uses that timber first. Next come chests within 12 m
+  of the site, then your satchel. Outside camp, carry enough timber for
+  the first chest and bring in more by pack. Load the chest from your
+  satchel. Salvage sends timber to the camp stockpile in range or to
+  nearby chests with room and then your bag. Tame cargo stays separate.
 
 TRAVEL ON FOOT
 
@@ -126,11 +184,12 @@ SAVING AND CO-OP
 
   • F5 saves. The host also saves on normal exit, after a world edit and
     about every 30 seconds of active play. The game opens your last seed.
-    Upgrading a P4 coast keeps a .p4 backup. P4.1–P4.4 open directly.
+    The first P4.6 save keeps the prior P4.1–P4.5 file as .p5.
+    Use matching P4.6 builds for everyone in the same world.
     See HOSTING.txt for earlier versions and recovery instructions.
   • Press H, then Tab to open World & co-op. Choose Host this coast.
     A friend on your trusted local network can enter your host address
-    on the same screen and choose Join a host. Use matching P4.5 builds.
+    on the same screen and choose Join a host.
   • The connection uses TCP 27417 with no authentication or encryption.
     Anyone who can reach the listening port can join and change the world.
     Use a private network. Keep the port closed to the public internet.
@@ -151,7 +210,7 @@ INVENTORY AND CRAFTING
 
   C opens Crafting. You can also click the tabs to switch views. Hover
   over a known recipe to see its costs. Double-click it on foot to craft
-  one item using supplies from your own satchel. Number keys also work
+  one item using your satchel and nearby chests. Number keys also work
   while Crafting is open.
 
     1   Flint knife       2   Reed pipe       3   Sleep dart
@@ -288,8 +347,9 @@ CONTROLS
   Shift       Sprint                   Space       Jump on foot
   Ctrl        Dodge on foot            Z           Lure on foot
   E           Use, gather or treat     Q           Follow/wait in Explore
+  B           Build menu              F           Tame pack or chest
   Tab         Inventory or close       C           Crafting
-  F           Tame or mount pack       G           End feeding attempt
+  G           End feeding attempt
   T           Transfer stack           Shift + T   Transfer one
   X           Drop stack               Shift + X   Drop one
   1–8         Select hotbar slot       Wheel       Cycle slots
@@ -316,9 +376,8 @@ WHAT TO EXPECT
 
 A wall costs 4 timber, a shelter or narrow gate 8, and a wide gate 12.
 The starter enclosure uses 20 of your 64 timber. Salvaging refunds it all.
-Construction within 21 m of the stockpile uses the stack first, then
-the timber in your satchel. Farther away, carry your own timber. Every
-refund goes to the stockpile near camp or to your satchel farther out.
+The quick shelter is still available. The modular pieces support one
+storey. Place a single roof tile on each cell you want to shelter.
 
 The headland has boundaries and the mountains are scenery. If a follower
 gets caught on a rock, guide it around in smaller steps or ride it clear.
