@@ -1,8 +1,37 @@
+# Godot and .NET caches. Game/Build/ contains C# construction code.
 **/.godot/
 **/.mono/
 **/bin/
 **/obj/
 **/export_credentials.cfg
+
+# Local exports, generated test results, saves and signing material
+/Builds/
+/Results/
+/coasts/
+/server/
+/saves/
+/Game/coasts/
+/Game/server/
+/Game/saves/
+profile.txt
+world.lock
+*.pfx
+*.p12
+*.key
+*.keystore
+.env
+.env.local
+
+# Workstation and editor files
 **/__pycache__/
-Builds/
+*.pyc
+.venv/
+*.blend[0-9]*
+*.blend@
+*.suo
+*.csproj.user
+.vs/
+.idea/
 .DS_Store
+Thumbs.db

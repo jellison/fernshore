@@ -1,3 +1,5 @@
+> **Historical brief.** This was written before P0. For the working game, start with the [current handoff](../AGENTS.md) and [README](../README.md).
+
 # First playable • Start here
 
 **Dinosaur survival · Codex handoff · Design 0.39 · December 18, 2026**

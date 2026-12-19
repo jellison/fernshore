@@ -4,7 +4,7 @@
 
 Unpack the complete archive and launch **Fernshore.exe** on Windows or **Fernshore.app** on Apple silicon. Choose **New world**, give it a name, and press **Start game**. Use the suggested seed, roll another or type a signed 32-bit integer. A blank seed picks one for you. Try **11209** for a view over the valley. [PLAY.txt](PLAY.txt) lists the controls.
 
-![Fernshore title screen](Results/P411/Title.png)
+[Run from source](#run-from-source) · [Repository and releases](docs/REPOSITORY.md) · [Recovered milestones](docs/MILESTONES.md) · [Developer handoff](AGENTS.md)
 
 ## Roaming wildlife
 
@@ -13,8 +13,6 @@ Wild animals keep their identities as they travel. A chase can move the Utahrapt
 An unarmed traveler has 100 health. A bite costs 55. The Utahraptor chases at 10 m/s, faster than your 7.5 m/s sprint. Get behind a solid barrier, turn out of sight or dodge sideways when its head drops. Its warning lasts 0.5 seconds and the crouch before a leap lasts 0.28 seconds.
 
 This version has four wild Parasaurs at the start. Wild hunts scatter them and can displace the whole group. Injuries and death still apply to tames and players only. The normal HUD shows **H Guide** in the upper right. Open the hammer menu to see available timber.
-
-[Encounter tests and save compatibility](Results/P412/Checks.md)
 
 ## Your first tools
 
@@ -25,15 +23,9 @@ All eight hotbar slots start empty. **Q** puts the equipped item away and leaves
 3. **Equip the hoe.** Hold the left mouse button and drag to level the ground to the height of the first spot.
 4. **Equip the hammer.** Right-click to open the [build menu](#build-your-first-storehouse). Choose a piece, rotate with **R** and left-click to place it. Right-click again to change pieces. **Q** stows the hammer.
 
-Earlier screenshots below show the controls from the versions in which they were captured.
-
-[Hammer menu](Results/P411/Build.png) · [Hoe in use](Results/P411/Hoe.png) · [P4.11 tool and hotbar checks](Results/P411/Checks.md)
-
 ## The woodland
 
 One bounded woodland, roughly 220 m across, contains ridges, valleys, clearings and two groups of wild Parasaurs. The seed determines the terrain, your starting area, forest, resource clusters, animals and the Utahraptor’s starting position. Mountains beyond the playable area are scenery. There is no fixed route, coastline, quest marker or required delivery. A level clearing, starter supplies and some distance from the predator give you a chance to get established. **H** opens controls. **H** then **J** opens optional notes.
-
-[New world](Results/P410/Create.png) · [Seed 11209 at spawn](Results/P411/Empty.png) · [Pause menu](Results/P410/Pause.png) · [Load world](Results/P410/Load.png) · [P4.10 verification](Results/P410/Checks.md)
 
 ## Your worlds
 
@@ -58,8 +50,6 @@ Build a chest and leave at least 96 kg of space in it. Tame a Parasaur and equip
 
 The arrow points toward the next supply, animal or chest. Pick a safe route yourself. Each of the four green sections is six timber in a single pack. At 24 the guide points home. If the pack lacks room for another bundle, it suggests returning early. Your best delivery lives in the shared world. The goal is optional.
 
-[The first load](Results/P49/Next.png) · [The encounter](Results/P49/Pursuit.png) · [P4.9 test records](Results/P49/Checks.md)
-
 ## Leading the herd
 
 On foot in Explore, face a tame and press **J** to have it follow or wait. Use **Shift + J** on foot or in the saddle for the group. The result depends on whether you already have followers.
@@ -74,8 +64,6 @@ On foot in Explore, face a tame and press **J** to have it follow or wait. Use *
 3. **Travel together.** Tame a second Parasaur. Bring both animals close, have them wait, then use **Shift + J**. Walk down the trail and through the wide gate. Leave a few strides free on the far side. Use **J** to park one animal or **Shift + J** to stop everyone following you.
 4. **Watch the meadow.** Look north from the far side of the herd toward the inland timber. If the Utahraptor comes into view, watch for wild Parasaurs turning toward it and calling. They may scatter as it closes. Wait for heads to lower before offering another Sunbloom. A hunter interrupting an offer costs no flower, trust or quality.
 
-[In-game footage](Results/P48/Herd.mp4) · [Gate warning](Results/P48/Blocked.png) · [P4.8 test records](Results/P48/Checks.md)
-
 ## From empty hands to a riding saddle
 
 1. **Make an axe and hammer.** Gather 2 Driftwood, 2 Flint and blue reeds with **E**. Press **C**, then **6** for the axe and **7** for the hammer. Click Inventory, assign your hammer to a slot and close with **Tab**. Discovering a material unlocks plans for the whole group.
@@ -85,10 +73,6 @@ On foot in Explore, face a tame and press **J** to have it follow or wait. Use *
 5. **Choose gear.** A pack harness costs 3 Fiber and carries the full inland haul. To ride, make a flint knife and craft a saddle for 2 driftwood, 6 Fiber and 2 timber. You keep the knife. Open the tame’s pack with **F** on foot and fit the gear. Keep a spare Fiber and Sunbloom for field treatment.
 
 The smaller logs return after 15 minutes of active play. Other supplies, including larger inland windfalls, return after 150 seconds. **H**, then **J** opens field notes.
-
-[P4.7 test records](Results/P47/Checks.md)
-
-![Ochre carrying the last two timber back to the shelter on seed 417](Results/P47/Ride.png)
 
 ## Build your first storehouse
 
@@ -110,20 +94,14 @@ For an existing gate, equip the hammer, face the gate and press **R** before sel
 
 A foundation, floor, three walls, door, roof and a chest next door cost **28 timber**. Reuse your first chest and the rest of the house costs exactly one 24-timber delivery. Build outward on a single storey. Each connected roof needs at least one wall or door along its edge.
 
-![P4.6 Sandbox roof preview over the porch](Results/P46/Preview.png)
-
 ## Use nearby chests
 
 Aim at a chest on foot and press **F**. In Explore, **E** also works. Drag a stack, use **T** for a quick transfer, or **Shift + T** for one. The right panel closes when the chest is out of reach. Hover a recipe under **C** for an ingredient breakdown.
-
-![Earlier Sandbox recipe using fiber and a knife from a shared chest](Results/P46/Craft.png)
 
 - Crafting looks within 12 m of the player. It spends the satchel first and then uses the closest chests. A required knife can stay in storage. Gathering still requires the carried tool.
 - Building and salvage use chests within 12 m of the placement point, then your satchel. Empty a chest before removing it and leave a support for each roof.
 - In Survival, unload a tame on foot with **F** and **Unload**. Only chests within 12 m of both you and your tame count. The whole timber load must fit. The nearest chests to the animal fill first. Crafting and construction leave packed cargo alone.
 - In Sandbox the original timber stockpile takes priority for construction and refunds within 21 m. Unload a tame beside the stack.
-
-[Build checks, migration and limitations](Results/P46/Checks.md)
 
 ## Travel on foot
 
@@ -132,8 +110,6 @@ Press **V** to see your character on foot. Hold **W** and change pace with **Alt
 The Utahraptor lifts its head to warn, lowers it before a strike and lands in a recovery pose. Watch its head when deciding when to dodge. The four wild Parasaurs share Bracken’s gait and keep their own markings. Look for the head dip that invites a feeding attempt. Walk in too close and the animal lifts its crest.
 
 Breaking line of sight briefly pauses a warning. Stay hidden for more than 0.35 seconds and the warning ends. Once the chase begins, duck behind a wall or a large rock and change direction. The hunter searches near the last place it saw you or heard your whistle. Stay out of sight for more than 2.2 seconds to end the chase. A solid obstacle can stop a lunge.
-
-[Review the checks and limitations](Results/P45/Checks.md) · [See the previous Bracken study](Results/P44/Checks.md)
 
 ## Ride a Parasaur
 
@@ -147,8 +123,6 @@ A fresh Sandbox world includes a saddled Bracken near the gate, 44 timber at the
 2. On the Inventory tab, drag the pipe onto slot **7**. You can also hover over it and press **7**. The item and its weight stay in your satchel. Every player has separate bindings.
 3. Close with **Tab**. Press **7** to equip. Approach a wild Parasaur to within 5–14 m. Aim at the body. Hold the right mouse button to focus, then left-click to fire. A green reticle indicates a clear shot. Missing costs ammunition. Press **Q** to put the pipe away.
 4. Stay within 4 m for eight seconds. Offer a Sunbloom with **E** before the animal wakes up.
-
-![Looking down the equipped reed pipe](Results/P41/aim.png)
 
 ### Inventory and hotbar
 
@@ -194,15 +168,13 @@ The first command creates a new world on every invocation. Reuse the ID to conti
 
 The first save of a pre-P4.7 world keeps the original once, separate from the rotating `.bak` file. P4.6 creates `.p6`, P4.1–P4.5 create `.p5`, P4 creates `.p4`, P3 and P3.1 create `.p3`, and earlier worlds get `.p1` or `.p2`. Classic P4.7 through P4.10 worlds already use format 7 and keep the usual rotating backup.
 
-Read the [P4.1 test record](Results/P41/Checks.md). Earlier records include [P4 expedition tests](Results/P4/Checks.md), [P3.1 checks](Results/P31/Checks.md), [inventory](Results/P31/packs.png), [crafting](Results/P31/craft.png), [P3 hauling tests](Results/P3/P3.md), [the loaded harness](Results/P3/timber.png) and [the earlier cargo screen](Results/P3/cargo.png).
-
 ## Run from source
 
 Use **Godot 4.8 stable .NET** and **.NET SDK 10** for this project. The tested Linux toolchain used Godot build 6b1d9928d, matching 4.8 stable .NET export templates, Godot.NET.Sdk 4.8.0 and the .NET 10.0.405 SDK. The standalone packages contain the 10.0.16 runtime. The source package includes the finished models, fonts and sound assets. Python is optional.
 
 On the development Mac, install the Apple silicon .NET SDK and the .NET edition of Godot. Import `Game/project.godot` in the editor, let it finish importing and press the Build button, then Play. The C# project and solution live together in Game. Keep the solution there for export. Allow network access on the first package restore if the Godot SDK packages are not already cached.
 
-The following commands start in the extracted project folder. Set **GODOT** to the full executable path of the .NET editor. For example, if the app was installed under this name, use the following on the Mac.
+The following commands start at the repository root. Set **GODOT** to the full executable path of the .NET editor. For example, if the app was installed under this name, use the following on the Mac.
 
 ```sh
 export GODOT="/Applications/Godot_mono.app/Contents/MacOS/Godot"
@@ -392,4 +364,4 @@ The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are
 
 ## Continuing the project
 
-Use the [original brief](docs/START-HERE.md) and [design sections 11–13](docs/Dinosaur-Survival-Design.md#11-first-playable) to review the expedition. Compare avoiding the hunter, drawing it away and returning for a wounded companion. Record solo and co-op outcomes separately. Refine the core loop before adding species or beginning transport experiments.
+Use the [historical brief](docs/START-HERE.md) and [design sections 11–13](docs/Dinosaur-Survival-Design.md#11-first-playable) to review the expedition. Compare avoiding the hunter, drawing it away and returning for a wounded companion. Record solo and co-op outcomes separately. Refine the core loop before adding species or beginning transport experiments.

@@ -1,0 +1,15 @@
+# Keep source portable between the editor on macOS and Windows.
+* text=auto eol=lf
+*.blend binary
+*.glb binary
+*.ttf binary
+*.wav binary
+*.ogg binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.mp4 binary
+*.zip binary
+# Keep upstream notices byte-for-byte as supplied.
+OFL-DM-Sans.txt -text

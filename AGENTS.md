@@ -1,0 +1,25 @@
+# Fernshore developer handoff
+
+The latest imported build is **P4.12**. The playable game already exists. Check the current branch, local changes and [README](README.md) before starting. The [original design](docs/Dinosaur-Survival-Design.md) explains the intent and long-term ideas. The [initial brief](docs/START-HERE.md) predates the prototype. Resolve differences against the current code and the current request.
+
+## What matters in play
+
+- Prioritize the core survival loop, solo and cooperative PvE. Dinosaurs do the heavy work. Avoid adding unrelated features while refining movement, taming, building and transport.
+- Wild Parasaurs and the Utahraptor roam from their current position. Seeded clearings govern initial placement. A whistle can lure the hunter away. The four free grazers can scatter without dying while population replacement remains unimplemented.
+- All eight hotbar slots are assignable. Q stows the tool, J toggles a follower, Shift + J calls or stops the group. A hammer opens the build menu with right click. The hoe levels terrain. [PLAY.txt](PLAY.txt) has controls and field instructions.
+- Characters and saves belong to a world. Check existing saves and guest behavior when changing persistence, gear or simulation. [HOSTING.txt](HOSTING.txt) describes LAN play and recovery.
+
+## Working on a new machine
+
+Use Godot 4.8 stable .NET and .NET SDK 10. The source lives under `Game/`. From that directory, with `GODOT` set to the editor executable, a clean check is
+
+```sh
+dotnet build Fernshore.sln
+"$GODOT" --headless --import
+"$GODOT" --headless --fixed-fps 60 -- --verify --roaming-only
+"$GODOT" --headless --fixed-fps 60 -- --verify
+```
+
+The P4.12 baseline had 13 focused roaming checks and 465 gameplay checks. The [README](README.md#reproduce-the-checks) includes additional Python scenarios. Use disposable worlds for destructive test branches. Separate headless results from what was observed in a running desktop build. The development machine is Apple silicon. The primary game target is Windows x64 at 1440p and at least 60 fps. Native performance is still a playtest question.
+
+For assets, release names and historical snapshots see [repository notes](docs/REPOSITORY.md). Keep this handoff short and update it when a new milestone changes the controls, build process or agreed design.
