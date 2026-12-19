@@ -4,7 +4,7 @@ public partial class Expedition {
     public const int GroupRange=18;
 
     public void OrderGroup(){
-        if(Mode==Tool.Explore)Issue(new Operation("group",WorldId));
+        Issue(new Operation("group",WorldId));
     }
 
     int CountFollowers(string leader){

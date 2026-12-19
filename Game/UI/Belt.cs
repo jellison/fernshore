@@ -56,7 +56,7 @@ public partial class FieldGuide {
             var center=r.GetCenter();
             float x=center.X,y=center.Y-(active&&!SatchelOpen?4:0);
             var item=Game.SlotItem(i);
-            bool empty=item==null&&i>=tools.Length;
+            bool empty=item==null;
             bool source=Dragging&&held.Slot==i;
             Color stroke=next==i?Dragging?(canBind?mint:coral):parchment:
                 active?amber:canBind?mint:new Color("779888",empty?.38f:.6f);
@@ -72,8 +72,7 @@ public partial class FieldGuide {
                     Box(x+27-w,y+8,w,19,Shade(.92f),3);
                     RightText(count,bold,14,x+23,y+22,n==0?coral:parchment);
                 }
-            }else if(!empty)Glyph(i,x+3,y+3,active?amber:parchment);
-            else{
+            }else{
                 Color tint=canBind?mint:muted;
                 Stroke(new(x-6,y+1),new(x+6,y+1),tint,1.5f);
                 Stroke(new(x,y-5),new(x,y+7),tint,1.5f);
@@ -92,14 +91,15 @@ public partial class FieldGuide {
             }else if(next>=0){
                 var key=Game.SlotItem(next);
                 caption=key!=null?Cargo.Label(key)+"     ·     Drag to move     ·     Right-click to clear":
-                    (next<tools.Length?tools[next]:"Empty slot")+"     ·     Drag an item here to assign";
+                    "Empty slot     ·     Drag an item here to assign";
             }else caption=Crafting?"Use the Inventory tab to assign items":"Drag to a slot or hover an item and press 1–8";
             float width=Width(caption,bold,15)+26;
             Box(cx-width/2,Size.Y-31,width,26,Shade(.91f));
             Ink(caption,bold,15,cx,Size.Y-13,parchment,true,false);
         }else {
             string key=Game.HeldItem;
-            caption=key==null?Game.Mode.ToString():Cargo.Label(key);
+            caption=key==null?"":Cargo.Label(key);
+            if(key=="hammer"&&Game.Mode!=Tool.Explore)caption+="   ·   "+BuildHelp(Game.Mode).Item1;
             if(key=="pipe"){
                 int shots=Game.Have("dart");
                 caption+="   ·   "+shots+" sleep dart"+(shots==1?"":"s");

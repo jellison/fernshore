@@ -86,7 +86,7 @@ public partial class Expedition {
             a.Leader=follow?u.Id:null;a.Mood=follow?"follow":"wait";ResetFollower(a.Id);
             note=b.Name+(follow?" is following":" will wait here");return null;
         }
-        if(a.Trait!=null)return "Already tame   ·   Q   Follow or wait";
+        if(a.Trait!=null)return "Already tame   ·   J   Follow or wait";
         if(op.Op=="abandon"){
             if(a.Mood=="resting")return "Give it time to wake";
             if(a.Trust==0&&a.Visitor==null)return "No feeding in progress";

@@ -2,6 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from lan_test import server, require
+from cargo_lan_test import action
 
 with TemporaryDirectory(prefix="fernshore-stock-") as temp:
     root=Path(temp)
@@ -18,11 +19,44 @@ with TemporaryDirectory(prefix="fernshore-stock-") as temp:
             receipt=s.ack(p,request)
             require(not receipt["Ok"],"Unexpected success "+str(request))
             return receipt["Note"]
+        def denied(tool,op,**kwargs):
+            before=p.revision
+            message=reject(op,**kwargs)
+            require(tool in message.lower(),f"Unexpected {op} denial: {message}")
+            require(before==p.revision,f"Rejected {op} published an edit")
+        site=dict(X=1,Z=5,Kind=0)
+        brush=dict(X=-5,Z=9)
+        require(p.pose()["Selected"]==-1 and not any(p.pose()["Belt"]),"Expected empty hotbar")
+        denied("hammer","place",**site)
+        denied("hoe","level",**brush)
+        s.gather_pair(p)
+        for item,slot in (("hammer",0),("hoe",7)):
+            action(s,p,"craft",Id=item)
+            action(s,p,"bind",Slot=slot,Item=item)
+        denied("hammer","place",**site)
+        denied("hoe","level",**brush)
+        action(s,p,"select",Slot=7,Item="hoe")
+        denied("hammer","place",**site)
+        s.changed(p,"level",**brush)
+        action(s,p,"select",Slot=0,Item="hammer")
+        denied("hoe","level",**brush)
+        s.changed(p,"place",**site)
+        trial=next(w for w in p.camp["Parts"] if w["Z"]==5)
+        action(s,p,"select",Slot=-1)
+        denied("hammer","remove",Id=trial["Id"],Kind=0)
+        denied("hoe","level",**brush)
+        action(s,p,"select",Slot=0,Item="hammer")
+        s.changed(p,"remove",Id=trial["Id"],Kind=0)
+        balance(0,44)
+        print("PASS  Craft, bind and equip both tools. Wrong tool, bare hands and holsters prevent edits",flush=True)
         s.changed(p,"store",Id=stack,Incoming=False,Count=4)
         balance(4,40)
         s.walk(p,"X",-2)
         s.walk(p,"Z",1)
+        action(s,p,"select",Slot=-1)
+        denied("hammer","refit",Id=gate["Id"],Kind=1)
         s.changed(p,"gate",Id=gate["Id"],Kind=1)
+        action(s,p,"select",Slot=0,Item="hammer")
         s.walk(p,"Z",-8)
         reject("store",Id=stack,Incoming=False,Count=4)
         balance(4,40)
@@ -51,6 +85,15 @@ with TemporaryDirectory(prefix="fernshore-stock-") as temp:
         balance(40,4)
         s.changed(p,"store",Id=stack,Incoming=True,Count=40)
         balance(0,44)
+        for item,slot in (("hammer",0),("hoe",7)):
+            action(s,p,"select",Slot=slot,Item=item)
+            action(s,p,"drop",Id=p.player,Item=item,Count=1,Expected="1")
+            s.until(lambda:p.pose()["Selected"]==-1 and not p.pose()["Belt"][slot]
+                    and not p.pose()["Bag"].get(item), f"{item} unbound")
+            action(s,p,"select",False,Slot=slot,Item=item)
+        denied("hammer","place",**site)
+        denied("hoe","level",**brush)
+        print("PASS  Dropped tools cannot be reselected or used from stale slots",flush=True)
         print("PASS  A nearby wall uses camp timber first, tops up from the satchel and refunds to camp",flush=True)
     with server(root,"dedicated") as s:
         restored=s.join(p.profile)

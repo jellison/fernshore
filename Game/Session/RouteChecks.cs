@@ -18,7 +18,7 @@ public partial class Expedition {
         if(!IsTesting)throw new InvalidOperationException();
         Rebuild(seed,true);SetPause(false);
         Walker.Position=Surface(new(0,-10.35f),.07f);SetCamera(Mathf.Pi,-.08f);
-        me.Bag["timber"]=60;
+        me.Bag["timber"]=60;FixtureEquip("hammer");
         void Put(int x,Piece kind){
             var site=new Site(new(x,-1),false,kind);
             var error=Execute(me,new Operation("place",X:x,Z:-1,Kind:kind),out _);
@@ -37,7 +37,7 @@ public partial class Expedition {
         if(!IsTesting)throw new InvalidOperationException();
         Rebuild(seed,true);SetPause(false);
         Walker.Position=Surface(new(-4,-3.2f),.07f);
-        me.Bag["timber"]=8;
+        me.Bag["timber"]=8;FixtureEquip("hammer");
         var error=Execute(me,new Operation("place",X:-4,Z:5,Kind:Piece.Shelter),out _);
         if(error!=null)throw new InvalidOperationException(error);
         PlaceTestAnimal(herd[0],new(-4,10.8f));

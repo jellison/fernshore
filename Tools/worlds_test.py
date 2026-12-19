@@ -25,7 +25,7 @@ class WildernessClient(lan_test.Client):
         super().send(**packet)
 
 
-def visit(root, profile, *options, gather=False):
+def visit(root, profile, *options, gather=False, interact=None):
     with socket.socket() as reserve:
         reserve.bind((LOCAL, 0))
         port = reserve.getsockname()[1]
@@ -53,6 +53,8 @@ def visit(root, profile, *options, gather=False):
                     wood = min((p for p in state["Field"]["Spots"] if p["Kind"] == "wood"),
                                key=lambda p: hypot(p["X"] - pos["X"], p["Z"] - pos["Z"]))
                     session.changed(user, "gather", Id=wood["Id"])
+                if interact is not None:
+                    interact(session, user)
                 require(host.poll() is None, "Host exited before stop request")
             finally:
                 for guest in list(session.clients.values()):

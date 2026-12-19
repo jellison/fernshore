@@ -7,7 +7,7 @@ using static CoastKit;
 public partial class Expedition {
     // Slots point into the owner's bag. Binding, swapping and clearing never
     // relocate a stack or move weight out of the player's carried load.
-    public static bool CanBind(string item)=>item is "pipe" or "knife" or "axe" or "bloom" or "harness" or "saddle";
+    public static bool CanBind(string item)=>item is "pipe" or "knife" or "axe" or "hammer" or "hoe" or "bloom" or "harness" or "saddle";
     public static bool ValidBindings(UserPose user){
         if(!double.IsFinite(user.LastShot)||user.Selected is < -1 or >=8)return false;
         if(user.Belt==null)return user.Selected==-1;
@@ -24,8 +24,8 @@ public partial class Expedition {
         int i=Array.IndexOf(me.Belt,item);
         return i>=0?i+1:null;
     }
-    public string HeldItem=>Mounted||Mode!=Tool.Explore?null:me?.Held;
-    public int ActiveSlot=>HeldItem!=null?me.Selected:(int)Mode<6&&SlotItem((int)Mode)==null?(int)Mode:-1;
+    public string HeldItem=>me==null||Mounted?null:me.Held;
+    public int ActiveSlot=>HeldItem==null?-1:me.Selected;
     public void BindSlot(int slot,string kind)=>Issue(new Operation("bind",Slot:slot,Item:kind));
     public void SwapSlots(int a,int b)=>Issue(new Operation("swap",Slot:a,Other:b));
     string BeltAction(Member u,Operation op,out string note){
@@ -64,14 +64,14 @@ public partial class Expedition {
             bool wasActive=ActiveSlot==i;
             ResetTool(Tool.Explore);
             Issue(wasActive?new Operation("select"):new Operation("select",Slot:i,Item:item));
-        }else if(i<6)SetTool((Tool)i);
-        else Tell("Tab   ·   Drag a tool to slot "+(i+1),1.65f);
+        }
     }
     void CycleSlot(int dir){
         int at=ActiveSlot;
+        if(at<0)at=dir>0?7:0;
         for(int j=0;j<8;j++){
             at=(at+dir+8)%8;
-            if(at<6||SlotItem(at)!=null){SelectSlot(at);return;}
+            if(at!=ActiveSlot&&SlotItem(at)!=null){SelectSlot(at);return;}
         }
     }
     bool aimHeld;
@@ -93,7 +93,7 @@ public partial class Expedition {
     }
     void HandHint(){
         ShotReady=false;
-        if(HeldItem==null||recoveryTarget!=null)return;
+        if(HeldItem==null||recoveryTarget!=null||Hud.BuildOpen||Mode!=Tool.Explore)return;
         switch(HeldItem){
             case "pipe":
                 if(subject?.State.Mood=="resting"||subject?.State.Trait!=null)return;
@@ -110,6 +110,9 @@ public partial class Expedition {
                     Hint="Dart range   ·   5–14 m";
                 else if(subject==null&&plant==null&&Focus==null)Hint=Aiming?"":"Hold right mouse to aim";
                 break;
+            case "hammer":
+                Tip="Right click   Choose a building piece";
+                break;
             case "axe": if(plant?.Kind=="timber")Hint="Left click   ·   Cut "+TimberYield(plant)+" timber";break;
             case "knife":if(plant?.Kind=="poppy")Hint="Left click   ·   Cut Duskbell";break;
             case "bloom":if(subject?.State is {Trait:null})Tip="Left click   ·   Offer Sunbloom";break;
@@ -121,6 +124,9 @@ public partial class Expedition {
         switch(item){
             case "pipe":
                 Issue(new Operation("dart",Slot:me.Selected,AimYaw:yaw,AimPitch:pitch,Shoulder:shoulder));
+                break;
+            case "hammer":
+                Tell("Right click   Choose a building piece");
                 break;
             case "axe":case "knife":
                 lastSwing=Seconds;

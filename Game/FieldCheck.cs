@@ -18,7 +18,8 @@ public partial class FieldCheck : Node
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (verify)
             {
-                if(OS.GetCmdlineUserArgs().Contains("--wild-only")){await Worlds();}
+                if(OS.GetCmdlineUserArgs().Contains("--tools-only")){checkedCount+=await Game.CheckFieldTools();}
+                else if(OS.GetCmdlineUserArgs().Contains("--wild-only")){await Worlds();}
                 else if(OS.GetCmdlineUserArgs().Contains("--trail-only")){
                     await Trail();
                 }else if(OS.GetCmdlineUserArgs().Contains("--routes-only")){
@@ -35,7 +36,7 @@ public partial class FieldCheck : Node
                 }else if(OS.GetCmdlineUserArgs().Contains("--chests-only")){
                     checkedCount+=await Game.CheckChests();
                 }else await Verify();
-                GD.Print($"PASS  Fernshore P4.10: {checkedCount} checks");
+                GD.Print($"PASS  Fernshore P4.11: {checkedCount} checks");
             }
             else
             {
@@ -131,6 +132,7 @@ public partial class FieldCheck : Node
         var near = gate.Site.Local(Expedition.Flat(Game.Dino.Position));
         Check(Game.Following && Game.Blocked && !Game.Finished && near.Y > 0 && near.Y < 2,
             $"Bracken stops on approach to the narrow opening (offset {near})");
+        Game.FixtureEquip("hammer");
         Game.Widen(gate);
         Check(gate.Open && gate.Site.Kind == Piece.StockGate && camp.TimberLeft == 40
             && camp.Passable(gate.Site.Xz, Expedition.DinoRadius), "Widening the open gate uses 4 timber");
@@ -176,6 +178,7 @@ public partial class FieldCheck : Node
         await Behavior();
         await Trail();
         await Worlds();
+        checkedCount+=await Game.CheckFieldTools();
     }
     async Task Worlds(){
         checkedCount+=await Game.CheckWilderness(OS.GetCmdlineUserArgs().Contains("--many-worlds")?42:6);
@@ -200,10 +203,10 @@ public partial class FieldCheck : Node
         Input.FlushBufferedEvents();
     }
     private static void Tap(Key key) { KeyEvent(key,true);KeyEvent(key,false); }
-    private static void Click()
+    private static void Click(MouseButton button=MouseButton.Left)
     {
         foreach(bool down in new[]{true,false}){
-            using var evt = new InputEventMouseButton {ButtonIndex=MouseButton.Left,Pressed=down};
+            using var evt = new InputEventMouseButton {ButtonIndex=button,Pressed=down};
             Input.ParseInputEvent(evt);
             Input.FlushBufferedEvents();
         }
@@ -248,18 +251,19 @@ public partial class FieldCheck : Node
         Tap(Key.V);
         await Advance(3);
         Game.SetCamera(.53f,-.29f);
-        Tap(Key.Key3);
+        Game.FixtureEquip("hammer");
+        Click(MouseButton.Right);Tap(Key.Key3);
         await Advance(3);
         Check(Game.Mode==Tool.Wall && Game.Valid, $"Seed {seed} displays a valid wall preview");
         Click();
         await Advance(2);
         Check(!Game.Valid && Game.Stock.TimberLeft==40 && Game.Stock.Parts.Count==5,
             "Click builds one piece and marks the occupied location invalid");
-        Tap(Key.Key5);
+        Click(MouseButton.Right);Tap(Key.Key5);
         await Advance(3);
         Check(Game.Focus!=null, "Dismantling targets the new piece");
         Click();
-        Tap(Key.Key1);
+        Tap(Key.Q);
         await Advance(2);
         Check(Game.Stock.TimberLeft==44 && Game.Stock.Parts.Count==4, "Salvage click restores starting balance");
         Game.SetCamera(.175f,-.05f);
@@ -267,28 +271,29 @@ public partial class FieldCheck : Node
         await Advance(94);
         KeyEvent(Key.W,false);
         await Advance(16);
-        Check(Game.Focus==Game.Starter && Game.Hint.Contains("Widen"), "Walking from spawn brings the gate into focus");
-        Tap(Key.R);
+        Tap(Key.Key8);await Advance(2);
+        Check(Game.Focus==Game.Starter && Game.HeldItem=="hammer" && Game.Hint.Contains("Widen"), "Walking from spawn brings the gate into focus");
+        Tap(Key.R);Tap(Key.Q);
         await Advance(3);
         Tap(Key.E);
         await Advance(3);
         Check(Game.Starter.Open && Game.Starter.Gap>3 && Game.Stock.TimberLeft==40,
-            "R and E refit and open the targeted gate");
+            "R with the hammer refits a gate and E opens it after stowing");
         KeyEvent(Key.W,true);
         await Advance(148);
         KeyEvent(Key.W,false);
         await Advance(15);
         Check(Game.Walker.Position.Z < -8 && !Game.Finished, "The player walks through before calling the animal");
-        Tap(Key.Q);
+        Tap(Key.J);
         await Advance(365);
         Check(Game.Following && Game.Finished && Game.Dino.Position.Z < -5 && !Game.Blocked,
             $"Call from trail completes the initial route on seed {seed}, Bracken at {Game.Dino.Position}");
-        Tap(Key.Q);
+        Tap(Key.J);
         await Advance(2);
         Tap(Key.E);
         await Advance(4);
         Check(Game.Mounted && !Game.Following && Game.Camera.Position.DistanceTo(Game.Dino.Position)>3f,
-            "Q stops follow and E mounts with room for the camera");
+            "J stops follow and E mounts with room for the camera");
         Tap(Key.E);
         await Advance(4);
         Check(!Game.Mounted, "E safely dismounts on the trail");
@@ -369,10 +374,10 @@ public partial class FieldCheck : Node
         if(OS.GetCmdlineUserArgs().Contains("--build-only")){
             Game.HouseStudy();await Advance(4);
             await Capture(folder,"Home.png");
-            Game.ShowHud=true;Tap(Key.B);await Advance(3);
+            Game.ShowHud=true;Game.FixtureEquip("hammer");Click(MouseButton.Right);await Advance(3);
             using(var move=new InputEventMouseMotion{Position=Game.Hud.BuildCell(Tool.Chest).GetCenter()})Game.Hud.BuildInput(move);
             await Capture(folder,"Build.png");
-            Tap(Key.Escape);
+            Tap(Key.Escape);Tap(Key.Q);
             Game.ChestStudy();await Advance(5);Tap(Key.F);await Advance(4);
             if(!Game.Hud.ChestOpen)throw new InvalidOperationException("No chest at sight");
             await Capture(folder,"Store.png");
@@ -380,7 +385,7 @@ public partial class FieldCheck : Node
             using(var move=new InputEventMouseMotion{Position=Game.Hud.GridItem("pipe").GetCenter()})Game.Hud.InventoryInput(move);
             await Advance(26);
             await Capture(folder,"Craft.png");
-            Tap(Key.Tab);Game.Walker.Position=Game.Surface(new(-.55f,12.85f),.04f);Game.SetCamera(.73f,-.245f);Game.SetTool(Tool.Roof);
+            Tap(Key.Tab);Game.Walker.Position=Game.Surface(new(-.55f,12.85f),.04f);Game.SetCamera(.73f,-.245f);Tap(Key.Key8);Click(MouseButton.Right);Tap(Key.Key9);
             await Capture(folder,"Preview.png");
             return;
         }
@@ -489,7 +494,7 @@ public partial class FieldCheck : Node
         await Capture(folder, "ride.png");
         Game.Ride(false);
         Game.Walker.Position = Game.Surface(new Vector2(0, 8.3f), .04f);
-        Game.SetTool(Tool.Wall);
+        Game.FixtureEquip("hammer");Click(MouseButton.Right);Tap(Key.Key3);
         Game.SetCamera(.53f, -.29f);
         await Capture(folder, "build.png");
         Game.SetPause(true);

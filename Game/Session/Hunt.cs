@@ -62,7 +62,7 @@ public partial class Expedition {
                 var old=InjuryOf(id)?.Stage;
                 if(old==w.Stage)continue;
                 if(w.Stage=="dead")Tell(AnimalName(id)+" died   ·   "+w.Cause,7);
-                else if(w.Stage=="wounded")Tell(AnimalName(id)+" can walk again   ·   Q   Lead home",4);
+                else if(w.Stage=="wounded")Tell(AnimalName(id)+" can walk again   ·   J   Lead home",4);
                 else if(w.Stage=="stable")Tell(AnimalName(id)+" stabilized   ·   Guard the recovery",4);
             }
         }

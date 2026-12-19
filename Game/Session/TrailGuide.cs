@@ -80,7 +80,7 @@ public partial class Expedition {
         string label=count>0?b.Name+"   ·   "+count+" timber":"Back to camp";
         if(dest==null){
             if(Mounted)return new(label,"E   Dismount to build storage");
-            return new(label,MenuTimber>=4?"B   Build a chest for 4 timber":
+            return new(label,MenuTimber>=4?"Hammer   Chest for 4 timber":
                 count+Have("timber")>=4?"F   Take timber to build a chest":"A chest needs 4 timber");
         }
         var at=dest.Site.Xz;
@@ -88,7 +88,7 @@ public partial class Expedition {
         if(Mounted)return Towards(label,Supplies(dest,Flat(Walker.Position))?"E   Dismount":"Ride to camp",at,count);
         if(b.State.Leader!=PlayerId && !Accessible(me,CompanionPack(b)))
             return Towards(label,"Approach "+b.Name,b.Pos,count);
-        if(b.State.Leader!=PlayerId && !Supplies(dest,b.Pos))return Towards(label,"Q   Lead to camp",at,count);
+        if(b.State.Leader!=PlayerId && !Supplies(dest,b.Pos))return Towards(label,"J   Lead to camp",at,count);
         if(Supplies(dest,Flat(Walker.Position))){
             if(!Accessible(me,CompanionPack(b)))return Towards(label,"Approach "+b.Name,b.Pos,count);
             if(!Supplies(dest,b.Pos))return Towards(label,"Bring pack to chest",at,count);
@@ -130,7 +130,7 @@ public partial class Expedition {
                 if(b.Body.Position.DistanceTo(Walker.Position)>4.9f)return Towards("Ready to ride","Approach "+b.Name,b.Pos);
                 return new("Ready to ride",RideIssue(a)??"E   Ride   ·   F   Open pack",b.Pos);
             }
-            return Towards("Ready to haul","Q   Call "+b.Name,b.Pos);
+            return Towards("Ready to haul","J   Call "+b.Name,b.Pos);
         }
         if(!Mounted && Have("axe")==0)return AxeAdvice();
         var target=Xz(logs);
@@ -148,7 +148,8 @@ public partial class Expedition {
 
     internal TrailCue SurvivalAdvice(){
         if(Wilderness)return new("","");
-        if(Mode!=Tool.Explore)return new("Building","B   Choose a tool   ·   Right click   Exit");
+        if(Mode==Tool.Level)return new("Leveling","Drag to flatten     ·     Q   Put away");
+        if(HeldItem=="hammer")return new("Building","Right click   Pieces     ·     Q   Put away");
         var b=TrailMate();
         var a=b?.State;
         if(TrackingCamp){
@@ -184,8 +185,8 @@ public partial class Expedition {
         var nearest=NearestChestPosition;
         bool roof=Stock.Parts.Any(p=>p.Site.Kind is Piece.Shelter or Piece.Roof);
         if(!Mounted && (!roof || nearest==null) && (b==null || a.Leader!=PlayerId)){
-            if(nearest==null && MenuTimber>=4)return new("Choose a campsite","B   Place a chest on dry ground");
-            if(!roof && MenuTimber>=8)return new("A roof overhead","B   Shelter or build piece by piece");
+            if(nearest==null && MenuTimber>=4)return new("Choose a campsite","Hammer   Chest on dry ground");
+            if(!roof && MenuTimber>=8)return new("A roof overhead","Hammer   Choose a shelter or pieces");
             if(nearest!=null && Have("timber")>0)return NearbyChestCount==0?
                 Towards("A roof overhead","Return to chest",nearest.Value):new("A roof overhead","F   Open chest   ·   T   Store timber",nearest);
             return Supply(nearest!=null?$"Shelter   {MenuTimber} / 8":"Shore timber","E   Fallen logs","timber",true);

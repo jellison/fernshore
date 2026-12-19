@@ -71,6 +71,7 @@ def exercise(root):
     first["Pos"].update(X=1.8, Y=3.1, Z=6.5)
     for p in state["Frame"]["Users"]:
         p["Pos"].update(X=0.3, Y=3.1, Z=4.3 if p["Id"] == clients[0].player else 5.6)
+        p["Bag"]["hammer"] = 1
         p["Bag"]["harness" if p["Id"] == clients[0].player else "saddle"] = 1
     save.write_text(json.dumps(doc))
 
@@ -88,6 +89,8 @@ def exercise(root):
             inspect(s, clients, animal, gear, pack, bags)
 
         check(None, 0)
+        for c in clients:
+            s.equip_tool(c, "hammer")
         gate = next(p for p in a.camp["Parts"] if p["Kind"] == 1)
         s.changed(a, "remove", Id=gate["Id"], Kind=1)
         require(a.camp["TimberLeft"] == 52, "The narrow gate must refund eight timber")
@@ -104,6 +107,13 @@ def exercise(root):
                 all(p["Id"] not in {gate["Id"], wide["Id"]} for p in rebuilt["Parts"]),
                 "Old gate survived the rebuild or stockpile identity changed")
         print("PASS  Guest gate dismantle and rebuild, narrow and wide refunds, no duplicate refund", flush=True)
+
+        # Restore the original exact pack weights through ordinary drops.
+        for c in clients:
+            action(s, c, "drop", Id=c.player, Item="hammer", Count=1, Expected="1")
+        s.until(lambda: all(c.pose()["Selected"] == -1 and not c.pose()["Belt"][0]
+                            and not c.pose()["Bag"].get("hammer") for c in clients),
+                "both hammers put down and hotbar slots cleared")
 
         # The harness weighs 1.2 kg. Seven timbers put the traveler just
         # below 30 kg. An eighth must suppress both sprinting and jumping.

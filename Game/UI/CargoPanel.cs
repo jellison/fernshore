@@ -6,12 +6,12 @@ public partial class FieldGuide {
     static readonly string[] fittings={"harness","saddle",null};
     Rect2 TabBox(bool craft)=>Local(false,craft?180:Pad,6,craft?150:157,48);
     Rect2 CloseBox(bool pack)=>Local(pack,PanelWidth-50,9,36,36);
-    Rect2 StoreBox(bool put)=>Local(false,put?228:326,284,92,34);
+    Rect2 StoreBox(bool put)=>Local(false,put?228:326,284+ExtraGridHeight(false),92,34);
     public Rect2 GearBox(string gear)=>gear switch {
-        "harness"=>Local(true,Pad,246,150,38),"saddle"=>Local(true,174,246,143,38),
-        _=>Local(true,325,246,93,38)
+        "harness"=>Local(true,Pad,246+ExtraGridHeight(true),150,38),"saddle"=>Local(true,174,246+ExtraGridHeight(true),143,38),
+        _=>Local(true,325,246+ExtraGridHeight(true),93,38)
     };
-    public Rect2 UnloadBox=>Local(true,Pad,325,402,36);
+    public Rect2 UnloadBox=>Local(true,Pad,325+ExtraGridHeight(true),402,36);
     void Fit(string gear){
         var why=Game.GearIssue(gear);
         if(why!=null)Game.Tell(why);
@@ -61,9 +61,10 @@ public partial class FieldGuide {
     }
     bool ShowUnload=>Game.Survival?Game.PackCount("timber")>0 && !Game.PackBusy:Game.UnloadReady;
     int InventoryHeight(bool pack){
-        if(pack)return ChestOpen?299:ShowUnload?377:325;
-        if(Crafting)return (PackOpen?253:209)+(Game.NearbyChestCount>0?27:0);
-        return Game.AtStockpile?377:320;
+        int extra=ExtraGridHeight(pack);
+        if(pack)return extra+(ChestOpen?299:ShowUnload?377:325);
+        if(Crafting)return extra+(PackOpen?253:209)+(Game.NearbyChestCount>0?27:0);
+        return extra+(Game.AtStockpile?377:320);
     }
     void ChestGlyph(float x,float y,Color accent){
         // Raised lid, twin bindings, brass catch.
@@ -125,7 +126,8 @@ public partial class FieldGuide {
         var order=pack?freight:bag;
         bool drop=Dragging&&held.Slot<0&&!plan&&PackOpen&&held.Source.Pack!=pack&&GridBounds(pack).Grow(5).HasPoint(cursor);
         if(drop)DrawRect(GridBounds(pack).Grow(4),Game.Transferable(held.Source.Key,pack)>0?mint:coral,false,2);
-        for(int i=0;i<(plan?Cols:order.Length);i++){
+        int cells=Cols*GridRows(pack);
+        for(int i=0;i<cells;i++){
             string key=plan?(i<discovered.Count?discovered[i]:null):order[i];
             var r=Cell(pack,i);var p=r.Position;
             bool over=r.HasPoint(cursor)&&(key!=null||Dragging);
@@ -167,6 +169,7 @@ public partial class FieldGuide {
             Ink("Known recipes",bold,15,x,y+82,muted,false,false);
             RightText(Game.Mounted?"Dismount to craft":ready+" ready  /  "+discovered.Count+" known",bold,15,x+402,y+82,mint);
             Grid(false);
+            y+=ExtraGridHeight(false);
             Ink(discovered.Count==0?"Gather materials to discover your first recipe.":"Double-click to craft    ·    Hover for requirements",
                 body,16,x,y+191,parchment,false,false);
             if(nearby>0){
@@ -176,6 +179,7 @@ public partial class FieldGuide {
             return;
         }
         Capacity(false);Grid(false);
+        y+=ExtraGridHeight(false);
         bool stock=camp&&(StoreBox(true).HasPoint(cursor)||StoreBox(false).HasPoint(cursor));
         string tip=stock?"Click for all timber    ·    Shift-click for one":
             PackOpen?"Drag or T to transfer    ·    Shift + T for one":
@@ -193,12 +197,13 @@ public partial class FieldGuide {
     void DrawPack(){
         PanelHeader(true);
         Capacity(true);Grid(true);
+        int y=Margin+ExtraGridHeight(true);
         if(ChestOpen){
             float x=Start(true)+Pad;
-            Ink("Crafting and building",bold,16,x,Margin+258,mint,false,false);
-            RightText("Within "+Game.StorageReach+" m",bold,15,x+402,Margin+258,mint);
+            Ink("Crafting and building",bold,16,x,y+258,mint,false,false);
+            RightText("Within "+Game.StorageReach+" m",bold,15,x+402,y+258,mint);
             Ink(Game.PackWeight>0?"Empty this chest before dismantling it.":"Drag supplies here or press T over a stack.",
-                body,15,x,Margin+282,parchment,false,false);
+                body,15,x,y+282,parchment,false,false);
             return;
         }
         string gear=Game.Gear;
@@ -206,7 +211,7 @@ public partial class FieldGuide {
         string tip=Game.PackBusy?"Another player is riding this tame.":
             Game.Mounted?"Riding load includes your inventory.":
             gear==null?"Fit a harness for cargo or a saddle to ride.":
-            gear=="harness"?"Harness fitted    ·    Lead with Q in Explore":
+            gear=="harness"?"Harness fitted    ·    Lead with J":
             "Riding load with gear    "+Cargo.Kg(mass)+" / "+Cargo.Kg(limit);
         foreach(var next in fittings){
             bool active=next!=null&&next==gear;
@@ -219,7 +224,7 @@ public partial class FieldGuide {
                 tip=active?preview:Game.PackBusy?tip:issue??preview;
             }
         }
-        Ink(tip,body,16,Start(true)+Pad,Margin+309,!Game.Mounted&&gear=="saddle"&&mass>limit?coral:parchment,false,false);
+        Ink(tip,body,16,Start(true)+Pad,y+309,!Game.Mounted&&gear=="saddle"&&mass>limit?coral:parchment,false,false);
         if(ShowUnload){
             string problem=Game.UnloadHint;
             string destination=Game.Survival?" to nearby storage":" to camp";

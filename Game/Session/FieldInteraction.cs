@@ -20,7 +20,7 @@ public partial class Expedition {
         get{
             if(Mounted)return "F   Pack    ·    E   Dismount";
             if(BagWeight>Cargo.Limit)return "Heavy load   ·   F   Move cargo";
-            if(subject?.State.Trait!=null)return subject.State.Pack.Gear==null?"F   Fit "+subject.Name+" with gear":"Q   Ask "+subject.Name+" to follow or wait";
+            if(subject?.State.Trait!=null)return subject.State.Pack.Gear==null?"F   Fit "+subject.Name+" with gear":"J   Ask "+subject.Name+" to follow or wait";
             var watching=subject??herd.Find(b=>b.Body.Position.DistanceSquaredTo(Walker.Position)<100 &&
                 (b.State.Mood=="resting"||b.State.Visitor==PlayerId||b.State.BackOff));
             if(watching?.State.Mood=="resting")return "Stay near the sleeping Parasaur";
@@ -80,9 +80,19 @@ public partial class Expedition {
         Issue(new Operation("abandon",subject.State.Id,AimYaw:yaw));
     }
     bool CommandCompanion(){
-        if(subject==null)return false;
-        if(subject.State.Trait==null)return false;
-        Issue(new Operation(subject.State.Leader==PlayerId?"stay":"lead",subject.State.Id));return true;
+        // Building targets ground rather than animals. Resolve an explicit
+        // whistle against the same head and torso bounds as ordinary play.
+        var target=subject;
+        if(Mode!=Tool.Explore){
+            var origin=Camera.Position;var dir=-Camera.Basis.Z;
+            using var ray=PhysicsRayQueryParameters3D.Create(origin,origin+dir*17,23u);
+            var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
+            float reach=hit.Count>0?origin.DistanceTo((Vector3)hit["position"])+.05f:17.05f;
+            TargetMeadow(origin,dir,reach,true);
+            target=subject;subject=null;
+        }
+        if(target?.State.Trait==null)return false;
+        Issue(new Operation(target.State.Leader==PlayerId?"stay":"lead",target.State.Id));return true;
     }
     bool UseMeadow(){
         if(plant!=null)Issue(new Operation("gather",plant.Id));
@@ -91,8 +101,8 @@ public partial class Expedition {
         else return false;
         return true;
     }
-    bool TargetMeadow(Vector3 eye,Vector3 aim,float reach){
-        if(Mode!=Tool.Explore)return false;
+    bool TargetMeadow(Vector3 eye,Vector3 aim,float reach,bool whistle=false){
+        if(!whistle&&Mode!=Tool.Explore)return false;
         float best=float.PositiveInfinity;
         bool Hits(Vector3 p,float radius,out float score) {
             var diff=p-eye;
@@ -101,7 +111,7 @@ public partial class Expedition {
             score=miss/radius+t*.028f;
             return t>0 && t<reach+radius+.32f && miss<radius && score<best;
         }
-        for(int i=0;i<patchArt.Count;i++){
+        for(int i=0;!whistle&&i<patchArt.Count;i++){
             var obj=patchArt[i];if(!obj.Visible)continue;
             var patch=field.Spots[i];
             var low=patch.Kind is "wood" or "stone" or "timber";
@@ -121,6 +131,7 @@ public partial class Expedition {
                 best=score;subject=b;plant=null;
             }
         }
+        if(whistle)return subject!=null;
         if(plant!=null){
             var item=Materials[plant.Kind];
             if(plant.Kind=="timber"){
@@ -128,7 +139,7 @@ public partial class Expedition {
                 Hint=Have("axe")==0?(!Wilderness && Known("axe")?"Windfall   ·   C   Make a flint axe":"Windfall   ·   Needs a flint axe"):
                     $"E   Cut {count} timber   ·   {Cargo.Kg(count*Cargo.Mass("timber"))}";
                 if(Wilderness)return true;
-                Tip=Survival&&TameCount==0?"B   Build    ·    H then J   Field notes":Survival?"Face your tame   ·   T   Load timber":"F   Load a nearby pack";return true;
+                Tip=Survival&&TameCount==0?"Hammer   Build    ·    H then J   Field notes":Survival?"Face your tame   ·   T   Load timber":"F   Load a nearby pack";return true;
             }
             Hint=plant.Kind=="poppy"&&Have("knife")==0?
                 (Wilderness?"Duskbell   ·   Needs a flint knife":"Duskbell   ·   C   Make a flint knife"):
@@ -142,7 +153,7 @@ public partial class Expedition {
         float d=Flat(Walker.Position).DistanceTo(subject.Pos);
         if(s.Trait!=null){
             if(s.Rider!=null){Hint=subject.Name+" has a rider";return true;}
-            Hint=s.Leader==PlayerId?"Q   Wait here":"Q   Follow me";
+            Hint=s.Leader==PlayerId?"J   Wait here":"J   Follow me";
             float range=Walker.Position.DistanceTo(subject.Body.Position);
             if(range<=4.9f&&s.Pack.Gear=="saddle")Hint=(RideIssue(s)??"E   Ride")+"     ·     "+Hint;
             if(range<=PackReach)Tip="F   Gear and cargo";

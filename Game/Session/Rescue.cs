@@ -124,7 +124,7 @@ public partial class Expedition {
             if(!players.Values.Any(p=>p.Body.Position.DistanceSquaredTo(at)<WatchRadius*WatchRadius))continue;
             if(w.Stage=="stable"&&Seconds>=w.Until){
                 w.Stage="wounded";w.Until=Seconds+45;w.Hp=25;
-                if(!Dedicated)Tell(AnimalName(id)+" can walk again   ·   Q   Lead home",4);
+                if(!Dedicated)Tell(AnimalName(id)+" can walk again   ·   J   Lead home",4);
             }else if(w.Stage=="wounded"&&Seconds>=w.Until){
                 w.Stage="well";w.Until=0;w.Hp=Max(w.Hp,55);
             }

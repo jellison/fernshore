@@ -61,11 +61,11 @@ public partial class Expedition {
         Drag(Slot(7),Slot(6));
         Check(SlotItem(6)=="axe"&&SlotItem(7)=="pipe","Hover plus number assigns gear and slot dragging swaps tools");
         Drag(Slot(7),Slot(6));Drag(Cell("axe"),Slot(2));Mouse(Slot(2),true,true);
-        Check(SlotItem(2)==null&&SlotItem(7)==null&&Have("axe")==1,"Right-click restores a build shortcut without discarding the tool");
+        Check(SlotItem(2)==null&&SlotItem(7)==null&&Have("axe")==1,"Right-click clears a slot without discarding the tool");
         Point(Cell("wood"));Keypress(Key.Key7);
         Check(SlotItem(6)=="pipe","A material cannot replace a usable item");
         Keypress(Key.Tab);Keypress(Key.Key3);
-        Check(Mode==Tool.Wall,"The restored building shortcut selects a wall");
+        Check(Mode==Tool.Explore && ActiveSlot==-1 && HeldItem==null && !Hud.BuildOpen,"A cleared slot stays empty and cannot start a wall");
         Keypress(Key.Key7);await Wait(3);Keypress(Key.T);
         Check(HeldItem=="pipe"&&ActiveSlot==6&&ShotReady&&Have("dart")==3,
             "Selecting the pipe readies a clear shot and T still does nothing");

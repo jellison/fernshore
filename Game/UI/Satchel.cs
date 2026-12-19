@@ -14,10 +14,11 @@ public partial class FieldGuide {
     public bool ChestOpen {get;private set;}
     public string HoverDetail=>hoverSeconds>=.32 && held==null ? hover.Key:null;
 
-    static readonly string[] inventoryOrder={"timber","wood","stone","reed","bloom","poppy","knife","axe","pipe","dart","harness","saddle"};
-    static readonly string[] shortcuts={"knife","pipe","dart","harness","saddle","axe"};
+    static readonly string[] inventoryOrder={"timber","wood","stone","reed","bloom","poppy","knife","axe","hammer","hoe","pipe","dart","harness","saddle"};
+    static readonly string[] shortcuts={"knife","pipe","dart","harness","saddle","axe","hammer","hoe"};
     const int Cols=6,Step=68,CellSize=62,PanelWidth=434,Pad=16,Margin=24;
-    readonly string[] bag=new string[inventoryOrder.Length], freight=new string[inventoryOrder.Length];
+    static readonly int gridSize=Cols*((inventoryOrder.Length+Cols-1)/Cols);
+    readonly string[] bag=new string[gridSize], freight=new string[gridSize];
     readonly List<string> discovered=new();
     readonly Dictionary<string,Texture2D> artItems=new();
     readonly record struct Tile(string Key,bool Pack,bool Plan);
@@ -31,7 +32,15 @@ public partial class FieldGuide {
     float Start(bool pack)=>pack ? Size.X-Margin-PanelWidth:Margin;
     Rect2 Local(bool pack,int x,int y,int w,int h)=>new(Start(pack)+x,Margin+y,w,h);
     Rect2 Cell(bool pack,int slot)=>Local(pack,Pad+slot%Cols*Step,102+slot/Cols*Step,CellSize,CellSize);
-    public Rect2 GridBounds(bool pack=false)=>Local(pack,Pad,102,Cols*Step-6,!pack&&Crafting?CellSize:Step*2-6);
+    // Preserve placement after dragging a stack into the last row. Recipes
+    // stay compact until enough plans have been discovered to need a row.
+    int GridRows(bool pack){
+        if(!pack && Crafting)return Math.Max(1,(discovered.Count+Cols-1)/Cols);
+        int last=Array.FindLastIndex(pack?freight:bag,key=>key!=null);
+        return Math.Max(2,1+last/Cols);
+    }
+    int ExtraGridHeight(bool pack)=>Step*(GridRows(pack)-(!pack&&Crafting?1:2));
+    public Rect2 GridBounds(bool pack=false)=>Local(pack,Pad,102,Cols*Step-6,Step*GridRows(pack)-6);
     public Rect2 GridItem(string key,bool pack=false){
         if(!SatchelOpen || pack&&!PackOpen)return default;
         int index=!pack&&Crafting ? discovered.IndexOf(key):Array.IndexOf(pack?freight:bag,key);

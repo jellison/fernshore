@@ -126,6 +126,10 @@ def divert(root, original):
 
 def rescue(root, original):
     start = stage(root, original, 120)
+    for u in start["State"]["Frame"]["Users"]:
+        u["Bag"]["hammer"] = 1
+        if u["Id"] == original[1].player:
+            u["Bag"]["hoe"] = 1
     live = root / "rescue"
     copy_world(live, json.dumps(start).encode())
     subject = start["State"]["Frame"]["Herd"][0]
@@ -151,7 +155,10 @@ def rescue(root, original):
 
         # Build around the living animal. Leave a clear path to the pack until
         # the load is delivered, then close the last two-metre opening.
+        s.equip_tool(b, "hoe", slot=1)
         s.changed(b, "level", X=-6, Z=7)
+        for c in clients:
+            s.equip_tool(c, "hammer")
         s.changed(a, "place", Kind=3, X=-6, Z=7)
         gate = next(p for p in a.camp["Parts"] if p["Kind"] == 1)
         s.changed(a, "refit", Id=gate["Id"], Kind=1)

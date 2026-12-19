@@ -6,7 +6,7 @@ public partial class Marker : MeshInstance3D
     readonly ImmediateMesh ring = new();
     readonly StandardMaterial3D material=new() {
         ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode=BaseMaterial3D.CullModeEnum.Disabled,
-        NoDepthTest=true, Transparency=BaseMaterial3D.TransparencyEnum.Alpha};
+        Transparency=BaseMaterial3D.TransparencyEnum.Alpha};
     public void ShowAt(Coast ground,Vector2 p,float radius,Color color)
     {
         Mesh=ring;Visible=true;

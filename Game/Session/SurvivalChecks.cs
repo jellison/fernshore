@@ -41,7 +41,8 @@ public partial class Expedition {
         // Exercise the entire refund path at a location inside the former depot radius.
         var site=Stock.Snap(new Vector2(-2,4),false,Piece.FootGate);
         var place=new Operation("place",X:site.Xz.X,Z:site.Xz.Y,Kind:site.Kind);
-        Check(Execute(me,place,out _)!=null && Stock.Parts.Count==0,"Empty hands cannot spend sandbox timber");
+        FixtureEquip("hammer");
+        Check(Execute(me,place,out _)!=null && Stock.Parts.Count==0,"An equipped hammer cannot spend sandbox timber in Survival");
         int supply=site.Cost+4;
         me.Bag["timber"]=supply;
         Issue(place);

@@ -85,16 +85,15 @@ public partial class Expedition {
                 using var pointer=new InputEventMouseMotion{Position=Hud.GridItem(item).GetCenter()};
                 Hud.InventoryInput(pointer);
             }
-            async Task Wield(string item,Key key){
-                Tap(Key.Tab);await Step(2);
-                Hover(item);Tap(key);Tap(Key.Tab);Tap(key);await Step(4);
-                Expect(HeldItem==item,"Bound and equipped "+item);
-            }
             async Task Build(Key key,Piece kind,Vector2 center){
-                Tap(Key.B);Tap(key);await AimAt(Surface(center));
+                if(SlotItem(0)!="hammer")await WieldFromBag("hammer",Key.Key1);
+                else { Tap(Key.Key1);await Step(3); }
+                Click(MouseButton.Right);
+                Expect(HeldItem=="hammer"&&Hud.BuildOpen,"Hammer opens the build menu with right click");
+                Tap(key);await AimAt(Surface(center));
                 Expect(Valid&&Proposal.Kind==kind&&Proposal.Xz==center,"Snapped "+kind+" with enough nearby timber");
-                Click();await Step(4);Tap(Key.Escape);await Step(3);
-                Expect(Stock.Parts.Any(p=>p.Site.Kind==kind&&p.Site.Xz==center)&&Have("timber")==0,
+                Click();await Step(4);Tap(Key.Q);await Step(3);
+                Expect(HeldItem==null&&Mode==Tool.Explore&&Stock.Parts.Any(p=>p.Site.Kind==kind&&p.Site.Xz==center)&&Have("timber")==0,
                     "Built "+kind+" from harvested timber");
             }
             async Task Landfall(){
@@ -112,12 +111,17 @@ public partial class Expedition {
                 Tap(Key.C);Tap(Key.Key6);Tap(Key.Key1);Tap(Key.Tab);await Step(3);
                 Expect(Have("axe")==1&&Have("knife")==1&&Have("stone")==0&&Have("wood")==2,
                     "Crafted both flint tools from foraged supplies");
-                await Wield("axe",Key.Key8);
+                await Walk(new(5.6f,6.7f));await Pick(Plot("stone",8,5.5f));
+                if(!hauling)await Pick(Plot("wood",5.5f,8.1f));
+                Tap(Key.C);Tap(Key.Key7);Tap(Key.Tab);await Step(3);
+                Expect(Have("hammer")==1&&Have("stone")==1&&Have("wood")== (hauling?1:3),
+                    "Hammer consumed one flint and one driftwood");
+                await Walk(new(4,7.25f));
+                await WieldFromBag("axe",Key.Key8);
                 await Pick(first,true);
                 Expect(Known("saddle")&&Have("timber")==4&&BagWeight<=Cargo.Limit,
                     "A first cut unlocks the saddle and yields a portable bundle");
                 await Build(Key.Key0,Piece.Chest,chest);
-                if(mode=="survival-dart")await Pick(Plot("wood",5.5f,8.1f));
                 await Walk(new(5.5f,1.5f));await Pick(Plot("timber",7,0));
                 await Walk(new(3,7.4f));await AimAt(Surface(chest,.4f));
                 Tap(Key.F);await Step(3);
@@ -143,7 +147,7 @@ public partial class Expedition {
                 if(mode=="survival-dart")await Pick(Plot("reed",-8.3f,-3.7f));
                 await Walk(new(-6,-6.8f));await Pick(Plot("reed",-8.1f,-8.4f));
                 Tap(Key.C);Tap(Key.Key5);Tap(Key.Tab);await Step(3);
-                Expect(Have("saddle")==1&&Have("wood")== (mode=="survival-dart"?2:0)&&
+                Expect(Have("saddle")==1&&Have("wood")==1&&
                     Have("reed")== (mode=="survival-dart"?3:0)&&Have("timber")==2&&Have("knife")==1,
                     "Saddle consumes two driftwood, six fiber and two timber, keeping the knife");
             }
@@ -152,7 +156,7 @@ public partial class Expedition {
                 Tap(Key.C);Tap(Key.Key2);Tap(Key.Key3);Tap(Key.Tab);await Step(3);
                 Expect(Have("pipe")==1&&Have("dart")==1&&Have("reed")==0,"Crafted a pipe and a single dart");
                 await Walk(b.Pos+Vector2.Down*8.5f);
-                await Wield("pipe",Key.Key7);
+                await WieldFromBag("pipe",Key.Key7);
                 await AimAt(b.Body.Position+Vector3.Up*1.35f);
                 Expect(subject==b&&ShotReady,"Clear shot on a wild Parasaur");
                 Click();await Step(3);Tap(Key.Key7);
@@ -175,7 +179,7 @@ public partial class Expedition {
                 Expect(logs.Length==4&&!baselineRun,"Located four inland windfalls on the live patrol route");
                 await AimAt(b.Body.Position+Vector3.Up*1.32f);
                 await View("Companion");
-                Tap(Key.Q);await Step(3);await OpenPack();Equip("harness");
+                Tap(Key.J);await Step(3);await OpenPack();Equip("harness");
                 Expect(a.Leader==PlayerId&&Gear=="harness"&&Have("harness")==0,"Fitted the harness and called the follower");
                 Tap(Key.Tab);
                 foreach(var point in trail)await Walk(point);

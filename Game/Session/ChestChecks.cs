@@ -31,13 +31,15 @@ public partial class Expedition
         Rebuild(417);SetPause(false);await Wait(5);
         var site=Stock.Snap(new Vector2(-3,6),false,Piece.Chest);
         var start=Stock.TimberLeft;
+        FixtureEquip("hammer");
         Issue(new Operation("place",X:site.Xz.X,Z:site.Xz.Y,Kind:site.Kind));
         var chest=Stock.Parts.Find(s=>s.Site.Kind==Piece.Chest);
         Check(chest!=null && Stock.TimberLeft==start-site.Cost && NearbyChestCount==1,
             "Placing a chest debits its timber once and adds it to local supplies");
         string id=chest.Id;
         field=field with {Discoveries=CoastKit.Materials.Keys.ToArray()};
-        me.Bag=new(){{"reed",2},{"wood",2},{"knife",1},{"timber",76}};
+        Press(Key.Q);
+        me.Bag=new(){{"hammer",1},{"reed",2},{"wood",2},{"knife",1},{"timber",76}};
         Walker.Position=Surface(site.Xz+Vector2.Down*2.6f,.04f);Walker.Velocity=Vector3.Zero;
         var aim=chest.Body.Position+Vector3.Up*.42f-Walker.Position-Vector3.Up*1.65f;
         SetCamera(Face(Flat(aim)),Mathf.Atan2(aim.Y,Flat(aim).Length()));await Wait(5);
@@ -58,11 +60,13 @@ public partial class Expedition
         PointAtItem("knife");Press(Key.T);await Wait();
         Check(PackCount("wood")==1 && PackCount("reed")==1 && PackCount("knife")==1 &&
             CraftCount("reed")==2 && Have("knife")==0,"Shift-T splits stacks and crafting sees a stored tool");
+        SelectSlot(7);
         var revision=Revision;
         Issue(new Operation("transfer",id,Item:"reed",Count:1,Expected:"chest|1|2"));
         Issue(ForPiece("remove",chest));
         Check(Revision==revision && Have("reed")==1 && Stock.Parts.Contains(chest) && PackCount("reed")==1,
             "A stale stack and dismantling a nonempty chest both leave cargo intact");
+        SetTool(Tool.Explore);
         Press(Key.C);await Wait();
         Press(Key.Key2);await Wait();
         Check(Have("pipe")==1 && Have("wood")==0 && PackCount("wood")==1 &&
@@ -94,7 +98,7 @@ public partial class Expedition
             "Leaving range closes the chest and blocks distant transfers and crafting");
         Hud.CloseInventory();
         Walker.Position=Surface(site.Xz+Vector2.Down*2.6f,.04f);Walker.Velocity=Vector3.Zero;await Wait();
-        Issue(takeKnife);
+        Issue(takeKnife);Press(Key.Key8);
         Issue(ForPiece("remove",chest));
         Issue(ForPiece("remove",chest));
         Check(FindChest(id)==null && Have("knife")==1 && Stock.TimberLeft==start && Camp.Valid(Stock.Capture()),
@@ -104,6 +108,7 @@ public partial class Expedition
         Rebuild(417);await Wait();
         Walker.Position=Surface(new(-1,-10),.04f);
         field=field with {Discoveries=CoastKit.Materials.Keys.ToArray()};
+        FixtureEquip("hammer");
         Segment AddChest(int x,int z){
             Issue(new Operation("place",X:x,Z:z,Kind:Piece.Chest));
             return Stock.Parts.Find(p=>p.Site.Kind==Piece.Chest && p.Site.Xz==new Vector2(x,z))

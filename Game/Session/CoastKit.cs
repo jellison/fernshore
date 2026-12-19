@@ -47,7 +47,9 @@ public static class CoastKit {
         ["dart"]=new("dart","Sleep dart",true,new(){{"poppy",1},{"reed",1}}),
         ["harness"]=new("harness","Pack harness",false,new(){{"reed",3}}),
         ["saddle"]=new("saddle","Parasaur saddle",true,new(){{"wood",2},{"reed",3}}),
-        ["axe"]=new("axe","Flint axe",false,new(){{"stone",1},{"wood",1}})
+        ["axe"]=new("axe","Flint axe",false,new(){{"stone",1},{"wood",1}}),
+        ["hammer"]=new("hammer","Stone hammer",false,new(){{"stone",1},{"wood",1}}),
+        ["hoe"]=new("hoe","Flint hoe",false,new(){{"stone",1},{"wood",1}})
     };
     public static readonly Recipe ShoreSaddle=Plans["saddle"] with {
         Cost=new(){{"wood",2},{"reed",6},{"timber",2}}
@@ -67,7 +69,7 @@ public static class CoastKit {
         Coast.ValidEdits(s.Terrain) && RecordFormat.Valid(s.Frame,s.Version) &&
         (s.Version==1?s.Field==null:ValidField(s.Field) && s.Field.Spots.Length<=123 &&
            s.Field.Spots.All(p=>p.Kind!="timber") && !s.Field.Discoveries.Contains("timber") &&
-           s.Frame.Users.All(u=>u.Bag.Keys.All(k=>k is not ("timber" or "saddle" or "harness" or "axe")) &&
+           s.Frame.Users.All(u=>u.Bag.Keys.All(k=>k is not ("timber" or "saddle" or "harness" or "axe" or "hammer" or "hoe")) &&
              u.Bag.GetValueOrDefault("knife")<=1 && u.Bag.GetValueOrDefault("pipe")<=1));
     public static bool ValidHerd(HerdPose[] herd,HashSet<string> users){
         if(herd?.Length!=4)return false;

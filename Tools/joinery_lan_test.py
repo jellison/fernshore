@@ -5,7 +5,6 @@ The test uses the seed 417 starter camp. It gathers nearby flint and driftwood
 and spends only the existing timber. No fixture edits or debug grants are used.
 Run like lan_test.py, using GODOT or FERN_EXE.
 """
-from math import hypot
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -29,7 +28,8 @@ def transfer(identity, item, amount, bag, stored, incoming):
 def check(session, users, stock, stored, bags):
     # The camp edit and the authoritative inventory frame travel separately.
     # Both guests must agree about both bags as well as the shared chest.
-    expected = {u.player: bag for u, bag in zip(users, bags)}
+    # The tools stay in each player's own bag even while building from a chest.
+    expected = {u.player: {"hammer": 1, **bag} for u, bag in zip(users, bags)}
 
     def matches(c):
         held = {u["Id"]: {k: n for k, n in u["Bag"].items() if n} for u in c.frame["Users"]}
@@ -47,13 +47,11 @@ def exercise(root):
         original = a.camp
         require(original["TimberLeft"] == 44, "Expected seed 417 starter stock")
 
-        # Learn both materials naturally before building over the gathering area.
-        s.walk(a, "X", -4.3)
-        for kind in ("wood", "stone"):
-            spot = min((p for p in a.state["Field"]["Spots"] if p["Kind"] == kind),
-                       key=lambda p: hypot(p["X"] + 4.3, p["Z"] - 8.3))
-            s.changed(a, "gather", Id=spot["Id"])
-        s.walk(a, "X", 0)
+        # Both builders earn one hammer. Each has one set of ingredients
+        # left to contribute to the chest, for one knife and one axe.
+        for index, c in enumerate(users):
+            s.gather_pair(c, second=bool(index))
+            s.equip_tool(c, "hammer", slot=index, craft=True)
         s.changed(a, "place", X=-1, Z=6, Kind=BASE)
         s.changed(b, "place", X=-1, Z=6, Kind=FLOOR)
         action(s, a, "place", False, X=-1, Z=6, Kind=ROOF)
@@ -64,12 +62,13 @@ def exercise(root):
         s.changed(b, "place", X=-1, Z=6, Kind=CHEST)
         chest = find(a.camp, CHEST, -1, 6)["Id"]
         action(s, b, "remove", False, Id=door, Kind=DOOR, Open=True)
-        check(s, users, 28, {}, [{"wood": 2, "stone": 2}, {}])
+        check(s, users, 28, {}, [{"wood": 1, "stone": 1}] * 2)
         print("PASS  Two guests assembled a foundation, floor, opening door, supported roof and chest",
               flush=True)
 
         for item in ("wood", "stone"):
-            s.changed(a, "transfer", **transfer(chest, item, 2, 2, 0, True))
+            for n, c in enumerate(users):
+                s.changed(c, "transfer", **transfer(chest, item, 1, 1, n, True))
         action(s, a, "remove", False, Id=chest, Kind=CHEST)
         action(s, b, "transfer", False, **transfer(chest, "wood", 1, 0, 1, False))
         check(s, users, 28, {"wood": 2, "stone": 2}, [{}, {}])

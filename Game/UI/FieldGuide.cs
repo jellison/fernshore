@@ -11,10 +11,9 @@ public partial class FieldGuide : Control {
     private static Color Shade(float alpha) => new(.035f,.098f,.096f,alpha);
     private float cx=>Size.X/2;
     private float cy=>Size.Y/2;
-    private static readonly string[] tools={"Explore","Level","Wall","Gate","Salvage","Shelter"};
     private static (string,string)[] Controls(bool survival)=>new (string,string)[]{
-        ("W A S D","Move"),("Mouse","Look"),("Shift / Alt","Sprint / walk"),("Space","Jump on foot"),("E","Gather, offer, ride or use gate"),("Q","One tame   ·   Follow or wait"),("Shift + Q",$"Call within {Expedition.GroupRange} m / stop followers"),("V","Change view / look behind"),survival?("G","End feeding"):("Home","Return without timber"),
-        ("1 – 8  /  B","Hotbar  /  Build menu"),("Left click","Use tool or fire dart"),("Right click","Focus pipe or exit build mode"),("Q","Rotate piece"),("R","Widen or narrow gate"),("X / Shift X","Drop stack / one from bag"),("Ctrl","Dodge in movement direction"),("Z","Whistle to draw a predator away"),("M / F1 / F11","Sound / HUD / fullscreen")};
+        ("W A S D","Move"),("Mouse","Look"),("Shift / Alt","Sprint / walk"),("Space","Jump on foot"),("E","Gather, offer, ride or use gate"),("J","One tame   ·   Follow or wait"),("Shift + J",$"Call within {Expedition.GroupRange} m / stop followers"),("V","Change view / look behind"),survival?("G","End feeding"):("Home","Return without timber"),
+        ("1 – 8  /  Q","Equip slot / put tool away"),("Left click","Use tool / drag hoe to level"),("Right click","Hammer menu / aim reed pipe"),("R","Rotate piece / refit existing gate"),("G","Change gate width before placing"),("X / Shift X","Drop stack / one from bag"),("Ctrl","Dodge in movement direction"),("Z","Whistle to draw a predator away"),("M / F1 / F11","Sound / HUD / fullscreen")};
     static readonly (string,string)[] survivalControls=Controls(true), sandboxControls=Controls(false);
     (string,string)[] keys=>Game.Survival?survivalControls:sandboxControls;
     public override void _Ready(){
@@ -113,7 +112,7 @@ public partial class FieldGuide : Control {
             string advice=Game.BlockedAdvice;
             if(!Game.Mounted && Game.Mode==Tool.Explore)advice=advice switch {
                 "Open the gate"=>"E   Open the gate",
-                "Widen the gate"=>"R   Widen the gate",
+                "Widen the gate"=>Game.HeldItem=="hammer"?"R   Widen the gate":"Hammer needed to widen",
                 _=>advice
             };
             goal=advice+"   ·   "+DistanceText(position);
@@ -167,7 +166,7 @@ public partial class FieldGuide : Control {
         Diamond(46,y+17,5,following>0?mint:amber);
         Ink(summary,bold,15,59,y+22,parchment,false,false);
         Stroke(new(153,y+8),new(153,y+26),rule,1);
-        Ink("Shift + Q",bold,15,166,y+22,amber,false,false);
+        Ink("Shift + J",bold,15,166,y+22,amber,false,false);
         Ink((following>0?"Stop":"Call")+(count>1?" all":""),body,15,240,y+22,parchment,false,false);
     }
 
@@ -176,7 +175,7 @@ public partial class FieldGuide : Control {
         if(Game.IsPaused){Guide();return;}
         if(BuildOpen){
             Compass();
-            DrawBuild();
+            DrawBuild();DrawBelt();
             if(ThreatVisible())DrawThreat();
             return;
         }
@@ -208,10 +207,10 @@ public partial class FieldGuide : Control {
         Ink(count.ToString(),bold,count>999?14:21,w-158,57,parchment,false,false);
         Stroke(new(w-119,38),new(w-119,61),new Color(1,1,1,.34f),1);
         Ink("H",bold,17,w-105,56,amber,false,false);Ink("Guide",body,17,w-85,56,parchment,false,false);
-        if(!Game.Mounted){
-            Box(w-305,27,94,45,Shade(.78f));
-            Ink("B",bold,17,w-291,56,amber,false,false);
-            Ink("Build",body,17,w-269,56,parchment,false,false);
+        if(Game.HeldItem!=null){
+            Box(w-323,27,112,45,Shade(.78f));
+            Ink("Q",bold,17,w-312,56,amber,false,false);
+            Ink("Put away",body,17,w-290,56,parchment,false,false);
         }
         if(Online || Disconnected){
             string mode=SessionState;
@@ -240,7 +239,7 @@ public partial class FieldGuide : Control {
             bool down=stage is "critical" or "stable";
             Ink(down?stage=="critical"?"Critical":"Stabilized":Game.ActiveStatus,bold,16,105,h-42,down?dangerRed:Game.ActiveBlocked?amber:parchment);
             if(Game.Mode==Tool.Explore && Game.ShowBrackenCall && !down) {
-                string call=Game.Following?"Q   Wait":"Q   Follow";
+                string call=Game.Following?"J   Wait":"J   Follow";
                 Box(242,h-91,94,31,Shade(.84f));
                 Ink(call,bold,16,289,h-70,amber,true,false);
             }

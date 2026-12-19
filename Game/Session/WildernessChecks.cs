@@ -123,6 +123,9 @@ public partial class Expedition {
             await Gather(Closest("timber"));
             Check(Have("timber")==4 && BagWeight<=Cargo.Limit,"Walking to the nearest small windfall yields a portable bundle");
             await Walk(here);
+            Craft("hammer");BindSlot(0,"hammer");Tap(Key.Key1);
+            Check(Have("hammer")==1 && HeldItem=="hammer" && SlotItem(0)=="hammer",
+                "The same handful of wood and flint also makes an equippable hammer");
             var site=Enumerable.Range(0,8).Select(i=>Stock.Snap(here+Vector2.FromAngle(i*Mathf.Tau/8)*4,false,Piece.Chest))
                 .First(s=>Stock.Check(s,BuildBudget(me,s))==null);
             Issue(new Operation("place",X:site.Xz.X,Z:site.Xz.Y,Kind:Piece.Chest));await Step(3);

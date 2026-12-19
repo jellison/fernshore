@@ -113,7 +113,7 @@ public partial class Expedition {
             return ("Dropped gear",cue.Goal,cue.Where);
         }
         if(waiting!=null && !Mounted){
-            string hint=subject==waiting?"Q   Lead home at a walk":"Face "+waiting.Name+" to lead home";
+            string hint=subject==waiting?"J   Lead home at a walk":"Face "+waiting.Name+" to lead home";
             return (waiting.Name+" can walk",hint,waiting.Pos);
         }
         return null;

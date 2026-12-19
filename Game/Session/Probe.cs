@@ -71,17 +71,25 @@ public partial class Expedition {
                 bool guest=mode=="guest";
                 if(guest)await Until(()=>IsGuest && Seed==417 && PlayerCount>0,"Game client received a live world",1200);
                 if(IsPaused)SetPause(false);
-                if(guest){
-                    var stick=field.Spots[0];
-                    Vector3 v=Surface(Xz(stick),.23f)-(Walker.Position+Vector3.Up*1.65f);
-                    SetCamera(Face(Flat(v)),Mathf.Atan2(v.Y,Flat(v).Length()));
-                    await Until(()=>plant?.Id==stick.Id,"Guest sees the shared driftwood patch");
+                async Task Gather(int index,string item,int count){
+                    var patch=field.Spots[index];
+                    await AimAt(Surface(Xz(patch),.23f));
+                    await Until(()=>plant?.Id==patch.Id,"Located "+item);
                     KeyPress(Key.E);
-                    await Until(()=>Have("wood")==2&&Known("wood")&&field.Spots[0].Ready>Seconds,
-                        "Guest gathered into personal satchel and shared a discovery");
+                    await Until(()=>Have(item)==count && Known(item) && field.Spots[index].Ready>Seconds,
+                        "Gathered "+item+" and learned the material");
                 }
+                Vector2 landing=Flat(Walker.Position);
+                await Gather(0,"wood",2);
+                await Walk(new(-4,5.3f));await Gather(1,"stone",2);await Gather(48,"wood",4);
+                KeyPress(Key.C);KeyPress(Key.Key8);KeyPress(Key.Key7);KeyPress(Key.Tab);
+                await Until(()=>Have("hoe")==1 && Have("hammer")==1 && Have("wood")==2,
+                    "Crafted both construction tools and kept two driftwood");
+                await WieldFromBag("hoe",Key.Key2);
                 Issue(new Operation("level",X:-5,Z:9));
-                await Until(()=>Land.CaptureEdits().Count>0,"Brush updates in game");
+                await Until(()=>Land.CaptureEdits().Count>0,"Brush updates in game with the hoe equipped");
+                KeyPress(Key.Q);await Until(()=>HeldItem==null,"Put the hoe away");
+                await Walk(landing);await WieldFromBag("hammer",Key.Key1);
                 SetCamera(.175f,-.04f);
                 Input.ActionPress("walk_w");
                 await Until(()=>Walker.Position.Z<1.9f&&Focus==Starter,"Walked to the gate");
@@ -89,13 +97,14 @@ public partial class Expedition {
                 await Tick(25);
                 KeyPress(Key.R);
                 await Until(()=>Starter?.Site.Kind==Piece.StockGate && Stock.TimberLeft==40,"Widened gate for four timber");
+                KeyPress(Key.Q);await Until(()=>HeldItem==null,"Put the hammer away");
                 await Tick(3);
                 KeyPress(Key.E);
                 await Until(()=>Starter.Open,"Opened widened gate");
-                KeyPress(Key.Q);
+                KeyPress(Key.J);
                 await Until(()=>Following,"Bracken follows the right player");
                 await Until(()=>DinoDistance<4.1f,"Follower reaches player");
-                KeyPress(Key.Q);
+                KeyPress(Key.J);
                 await Until(()=>!Following,"Stopped follow order");
                 SetCamera(-Mathf.Pi*.5f,-.05f);
                 await Tick(6);KeyPress(Key.E);

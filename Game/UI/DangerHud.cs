@@ -64,7 +64,7 @@ public partial class FieldGuide {
             "chase"=>prey==null?"Closing in":"Chasing "+prey,
             "windup"=>Game.Mounted?"Veer away!":h.Target!=Game.PlayerId?
                 (prey==null?"Preparing to strike":"Aiming at "+prey):
-                SatchelOpen?"Tab   Close inventory":BuildOpen?"B   Close build menu":CanStep?"Ctrl   Dodge sideways!":"Move sideways!",
+                SatchelOpen?"Tab   Close inventory":BuildOpen?"Esc   Close build menu":CanStep?"Ctrl   Dodge sideways!":"Move sideways!",
             "lunge"=>prey==null?"Lunging!":"Lunging at "+prey,
             "recover"=>"Recovering",
             "return"=>"Breaking off",

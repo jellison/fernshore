@@ -20,7 +20,7 @@ public partial class Expedition {
                 MaterialOverride=new StandardMaterial3D {
                     ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,
                     CullMode=BaseMaterial3D.CullModeEnum.Disabled,
-                    VertexColorUseAsAlbedo=true, NoDepthTest=true,RenderPriority=3,
+                    VertexColorUseAsAlbedo=true, RenderPriority=3,
                     Transparency=BaseMaterial3D.TransparencyEnum.Alpha
                 }
             };

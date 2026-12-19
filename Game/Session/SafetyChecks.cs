@@ -21,7 +21,9 @@ public partial class Expedition {
             var original=Stock.TimberLeft;
             Check(BagWeight==0&&TameCount==0&&field.Spots.Any(s=>s.Kind=="reed"&&s.Z< -23)&&
                 field.Spots.Any(s=>s.Kind=="bloom"&&s.Z< -23),"Seed "+seed+" has first-aid materials north of camp");
+            FixtureEquip("hoe",6);
             Issue(new Operation("level",X:-6,Z:5));
+            FixtureEquip("hammer");
             Issue(new Operation("place",Kind:Piece.Shelter,X:-6,Z:5));
             Check(Stock.Sheltered(new(-6,5))&&Stock.TimberLeft==original-8&&Land.CaptureEdits().Count>0,
                 "Seed "+seed+" permits leveling and building shelter with starting stock");

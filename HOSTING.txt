@@ -1,4 +1,4 @@
-FERNSHORE    /    PRIVATE CO-OP                            P4.10   0.5.10
+FERNSHORE    /    PRIVATE CO-OP                            P4.11   0.5.11
 
 Open or create a world. Press Esc and choose World & co-op, then
 Host this world. Guests choose Join LAN game on the title screen and
@@ -15,7 +15,10 @@ including the playing host. Capacity and frame rate at ten are unmeasured.
 
 SAVES AND COMPANIONS
 
-Use P4.10 on every machine. Back up the save folder before upgrading.
+Use P4.11 on every machine. Back up the save folder before upgrading.
+Existing gear and hotbar assignments carry over. Earlier versions
+cannot read saves containing hammers or hoes.
+
 New woodland games use format 8 in worlds/<id>.json. The 32-character
 ID distinguishes different saves with the same seed. Your name for
 the world appears in the Load world list. The latest save comes first.
@@ -56,17 +59,26 @@ Guests can ride different animals at the same time. A departing guest
 releases their saddle and followers. Materials stored on animals remain
 in the host's world along with the equipment on each tame.
 
-Everyone shares the tames. Face one on foot in Explore and press Q to
+Everyone shares the tames. Face one on foot in Explore and press J to
 lead it or tell it to wait. Coordinate handoffs with the current leader.
-Shift + Q works on foot or mounted. When nobody follows you, it calls
+Shift + J works on foot or mounted. When nobody follows you, it calls
 waiting tames within 18 m. It skips wild, ridden and downed animals
 and leaves your friends' followers with them. If you already have
 followers, the same keys stop all of yours, even those out of sight.
 
-To test together, have one player lead a Parasaur while a friend calls
-a waiting tame. Take turns through a wide gate. If an animal is blocked,
-the other player can open the gate with E or widen it with R for 4 timber.
-Move clear of the opening to give the followers room.
+Each player starts with eight empty hotbar slots. Craft a Stone hammer
+with C then 7 or a Flint hoe with C then 8. Each costs 1 Driftwood and
+1 Flint. In Inventory, drag the item to a slot or hover and press 1–8.
+Close with Tab and press the slot number to equip it. Q puts it away.
+
+The host checks that you have the right tool equipped. Drag with the
+left mouse button to level ground with a hoe. Right-click with the
+hammer to choose a piece or Salvage. R rotates a preview and G changes
+gate width during placement. Left-click to build or dismantle.
+
+If a tame is blocked, a friend can open a gate with E. To widen an
+existing narrow gate, equip a hammer, face the gate and press R before
+choosing a piece. The refit costs 4 timber. Give followers room to pass.
 
 Inventory and Crafting stay live during play. A rider can press F to
 transfer items between their satchel and their mount. Other players must

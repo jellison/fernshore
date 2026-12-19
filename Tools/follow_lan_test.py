@@ -31,6 +31,8 @@ def stage(root):
     for pose in frame["Users"]:
         x, z = (-2, -8.8) if pose["Id"] == users[0].player else (2.25, 4.4)
         pose["Pos"].update(X=x, Y=3.1, Z=z)
+        if pose["Id"] == users[0].player:
+            pose["Bag"]["hammer"] = 1
     path.write_text(json.dumps(data))
     return users, ochre["Id"], tide["Id"], frame["Dino"]["Id"]
 
@@ -80,6 +82,7 @@ def exercise(root):
         order_seen(a.player, b.player, "Rider recalled only Tide")
         s.changed(a, "gate", Id=gate["Id"], Kind=1, Open=False)
         blocked("Widen the gate")
+        s.equip_tool(a, "hammer", slot=6)
         s.changed(a, "refit", Id=gate["Id"], Kind=1, Open=True)
         s.until(lambda: all(member(c.frame, ochre)["Pos"]["Z"] < -4.3
                             and ochre not in c.frame.get("Trouble", {}) for c in users),

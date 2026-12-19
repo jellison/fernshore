@@ -108,7 +108,7 @@ public partial class Expedition {
                     Check(W().Stage=="stable"&&W().Until-Seconds>8,"Restart preserves stabilization");
                     await Until(()=>W().Stage=="wounded","Rescued animal stands after a protected wait",570);
                     Check(b.State.Pack.Items["timber"]==24&&b.State.Trait=="Contented","Same trait and cargo survive rescue");
-                    Tap(Key.Q);await Step(3);
+                    Tap(Key.J);await Step(3);
                     Check(b.State.Leader==PlayerId,"Wounded tame can follow home");
                 }else throw new Exception(mode);
             }

@@ -74,7 +74,8 @@ public partial class Expedition {
 
         Tap(Key.C);await Wait();
         Check(Hud.Crafting&&Hud.SatchelOpen&&!IsPaused&&Hud.GridItem("knife").HasArea() &&
-              Hud.GridItem("axe").HasArea() && !Hud.GridItem("pipe").HasArea() && !Hud.GridItem("dart").HasArea(),
+              Hud.GridItem("axe").HasArea() && Hud.GridItem("hammer").HasArea() &&
+              Hud.GridItem("hoe").HasArea() && !Hud.GridItem("pipe").HasArea() && !Hud.GridItem("dart").HasArea(),
             "C switches to discovered recipes and excludes unknown plans");
         var knife=Cell("knife");
         Move(knife);await Wait(4);

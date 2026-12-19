@@ -208,9 +208,13 @@ public partial class Expedition
             u??=MakeVisitor(pose.Id);
             if(u==me && !first && pose.Deaths!=u.Deaths)AfterDeath();
             if(first||added||u==me&&changed||pose.Deaths!=u.Deaths)u.Apply(pose);
+            var oldItem=u.Held;
             u.SetVitals(pose);
             u.Look=pose.Pitch;u.Angle=pose.Angle;
             u.Bag=pose.Bag;u.Energy=pose.Energy;u.Tired=pose.Tired;
+            if(u==me&&oldItem!=u.Held){
+                Hud.CloseBuild();ResetTool(Tool.Explore);
+            }
             if(u==me&&(first||changed)){
                 if(first){yaw=pose.Angle;pitch=pose.Pitch;}
                 else if(newMount!=null){yaw=newMount.Rotation.Y;pitch=-.22f;}

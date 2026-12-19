@@ -62,8 +62,8 @@ public partial class Expedition {
         Danger.Wounds.Remove(a);
         Check(TrailAid()?.Heading==second.Name+" is stable","A stabilized tame gets a guard cue");
         sooner.Until=Seconds+.02;await Step(5);await AimAt(second.Body.Position+Vector3.Up*1.37f);
-        Check(sooner.Stage=="wounded" && CueText().StartsWith("Q "),"A recovering tame can walk home");
-        Tap(Key.Q);await Step(4);
+        Check(sooner.Stage=="wounded" && CueText().StartsWith("J "),"A recovering tame can walk home");
+        Tap(Key.J);await Step(4);
         Check(second.State.Leader==PlayerId && TrailAid()==null && second.State.Pack.Items["timber"]==8,
             "The resumed trip keeps the pack and clears the recovery goal");
 
@@ -79,8 +79,10 @@ public partial class Expedition {
 
         Rebuild(417,true);SetPause(false);await Step(4);
         me.Bag["timber"]=4;me.Bag["reed"]=1;me.Bag["bloom"]=1;
+        FixtureEquip("hammer");
         string error=Execute(me,new Operation("place",X:-1,Z:-1),out _);
         if(error!=null)throw new InvalidOperationException(error);
+        Tap(Key.Q);
         MoveHunter(new(0,-40));Stand(new(-1,.55f));
         Stage(herd[0],new(-1,-2.55f),50);await Step(5);
         Check(CueText().Contains("obstruction") && AidIssue(me,herd[0].State.Id)!=null,

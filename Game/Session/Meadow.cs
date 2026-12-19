@@ -198,9 +198,10 @@ public partial class Expedition {
         field.Spots[at]=patch with {Ready=Seconds+(patch.Shore?6:1)*Regrow};
         bool first=!Known(kind);
         if(first)field=field with {Discoveries=field.Discoveries.Append(kind).ToArray()};
-        string unlock=Plans.Keys.FirstOrDefault(k=>Known(k)&&!before.Contains(k));
+        var unlocks=Plans.Keys.Where(k=>Known(k)&&!before.Contains(k)).ToArray();
         note=kind=="timber"?"+"+amount+" timber   ·   "+Cargo.Kg(Cargo.Mass(kind)*amount):"+"+amount+" "+material.Label;
-        if(unlock!=null)note+=(Wilderness?"     ·     New plan   ":"     ·     C   New plan   ")+PlanFor(unlock).Label;
+        if(unlocks.Length>0)note+=(Wilderness?"     ·     ":"     ·     C   ")+
+            (unlocks.Length==1?"New plan   "+PlanFor(unlocks[0]).Label:unlocks.Length+" new recipes");
         else if(!Wilderness&&kind=="timber"&&!patch.Shore)note+=Survival?"    ·    Face a tame and press T":"    ·    F   Load a nearby pack";
         else if(first)note+="     ·     Discovered for everyone";
         FieldChanged();return null;

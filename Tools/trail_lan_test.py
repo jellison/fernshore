@@ -30,6 +30,7 @@ def stage(root):
         first = player["Id"] == users[0].player
         player["Pos"].update(X=0 if first else 1.3, Y=3.1, Z=8.4)
         player["Bag"]["timber"] = 66 if first else 6
+        player["Bag"]["hammer"] = 1
     save.write_text(json.dumps(data))
     return users, tame["Id"]
 
@@ -64,6 +65,8 @@ def exercise(root):
     with server(root, "dedicated", survival=True) as s:
         users = pair(s, users)
         a, b = users
+        for c in users:
+            s.equip_tool(c, "hammer")
         s.changed(a, "place", Kind=CHEST, X=near[0], Z=near[1])
         chest = find(a.camp, CHEST, *near)["Id"]
         s.changed(a, "transfer", **transfer(chest, "timber", 56, 62, 0, True))

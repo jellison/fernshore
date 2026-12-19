@@ -41,8 +41,12 @@ public partial class Expedition
             if(known!=null)return known;
         }
         if(op.Seq!=LastSeq(u.Id)+1)return new Receipt(u.Id,op.Seq,false,"Action out of order",op.Op);
+        var held=u.Held;
         var error=Execute(u,op,out var note);
         u.PruneBelt();
+        if(u==me&&held!=u.Held){
+            Hud.CloseBuild();ResetTool(Tool.Explore);
+        }
         var result=new Receipt(u.Id,op.Seq,error==null,error??note,op.Op);
         Remember(result);
         if(error==null)autosave=Math.Max(autosave,29);
@@ -85,6 +89,10 @@ public partial class Expedition
         if(op.Op is "bind" or "swap" or "select")return BeltAction(u,op,out note);
         if(op.Op=="group")return GroupAction(u,op,out note);
         if(riding && op.Op!="transfer")return "Dismount first";
+        // A menu selection, old binding or item in nearby storage isn't a tool in hand.
+        if(op.Op=="level" && u.Held!="hoe")return "Equip a hoe to level the ground";
+        if((op.Op is "place" or "refit" or "remove") && u.Held!="hammer")
+            return "Equip a hammer to build or dismantle";
         switch(op.Op){
             case "drop":return DropFromBag(u,op,out note);
             case "dart":return FireDart(u,op,out note);
@@ -141,7 +149,7 @@ public partial class Expedition
     }
     static Operation ForPiece(string op,Segment s)=>new(op,Id:s.Id,Kind:s.Site.Kind,Open:s.Open);
     public void Order(){
-        if(Mode==Tool.Explore && !Mounted && CommandCompanion())return;
+        if(!Mounted && CommandCompanion())return;
         if(Survival){Tell("Look at a tame to give an order",1.4f);return;}
         Issue(new Operation(Following?"wait":"follow",DinoId));
     }
@@ -163,6 +171,7 @@ public partial class Expedition
         if(Mode==Tool.Explore){if(HeldItem!=null)UseSlot();else Use();return;}
         if(Mode==Tool.Level)strokeDelay=.14f;
         if(!Valid){Tell(Hint,1);return;}
+        if(Mode!=Tool.Level || Seconds-lastSwing>.32)lastSwing=Seconds;
         if(Mode==Tool.Level){
             heldHeight??=Land.Height(Aim.X,Aim.Y);
             Issue(new Operation("level",X:Aim.X,Z:Aim.Y,Height:heldHeight.Value));

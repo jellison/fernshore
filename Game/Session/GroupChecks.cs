@@ -9,7 +9,7 @@ public partial class Expedition {
         void Check(bool ok,string label){Expect(ok,label);n++;}
         void Whistle(){
             foreach(bool down in new[]{true,false}){
-                using var key=new InputEventKey{Keycode=Key.Q,PhysicalKeycode=Key.Q,ShiftPressed=true,Pressed=down};
+                using var key=new InputEventKey{Keycode=Key.J,PhysicalKeycode=Key.J,ShiftPressed=true,Pressed=down};
                 Input.ParseInputEvent(key);Input.FlushBufferedEvents();
             }
         }
@@ -29,7 +29,7 @@ public partial class Expedition {
         Whistle();
         Check(CountFollowers(PlayerId)==2 && ochre.State.Leader==PlayerId && tide.State.Leader==PlayerId &&
             birch.State.Leader==null && sorrel.State.Leader==null && Notice.Contains("out of range"),
-            "Shift+Q calls waiting tames at 18 m, reports a miss at 18.1 m and ignores nearby wildlife");
+            "Shift+J calls waiting tames at 18 m, reports a miss at 18.1 m and ignores nearby wildlife");
         Check(ApplyCommand(me,call with {Seq=localSeq}).Ok && CountFollowers(PlayerId)==2,
             "Replaying a group command cannot toggle the group twice");
         var other=MakeVisitor(RecordFormat.Id());

@@ -5,6 +5,7 @@ The dedicated run also copies the world to a new player-hosted session.
 """
 import argparse
 from contextlib import contextmanager
+from math import hypot
 import json
 import os
 from pathlib import Path
@@ -153,6 +154,39 @@ class Session:
         for other in self.clients.values():
             require(other.edits[-1] == user.edits[-1], f"Divergent {op} edits")
 
+    def gather_pair(self, user, second=False):
+        # Two different patches of each material on the classic 417 coast.
+        # Approach from behind spawn to clear a stationary player-host.
+        start = user.pose()["Pos"].copy()
+        x, z = (-6.0, 10.3) if second else (-4.3, 8.3)
+        self.walk(user, "Z", 10.3)
+        self.walk(user, "X", x)
+        if not second:
+            self.walk(user, "Z", z)
+        for kind in ("wood", "stone"):
+            patch = min((p for p in user.state["Field"]["Spots"] if p["Kind"] == kind),
+                        key=lambda p: hypot(p["X"] - x, p["Z"] - (z if second else 6.2)))
+            self.changed(user, "gather", Id=patch["Id"])
+        if not second:
+            self.walk(user, "Z", 10.3)
+        self.walk(user, "X", start["X"])
+        self.walk(user, "Z", start["Z"])
+
+    def equip_tool(self, user, item, slot=0, *, craft=False):
+        # The tool must be on the player's hotbar and in hand. Wait until
+        # the server broadcasts its state, including after a reconnect.
+        def do(op, **kwargs):
+            req = user.make(op, **kwargs)
+            user.act(req)
+            reply = self.ack(user, req)
+            require(reply["Ok"], f"Could not {op} {item}: {reply}")
+        if craft:
+            do("craft", Id=item)
+        do("bind", Item=item, Slot=slot)
+        do("select", Item=item, Slot=slot)
+        self.until(lambda: user.pose()["Selected"] == slot and user.pose()["Belt"][slot] == item,
+                   f"{item} equipped in slot {slot + 1}")
+
     def walk(self, user, axis, target):
         # Follow observed world coordinates, independent of host frame rate.
         direction = 1 if target > user.pose()["Pos"][axis] else -1
@@ -242,7 +276,10 @@ def challenge(mode, directory):
         stamp = a.state["World"], a.frame["Dino"]["Id"], a.camp["StackId"]
         gate = next(p for p in a.camp["Parts"] if p["Kind"] == 1)
         require(a.state["Seed"] == 417 and a.camp["TimberLeft"] == 44, "Expected fresh seed 417")
+        s.gather_pair(a)
+        s.equip_tool(a, "hoe", slot=5, craft=True)
         s.changed(a, "level", X=-5, Z=9)
+        s.equip_tool(a, "hammer", slot=1, craft=True)
         require("Brush" in a.edits[-1], "Missing brush broadcast")
         s.walk(a, "Z", 5)
         s.walk(a, "X", -1.6)
@@ -253,6 +290,8 @@ def challenge(mode, directory):
         b = s.join()
         s.until(lambda: all({a.player, b.player} <= {p["Id"] for p in c.frame["Users"]}
                             for c in (a, b)), "both players visible to each other")
+        s.gather_pair(b, second=True)
+        s.equip_tool(b, "hammer", slot=3, craft=True)
         terrain = b.state["Terrain"]
         require(terrain and b.player != a.player and b.camp == a.camp, "Late join mismatch")
         require(any(p["Id"] == gate["Id"] and p["Kind"] == 2 and p["Open"]

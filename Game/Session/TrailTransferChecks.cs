@@ -10,7 +10,9 @@ public partial class Expedition {
         void Check(bool ok,string label){Expect(ok,label);n++;}
         Rebuild(417,true);SetPause(false);await Step(6);
         me.Bag["timber"]=10;
+        FixtureEquip("hammer");
         Issue(new Operation("place",X:3,Z:10,Kind:Piece.Chest));
+        Tap(Key.Q);
         var chest=Stock.Parts.Single(p=>p.Site.Kind==Piece.Chest);
         var b=herd[0];var other=herd[1];
         var a=b.State;

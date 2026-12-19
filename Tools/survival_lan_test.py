@@ -47,17 +47,17 @@ def exercise(root):
         action(s, b, "store", False, Id=empty["StackId"], Count=1)
         action(s, b, "craft", False, Id="axe")
         _, denial = action(s, a, "place", False, **site)
-        require("timber" in denial["Note"].lower(), f"Unexpected build denial: {denial}")
+        require("hammer" in denial["Note"].lower(), f"Unexpected empty-hand denial: {denial}")
         require(a.camp == b.camp == empty and not a.edits and not b.edits,
                 "Rejected starter requests changed the world")
         print("PASS  Two empty satchels, wild herd, no starter camp or Bracken commands", flush=True)
 
-        s.walk(a, "X", -4.3)
+        for index, c in enumerate(users):
+            s.gather_pair(c, second=bool(index))
+            s.equip_tool(c, "hammer", slot=index, craft=True)
+        _, denial = action(s, a, "place", False, **site)
+        require("timber" in denial["Note"].lower(), f"Unexpected build denial: {denial}")
         spots = a.state["Field"]["Spots"]
-        for kind in ("wood", "stone"):
-            spot = min((p for p in spots if p["Kind"] == kind),
-                       key=lambda p: hypot(p["X"] + 4.3, p["Z"] - 8.3))
-            s.changed(a, "gather", Id=spot["Id"])
         shore = [p for p in spots if p.get("Shore") and p["Kind"] == "timber"]
         require(shore, "No timber near landfall")
         wood = min(shore, key=lambda p: hypot(p["X"] + 8, p["Z"] - 9))
@@ -76,11 +76,12 @@ def exercise(root):
         action(s, a, "store", False, Id=empty["StackId"], Count=4, Incoming=True)
         s.changed(a, "place", **site)
         chest = find(a.camp, CHEST, -1, 6)["Id"]
-        check(s, users, 0, {}, [{"axe": 1, "wood": 1, "stone": 1}, {}])
+        check(s, users, 0, {}, [{"axe": 1}, {"wood": 1, "stone": 1}])
         print("PASS  Flint axe required, one shore harvest paid exactly for the first chest", flush=True)
 
-        for item in ("wood", "stone", "axe"):
-            s.changed(a, "transfer", **transfer(chest, item, 1, 1, 0, True))
+        for item in ("wood", "stone"):
+            s.changed(b, "transfer", **transfer(chest, item, 1, 1, 0, True))
+        s.changed(a, "transfer", **transfer(chest, "axe", 1, 1, 0, True))
         s.changed(b, "craft", Id="knife")
         denied = [action(s, a, "place", False, X=1, Z=6, Kind=CHEST),
                   action(s, b, "remove", False, Id=chest, Kind=CHEST)]
@@ -102,7 +103,7 @@ def exercise(root):
         take = transfer(chest, "axe", 1, 0, 1, False)
         owner, _ = contest(s, users, [c.make("transfer", **take) for c in users])
         builder, _ = contest(s, users, [c.make("remove", Id=chest, Kind=CHEST) for c in users])
-        bags = [{}, {"knife": 1}]
+        bags = [{"hammer": 1}, {"hammer": 1, "knife": 1}]
         bags[owner]["axe"] = 1
         bags[builder]["timber"] = 4
         expected = {c.player: bag for c, bag in zip(users, bags)}

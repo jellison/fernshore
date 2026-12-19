@@ -22,7 +22,7 @@ public partial class HandGear : Node3D {
     public void Present(string item,bool aiming,float kick,float speed,float dt,bool loaded){
         if(tool==null)return;
         bool pipe=item=="pipe";
-        if(item is not ("pipe" or "axe" or "knife" or "bloom")){
+        if(item is not ("pipe" or "axe" or "knife" or "bloom" or "hammer" or "hoe")){
             tool.Visible=false;shown=null;lift=focus=0;return;
         }
         var key=pipe&&loaded ? "loaded" : item;
@@ -48,6 +48,15 @@ public partial class HandGear : Node3D {
             tool.Position=new Vector3(.193f,-.155f,-.44f).Lerp(new(.024f,-.099f,-.453f),a)
                 +sway+new Vector3(.004f,.002f,.014f)*kick;
             tool.Rotation=new Vector3(.13f-.06f*a-.22f*low+.026f*kick,.32f-.28f*a,.05f+.034f*drift*Cos(phase));
+        }else if(item is "hammer" or "hoe"){
+            // Keep the head to the right of the placement preview. The hoe
+            // reaches down and draws back, the mallet turns into the strike.
+            bool hoe=item=="hoe";
+            float stroke=kick*kick*(3-2*kick);
+            tool.Position=new Vector3(.306f,-.211f,-.478f)+sway+
+                (hoe ? new Vector3(-.123f,-.032f,-.106f) : new Vector3(-.122f,-.005f,-.092f))*stroke;
+            tool.Rotation=new Vector3((hoe?1.03f:1.19f)-.37f*low-(hoe?.67f:.91f)*stroke,
+                .32f+.06f*stroke,(hoe?.05f:.34f)+(hoe?.37f:.24f)*stroke+.04f*drift*Cos(phase));
         }else{
             bool axe=item=="axe";
             tool.Position=(axe ? new Vector3(.272f,-.193f,-.47f) : new(.223f,-.17f,-.412f))
@@ -64,9 +73,10 @@ public partial class HandGear : Node3D {
             Flint=new("68828a"), Edge=new("c1d6ce");
         public ArrayMesh Build(string item,bool loaded){
             surface.Begin(Mesh.PrimitiveType.Triangles);
-            Glove(item=="pipe");
+            Glove(item=="pipe",item is "hammer" or "hoe");
             if(item=="pipe")Pipe(loaded);
             else if(item=="bloom")Flower();
+            else if(item is "hammer" or "hoe")WorkTool(item=="hoe");
             else Tool(item=="axe");
             var result=surface.Commit();
             surface.Dispose();
@@ -108,9 +118,10 @@ public partial class HandGear : Node3D {
                 if(j!=2)Tri(p,r,s,tone);
             }
         }
-        void Glove(bool pipe){
+        void Glove(bool pipe,bool longSleeve){
             Vector3 wrist=new(74,-17,18),elbow=pipe ? new(258,-146,150) : new(219,87,198);
-            Rod(wrist,elbow,37,Hide,54,16);
+            float length=longSleeve?2.4f:1;
+            Rod(wrist,wrist.Lerp(elbow,length),37,Hide,37+17*length,16);
             void Strap(float t,float span,float r,Color c)=>Rod(wrist.Lerp(elbow,t),wrist.Lerp(elbow,t+span),r,c,r+17*span,16);
             Strap(.02f,.09f,42,Hem);Strap(.017f,.014f,43,Cord);
             Strap(.11f,.14f,41,Jade); Strap(.15f,.02f,42,new("79a594"));
@@ -231,6 +242,113 @@ public partial class HandGear : Node3D {
                 }
             }else{
                 Blade(new Vector2[]{new(21,-70),new(-18,-70),new(-31,-115),new(-27,-147),new(-18,-185),new(-12,-198),new(-11,-210),new(-5,-227),new(15,-184),new(26,-140),new(28,-104)},new(4,-133),12);
+            }
+        }
+        void WorkTool(bool hoe){
+            float head=hoe?-362:-254;
+            Segment(head-46,hoe?310:153,20,new("bc7136"),16,true);
+            Segment(head-51,head-45,16,Honey,20);
+            // Grain in the exposed ash, a leather grip and a green neck wrap.
+            for(int i=0;i<6;i++){
+                float a=i*.45f+.28f;
+                Vector3 Grain(float z)=>Z*z+(X*Cos(a)+Y*Sin(a))*
+                    (20-4*(z-head+46)/((hoe?310:153)-head+46));
+                Rod(Grain(head+88+i%3*15),Grain(-90-i%2*24),1.1f,i%2==0?Hide:Honey,.35f,5);
+            }
+            Segment(-75,101,20,Hide);
+            for(int i=0;i<16;i++)Segment(-70+i*10,-61+i*10,20.4f,Hem);
+            Binding(-82,21,16);
+            Binding(100,21,20);
+            if(hoe)HoeBlade(head);
+            else HammerHead(head);
+            Binding(head+(hoe?49:65),22.3f,26);
+        }
+        void HammerHead(float head){
+            // A waisted stone with two broad working faces. Each bevel has
+            // its own facets, including the little chips on the striking ends.
+            Vector2[] oct={new(1,-.69f),new(1,.7f),new(.73f,1),new(-.67f,1),
+                new(-1,.65f),new(-1,-.66f),new(-.62f,-1),new(.65f,-1)};
+            Vector3 P(int i,float x,float r)=>new(x,oct[i].X*r,head+oct[i].Y*r*1.08f);
+            void Band(float a,float b,float r,float s,Color tone,bool stone){
+                for(int i=0;i<8;i++){
+                    int j=(i+1)%8;
+                    var u=P(i,a,r);var v=P(i,b,s);var w=P(j,b,s);var t=P(j,a,r);
+                    if(stone){
+                        var pit=u.Lerp(w,.35f+.12f*(i%3))-new Vector3(0,oct[i].X,oct[i].Y)*1.7f;
+                        Tri(u,v,pit,tone);Tri(v,w,pit,tone.Lerp(Edge,.18f));
+                        Tri(w,t,pit,tone.Lerp(new("263b48"),.27f));Tri(t,u,pit,tone.Lerp(Flint,.34f));
+                    }else Quad(u,v,w,t,tone);
+                }
+            }
+            Color rock=new("586979");
+            Band(-103,-93,33,43,Edge,true);
+            Band(-93,-64,43,46,Flint,true);
+            Band(-64,-22,46,39,rock,true);
+            Band(-22,22,39,39,rock,false);
+            Band(22,57,39,45,rock,true);
+            Band(57,83,45,43,Flint,true);
+            Band(83,94,43,34,Edge,true);
+            for(int i=0;i<8;i++){
+                int j=(i+1)%8;
+                Tri(P(i,-103,33),P(j,-103,33),new(-105,0,head),Flint.Lerp(Edge,.2f*(i%3)));
+                Tri(P(j,94,34),P(i,94,34),new(96,0,head),Flint.Lerp(Edge,.2f*(i%3)));
+            }
+            Band(-29,29,42,42,Hide,false);
+            for(int i=-2;i<=2;i++)Band(i*10-4,i*10+4,43,43,i%2==0?Hem:Palm,false);
+            // Two bundles run over the stone to the collar on the haft.
+            for(int side=-1;side<=1;side+=2)
+            for(int t=-1;t<=1;t++){
+                float y=side==1?51:45;
+                var a=new Vector3(-side*28+t*8,y,head-31);
+                var b=new Vector3(side*28+t*8,y,head+31);
+                var c=new Vector3(side*10+t*5,10,head+57);
+                var d=new Vector3(-side*13+t*6,11,head-48);
+                var tone=side==1?(t==0?Honey:Cord):(t==0?Palm:Hem);
+                Rod(d,a,4.25f,tone);Rod(a,b,4.25f,tone);Rod(b,c,4.25f,tone);
+            }
+        }
+        void HoeBlade(float head){
+            // The adze-like blade flares as it leaves the crooked wooden
+            // socket. Its cutting edge is transverse to the shaft.
+            var origin=Z*head;
+            var along=new Vector3(-.6f,-.735f,.315f).Normalized();
+            var across=new Vector3(-along.Y,along.X,0).Normalized();
+            var normal=along.Cross(across);
+            Vector3 P(float reach,float offset,float height=0)=>origin+along*reach+across*offset+normal*height;
+            Rod(P(-24,0),P(70,0),28,Palm,21,12,true);
+            Rod(P(-27,0),P(-24,0),24,Honey,28);
+            Vector2[] rim={new(41,-22),new(78,-35),new(109,-61),new(147,-78),
+                new(165,-75),new(171,-52),new(173,-31),new(171,-23),new(178,4),
+                new(176,37),new(172,60),new(166,76),new(147,78),new(110,62),new(78,35),new(41,22)};
+            for(int side=-1;side<=1;side+=2){
+                var crown=P(99,0,side*19);
+                Vector3 Point(int i,bool bevel){
+                    var c=rim[i];
+                    if(bevel)c=c.Lerp(new(105,0),.14f+.07f*(i%3));
+                    return P(c.X,c.Y,bevel?side*(9+i%3):0);
+                }
+                for(int i=0;i<rim.Length;i++){
+                    int j=(i+1)%rim.Length;
+                    var a=Point(i,false);var b=Point(j,false);
+                    var p=Point(i,true);var q=Point(j,true);
+                    var edge=i>=4&&i<=10?new Color("e5ebd4"):Flint;
+                    void Face(Vector3 u,Vector3 v,Vector3 w,Color c){
+                        if(side==1)Tri(u,v,w,c);else Tri(u,w,v,c);
+                    }
+                    Face(a,b,p,edge.Lerp(Edge,.25f*(i%3)));
+                    Face(p,b,q,Edge.Lerp(Flint,.22f*(i%4)));
+                    Face(p,q,crown,Flint.Lerp(Edge,.16f*(i%4)));
+                }
+            }
+            Binding(head-34,22,13);
+            for(int i=0;i<5;i++){
+                float d=31+i*6;
+                Rod(P(d,0),P(d+5,0),25,i%2==0?Honey:Hem,25);
+            }
+            for(int side=-1;side<=1;side+=2)
+            for(int k=-1;k<=1;k++){
+                float d=side*22+k*6;
+                Rod(P(-15,d,-24),P(-25,-d,25),4.5f,side<0?Cord:Hem);
             }
         }
         void Blade(Vector2[] edge,Vector2 center,float thick){

@@ -18,8 +18,10 @@ public partial class Expedition {
             bag.Clear();bag["axe"]=1;
             Check(SurvivalAdvice().Where==Xz(AvailableSupply("timber",true)),"The first cut points along the shore");
             bag["timber"]=12;
+            FixtureEquip("hammer");
             Issue(new Operation("place",X:3,Z:10,Kind:Piece.Chest));
             Issue(new Operation("place",X:-4,Z:5,Kind:Piece.Shelter));
+            Tap(Key.Q);
             var chest=Stock.Parts.Single(p=>p.Site.Kind==Piece.Chest);
             Check(SurvivalAdvice().Where==Xz(AvailableSupply("bloom")),"A bare satchel at camp points to flowers");
             var b=herd[0];var a=b.State;

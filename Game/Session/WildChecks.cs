@@ -23,7 +23,9 @@ public partial class Expedition {
         FinishTame(herd[3],"Contented");
         Put(Walker,-3.8f,0);
         me.Bag=new(){{"timber",5},{"bloom",2}};
+        FixtureEquip("hammer");
         Issue(new Operation("place",X:1,Z:3,Kind:Piece.Wall));
+        Tap(Key.Q);
         State("distracted",60);await Step(5);
         Put(hunter,1,9);
         await Step(6);

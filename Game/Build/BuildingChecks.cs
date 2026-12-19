@@ -20,12 +20,13 @@ public partial class Expedition {
                 Input.ParseInputEvent(input);Input.FlushBufferedEvents();
             }
         }
-        void Pointer(Vector2 p){
+        void Pointer(Vector2 p,MouseButton button=MouseButton.Left){
             foreach(bool down in new[]{true,false}){
-                using var input=new InputEventMouseButton{Position=p,ButtonIndex=MouseButton.Left,Pressed=down};
+                using var input=new InputEventMouseButton{Position=p,ButtonIndex=button,Pressed=down};
                 _Input(input);
             }
         }
+        void Palette()=>Pointer(default,MouseButton.Right);
         void AimAt(Vector2 p,float height=0){
             var v=Surface(p,height)-(Walker.Position+Vector3.Up*1.65f);
             SetCamera(Face(Flat(v)),Mathf.Atan2(v.Y,Flat(v).Length()));
@@ -33,20 +34,20 @@ public partial class Expedition {
         Rebuild(417);SetPause(false);
         Walker.Position=Surface(new(-3,10.25f),.04f);await Wait(10);
         me.Bag=new(){{"axe",1},{"knife",1}};
-        BindSlot(6,"axe");BindSlot(7,"knife");
-        Press(Key.B);await Wait();
-        Check(Hud.BuildOpen&&!Hud.SatchelOpen&&!IsPaused&&MenuTimber==44,"B opens a live building palette with reachable timber");
+        BindSlot(6,"axe");BindSlot(7,"knife");FixtureEquip("hammer",0);
+        Palette();await Wait();
+        Check(Hud.BuildOpen&&!Hud.SatchelOpen&&!IsPaused&&MenuTimber==44,"Right-click with a hammer opens a live building palette with reachable timber");
         Press(Key.Tab);await Wait();
         Check(!Hud.BuildOpen&&Hud.SatchelOpen&&!Hud.Crafting,"Tab replaces the build palette with inventory");
-        Press(Key.B);await Wait();
+        Press(Key.Tab);Palette();await Wait();
         Pointer(Hud.BuildCell(Tool.Foundation).GetCenter());
         var center=new Vector2(-3,6);
         AimAt(center);await Wait();
         Check(!Hud.BuildOpen&&Mode==Tool.Foundation&&Valid&&Proposal.Xz==center&&snapGuide.Visible,
-            "Mouse selection shows a snapped foundation even with both equipment slots bound");
+            "Mouse selection shows a snapped foundation with both slots 7 and 8 bound");
         Pointer(default);await Wait();
         Check(Stock.TimberLeft==41&&!Valid&&Stock.Parts.Count==5,"A placement click consumes three timber and rejects an overlapping base");
-        Press(Key.B);Press(Key.Key7);Press(Key.Q);await Wait();
+        Palette();Press(Key.Key7);Press(Key.R);await Wait();
         Check(Mode==Tool.Floor&&Valid&&Proposal.Turned&&Proposal.Xz==center&&SlotItem(6)=="axe",
               "Palette shortcut rotates boards on their original cell without changing the hotbar");
         Pointer(default);await Wait();
@@ -54,14 +55,14 @@ public partial class Expedition {
         var floor=Stock.Parts.Single(p=>p.Site.Kind==Piece.Floor);
         Check(Stock.CanRemove(foundation)!=null&&floor.Y==foundation.Y&&Stock.TimberLeft==39,
               "Floor inherits its base height and protects the foundation underneath");
-        Press(Key.B);Press(Key.Key9);await Wait();
+        Palette();Press(Key.Key9);await Wait();
         Check(!Valid&&Mode==Tool.Roof&&!Stock.Sheltered(center),"An unsupported roof cannot be placed");
-        Press(Key.B);Press(Key.Key8);Press(Key.Q);AimAt(center+Vector2.Down);await Wait();
+        Palette();Press(Key.Key8);Press(Key.R);AimAt(center+Vector2.Down);await Wait();
         Check(Mode==Tool.Door&&Valid&&Proposal.Kind==Piece.Door&&Proposal.Xz==center+Vector2.Down,
             "Door centers on the same grid edge as the floor");
         Pointer(default);await Wait();
         var door=Stock.Parts.Single(p=>p.Site.Kind==Piece.Door);
-        Press(Key.B);Press(Key.Key9);AimAt(center);await Wait();
+        Palette();Press(Key.Key9);AimAt(center);await Wait();
         Check(Valid&&Proposal.Xz==center&&Proposal.Kind==Piece.Roof,"The door supports its adjoining roof tile");
         Pointer(default);await Wait();
         var roof=Stock.Parts.Single(p=>p.Site.Kind==Piece.Roof);
@@ -88,11 +89,12 @@ public partial class Expedition {
         Issue(ForPiece("gate",door));
         Check(door.Open,"A door cannot close through a player");
         Walker.Position=Surface(new(-3,10),.04f);await Wait();
+        Press(Key.Key1);
         foreach(var p in new[]{extension,roof,door,floor,foundation})Issue(ForPiece("remove",p));
         Check(Stock.Parts.Count==4&&Stock.TimberLeft==44&&Camp.Valid(Stock.Capture())&&!Stock.Sheltered(center),
             "Top-down removal releases all timber and clears shelter");
-        Press(Key.B);Press(Key.Key0);AimAt(center);await Wait();
-        Check(Mode==Tool.Chest&&Valid&&Proposal.Kind==Piece.Chest,"B then 0 selects a chest on bare ground");
+        Palette();Press(Key.Key0);AimAt(center);await Wait();
+        Check(Mode==Tool.Chest&&Valid&&Proposal.Kind==Piece.Chest,"Hammer palette key 0 selects a chest on bare ground");
         Pointer(default);Press(Key.Escape);AimAt(center,.4f);await Wait();Press(Key.F);await Wait();
         Check(Hud.ChestOpen&&Hud.PackOpen&&Hud.GridItem("axe").HasArea(),"A newly built chest opens from the crosshair");
         void Move(Vector2 p,bool held=false){
