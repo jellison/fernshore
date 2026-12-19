@@ -62,7 +62,7 @@ public partial class Expedition
                     State("warning",1.19f);
                     SetCamera(0,-.12f);
                 }else if(shot==2){
-                    Place(hunter,circuit[0].X,circuit[0].Y,0);
+                    Place(hunter,spawnSamples[0].X,spawnSamples[0].Y,0);
                     Hunt.Pos=new(hunter.Position);
                     State("distracted",30);
                     Place(Dino,1.1f,14.3f,.15f);
@@ -105,7 +105,9 @@ public partial class Expedition
                         if(i==92 && shot==0)jump=true;
                         if(i==99 && shot==3)Input.ActionRelease("run");
                     }
-                    if(shot==1 && !dodged && Hunt.Mode=="windup" && Hunt.Time<.155f){
+                    if(shot==1 && DodgeCooldown<=0 && Hunt.Mode=="windup" && Hunt.Time<.155f){
+                        // The faster charge can turn for a second leap within this take.
+                        SetCamera(Face(Flat(hunter.Position-Walker.Position)),-.12f);
                         Input.ActionPress("walk_a");DodgeKey();Input.ActionRelease("walk_a");dodged=true;
                     }
                     if(shot==2 && i==0)Walk(true);

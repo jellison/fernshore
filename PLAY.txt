@@ -1,4 +1,4 @@
-FERNSHORE   /   WILDERNESS                                  P4.11   0.5.11
+FERNSHORE   /   WILDERNESS                                  P4.12   0.5.12
 Solo and local co-op   •   December 19, 2026
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
@@ -31,7 +31,7 @@ WOODLAND SURVIVAL
 
   Start on foot with an empty bag. Where to go and what to build are
   up to you. Each seed changes the terrain, trees, clearings, supplies,
-  grazers and hunting grounds. There is no fixed beach, northbound
+  grazers and the initial predator location. There is no fixed beach, northbound
   trail or objective arrow. The compass still gives you directions.
   Use H for controls or H then J for optional field notes.
 
@@ -262,10 +262,14 @@ PRACTICE A RESCUE   /   CLASSIC ONLY
 
 THE UTAHRAPTOR
 
-  The hunter patrols east of the last stretch of the timber trail.
-  Heading north, walk the left edge and watch the trees to your right.
-  On hearing its warning, stop, check who it is watching and back away.
-  You can bring home the whole load without a fight.
+  Wild animals start in seeded clearings. When a chase ends they
+  explore from wherever they stopped. An animal can wander back into
+  an old clearing by chance. Luring it away can buy time for your camp.
+
+  The Utahraptor can chase wild Parasaurs. Watch where they run and
+  listen for their calls. The hunter outruns a sprinting person. Two
+  bites kill a healthy traveler. Use cover early. If you hear the call
+  at close range, you have about half a second before the chase starts.
 
   Watch the wild herd from the far side of the meadow. When a grazer
   spots the hunter, it may turn toward it and call. Nearby grazers can
@@ -311,7 +315,7 @@ SAVING AND CO-OP
   • Save with Esc then Save game, or F5. The host also saves on normal
     exit, after a world edit and about every 30 seconds of active play.
     New worlds use unique files. See HOSTING.txt for backups, moving
-    a world and recovery. Use P4.11 on the host and all guests.
+    a world and recovery. Use P4.12 on the host and all guests.
   • Back up saves before upgrading. Existing tools and hotbar bindings
     carry over. Older builds cannot read saves with hammers or hoes.
   • Press Esc then World & co-op and choose Host this world. A friend
@@ -365,8 +369,8 @@ THE TIMBER RUN   /   CLASSIC ROUTE
       face the gate and press R before choosing a piece. Stow with Q,
       then press E to open the gate. Head north past the herd.
 
-  3   Look for four dark log piles on the upper trail. Watch the east
-      side for the Utahraptor. Each pile yields 6 timber weighing 24 kg.
+  3   Look for four dark log piles on the upper trail. Watch for a
+      roaming Utahraptor. Each pile yields 6 timber weighing 24 kg.
       Stand close with the axe in your satchel, aim down and press E.
       In Survival, face the tame and press T. For either mode you
       can also use F, hover over timber on the left and press T.

@@ -17,6 +17,9 @@ public partial class Expedition {
     void StagePassage(int seed,int count,bool second=false){
         if(!IsTesting)throw new InvalidOperationException();
         Rebuild(seed,true);SetPause(false);
+        // Measure formation and gate clearance in isolation. A roaming hunter
+        // can otherwise take down a test follower during the camera turn.
+        State("distracted",40);
         Walker.Position=Surface(new(0,-10.35f),.07f);SetCamera(Mathf.Pi,-.08f);
         me.Bag["timber"]=60;FixtureEquip("hammer");
         void Put(int x,Piece kind){

@@ -1,4 +1,4 @@
-FERNSHORE    /    PRIVATE CO-OP                            P4.11   0.5.11
+FERNSHORE    /    PRIVATE CO-OP                            P4.12   0.5.12
 
 Open or create a world. Press Esc and choose World & co-op, then
 Host this world. Guests choose Join LAN game on the title screen and
@@ -15,7 +15,7 @@ including the playing host. Capacity and frame rate at ten are unmeasured.
 
 SAVES AND COMPANIONS
 
-Use P4.11 on every machine. Back up the save folder before upgrading.
+Use P4.12 on every machine. Back up the save folder before upgrading.
 Existing gear and hotbar assignments carry over. Earlier versions
 cannot read saves containing hammers or hoes.
 

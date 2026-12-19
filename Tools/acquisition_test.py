@@ -10,7 +10,9 @@ import tempfile
 game = Path(__file__).resolve().parents[1]/"Game"
 exe = os.environ.get("FERN_EXE")
 args = [exe] if exe else [os.environ.get("GODOT","godot"),"--path",str(game)]
-args += ["--headless","--fixed-fps","60","--","--sandbox","--loopback"]
+# Use the existing peaceful comparison mode to isolate food and dart costs.
+# Wild disruption, the live haul and rescue are covered in separate encounters.
+args += ["--headless","--fixed-fps","60","--","--sandbox","--loopback","--baseline"]
 
 def check(path, probe, seed):
     result=subprocess.run(args+["--save-dir="+str(path),"--seed="+str(seed),"--probe=field-"+probe],

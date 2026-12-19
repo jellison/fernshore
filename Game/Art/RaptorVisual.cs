@@ -73,7 +73,7 @@ public partial class RaptorVisual : Node3D
         float swivel=Wrap(yaw-heading,-Pi,Pi);
         float travel=(world.Origin-previous).Slide(Vector3.Up).Length();
         previous=world.Origin;heading=yaw;
-        bool reset=!tracking || travel>.42f+dt*15 || Abs(swivel)>1.2f;
+        bool reset=!tracking || travel>.42f+dt*20 || Abs(swivel)>1.2f;
         float Approach(float a,float b,float rate) => reset?b:Lerp(a,b,1-Exp(-dt*rate));
         var gesture=action switch {
             "warning"=>clips.Warning, "windup"=>clips.Windup,
@@ -90,13 +90,13 @@ public partial class RaptorVisual : Node3D
         else combat=MoveToward(combat,gesture==null?0:1,reset?1:dt*6.7f);
         if(reset || !inWorld)travel=Abs(speed)*dt;
         if(gesture!=null)travel=0;
-        float measured=Clamp(travel/Max(.0001f,dt),0,7.25f);
+        float measured=Clamp(travel/Max(.0001f,dt),0,10.5f);
         pace=Approach(pace,measured,22);
         moving=MoveToward(moving,SmoothStep(.04f,.93f,pace),reset?1:dt*6);
         float run=SmoothStep(3.6f,6.49f,pace);
         float trot=SmoothStep(1.65f,3.55f,pace);
         float stride=Lerp(Lerp(WalkStride,TrotStride,trot),RunStride,run);
-        phase=(phase+Min(travel/stride,dt*2.18f))%1f;
+        phase=(phase+Min(travel/stride,dt*2.6f))%1f;
         turn=Approach(turn,reset||dt<=0?0:Clamp(swivel/(dt*5.9f),-1,1),14);
         lag=Approach(lag,turn,7);
         scan=Approach(scan,action switch{"patrol" or "return"=>.12f,"distracted"=>.39f,_=>0},7);

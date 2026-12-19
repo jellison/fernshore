@@ -8,7 +8,7 @@ public partial class Expedition {
         float range=Flat(Hunt.Pos.Vec()-Walker.Position).Length();
         return Hunt.Mode=="patrol"?range<19 && HunterVisible():range<35;
     }
-    // A patrolling hunter has no map marker. The player must actually see it.
+    // A roaming hunter has no map marker. The player must actually see it.
     public bool HunterVisible(){
         if(Camera==null || Danger?.Hunter==null)return false;
         var chest=Danger.Hunter.Pos.Vec()+Vector3.Up*1.22f;
@@ -49,7 +49,7 @@ public partial class FieldGuide {
         if(Searching)return "Stay out of sight";
         if(Game.Mounted)return "Turn away and ride clear";
         if(h.Mode=="patrol")return "Keep your distance";
-        if(h.Mode is "return" or "distracted")return "Give it room to leave";
+        if(h.Mode is "return" or "distracted")return "Use the opening to get clear";
         if(h.Target==Game.PlayerId)return CanStep?"Ctrl   Dodge across the lunge":"Move out of its path";
         return WhistleHint();
     }
@@ -69,7 +69,7 @@ public partial class FieldGuide {
             "recover"=>"Recovering",
             "return"=>"Breaking off",
             "distracted"=>"Distracted",
-            _=>"Patrolling"
+            _=>"Roaming"
         };
         var col=struck?blood:hostile?dangerRed:amber;
         var pos=h.Pos.Vec();
@@ -85,7 +85,7 @@ public partial class FieldGuide {
         RightText(DistanceText(pos),bold,17,x+282,y+38,parchment);
         Pointer(new(x+313,y+33),pos,col);
         if(h.Mode is "windup" or "warning"){
-            var progress=1f-Mathf.Clamp(h.Time/(struck?.68f:2.25f),0,1);
+            var progress=1f-Mathf.Clamp(h.Time/(struck?Expedition.Windup:Expedition.Warning),0,1);
             DrawRect(new Rect2(x+10,y+61,328,3),new Color(col,.23f));
             DrawRect(new Rect2(x+10,y+61,328*progress,3),col);
         }

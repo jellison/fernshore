@@ -39,9 +39,8 @@ public partial class Expedition {
             throw new InvalidOperationException("No suitable clearing for seed "+Seed);
         }
 
-        // Look for a long clear patrol that a raptor can actually walk. Vary
-        // both the orientation and extent. A narrower circuit also works in
-        // dense woodland. Neither the player nor a base is a patrol waypoint.
+        // Keep the P4.10 seed sequence for the spawn clearing, spacing
+        // and groves. These four samples are never movement destinations.
         var best=-1;
         var loop=new Vector2[4];
         for(int trial=0;trial<160 && best<4;trial++){
@@ -56,12 +55,12 @@ public partial class Expedition {
                 p.DistanceTo(origin)<35 || Trees.Blocked(p.X,p.Y,.9f)))continue;
             int clear=0;
             for(int i=0;i<4;i++)if(ClearStride(loop[i],loop[(i+1)%4],null,.82f))clear++;
-            if(clear>best){best=clear;loop.CopyTo(circuit,0);}
+            if(clear>best){best=clear;loop.CopyTo(spawnSamples,0);}
         }
         if(best<0){
             var center=Beyond(origin,55,75);
-            for(int i=0;i<4;i++)circuit[i]=Clearing(center+Vector2.FromAngle(i*PI/2)*8,.9f,
-                p=>p.DistanceTo(origin)>35 && Array.FindIndex(circuit,0,i,q=>q.DistanceTo(p)<6)<0);
+            for(int i=0;i<4;i++)spawnSamples[i]=Clearing(center+Vector2.FromAngle(i*PI/2)*8,.9f,
+                p=>p.DistanceTo(origin)>35 && Array.FindIndex(spawnSamples,0,i,q=>q.DistanceTo(p)<6)<0);
         }
 
         // One family grazes within a short walk. A second clearing can be
@@ -75,7 +74,7 @@ public partial class Expedition {
             var desired=i==0||i==localCount?cluster:cluster+Offset(9,15);
             var site=Clearing(desired,2.4f,p=>p.DistanceTo(origin)>=14 && (i!=0||p.DistanceTo(origin)<=37)
                 && !animals.Exists(a=>p.DistanceTo(Flat(a.Home.Vec()))<8.25f)
-                && !Array.Exists(circuit,q=>p.DistanceTo(q)<(i<localCount?19:9)));
+                && !Array.Exists(spawnSamples,q=>p.DistanceTo(q)<(i<localCount?19:9)));
             var here=new Point(Surface(site,.035f));
             animals.Add(new HerdPose{Pack=new(),Id=RecordFormat.Id(),Pattern=i,Pos=here,Home=here,
                 Destination=here,Angle=Roll(-PI,PI),Timer=Roll(7,20),
@@ -87,7 +86,7 @@ public partial class Expedition {
             var site=Clearing(near,radius,p=>p.DistanceTo(origin)>radius+1 &&
                 !plants.Exists(q=>Xz(q).DistanceTo(p)<radius+(q.Kind=="timber"?1.55f:.75f)+.6f) &&
                 !animals.Exists(a=>Flat(a.Home.Vec()).DistanceTo(p)<radius+2.2f)
-                && p.DistanceTo(circuit[0])>radius+1);
+                && p.DistanceTo(spawnSamples[0])>radius+1);
             plants.Add(new Patch(RecordFormat.Id(),kind,site.X,site.Y,Shore:light));
         }
         // A little loose material in every starting glade. The serialized
@@ -102,7 +101,7 @@ public partial class Expedition {
         foreach(var a in animals)Add("bloom",Flat(a.Home.Vec())+Offset(4,8));
 
         // Widely dispersed groves give players several choices of base site.
-        // One section of the forest overlaps the predator's territory. The
+        // One section of the forest overlaps the predator's spawn clearing. The
         // others span the map independently and include smaller mixed stands.
         var centers=new List<Vector2>{origin,first,second};
         Vector2 FreshGrove(){
@@ -118,7 +117,7 @@ public partial class Expedition {
             return chosen;
         }
         for(int i=0;i<6;i++){
-            var center=i switch {0=>circuit[1],1=>Beyond(origin,31,48),_=>FreshGrove()};
+            var center=i switch {0=>spawnSamples[1],1=>Beyond(origin,31,48),_=>FreshGrove()};
             for(int j=0;j<(i<2?4:2);j++)Add("timber",center+Offset(3,12));
         }
         string[] kinds={"wood","stone","reed","bloom","poppy"};

@@ -19,6 +19,7 @@ public partial class FieldCheck : Node
             if (verify)
             {
                 if(OS.GetCmdlineUserArgs().Contains("--tools-only")){checkedCount+=await Game.CheckFieldTools();}
+                else if(OS.GetCmdlineUserArgs().Contains("--roaming-only")){checkedCount+=await Game.CheckRoaming();}
                 else if(OS.GetCmdlineUserArgs().Contains("--wild-only")){await Worlds();}
                 else if(OS.GetCmdlineUserArgs().Contains("--trail-only")){
                     await Trail();
@@ -36,7 +37,7 @@ public partial class FieldCheck : Node
                 }else if(OS.GetCmdlineUserArgs().Contains("--chests-only")){
                     checkedCount+=await Game.CheckChests();
                 }else await Verify();
-                GD.Print($"PASS  Fernshore P4.11: {checkedCount} checks");
+                GD.Print($"PASS  Fernshore P4.12: {checkedCount} checks");
             }
             else
             {
@@ -193,6 +194,7 @@ public partial class FieldCheck : Node
         checkedCount+=await Game.CheckGroupOrders();
         checkedCount+=await Game.CheckHunterBehavior();
         checkedCount+=await Game.CheckWildAlarm();
+        checkedCount+=await Game.CheckRoaming();
         checkedCount+=await Game.CheckRoutes();
     }
 

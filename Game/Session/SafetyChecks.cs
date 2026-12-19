@@ -36,7 +36,7 @@ public partial class Expedition {
         // Move on the far side of the trail while the hunter is facing inland.
         var p=new Vector2(Land.Trail(-49),-49);
         hunter.Position=Surface(p+new Vector2(7,0),.03f);
-        Hunt.Angle=-Mathf.Pi/2;Hunt.Waypoint=2;
+        Hunt.Angle=-Mathf.Pi/2;Hunt.RoamGoal=new Point(Surface(p+new Vector2(11,0)));
         Walker.Position=Surface(p+new Vector2(-2,2),.05f);
         SetCamera(0,0);Input.ActionPress("walk_w");
         await Wait(55);Input.ActionRelease("walk_w");await Wait(8);

@@ -59,7 +59,7 @@ public partial class Expedition {
         Put(b.Body,1,1.7f);
         a.Trust=0;a.Mood="roam";a.Timer=8;a.Destination=new Point(Surface(new(1,6)));
         await Step(5);
-        Check(a.Mood=="graze"&&b.Pos.Y<2,"A palisade across the grazing route stops the return walk before contact");
+        Check(a.Mood=="graze"&&b.Pos.Y<2,"A palisade across the grazing route stops a grazing walk before contact");
         return n;
     }
 }

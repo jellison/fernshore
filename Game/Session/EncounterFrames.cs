@@ -11,7 +11,7 @@ public partial class Expedition {
             Dino.Position=Surface(new(5.8f,-7),.03f);
             hunter.Position=Surface(new(-1.15f,2.5f),.04f);Hunt.Pos=new(hunter.Position);
             Walker.Position=Surface(new(-3.65f,7.25f),.04f);
-            Hunt.Angle=1.74f;Hunt.Target=PlayerId;Hunt.Time=.68f;Hunt.Mode="windup";
+            Hunt.Angle=1.74f;Hunt.Target=PlayerId;Hunt.Time=Windup;Hunt.Mode="windup";
             SetCamera(-.435f,-.075f);ShowHud=false;
         }else{
             Rebuild(417);

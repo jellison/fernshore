@@ -121,18 +121,18 @@ public partial class Expedition {
         note="Hold still   ·   Let "+b.Name+" come to you";
         return null;
     }
-    void Scatter(Beast focus,Vector2 origin,bool externalAlarm){
+    void Scatter(Beast focus,Vector2 origin,bool externalAlarm,bool rush=false){
         foreach(var b in herd){
             var a=b.State;
             if(a.Trait!=null||a.Mood is "resting" or "flee"||b.Pos.DistanceTo(focus.Pos)>10)continue;
             if(!externalAlarm&&(b==focus||a.Visitor!=null))Deduct(a);
             var away=(b.Pos-origin).Normalized();
             if(away.LengthSquared()<.5f)away=Vector2.Up;
-            var exit=WildExit(b,away);
+            var exit=WildPath(b,away,rush?22:12,true);
             a.Visitor=null;a.BackOff=false;
             a.Mood=exit==b.Pos?"alert":"flee";
             a.Destination=new Point(Surface(exit));
-            a.Timer=exit==b.Pos?2.4f:1.85f;
+            a.Timer=exit==b.Pos?2.4f:rush?2.5f:1.85f;
         }
     }
     Vector2 Companion(Beast b,float dt){
@@ -172,8 +172,16 @@ public partial class Expedition {
             var escape=Flat(a.Destination.Vec())-b.Pos;
             if(a.Timer>0&&escape.Length()>.55f){
                 var dir=escape.Normalized();
-                if(ClearWildStep(b,b.Pos+dir*.5f,Land.Height(b.Pos.X,b.Pos.Y)))
-                    return dir*Min(5.15f,escape.Length()*4);
+                if(ClearWildStep(b,b.Pos+dir*.5f,Land.Height(b.Pos.X,b.Pos.Y))){
+                    bool chased=RushingHunter && hunter.Position.DistanceSquaredTo(b.Body.Position)<24*24;
+                    return dir*Min(chased?8.3f:5.15f,escape.Length()*4);
+                }
+            }
+            // Check for a pursuing hunter at the end of a clear run. Only a
+            // cornered animal should pause while a predator is closing in.
+            if(escape.Length()<=.55f && RushingHunter){
+                a.Mood="alert";a.Timer=0;
+                if(WatchHunter(b,dt))return Vector2.Zero;
             }
             a.Mood="alert";a.Timer=2.4f;return Vector2.Zero;
         }
@@ -220,28 +228,22 @@ public partial class Expedition {
         // A low head is the invitation. Walking into the muzzle before an offer
         // makes it look up. Staying in the comfortable band keeps it still.
         if(near<3.45f){a.Mood="alert";a.BackOff=true;a.Timer=1.1f;return Vector2.Zero;}
-        if(near<8.5f || a.Trust>0) {
+        // An unfinished feeding keeps its trust, even when the visitor has
+        // left and the grazer resumes walking.
+        if(near<8.5f) {
             a.Mood="graze";a.Timer=9;return Vector2.Zero;
         }
         if(a.Mood=="roam"){
             var diff=Flat(a.Destination.Vec())-b.Pos;
-            // A new wall or parked tame can cut off the path back to
-            // the old grazing spot. Settle here and try another spot later.
+            // A new wall or parked tame can cut off the current walk.
+            // Settle here and try another spot later.
             var dir=diff.Normalized();
             if(a.Timer<=0||diff.Length()<.65f||!ClearWildStep(b,b.Pos+dir*.5f,Land.Height(b.Pos.X,b.Pos.Y))){
                 a.Mood="graze";a.Timer=8+2*a.Pattern;return Vector2.Zero;
             }
             return dir*.95f;
         }
-        if(a.Timer<=0){
-            var home=Flat(a.Home.Vec());
-            Vector2 target=home+Vector2.FromAngle(a.Pattern*1.2f+(++a.Turn)*2.37f)*2.75f;
-            if(a.Turn%2==0)target=home;
-            if(Dry(target)&&Stock.Passable(target,DinoRadius)&&!Trees.Blocked(target.X,target.Y,1)){
-                a.Destination=new Point(Surface(target));
-                a.Mood="roam";a.Timer=8;
-            } else a.Timer=5;
-        }
+        if(a.Timer<=0)ChooseGrazingSpot(b);
         return Vector2.Zero;
     }
     void MoveHerd(float dt){

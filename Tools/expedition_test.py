@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the live timber route from an empty satchel on 417 with the patrol enabled."""
+"""Run the live timber route from an empty satchel on 417 with the wildlife active."""
 import os
 from pathlib import Path
 import tempfile
@@ -19,6 +19,7 @@ def run():
         hunter = origin["Danger"]["Hunter"]["Id"]
         assert not origin["Users"][0]["Bag"] and not any(a.get("Trait") for a in origin["Herd"])
         prior = 0.0
+        spawn = origin["Danger"]["Hunter"]["Pos"]
         for name in ("haul", "return", "rider"):
             world = step(name)
             frame = world["Frame"]
@@ -35,13 +36,17 @@ def run():
             if name == "haul":
                 assert pack["Pack"]["Gear"] == "harness" and pack["Pack"]["Items"]["timber"] == 24
                 assert world["Camp"]["TimberLeft"] == 40
-                # Verify a genuine encounter during this run. Avoidance has a separate test.
-                assert health < 100
+                # A free-roaming hunter need not cross this route. Check that
+                # it actually moved and the pack was brought through alive.
+                # The trail and rescue tests exercise forced encounters.
+                h = danger["Hunter"]
+                assert h["Pos"] != spawn and h["RoamStep"] > 0
+                assert h["Mode"] != "return"
             else:
                 assert pack["Pack"]["Gear"] == "saddle" and not pack["Pack"]["Items"].get("timber")
                 assert world["Camp"]["Delivered"] == 24 and world["Camp"]["TimberLeft"] == 64
                 assert pack.get("Rider") == (player if name == "return" else None)
-        print("PASS  The live patrol encountered the newly earned tame. Rider and 24 timber made it home.")
+        print("PASS  The hunter roamed freely. Rider and 24 timber made it home.")
 
 
 if __name__ == "__main__":

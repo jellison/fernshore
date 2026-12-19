@@ -67,10 +67,6 @@ public partial class FieldGuide : Control {
                 L(-14,-3,0,-14,3);L(0,-14,14,-3,3);
                 L(-10,-4,-10,12);L(10,-4,10,12);L(-13,12,13,12);
                 L(-4,12,-4,1);L(4,12,4,1);L(-4,1,4,1);break;
-            default:
-                foreach(var d in new Vector2[]{new(0,-6),new(-6,3),new(6,3)}){
-                    var q=p+d;DrawArc(q,4.8f,0,Mathf.Tau,16,color,1.7f,true);DrawCircle(q,1.5f,color);
-                }break;
         }
     }
     void Compass(){
@@ -201,23 +197,22 @@ public partial class FieldGuide : Control {
         if(threat)DrawThreat();
         DrawTrackers();
         if(Game.Danger!=null)DrawVitals(threat);
-        Box(w-205,27,176,45,Shade(.78f));
-        Glyph(-1,w-179,51,amber);
-        var count=Game.MenuTimber;
-        Ink(count.ToString(),bold,count>999?14:21,w-158,57,parchment,false,false);
-        Stroke(new(w-119,38),new(w-119,61),new Color(1,1,1,.34f),1);
-        Ink("H",bold,17,w-105,56,amber,false,false);Ink("Guide",body,17,w-85,56,parchment,false,false);
+        float right=w-29,guideX=right-90;
+        Box(guideX,27,90,45,Shade(.78f));
+        Ink("H",bold,17,guideX+14,56,amber,false,false);
+        Ink("Guide",body,17,guideX+34,56,parchment,false,false);
         if(Game.HeldItem!=null){
-            Box(w-323,27,112,45,Shade(.78f));
-            Ink("Q",bold,17,w-312,56,amber,false,false);
-            Ink("Put away",body,17,w-290,56,parchment,false,false);
+            float stowX=guideX-6-112;
+            Box(stowX,27,112,45,Shade(.78f));
+            Ink("Q",bold,17,stowX+11,56,amber,false,false);
+            Ink("Put away",body,17,stowX+33,56,parchment,false,false);
         }
         if(Online || Disconnected){
             string mode=SessionState;
-            float span=Width(mode,bold,15)+40;
-            Box(w-span-29,80,span,31,Shade(.77f));
-            Diamond(w-span-13,95.5f,4,Game.Connecting || Disconnected?amber:mint);
-            Ink(mode,bold,15,w-span-2,101,parchment,false,false);
+            float span=Width(mode,bold,15)+40,statusX=right-span;
+            Box(statusX,80,span,31,Shade(.77f));
+            Diamond(statusX+16,95.5f,4,Game.Connecting || Disconnected?amber:mint);
+            Ink(mode,bold,15,statusX+27,101,parchment,false,false);
         }
         var transfer=Game.TrailTransferHint;
         if(!Game.Mounted){
@@ -252,7 +247,7 @@ public partial class FieldGuide : Control {
         string instructions=!Game.Wilderness && Game.Tip.Length==0?"WASD   Move   ·   Alt   Walk   ·   Shift   Sprint":Game.Tip;
         if(Game.Mounted && transfer!=null)instructions=transfer+"     ·     "+instructions;
         if(!Game.Wilderness && threat && !Game.Mounted && Game.Danger.Hunter.Mode is "warning" or "chase" && Game.Danger.Hunter.Target==Game.PlayerId)
-            instructions=Searching?"Use trees and walls for cover":CanStep?"Shift   Sprint     ·     Ctrl   Dodge":"Move across its path";
+            instructions=Searching?"Use trees and walls for cover":CanStep?"Find cover     ·     Ctrl   Dodge":"Move across its path";
         if(Game.Wilderness && threat && !Game.Mounted && Game.Danger.Hunter is {Mode:"warning" or "chase",Target:{} prey}
             && prey!=Game.PlayerId && Game.WhistleCooldown==0 && Game.Walker.Position.DistanceTo(Game.Danger.Hunter.Pos.Vec())<=24)
             instructions="Z   Whistle";

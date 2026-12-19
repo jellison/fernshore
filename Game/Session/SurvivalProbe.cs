@@ -55,6 +55,13 @@ public partial class Expedition {
                     "Empty hands, bare ground, four shore windfalls and four wild Parasaurs");
                 if(mode!="survival-new"){
                     if(!hauling && mode is not ("survival-calm" or "survival-dart"))throw new ArgumentException(mode);
+                    // These two disposable routes need an uninterrupted start.
+                    // Let the hunter rest while the player prepares a dart on
+                    // 932 or brings a pack to the encounter on 417.
+                    if(trailRun||mode=="survival-dart"){
+                        State("distracted",65);
+                        GD.Print("FIXTURE  Resting Utahraptor at its natural spawn for 65 seconds");
+                    }
                     await Landfall();
                     if(mode=="survival-dart")await Sedate();
                     else await CalmTame(b);
@@ -176,7 +183,7 @@ public partial class Expedition {
                     await AimAt(b.Body.Position+Vector3.Up*1.35f);Tap(Key.F);await Step(3);
                     Expect(Hud.PackOpen&&CargoId==a.Id,"Opened "+b.Name+"'s pack on the trail");
                 }
-                Expect(logs.Length==4&&!baselineRun,"Located four inland windfalls on the live patrol route");
+                Expect(logs.Length==4&&!baselineRun,"Located four inland windfalls with live wildlife");
                 await AimAt(b.Body.Position+Vector3.Up*1.32f);
                 await View("Companion");
                 Tap(Key.J);await Step(3);await OpenPack();Equip("harness");
@@ -208,6 +215,9 @@ public partial class Expedition {
                             Tap(Key.V);
                         }
                         if(i==1){
+                            // Wait for normal perception to select the prey.
+                            // The hunter's rest expires on the simulation clock.
+                            for(int n=0;n<65*60 && Hunt.Mode is "distracted" or "patrol";n++)await Step();
                             if(clip){
                                 filming=true;
                                 GetTree().ProcessFrame+=ChooseFrame;
@@ -260,7 +270,7 @@ public partial class Expedition {
             async Task Evade(){
                 await AimAt(hunter.Position+Vector3.Up);
                 Expect(Hunt.Target==a.Id && Hunt.Mode is "warning" or "chase",
-                    "The patrolling Utahraptor singles out the laden follower");
+                    "The Utahraptor spots the laden follower as it resumes roaming");
                 await View("Pursuit");
                 Tap(Key.Z);await Step(3);
                 Expect(Hunt.Target==PlayerId && Hunt.Mode=="chase","Z draws pursuit away from the half-full pack");
@@ -268,7 +278,7 @@ public partial class Expedition {
                     for(int n=0;n<300 && Hunt.Mode is "chase" or "recover";n++)await Step();
                     Expect(Hunt.Mode=="windup" && Hunt.Target==PlayerId,"The predator commits to the player");
                     await AimAt(hunter.Position+Vector3.Up);
-                    for(int n=0;n<45 && Hunt.Time>.23f;n++)await Step();
+                    for(int n=0;n<45 && Hunt.Time>.17f;n++)await Step();
                     if(turn==0)await View("Dodge");
                     Input.ActionPress("walk_a");
                     try{Tap(Key.Ctrl);await Step(9);}finally{Input.ActionRelease("walk_a");}

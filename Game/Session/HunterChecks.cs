@@ -40,7 +40,7 @@ public partial class Expedition {
         Check(Hunt.Mode=="warning" && Hunt.Lost==0 && Hunt.Time<remaining && Danger.Serial==cue,
             "Reacquiring the same target resumes one warning without another call");
         ToggleGate();await Step(24);
-        Check(Hunt.Mode=="return" && Hunt.Target==null && Health==100,
+        Check(Hunt.Mode=="distracted" && Hunt.Target==null && Health==100,
             "Remaining out of sight through the warning prevents a chase");
 
         Stand(trail);ToggleGate();Patrol(new(0,-17));

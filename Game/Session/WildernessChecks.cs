@@ -63,13 +63,13 @@ public partial class Expedition {
             return a.ToArray();
         }
         // World, character and item identifiers are intentionally new each
-        // time. Geography, the rolled herd, resource positions and patrol repeat.
+        // time. Geography, the rolled herd, resource positions and initial clearings repeat.
         string Geography()=>RecordFormat.Encode(new {
             Start=new[]{Land.Landing.X,Land.Landing.Y},Heights=Heights(),
             Trunks=Enumerable.Range(-100,201).SelectMany(x=>Enumerable.Range(-50,101)
                 .Select(z=>Trees.Blocked(x,2*z,.85f))).ToArray(),
             Herd=herd.Select(b=>new{b.State.Home,b.State.Wild,b.State.Pattern}).ToArray(),
-            Patrol=circuit.Select(p=>new[]{p.X,p.Y}).ToArray(),
+            Clearings=spawnSamples.Select(p=>new[]{p.X,p.Y}).ToArray(),
             Patches=field.Spots.Select(p=>new{p.Kind,p.X,p.Z,p.Shore}).ToArray()
         });
         SetPause(false);
@@ -82,7 +82,7 @@ public partial class Expedition {
             Patch Closest(string kind)=>field.Spots.Where(p=>p.Kind==kind && (kind!="timber"||p.Shore))
                 .MinBy(p=>Xz(p).DistanceTo(here));
             var firstWood=field.Spots.Where(p=>p.Kind=="timber"&&!p.Shore).MinBy(p=>Xz(p).DistanceTo(here));
-            starts.Add(here);herds.Add(herd[0].Pos);hunts.Add(circuit[0]);woods.Add(Xz(firstWood));
+            starts.Add(here);herds.Add(herd[0].Pos);hunts.Add(spawnSamples[0]);woods.Add(Xz(firstWood));
             var heights=Heights();relief.Add(heights);
             var fresh=Snapshot(true);
             Check(Wilderness && Survival && Land.Wilderness && Flat(Walker.Position).DistanceTo(here)<.05f &&
@@ -92,10 +92,10 @@ public partial class Expedition {
             bool connected=WildernessReach(out int loads,out int grazers);
             Check(heights.Max()-heights.Min()>2 && connected,
                 $"Pack-width paths lead to {grazers} grazers and {loads} heavy loads from the landing");
-            Check(circuit.All(p=>Dry(p) && p.DistanceTo(here)>28 && !Trees.Blocked(p.X,p.Y,.53f)) &&
+            Check(spawnSamples.All(p=>Dry(p) && p.DistanceTo(here)>28 && !Trees.Blocked(p.X,p.Y,.53f)) &&
                 herd.All(b=>b.State.Trait==null && b.Pos.DistanceTo(here)>12 && Dry(b.Pos) &&
                     !Trees.Blocked(b.Pos.X,b.Pos.Y,DinoRadius)) &&
-                herd.Min(b=>b.Pos.DistanceTo(here))<45,"Patrol starts clear of the arrival area and wild grazers have room");
+                herd.Min(b=>b.Pos.DistanceTo(here))<45,"Hunter starts clear of the arrival area and wild grazers have room");
             int Spare(string kind)=>field.Spots.Where(p=>p.Kind==kind).Sum(p=>kind=="timber"?TimberYield(p):CoastKit.Materials[kind].Yield)
                 - CoastKit.Plans.Keys.Sum(plan=>PlanFor(plan).Cost.GetValueOrDefault(kind));
             int baseCost=new Site(here,false,Piece.Chest).Cost+new Site(here,false,Piece.Shelter).Cost;
@@ -105,7 +105,7 @@ public partial class Expedition {
                 field.Spots.All(p=>Dry(Xz(p))&&Harvestable(p)) && patchArt.All(p=>p.Visible),
                 "Available materials cover tools, taming, shelter, storage, saddle and a full delivery");
             await Step(6);
-            Check(Walker.IsOnFloor() && Health==100 && Hunt.Target==null && !Mounted && TameCount==0 &&
+            Check(Walker.IsOnFloor() && Health==100 && Hunt.Target!=PlayerId && !Mounted && TameCount==0 &&
                 Flat(Walker.Position).DistanceTo(here)<.45f,"Player lands safely before any commands");
             if(trial>=2)continue;
             // Use real look, movement, gather and craft inputs. Nothing is

@@ -76,7 +76,7 @@ public partial class Expedition {
     }
     void Bite(string id){
         if(players.TryGetValue(id,out var u)){
-            u.LastHurt=Seconds;u.Hp=Max(0,u.Hp-36);StopAid(u.Id);
+            u.LastHurt=Seconds;u.Hp=Max(0,u.Hp-55);StopAid(u.Id);
             Cue("hurt",u.Body.Position);
             if(u.Hp<=0)FallenPlayer(u);
             return;

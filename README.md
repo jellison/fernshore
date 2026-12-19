@@ -1,10 +1,20 @@
 # Fernshore · Wilderness
 
-**P4.11 · Desktop prototype 0.5.11**  |  19 December 2026  |  Solo and private LAN co-op
+**P4.12 · Desktop prototype 0.5.12**  |  19 December 2026  |  Solo and private LAN co-op
 
 Unpack the complete archive and launch **Fernshore.exe** on Windows or **Fernshore.app** on Apple silicon. Choose **New world**, give it a name, and press **Start game**. Use the suggested seed, roll another or type a signed 32-bit integer. A blank seed picks one for you. Try **11209** for a view over the valley. [PLAY.txt](PLAY.txt) lists the controls.
 
 ![Fernshore title screen](Results/P411/Title.png)
+
+## Roaming wildlife
+
+Wild animals keep their identities as they travel. A chase can move the Utahraptor and a wild Parasaur into another clearing. When the chase ends each animal chooses its next walk from where it stopped. A whistle can draw the hunter away from camp. It can still wander back.
+
+An unarmed traveler has 100 health. A bite costs 55. The Utahraptor chases at 10 m/s, faster than your 7.5 m/s sprint. Get behind a solid barrier, turn out of sight or dodge sideways when its head drops. Its warning lasts 0.5 seconds and the crouch before a leap lasts 0.28 seconds.
+
+This version has four wild Parasaurs at the start. Wild hunts scatter them and can displace the whole group. Injuries and death still apply to tames and players only. The normal HUD shows **H Guide** in the upper right. Open the hammer menu to see available timber.
+
+[Encounter tests and save compatibility](Results/P412/Checks.md)
 
 ## Your first tools
 
@@ -21,7 +31,7 @@ Earlier screenshots below show the controls from the versions in which they were
 
 ## The woodland
 
-One bounded woodland, roughly 220 m across, contains ridges, valleys, clearings and two groups of wild Parasaurs. The seed determines the terrain, your starting area, forest, resource clusters, animals and Utahraptor patrol. Mountains beyond the playable area are scenery. There is no fixed route, coastline, quest marker or required delivery. A level clearing, starter supplies and some distance from the predator give you a chance to get established. **H** opens controls. **H** then **J** opens optional notes.
+One bounded woodland, roughly 220 m across, contains ridges, valleys, clearings and two groups of wild Parasaurs. The seed determines the terrain, your starting area, forest, resource clusters, animals and the Utahraptor’s starting position. Mountains beyond the playable area are scenery. There is no fixed route, coastline, quest marker or required delivery. A level clearing, starter supplies and some distance from the predator give you a chance to get established. **H** opens controls. **H** then **J** opens optional notes.
 
 [New world](Results/P410/Create.png) · [Seed 11209 at spawn](Results/P411/Empty.png) · [Pause menu](Results/P410/Pause.png) · [Load world](Results/P410/Load.png) · [P4.10 verification](Results/P410/Checks.md)
 
@@ -167,7 +177,7 @@ Bleeding continues out of sight while the world runs. The solo guide pauses the 
 
 ## Saves and co-op
 
-Use P4.11 on the host and guests. Open **Esc → World & co-op → Host this world**. Friends select **Join LAN game** on the title and type your local address. Solo pauses in the menu. A co-op session continues while players are connected. The host saves everyone's shared progress. Keep TCP 27417 private. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups, transfers and recovery.
+Use P4.12 on the host and guests. Open **Esc → World & co-op → Host this world**. Friends select **Join LAN game** on the title and type your local address. Solo pauses in the menu. A co-op session continues while players are connected. The host saves everyone's shared progress. Keep TCP 27417 private. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups, transfers and recovery.
 
 Back up your saves before upgrading. Existing tools and assigned slots carry over. Older builds cannot read saves containing a hammer or hoe.
 
@@ -213,6 +223,8 @@ FERNSHORE_MENU_SHOTS="$folder/images" "$GODOT" --resolution 1440x810 --fixed-fps
 python3 -B ../Tools/worlds_test.py
 ```
 
+For a P4.11 upgrade, set `FERN_P411` to the older executable and `FERN_EXE` to this build. Run `python3 -B ../Tools/p411_save_test.py`. The test uses a temporary save and a separate branch with an old return order.
+
 To check a named woodland save from P4.10, set `FERN_P410` to that release's executable and run `python3 -B ../Tools/p410_save_test.py`. The test equips an axe on an old host, switches builds, crafts a hammer and restarts again with both tools.
 
 To check a P4.9 upgrade set `FERN_P49` to its standalone executable and run `python3 -B ../Tools/p49_save_test.py`. The old executable is external. The check creates and resumes a disposable coastal save.
@@ -227,7 +239,7 @@ Run from `Game` after building. The first command checks the tools and hotbar. T
 FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1600x900 --fixed-fps 15 -- --shoot --build-only
 ```
 
-The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.11 executable.
+The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.12 executable.
 
 ```sh
 python3 -B ../Tools/trail_test.py
@@ -257,9 +269,9 @@ To check a completed expedition across releases, point `FERN_P48` at the old bui
 
 The follower test stages two tames at the starter gate on a disposable Sandbox save. Two guests then exercise individual and group orders, blocked movement and recovery under server control.
 
-The survival checks play through both taming routes, save and reload an earned mount and exercise shared storage with two guests. The haul test brings 24 timber back through a live patrol. The modes test connects a Sandbox player to a Survival server and checks both worlds on disconnect. To check migration and isolation of the two worlds on the same seed, set `FERN_P46` to the P4.6 executable and run `python3 -B ../Tools/p46_save_test.py`. Keep `GODOT` or `FERN_EXE` pointed at P4.11.
+The survival checks play through both taming routes, save and reload an earned mount and exercise shared storage with two guests. The trail test stages a 65-second rest at the initial spawn so the loaded animal can reach the hunter. Sighting, whistle, attacks, dodges and delivery use the normal simulation. The modes test connects a Sandbox player to a Survival server and checks both worlds on disconnect. To check migration and isolation of the two worlds on the same seed, set `FERN_P46` to the P4.6 executable and run `python3 -B ../Tools/p46_save_test.py`. Keep `GODOT` or `FERN_EXE` pointed at P4.12.
 
-The expedition test takes the full haul past the active patrol on seed 417. The rescue test branches one downed animal into separate recovery and loss saves. The LAN test stages a casualty for two clients. The hauling benchmark disables the predator to preserve the P3 comparison.
+The expedition test carries the full haul on seed 417 with wildlife active from the start. A free-roaming hunter may miss the caravan entirely. The rescue test branches one downed animal into separate recovery and loss saves. The LAN test stages a casualty for two clients. The hauling benchmark disables the predator to preserve the P3 comparison.
 
 For the P4 rescue upgrade, set `FERN_P4` to the prior executable and run `python3 -B ../Tools/p4_save_test.py`. For older migration checks, point `FERN_P1`, `FERN_P2` and `FERN_P3` at the matching prior executables. Run `python3 -B ../Tools/upgrade_test.py` for P1 and P2, and `python3 -B ../Tools/p3_save_test.py` for a loaded P3 pack.
 
@@ -341,7 +353,7 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 
 ## Where to work
 
-The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are in `Game/Session/WorldSessions.cs`, `WorldStore.cs` and `WorldCatalog.cs`. Terrain and clearings live in `Game/World/Wilderness.cs`. `Game/Session/Habitat.cs` scatters resources and chooses grazing and patrol areas. Their inputs and iteration order determine layout. Preserve these for format 8 when adding another generator. `Game/Session/WildernessChecks.cs` and `MenuTest.cs` cover the playable start and menu.
+The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are in `Game/Session/WorldSessions.cs`, `WorldStore.cs` and `WorldCatalog.cs`. Terrain and clearings live in `Game/World/Wilderness.cs`. `Game/Session/Habitat.cs` scatters resources and chooses initial wildlife clearings. Their inputs and iteration order determine layout. Preserve these for format 8 when adding another generator. `Game/Session/WildernessChecks.cs` and `MenuTest.cs` cover the playable start and menu.
 
 | Folder or file | Responsibility |
 | --- | --- |
@@ -355,7 +367,7 @@ The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are
 | Game/Session/CoastKit.cs | Recipe quantities, names, interaction ranges, durations, recovery rates and save validation |
 | Game/Session/Meadow.cs, Herd.cs and FieldInteraction.cs | Resource sites, discovery, individual persistence, behavior and interaction prompts |
 | Game/Session/Cargo.cs and Hauling.cs | Mass, carrying capacity, individual pack transactions, construction debits and refunds |
-| Game/Session/Hunt.cs, Rescue.cs and DangerState.cs | Patrol, pursuit, committed lunges, aid, injury deadlines and gear caches |
+| Game/Session/Hunt.cs, Rescue.cs and DangerState.cs | Roaming, pursuit, committed lunges, aid, injury deadlines and gear caches |
 | Game/Session/Drill.cs and Game/UI/DangerHud.cs | Practice island, threat cues and casualty markers |
 | Game/Art/RaptorVisual.cs and Game/Audio/CoastAudio.cs | Hunter animation and positional sound |
 | Game/Art/HaulArt.cs | Windfalls and the stockpile |

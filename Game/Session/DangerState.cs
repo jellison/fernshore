@@ -12,7 +12,11 @@ public sealed class HunterState {
     public float Angle {get;set;}
     public float Time {get;set;}
     public float Speed {get;set;}
-    public int Waypoint {get;set;}
+    // Only old worlds carry an index into the discarded route.
+    public int? Waypoint {get;set;}
+    public Point? RoamGoal {get;set;}
+    public int RoamStep {get;set;}
+    public float PreyRest {get;set;}
     public float Lost {get;set;}
     public float Pursuit {get;set;}
     public float Blocked {get;set;}
@@ -20,7 +24,9 @@ public sealed class HunterState {
     public bool Struck {get;set;}
     public bool Valid()=>RecordFormat.IsId(Id)&&Pos.Valid()&&float.IsFinite(Angle)
         &&Mode is "patrol" or "warning" or "chase" or "windup" or "lunge" or "recover" or "return" or "distracted"
-        &&Time is >=-1 and <=90 && Speed is >=0 and <100 && Waypoint is >=0 and <4 && Lost is >=0 and <100
+        &&Time is >=-1 and <=90 && Speed is >=0 and <100 && (Waypoint is null or >=0 and <4)
+        &&(RoamGoal?.Valid()??true) && RoamStep>=0
+        &&PreyRest is >=0 and <=60 && Lost is >=0 and <100
         &&Pursuit is >=0 and <100 && Blocked is >=0 and <100 && Misses is >=0 and <10
         &&(Target==null||RecordFormat.IsId(Target));
 }
