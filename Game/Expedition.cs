@@ -23,7 +23,7 @@ public partial class Expedition : Node3D
     public bool Placing=>Mode is not (Tool.Explore or Tool.Level or Tool.Salvage);
     public bool Valid {get; private set;}
     public bool Wide {get; private set;}
-    public float DinoDistance=>Walker.GlobalPosition.DistanceTo(Dino.GlobalPosition);
+    public float DinoDistance=>Dino==null?float.PositiveInfinity:Walker.GlobalPosition.DistanceTo(Dino.GlobalPosition);
     public float Bearing=>Mathf.PosMod(-Mathf.RadToDeg(yaw),360f);
     public bool Muted=>audio.Muted;
     public Vector3 Facing=>new(-Sin(yaw),0,-Cos(yaw));
@@ -96,11 +96,13 @@ public partial class Expedition : Node3D
         Bind("run",Key.Shift);Bind("bridle",Key.Alt);
     }
     public Vector3 Surface(Vector2 p,float h=0)=>new(p.X, Land.Height(p.X,p.Y)+h,p.Y);
-    public void Rebuild(int seed)
+    public bool Survival {get;private set;}
+    public void Rebuild(int seed,bool survival=false)
     {
         Hud.CloseBuild();Hud.CloseInventory();
         if(island!=null){SilenceHerd();RemoveChild(island);island.QueueFree();}
-        Seed=seed;
+        Seed=seed;Survival=survival;
+        Dino=null;art=null;Starter=null;
         herd.Clear();patchArt.Clear();ClearSelection();
         island=new Node3D{Name="Island"};AddChild(island);
         island.AddChild(Land=new Coast {Name="Coast"});Land.Generate(Seed);
@@ -112,29 +114,33 @@ public partial class Expedition : Node3D
         Notice=Hint=Tip=""; Mode=Tool.Explore;Wide=false; heldHeight=null;
         Walker=Person("Walker",PlayerRadius,1.79f,8,23,new(0,8.3f));
         Walker.AddChild(traveler=new WalkerVisual{Visible=false});
-        Dino=Person("Bracken",DinoRadius,2.38f,16,15,new(2.25f,1.6f));
-        Dino.Rotation=new(0,1.94f,0);
-        Dino.AddChild(art=new BrackenVisual());
-        foreach(var node in art.FindChildren("*","MeshInstance3D",true,false))
-            ((MeshInstance3D)node).Layers=3;
+        if(!Survival){
+            Dino=Person("Bracken",DinoRadius,2.38f,16,15,new(2.25f,1.6f));
+            Dino.Rotation=new(0,1.94f,0);
+            Dino.AddChild(art=new BrackenVisual());
+            foreach(var node in art.FindChildren("*","MeshInstance3D",true,false))
+                ((MeshInstance3D)node).Layers=3;
+        }
         foreach(var node in traveler.FindChildren("*","MeshInstance3D",true,false))
             ((MeshInstance3D)node).Layers=3;
         island.AddChild(Camera=new Camera3D{Name="View",Near=.07f,Far=700,Fov=66,Current=true});
         pitch=-.075f; yaw=.065f;aimHeld=false;lastSwing=-10;handGear=null;
         if(!Dedicated)LiveLens.Attach(this,Camera).AddChild(handGear=new HandGear{Visible=false});
         ResetMembers();
-        Stock=new Camp(island,Land,Trees,Occupied);
-        Starter=Stock.Place(new Site(new(-2,-3),false,Piece.FootGate));
-        foreach(int x in new[]{-5,-7,1})Stock.Place(new Site(new(x,-3),false,Piece.Wall));
-        if(Starter==null)GD.PushError("Starter gate could not be placed");
-        if(!Dedicated){
-            var depot=HaulArt.Stockpile();
-            island.AddChild(depot);
-            depot.Position=Surface(Camp.Depot);
+        Stock=new Camp(island,Land,Trees,Occupied,Survival);
+        if(!Survival){
+            Starter=Stock.Place(new Site(new(-2,-3),false,Piece.FootGate));
+            foreach(int x in new[]{-5,-7,1})Stock.Place(new Site(new(x,-3),false,Piece.Wall));
+            if(Starter==null)GD.PushError("Starter gate could not be placed");
+            if(!Dedicated){
+                var depot=HaulArt.Stockpile();
+                island.AddChild(depot);
+                depot.Position=Surface(Camp.Depot);
+            }
         }
         OpenMeadow();
         SpawnDanger();
-        previousFoot=Flat(Dino.Position);passedGate=null;SetView(false);UpdateObjective();Hud.QueueRedraw();
+        previousFoot=Survival?default:Flat(Dino.Position);passedGate=null;SetView(false);UpdateObjective();Hud.QueueRedraw();
         GD.Print($"COAST seed={Seed}  timber={Stock.TimberLeft}  structures={Stock.Parts.Count}");
     }
 
@@ -147,7 +153,7 @@ public partial class Expedition : Node3D
         actor.Position=Surface(p,.04f);return actor;
     }
     public bool Occupied(Vector2 p,float r) {
-        if(HerdAt(p,r)||!Dead(DinoId)&&Flat(Dino.Position).DistanceTo(p)<r+DinoRadius||HunterOccupies(p,r))return true;
+        if(HerdAt(p,r)||!Survival&&!Dead(DinoId)&&Flat(Dino.Position).DistanceTo(p)<r+DinoRadius||HunterOccupies(p,r))return true;
         foreach(var u in players.Values)
             if(!Riding(u) && Flat(u.Body.Position).DistanceTo(p)<r+PlayerRadius)return true;
         return false;
@@ -309,7 +315,7 @@ public partial class Expedition : Node3D
         Camera.Position=desired;
         traveler.Visible=shoulder && !Mounted && eye.DistanceTo(desired)>1.05f;
         bool visible=eye.DistanceTo(desired)>1.55f;
-        art.Visible=actor!=Dino||visible;
+        if(!Survival)art.Visible=actor!=Dino||visible;
         foreach(var b in herd)if(b.Skin!=null)b.Skin.Visible=actor!=b.Body||visible;
     }
     // Followers stage on the near side of an opening before passing its centre.
@@ -377,13 +383,15 @@ public partial class Expedition : Node3D
         }
         if(Dedicated)return;
         PresentMeadow(dt);
-        art.SetGear(brackenPack.Gear,brackenPack.Items.GetValueOrDefault("timber"));
-        art.Animate(delta,angleGlide,InjuryOf(DinoId)?.Stage??"well");
+        if(!Survival){
+            art.SetGear(brackenPack.Gear,brackenPack.Items.GetValueOrDefault("timber"));
+            art.Animate(delta,angleGlide,InjuryOf(DinoId)?.Stage??"well");
+        }
         PresentDanger(dt);
         if(!Mounted && (IsGuest || Walker.IsOnFloor()) && me.Skin.Footfall)audio.Step(false);
         if(RideHerd(me) is {} mount){
             if(mount.Skin.Footfall)audio.Step(true);
-        }else if(art.Footfall && (Mounted||DinoDistance<14))audio.Step(true);
+        }else if(!Survival && art.Footfall && (Mounted||DinoDistance<14))audio.Step(true);
         SetView(true);
         ShowGear(dt);
         if(!IsPaused){
@@ -401,6 +409,7 @@ public partial class Expedition : Node3D
         Hud.QueueRedraw();
     }
     void UpdateObjective() {
+        if(Survival)return;
         if(!IsGuest)foreach(var part in Stock.Parts)if(part.Site.Kind==Piece.StockGate&&part.Open) {
             var offset=part.Site.Local(Flat(Dino.Position));
             var before=part.Site.Local(previousFoot);
@@ -485,7 +494,7 @@ public partial class Expedition : Node3D
         if(hit.Count>0){
             var obj=hit["collider"].AsGodotObject();
             foreach(var piece in Stock.Parts)if(obj==piece.Body && EdgeDistance(piece.Site,from)<(Mode==Tool.Salvage?10.8f:5.8f))Focus=piece;
-            canRide=!Down(DinoId)&&obj==Dino&&DinoDistance<4.7f;
+            canRide=!Survival&&!Down(DinoId)&&obj==Dino&&DinoDistance<4.7f;
         }
         // An open gate is usable even when the ray goes between the posts.
         foreach(var gate in Stock.Parts) {
@@ -527,7 +536,7 @@ public partial class Expedition : Node3D
             Hint=(Focus.Open?"E   Close":"E   Open")+(Focus.Site.Kind==Piece.FootGate?"        R   Widen":"        R   Narrow");
         } else {
             // A close, unobstructed saddle can be reached from beside the animal.
-            if(!Down(DinoId)&&!canRide && DinoDistance<4.4f) {
+            if(!Survival&&!Down(DinoId)&&!canRide && DinoDistance<4.4f) {
                 using var check=PhysicsRayQueryParameters3D.Create(Walker.Position+Vector3.Up*1.5f,Dino.Position+Vector3.Up*1.7f,7);
                 canRide=GetWorld3D().DirectSpaceState.IntersectRay(check).Count==0;
             }

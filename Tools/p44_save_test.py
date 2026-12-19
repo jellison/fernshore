@@ -1,4 +1,4 @@
-"""Open a P4.4 coast in P4.6. Point FERN_P44 and FERN_EXE at the two builds."""
+"""Open a P4.4 coast in P4.7. Point FERN_P44 and FERN_EXE at the two builds."""
 import os
 from pathlib import Path
 import tempfile
@@ -10,7 +10,7 @@ def run():
         root = Path(tmp)
         before = play(root, os.environ["FERN_P44"], "solo")["State"]
         after = play(root, os.environ["FERN_EXE"], "resume")["State"]
-        assert before["Version"] == 5 and after["Version"] == 6
+        assert before["Version"] == 5 and after["Version"] == 7
         for name in ("World", "Terrain", "Camp", "Seed"):
             assert before[name] == after[name], name
         a, b = before["Frame"], after["Frame"]
@@ -21,7 +21,7 @@ def run():
         assert a["Danger"]["Hunter"]["Id"] == b["Danger"]["Hunter"]["Id"]
         for key in ("Pattern", "Wild", "Id"):
             assert [animal[key] for animal in a["Herd"]] == [animal[key] for animal in b["Herd"]]
-        print("PASS  P4.4 mounted save reopened in P4.6. Dismounted and switched coasts. All animal identities, markings, wild stats, gear, building and terrain edits survived.")
+        print("PASS  P4.4 mounted save reopened in P4.7. Dismounted and switched coasts. All animal identities, markings, wild stats, gear, building and terrain edits survived.")
 
 
 if __name__ == "__main__":

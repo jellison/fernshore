@@ -46,7 +46,7 @@ public partial class Expedition
         for(int ring=0;ring<2;ring++)for(int i=0;i<13;i++){
             int offset=i%2==0 ? i/2 : -(i+1)/2;
             var at=from+forward.Rotated(offset*.46f)*(ring==0?1.82f:1.02f);
-            if(at.DistanceTo(Camp.Depot)<1.45f||!ClearFor(u,at,.32f)||HunterOccupies(at,.32f))continue;
+            if((!Survival && at.DistanceTo(Camp.Depot)<1.45f)||!ClearFor(u,at,.32f)||HunterOccupies(at,.32f))continue;
             var pos=Surface(at);
             if(Mathf.Abs(pos.Y-u.Body.Position.Y)>1.05f||!Sight(u,pos+Vector3.Up*.25f))continue;
             var near=Danger.Caches.Find(c=>Flat(c.Pos.Vec()).DistanceSquaredTo(at)<.74f*.74f);

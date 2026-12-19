@@ -12,10 +12,11 @@ public partial class FieldGuide : Control {
     private float cx=>Size.X/2;
     private float cy=>Size.Y/2;
     private static readonly string[] tools={"Explore","Level","Wall","Gate","Salvage","Shelter"};
-    private static readonly string[] dirs={"N","NE","E","SE","S","SW","W","NW"};
-    private static readonly (string,string)[] keys={
-        ("W A S D","Move"),("Mouse","Look"),("Shift","Sprint"),("Space","Jump on foot"),("E","Gather, offer, ride or use gate"),("Q","Follow or wait in Explore"),("V","Change view / look behind"),("Home","Return without timber"),
+    private static (string,string)[] Controls(bool survival)=>new (string,string)[]{
+        ("W A S D","Move"),("Mouse","Look"),("Shift / Alt","Sprint / walk"),("Space","Jump on foot"),("E","Gather, offer, ride or use gate"),("Q","Follow or wait in Explore"),("V","Change view / look behind"),survival?("G","End feeding"):("Home","Return without timber"),
         ("1 – 8  /  B","Hotbar  /  Build menu"),("Left click","Use tool or fire dart"),("Right click","Focus pipe or exit build mode"),("Q","Rotate piece"),("R","Widen or narrow gate"),("Ctrl","Dodge in movement direction"),("Z","Whistle to draw a predator away"),("M / F1 / F11","Sound / HUD / fullscreen")};
+    static readonly (string,string)[] survivalControls=Controls(true), sandboxControls=Controls(false);
+    (string,string)[] keys=>Game.Survival?survivalControls:sandboxControls;
     public override void _Ready(){
         MouseFilter=MouseFilterEnum.Ignore;
         body=GD.Load<Font>("res://UI/DMSans_400Regular.ttf");
@@ -80,7 +81,7 @@ public partial class FieldGuide : Control {
             if(Math.Abs(off)>54)continue;
             float x=cx+off*3.7f;
             Color a=parchment; a.A=Mathf.Clamp((54-Math.Abs(off))/14,.02f,1);
-            if(d%45==0)Ink(dirs[(d/45+8)%8],bold,17,x,38,a,true);
+            if(d%45==0)Ink(Expedition.CompassPoint(d/45),bold,17,x,38,a,true);
             else Stroke(new(x,36),new(x,d%15==0?26:31),a,1.6f);
         }
         Diamond(cx,49,6,Shade(.74f));Diamond(cx,49,4.4f,amber);
@@ -115,12 +116,14 @@ public partial class FieldGuide : Control {
         float h=Size.Y,w=Size.X;
         Box(29,27,329,81,Shade(.79f),7);
         Diamond(53,54,9,amber);Diamond(53,54,5,night);
-        if(Game.TameCount>0)Diamond(53,54,3,mint);
+        bool tamed=Game.TameCount>0;
+        if(tamed)Diamond(53,54,3,mint);
         bool threat=ThreatVisible();
-        bool hauling=Game.TameCount>0||Game.Have("axe")>0||Game.Have("timber")>0;
-        Ink(threat?"Danger on the trail":hauling?"The timber run":Game.Mounted?"First crossing":"The meadow herd",title,25,75,63,parchment,false,false);
-        var goal=threat?ThreatTip():Game.FieldGoal;
-        Ink(goal,body,Width(goal,body,17)>296?15:17,47,91,hauling?mint:parchment,false,false);
+        var (heading,goal)=threat?("Danger on the trail",ThreatTip()):Game.FieldAdvice();
+        Ink(heading,title,Width(heading,title,25)>266?23:25,75,63,parchment,false,false);
+        int goalSize=17;
+        while(goalSize>13 && Width(goal,body,goalSize)>296)goalSize--;
+        Ink(goal,body,goalSize,47,91,threat?dangerRed:tamed||Game.Have("axe")>0?mint:parchment,false,false);
         Compass();
         DrawObservation();
         if(threat)DrawThreat();
@@ -151,14 +154,12 @@ public partial class FieldGuide : Control {
             DrawBelt();
         }
         Message(Game.Notice,h-134,amber);
-        string brackenStage=null;
-        if(Game.Danger!=null && Game.Danger.Wounds.TryGetValue(Game.DinoId,out var bracken))
-            brackenStage=bracken.Stage;
-        if(Game.ActiveName!="Bracken" || brackenStage!="dead"){
+        if(Game.HasActiveTame){
+            string stage=Game.Danger!=null && Game.Danger.Wounds.TryGetValue(Game.ActiveTameId,out var wound)?wound.Stage:null;
             DrawTextureRect(crest,new Rect2(32,h-92,58,58),false);
             Ink(Game.ActiveName,title,23,105,h-67,parchment);
-            bool down=Game.ActiveName=="Bracken" && brackenStage is "critical" or "stable";
-            Ink(down?brackenStage=="critical"?"Critical":"Stabilized":Game.ActiveStatus,bold,16,105,h-42,down?dangerRed:Game.ActiveBlocked?amber:parchment);
+            bool down=stage is "critical" or "stable";
+            Ink(down?stage=="critical"?"Critical":"Stabilized":Game.ActiveStatus,bold,16,105,h-42,down?dangerRed:Game.ActiveBlocked?amber:parchment);
             if(Game.ShowBrackenCall&&!down) {
                 string call=Game.Following?"Q   Wait":"Q   Follow";
                 Box(251,h-78,94,33,Shade(.84f));

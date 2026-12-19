@@ -4,6 +4,7 @@ public partial class FieldGuide {
     private void RightLabel(string s,Font font,int size,float x,float y,Color c)=>Label(s,font,size,x-Width(s,font,size),y,c);
     private void VLine(float x,float y1,float y2)=>Stroke(new(Left+x,Top+y1),new(Left+x,Top+y2),rule,1);
     private void FieldNotes(){
+        if(Game.Survival){SurvivalNotes();return;}
         Label("Taming a Parasaur",title,23,34,155,parchment);
         RightLabel("Approach slowly and watch the crest.",body,16,830,155,muted);
         VLine(429,176,294);
@@ -35,5 +36,48 @@ public partial class FieldGuide {
         Step(2,"timber","Use T over timber to load the pack. Close with Tab, then use Q to lead your tame.");
         Step(3,"saddle","Press F by the camp stockpile to unload. Tab opens your own inventory.");
         Label("In inventory, X drops a stack. Shift + X drops one item. Use E to pick it back up.",body,16,34,541,muted);
+    }
+    private void SurvivalNotes(){
+        void Heading(float y,string text,string hint){
+            Label(text,title,22,34,y,parchment);
+            RightLabel(hint,body,16,830,y,muted);
+        }
+        void Step(float y,string item,string text){
+            DrawItem(item,new(Left+48,Top+y-6),29);
+            Label(text,body,16,76,y,parchment);
+        }
+        Heading(140,"A place to settle","Choose dry ground with room to turn a mount.");
+        Step(172,"axe","Gather flint and driftwood with E. Press C and double-click the flint axe.");
+        Step(201,"timber","Cut fallen logs with E. Each shoreline pair yields 4 timber. Press B to build.");
+        Step(230,"wood","A chest costs 4 timber. Press F to open and T to store. Build a shelter for 8 or design your own.");
+        Separator(248);
+
+        Heading(281,"The meadow herd","Look north of the landing. Hold Alt to walk quietly.");
+        VLine(429,296,420);
+        void Route(float x,string key,Color accent,string heading,string a,string b,string c,string d){
+            DrawItem(key,new(Left+x+12,Top+308),31);
+            Label(heading,bold,17,x+36,314,accent);
+            Label(a,body,16,x,343,parchment);
+            Label(b,body,16,x,367,parchment);
+            Label(c,body,16,x,391,parchment);
+            Label(d,body,16,x,415,parchment);
+        }
+        Route(34,"bloom",amber,"Contented   ·   Faster recovery at rest",
+            "Face a grazing Parasaur from 4–6 m away.",
+            "Press E to offer a Sunbloom. Stay still.",
+            "Step back after each bite. Offer three in all.",
+            "To switch methods, press G to end feeding.");
+        Route(454,"dart",new Color("d3a7ed"),"Resilient   ·   Shorter exhaustion",
+            "Craft a knife, reed pipe and sleep dart.",
+            "Tab   Slot the pipe. Close and press its key.",
+            $"Left-click at {CoastKit.ShotMin}–{CoastKit.ShotMax} m. Guard within 4 m for {CoastKit.WatchSeconds} s.",
+            "Press E to feed a Sunbloom before it wakes.");
+        Separator(434);
+
+        Heading(466,"Ride or haul",$"Bring {Cargo.Haul} timber back in one trip. Watch for the Utahraptor.");
+        var saddle=Game.PlanFor("saddle").Cost;
+        Step(495,"harness","F   Fit a harness for hauling or a saddle to ride. Press Q to lead a tame or E to ride.");
+        Step(521,"saddle",$"A harness takes {Game.PlanFor("harness").Cost["reed"]} fiber. A saddle needs a knife, {saddle["wood"]} driftwood, {saddle["reed"]} fiber and {saddle["timber"]} timber.");
+        Step(547,"timber",$"T   Load timber. On foot within {Game.StorageReach} m of a chest, open the pack with F and click Unload.");
     }
 }

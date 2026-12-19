@@ -34,7 +34,7 @@ public partial class Expedition {
             var high=beast?.State.Mood=="alert";
             Test(new(0,low?.66f:high?2.57f:1.04f,-1.77f),new(.45f,.61f,.71f));
         }
-        if(!Dead(DinoId))Animal(Dino,null,Down(DinoId));
+        if(!Survival&&!Dead(DinoId))Animal(Dino,null,Down(DinoId));
         foreach(var b in herd)if(!Dead(b.State.Id))Animal(b.Body,b,b.State.Mood=="resting"||Down(b.State.Id));
         if(match==null||!Sight(u,eye+dir*nearest))return null;
         return match;

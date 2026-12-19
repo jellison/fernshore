@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory(prefix="fern-p4-") as tmp:
     raw=file.read_bytes()
     new=play(folder,os.environ.get("FERN_EXE"),None)["State"]
     assert (file.with_suffix(".json.p4")).read_bytes()==raw
-    assert (original["Version"],new["Version"])==(4,6)
+    assert (original["Version"],new["Version"])==(4,7)
     for key in ["World","Seed","Field","Camp","Terrain"]:
         assert original[key]==new[key]
     first,second=original["Frame"],new["Frame"]

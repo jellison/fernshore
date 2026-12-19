@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 
 // A site is stored in world coordinates. Its recovery deadline is measured in
 // simulated seconds so that stopping a server never replenishes the valley.
-public record Patch(string Id,string Kind,float X,float Z,double Ready=0);
+public record Patch(string Id,string Kind,float X,float Z,double Ready=0,
+    [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] bool Shore=false);
 public record FieldData(Patch[] Spots,string[] Discoveries);
 public record Recipe(string Product,string Label,bool NeedsKnife,Dictionary<string,int> Cost);
 public sealed class HerdPose {
@@ -47,6 +49,9 @@ public static class CoastKit {
         ["saddle"]=new("saddle","Parasaur saddle",true,new(){{"wood",2},{"reed",3}}),
         ["axe"]=new("axe","Flint axe",false,new(){{"stone",1},{"wood",1}})
     };
+    public static readonly Recipe ShoreSaddle=Plans["saddle"] with {
+        Cost=new(){{"wood",2},{"reed",6},{"timber",2}}
+    };
     public const float OfferMin=3.8f,OfferMax=6.5f,WatchSeconds=8,WatchDistance=4.3f,Rest=40,
         ShotMin=5,ShotMax=14,Regrow=150,Reach=3.8f;
     public static bool ValidBag(Dictionary<string,int> bag)=>bag!=null && bag.Count<=Materials.Count+Plans.Count &&
@@ -54,7 +59,7 @@ public static class CoastKit {
             && pair.Value>=0 && pair.Value<=Cargo.MaxStack);
     public static bool ValidField(FieldData f)=>f?.Spots is {Length:>=5 and <=128} && f.Discoveries is {Length:<=6}
         && f.Spots.All(s=>s!=null&&RecordFormat.IsId(s.Id)&&s.Kind!=null&&Materials.ContainsKey(s.Kind)
-            && Math.Abs(s.X)<110&&Math.Abs(s.Z)<110&&double.IsFinite(s.Ready)&&s.Ready>=0)
+            && (!s.Shore||s.Kind=="timber") && Math.Abs(s.X)<110&&Math.Abs(s.Z)<110&&double.IsFinite(s.Ready)&&s.Ready>=0)
         && f.Spots.DistinctBy(s=>s.Id).Count()==f.Spots.Length &&
         f.Discoveries.All(k=>k!=null&&Materials.ContainsKey(k)) && f.Discoveries.Distinct().Count()==f.Discoveries.Length;
     public static bool LegacyValid(CoastState s)=>s!=null && s.Version is 1 or 2 &&

@@ -29,7 +29,8 @@ def require(value, explanation):
 def conserved(camp):
     parts = camp["Parts"]
     spent = sum((4, 8, 12, 8, 3, 2, 3, 4, 4)[p["Kind"]] for p in parts)
-    require(spent + camp["TimberLeft"] == 64 + camp["Delivered"], f"Unbalanced camp: {camp}")
+    initial = 0 if camp.get("Survival") else 64
+    require(spent + camp["TimberLeft"] == initial + camp["Delivered"], f"Unbalanced camp: {camp}")
     require(len({camp["StackId"], *(p["Id"] for p in parts)}) == len(parts) + 1,
             "Stack or part identity was duplicated")
 
@@ -41,7 +42,7 @@ class Client:
         self.acks = []
         self.edits = []
         self.state = self.frame = None
-        self.send(Type="hello", Profile=profile, Seq=6)
+        self.send(Type="hello", Profile=profile, Seq=7)
 
     def send(self, **packet):
         body = json.dumps(packet, separators=(",", ":")).encode()
@@ -167,7 +168,7 @@ class Session:
 
 
 @contextmanager
-def server(directory, mode):
+def server(directory, mode, *, survival=False):
     with socket.socket() as reserve:
         reserve.bind((LOCAL, 0))
         port = reserve.getsockname()[1]
@@ -176,7 +177,8 @@ def server(directory, mode):
     exe = os.environ.get("FERN_EXE")
     args = [exe, "--headless"] if exe else [os.environ.get("GODOT", "godot"), "--headless", "--path", str(GAME)]
     stop = (directory / f"stop-{uuid.uuid4().hex}").resolve()
-    args += ["--", "--" + mode, "--loopback", f"--port={port}", f"--save-dir={save.resolve()}",
+    args += ["--", "--" + mode, "--survival" if survival else "--sandbox",
+             "--loopback", f"--port={port}", f"--save-dir={save.resolve()}",
              "--seed=417", f"--stop-file={stop}"]
     log = directory / "server.log"
     env = dict(os.environ, XDG_DATA_HOME=str(directory), APPDATA=str(directory))

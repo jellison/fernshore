@@ -19,8 +19,8 @@ public partial class Expedition {
     bool Baseline=>loopback && OS.GetCmdlineUserArgs().Contains("--baseline") &&
         OS.GetCmdlineUserArgs().Any(a=>a.StartsWith("--probe=field-"));
     bool baselineRun;
-    public string AnimalName(string id)=>id==DinoId?"Bracken":herd.Find(b=>b.State.Id==id)?.Name;
-    public Vector3 AnimalPosition(string id)=>id==DinoId?Dino.Position:herd.Find(b=>b.State.Id==id)?.Body.Position??Vector3.Zero;
+    public string AnimalName(string id)=>!Survival && id==DinoId?"Bracken":herd.Find(b=>b.State.Id==id)?.Name;
+    public Vector3 AnimalPosition(string id)=>!Survival && id==DinoId?Dino.Position:herd.Find(b=>b.State.Id==id)?.Body.Position??Vector3.Zero;
     Wound InjuryOf(string id)=>id!=null?Danger?.Wounds.GetValueOrDefault(id):null;
     bool Down(string id)=>InjuryOf(id)?.Down==true;
     bool Impaired(string id)=>InjuryOf(id)?.Stage=="wounded";
@@ -75,7 +75,7 @@ public partial class Expedition {
             b.CollisionLayer=layer;b.CollisionMask=layer==0?0:normal;
             b.Visible=layer!=0;
         }
-        Set(Dino,DinoId,31);
+        if(!Survival)Set(Dino,DinoId,31);
         foreach(var b in herd)Set(b.Body,b.State.Id,31);
     }
     void Cue(string kind,Vector3 pos){
@@ -148,7 +148,7 @@ public partial class Expedition {
         }
         foreach(var u in players.Values)if(!Riding(u))Sense(u.Id,u.Body.Position,
             Flat(u.Body.Velocity).Length()>5.6f?4:Overloaded(u)?2:0,false);
-        if(!Down(DinoId))Sense(DinoId,Dino.Position,3,true);
+        if(!Survival&&!Down(DinoId))Sense(DinoId,Dino.Position,3,true);
         foreach(var b in herd)if(b.State.Trait!=null&&!Down(b.State.Id))
             Sense(b.State.Id,b.Body.Position,b.State.Pack.Items.Count>0?5:3,true);
         if(chosen!=null){h.Target=chosen;h.Misses=0;h.Pursuit=h.Lost=0;State("warning",Warning);}

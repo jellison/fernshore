@@ -62,7 +62,7 @@ public partial class Expedition {
                 ReleaseSeat(rider);rider.Body.Position=c.Body.Position;Seating();EnsureSpace(rider);
             }
         }
-        if(id==DinoId){LeaderId=null;crossing=null;Blocked=false;angleGlide=0;}
+        if(!Survival && id==DinoId){LeaderId=null;crossing=null;Blocked=false;angleGlide=0;}
         else {
             var b=herd.Find(b=>b.State.Id==id);
             b.State.Leader=null;b.State.Mood="wait";b.Portal=null;b.State.Speed=0;

@@ -78,7 +78,7 @@ public partial class Expedition
     }
     bool ClearFor(Member u, Vector2 p,float r) {
         return !HerdAt(p,r) && Dry(p) && Stock.Passable(p,r) && !Trees.Blocked(p.X,p.Y,r)
-            && Flat(Dino.Position).DistanceTo(p)>DinoRadius+r &&
+            && (Survival || Flat(Dino.Position).DistanceTo(p)>DinoRadius+r) &&
             players.Values.All(other=>other==u||Riding(other)||Flat(other.Body.Position).DistanceTo(p)>r+PlayerRadius);
     }
     void EnsureSpace(Member u){
@@ -113,10 +113,11 @@ public partial class Expedition
             if(seated){u.Body.Velocity=Vector3.Zero;u.Body.Position=mount.Position+Vector3.Up*2;}
             u.Skin.Visible=!seated && u!=me;
         }
-        art.SetRider(SeatId!=null);
+        art?.SetRider(SeatId!=null);
         foreach(var b in herd)b.Skin?.SetRider(b.State.Rider!=null);
     }
     string MountAnimal(Member u,string id){
+        if(id==null)return "Animal unavailable";
         Beast b=id==DinoId ? null : herd.Find(x=>x.State.Id==id);
         if(id!=DinoId && b==null)return "Animal unavailable";
         if(b!=null && b.State.Trait==null)return "That animal is still wild";
@@ -131,6 +132,7 @@ public partial class Expedition
     }
     string Seat(Member u,bool ride,Beast b=null) {
         if(ride){
+            if(b==null && Survival)return "Animal unavailable";
             if(Down(b?.State.Id??DinoId))return "This Parasaur cannot stand";
             if(Impaired(b?.State.Id??DinoId))return "Let your Parasaur recover before riding";
             if(Riding(u))return "Dismount first";
@@ -207,6 +209,7 @@ public partial class Expedition
             }
             if(input.Jump)u.Control=input with {Jump=false};
         }
+        if(Survival)return;
         if(LeaderId!=null && players.TryGetValue(LeaderId,out var leader)){
             Vector2 dest=AimFollow(Flat(Dino.Position),Flat(leader.Body.Position));
             Vector2 diff=dest-Flat(Dino.Position);

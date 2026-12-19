@@ -4,7 +4,7 @@ from pathlib import Path
 import json, os, subprocess, tempfile, socket, time
 
 EXE=os.environ.get('FERN_EXE')
-base=([EXE, '--headless'] if EXE else [os.environ.get('GODOT','godot'),'--headless','--path',str(Path(__file__).resolve().parents[1]/'Game')])+['--','--loopback']
+base=([EXE, '--headless'] if EXE else [os.environ.get('GODOT','godot'),'--headless','--path',str(Path(__file__).resolve().parents[1]/'Game')])+['--','--sandbox','--loopback']
 
 def run(folder,*args):
     result=subprocess.run(base+[f'--save-dir={folder}',*args],timeout=75,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)

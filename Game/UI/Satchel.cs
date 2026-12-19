@@ -115,7 +115,7 @@ public partial class FieldGuide {
         RefreshContents();UpdateHover(delta);QueueRedraw();
     }
     public string CraftIssue(string key){
-        if(!CoastKit.Plans.TryGetValue(key,out var plan))return "Unknown recipe";
+        if(Game.PlanFor(key) is not {} plan)return "Unknown recipe";
         if(Game.Mounted)return "Dismount to craft";
         if(!Game.Known(key))return "Find the materials first";
         if(plan.Product!="dart"&&Game.Have(key)>0)return "Already in your inventory";

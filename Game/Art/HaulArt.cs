@@ -16,11 +16,12 @@ public static class HaulArt
         return Library[id] = art.Finish();
     }
 
-    public static Node3D Windfall(int variant)
+    public static Node3D Windfall(int variant, bool shore = false)
     {
         int shape = (int)((uint)variant % 3);
         return new MeshInstance3D {
-            Name = "Windfall", Mesh = Shape("Windfall" + shape, b => b.Trunks(shape)),
+            Name = "Windfall", Mesh = shore ? Shape("Shore" + shape, b => b.Beached(shape))
+                : Shape("Windfall" + shape, b => b.Trunks(shape)),
             VisibilityRangeEnd = 95, VisibilityRangeEndMargin = 5
         };
     }
@@ -158,6 +159,20 @@ public static class HaulArt
         {
             for (int i = 1; i < points.Length; i++)
                 Pole(points[i - 1], points[i], radius, col);
+        }
+
+        // Two sun-bleached trunks, each worth two timber. The fork rises above
+        // the grass so these read differently from loose sticks and small plants.
+        public void Beached(int variant)
+        {
+            float skew = .12f * (variant - 1);
+            Color ash = new("aa8d6e"), salt = new("c3a583");
+            Pole(new(-1.08f, .19f, -.12f), new(.92f, .17f, -.24f + skew), .21f, ash, true, .88f);
+            Pole(new(-.75f, .19f, .33f + skew), new(1.10f, .18f, .18f), .2f, Cedar, true, .94f);
+            Pole(new(-.40f, .21f, -.15f), new(-.12f, .67f, -.23f), .112f, ash, true, .74f);
+            Pole(new(-.22f, .51f, -.2f), new(-.44f, .75f, -.32f), .058f, salt, true, .55f);
+            Pole(new(.24f, .22f, .23f), new(.6f, .49f, .50f), .085f, Bark, true, .66f);
+            Pole(new(.11f, .022f, .55f), new(-.47f, .018f, .69f), .038f, salt, false, .58f);
         }
 
         public void Trunks(int variant)

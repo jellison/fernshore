@@ -110,7 +110,7 @@ public partial class Expedition {
                     Hint="Dart range   ·   5–14 m";
                 else if(subject==null&&plant==null&&Focus==null)Hint=Aiming?"":"Hold right mouse to aim";
                 break;
-            case "axe": if(plant?.Kind=="timber")Hint="Left click   ·   Cut 6 timber";break;
+            case "axe": if(plant?.Kind=="timber")Hint="Left click   ·   Cut "+TimberYield(plant)+" timber";break;
             case "knife":if(plant?.Kind=="poppy")Hint="Left click   ·   Cut Duskbell";break;
             case "bloom":if(subject?.State is {Trait:null})Tip="Left click   ·   Offer Sunbloom";break;
             case "harness":case "saddle":Tip="Left click   ·   Fit "+Cargo.Label(HeldItem);break;

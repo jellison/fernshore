@@ -11,13 +11,13 @@ public partial class Expedition {
     Carrier Bracken=>new(DinoId,"Bracken",Dino,null,SeatId,brackenPack);
     Carrier CompanionPack(Beast b)=>new(b.State.Id,b.Name,b.Body,b.State,b.State.Rider,b.State.Pack);
     bool Accessible(Member u,Carrier c){
-        if(c.Body==null||Down(c.Id))return false;
+        if(c.Body==null||c.Pack==null||Down(c.Id))return false;
         if(Riding(u))return c.Rider==u.Id && c.Body==RideBody(u);
         return u.Body.Position.DistanceSquaredTo(c.Body.Position)<=PackReach*PackReach &&
             Sight(u,c.Body.Position+Vector3.Up*1.3f);
     }
     Carrier FindPack(string id){
-        if(id==DinoId)return Bracken;
+        if(!Survival && id==DinoId)return Bracken;
         foreach(var b in herd)if(b.State.Id==id && b.State.Trait!=null)return CompanionPack(b);
         return default;
     }
@@ -32,7 +32,7 @@ public partial class Expedition {
             if(!Accessible(me,c))return false;
             cargoId=c.Id;return true;
         }
-        if(Mounted)return Choose(RideHerd(me) is {} mount?CompanionPack(mount):Bracken);
+        if(Mounted)return RideHerd(me) is {} mount?Choose(CompanionPack(mount)):!Survival && Choose(Bracken);
         if(Focus?.Site.Kind==Piece.Chest)return OpenChest(FindChest(Focus.Id));
         // A direct hit wins even when a closer companion is following us.
         // canRide alone also matches Bracken behind the camera.
@@ -41,7 +41,7 @@ public partial class Expedition {
         var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
         if(hit.Count!=0){
             var body=hit["collider"].AsGodotObject();
-            if(body==Dino)return Choose(Bracken);
+            if(!Survival && body==Dino)return Choose(Bracken);
             foreach(var p in Stock.Parts)if(body==p.Body && p.Site.Kind==Piece.Chest)return OpenChest(p);
             foreach(var b in herd)if(body==b.Body)
                 return b.State.Trait!=null && Choose(CompanionPack(b));
@@ -54,7 +54,7 @@ public partial class Expedition {
             if(offset.LengthSquared()>=best || Flat(offset).Normalized().Dot(Flat(Facing))<.5f)return;
             if(Choose(c))best=offset.LengthSquared();
         }
-        Consider(Bracken);
+        if(!Survival)Consider(Bracken);
         foreach(var b in herd)if(b.State.Trait!=null)Consider(CompanionPack(b));
         return cargoId!=null;
     }
@@ -72,11 +72,17 @@ public partial class Expedition {
             return preview=Accessible(me,c)?c:default;
         }
     }
-    bool NearStack(Member u)=>!Riding(u) && Flat(u.Body.Position).DistanceTo(Camp.Depot)<=6;
-    bool CanUnload(Member u,Carrier c)=>NearStack(u) && c.Rider==null && c.Body!=null &&
-        Flat(c.Body.Position).DistanceTo(Camp.Depot)<=9 && c.Pack.Items.GetValueOrDefault("timber")>0;
+    bool NearStack(Member u)=>!Survival && !Riding(u) && Flat(u.Body.Position).DistanceTo(Camp.Depot)<=6;
+    string UnloadProblem(Member u,Carrier c,List<(Segment Chest,int Count)> transfers=null){
+        int timber=c.Pack?.Items.GetValueOrDefault("timber")??0;
+        if(timber<=0 || c.Pack.Gear==null)return "Load timber first";
+        if(Survival)return PlanUnload(u,c,timber,transfers);
+        return NearStack(u) && c.Rider==null && Flat(c.Body.Position).DistanceTo(Camp.Depot)<=9
+            ?null:"Bring the loaded pack to the stockpile";
+    }
     public bool AtStockpile=>NearStack(me);
-    public bool UnloadReady=>CanUnload(me,Selected);
+    public string UnloadHint=>UnloadProblem(me,Selected);
+    public bool UnloadReady=>UnloadHint==null;
     public string CargoName=>ChestOpen?"Timber chest":Selected.Name;
     public bool PackBusy=>Selected.Rider is {} rider && rider!=PlayerId;
     public string Gear=>Selected.Pack?.Gear;
@@ -84,19 +90,47 @@ public partial class Expedition {
     public int PackWeight=>(ChestOpen?ViewedChest?.Items:Selected.Pack?.Items) is {} items?Cargo.Weight(items):0;
     public int PackCapacity(string gear)=>ChestOpen?ChestCapacity:Cargo.Capacity(gear,Selected.Animal);
     public int BagWeight=>Cargo.Weight(me.Bag);
-    Beast ActiveHerd=>RideHerd(me)??herd.Find(b=>b.State.Leader==PlayerId);
-    public string ActiveName=>SeatId==PlayerId?"Bracken":ActiveHerd?.Name??"Bracken";
-    public bool ActiveBlocked=>ActiveHerd==null && Blocked;
-    public bool ShowBrackenCall=>!Mounted && SeatId==null && ActiveHerd==null && Inspected?.Trait==null;
+    Beast ActiveHerd {
+        get {
+            if(me==null)return null;
+            if(!Survival)return SeatId==PlayerId?null:RideHerd(me)??herd.Find(b=>b.State.Leader==PlayerId);
+            if(RideHerd(me) is {} mount)return mount;
+            // Keep the focused tame while inspecting or managing its pack, then
+            // prefer our follower. A waiting tame still matters on the trip home.
+            Beast focused=null,follower=null,nearest=null;
+            float best=float.PositiveInfinity;
+            foreach(var b in herd){
+                var animal=b.State;
+                if(animal.Trait==null || Dead(animal.Id))continue;
+                if(animal.Id==cargoId)return b;
+                if(subject==b)focused=b;
+                if(animal.Leader==PlayerId)follower??=b;
+                float distance=Walker.Position.DistanceSquaredTo(b.Body.Position);
+                if(distance>=best)continue;
+                best=distance;nearest=b;
+            }
+            return focused??follower??nearest;
+        }
+    }
+    public string ActiveTameId=>ActiveHerd?.State.Id??(Survival?null:DinoId);
+    public bool HasActiveTame=>ActiveTameId is {} id && !Dead(id);
+    public string ActiveName=>ActiveHerd?.Name??(Survival?"":"Bracken");
+    public bool ActiveBlocked=>!Survival && ActiveHerd==null && Blocked;
+    public bool ShowBrackenCall=>!Survival && !Mounted && SeatId==null && ActiveHerd==null && Inspected?.Trait==null;
     public string ActiveStatus {
         get {
-            var b=SeatId==PlayerId?null:ActiveHerd;
+            var b=ActiveHerd;
+            if(b==null && Survival)return "";
             var pack=b?.State.Pack??brackenPack;
             int timber=pack.Items.GetValueOrDefault("timber");
             string info=timber>0?"   ·   "+timber+" timber":"";
             if(Mounted)return "Riding   ·   "+Cargo.Kg(Cargo.Weight(pack.Items)+BagWeight)+" / "+
                 Cargo.Kg(Cargo.Capacity("saddle",b?.State));
-            if(b!=null)return "Following   ·   "+Mathf.RoundToInt(Walker.Position.DistanceTo(b.Body.Position))+" m"+info;
+            if(b!=null){
+                string state=b.State.Rider!=null?"Ridden":b.State.Leader==PlayerId?"Following":
+                    b.State.Leader!=null?"With a friend":"Waiting";
+                return state+"   ·   "+Mathf.RoundToInt(Walker.Position.DistanceTo(b.Body.Position))+" m"+info;
+            }
             return (SeatId!=null?"Ridden":Blocked?"Blocked":Following?"Following":LeaderId!=null?"With a friend":"Waiting")+
                 "   ·   "+Mathf.RoundToInt(DinoDistance)+" m";
         }
@@ -181,12 +215,20 @@ public partial class Expedition {
         }
         if(pack.Gear==null)return "Fit a harness or saddle first";
         if(op.Op=="unload"){
-            if(!CanUnload(u,target))return "Bring the loaded pack to the stockpile";
-            int n=pack.Items["timber"];
-            if(op.Count!=0 && n!=op.Count)return "Cargo changed   ·   Check the pack";
-            if(!Stock.Exchange(n))return "Stockpile full";
+            int n=pack.Items.GetValueOrDefault("timber");
+            if((Survival || op.Count!=0) && n!=op.Count)return "Cargo changed   ·   Check the pack";
+            var transfers=Survival?new List<(Segment Chest,int Count)>():null;
+            var problem=UnloadProblem(u,target,transfers);
+            if(problem!=null)return problem;
+            if(Survival){
+                foreach(var (destination,amount) in transfers)Cargo.Add(destination.Items,"timber",amount);
+                Stock.RecordHaul(n);
+                note=target.Name+" delivered "+n+" timber to "+(transfers.Count==1?"a chest":transfers.Count+" chests");
+            }else{
+                if(!Stock.Exchange(n))return "Stockpile full";
+                note=target.Name+" delivered "+n+" timber   ·   "+Stock.TimberLeft+" at camp";
+            }
             pack.Items.Remove("timber");
-            note=target.Name+" delivered "+n+" timber   ·   "+Stock.TimberLeft+" at camp";
             Changed();return null;
         }
         if(op.Op!="transfer"||op.Item==null||op.Count is <=0 or >Cargo.MaxStack)return "Choose a stack";

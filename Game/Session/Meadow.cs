@@ -23,7 +23,9 @@ public partial class Expedition {
     static Vector2 Xz(Patch s)=>new(s.X,s.Z);
     static float Face(Vector2 v)=>Atan2(-v.X,-v.Y);
     public int Have(string kind)=>me?.Bag.GetValueOrDefault(kind)??0;
-    public bool Known(string kind)=>field!=null && (Plans.TryGetValue(kind,out var plan)?
+    public Recipe PlanFor(string key)=>Survival && key=="saddle"?ShoreSaddle:Plans.GetValueOrDefault(key);
+    public int TimberYield(Patch patch)=>patch.Shore?4:Materials["timber"].Yield;
+    public bool Known(string kind)=>field!=null && (PlanFor(kind) is {} plan?
         plan.Cost.Keys.All(k=>field.Discoveries.Contains(k)):field.Discoveries.Contains(kind));
     public void Craft(string kind)=>Issue(new Operation("craft",Id:kind));
 
@@ -66,6 +68,12 @@ public partial class Expedition {
         Plot("wood",-2.65f,6.2f);Plot("stone",-5.6f,5.4f);Plot("reed",-7,2.1f);
         Plot("bloom",-3.2f,.26f);Plot("bloom",2.05f,-6.6f);Plot("poppy",-5.4f,-7.6f);
         Plot("bloom",-4.8f,-11.3f);Plot("reed",-8.1f,-8.4f);Plot("poppy",4.8f,-12.5f);
+        if(Survival){
+            // Enough for both tools, a pipe and darts, tack and treatment before
+            // the first trip inland. Leave the center clear for a first shelter.
+            Plot("wood",5.5f,8.1f);Plot("stone",8,5.5f);
+            Plot("reed",7,3);Plot("reed",6,-5.2f);Plot("reed",-8.3f,-3.7f);
+        }
         foreach(var a in originals){
             Vector2 p=Flat(a.Pos.Vec())+new Vector2(-Sin(a.Angle),-Cos(a.Angle))*2.35f;
             Plot("bloom",p.X,p.Y);
@@ -90,22 +98,27 @@ public partial class Expedition {
             }
             herd.Add(new Beast{Body=actor,Skin=skin,State=a});
         }
-        Dino.CollisionMask|=16;
+        if(!Survival && Dino!=null)Dino.CollisionMask|=16;
         ReceiveHerd(new SceneFrame(null,null,false,false,0,originals.ToArray()),true);
     }
     // Append only. P2 patch IDs, foraging progress and regeneration deadlines
     // stay intact. Follow the actual trail on each seed, beyond the grazers.
     FieldData AddWoodland(FieldData prior){
         var sites=prior.Spots.ToList();
-        void Add(string kind,Vector2 near,float radius){
+        void Add(string kind,Vector2 near,float radius,bool shore=false){
             var point=MeadowSite(near,radius,v=>sites.All(s=>Xz(s).DistanceSquaredTo(v)>4)
-                && (kind!="timber"||Land.TrailDistance(v.X,v.Y)<3.1f));
-            sites.Add(new Patch(RecordFormat.Id(),kind,point.X,point.Y));
+                && (shore ? v.Y is >=-10 and <=12 && v.DistanceTo(new(0,8.3f))>2.5f :
+                    kind!="timber"||Land.TrailDistance(v.X,v.Y)<3.1f));
+            sites.Add(new Patch(RecordFormat.Id(),kind,point.X,point.Y,Shore:shore));
         }
         Add("wood",new(-6,7.8f),.7f);
         for(int i=0;i<4;i++){
             float z=-44-i*5;
             Add("timber",new(Land.Trail(z)+(i%2==0?1.8f:-1.8f),z),1.05f);
+        }
+        if(Survival){
+            foreach(var near in new Vector2[]{new(4,5),new(7,0),new(-8,9),new(-5,-5)})
+                Add("timber",near,1.05f,shore:true);
         }
         return prior with {Spots=sites.ToArray()};
     }
@@ -123,11 +136,12 @@ public partial class Expedition {
     }
     void SetField(FieldData data){
         if(!Dedicated && (patchArt.Count!=data.Spots.Length || field==null ||
-                data.Spots.Where((s,i)=>s.Kind!=field.Spots[i].Kind).Any())){
+                data.Spots.Where((s,i)=>s.Kind!=field.Spots[i].Kind||s.Shore!=field.Spots[i].Shore).Any())){
             foreach(var n in patchArt)n.QueueFree();
             patchArt.Clear();
             for(int i=0;i<data.Spots.Length;i++){
-                var obj=data.Spots[i].Kind=="timber"?HaulArt.Windfall(i%4):ForageArt.Create(data.Spots[i].Kind,i%5);
+                var s=data.Spots[i];
+                var obj=s.Kind=="timber"?HaulArt.Windfall(i%4,s.Shore):ForageArt.Create(s.Kind,i%5);
                 island.AddChild(obj);patchArt.Add(obj);
             }
         }
@@ -164,7 +178,7 @@ public partial class Expedition {
         if(string.IsNullOrEmpty(op.Id))return "Choose a resource";
         var bag=u.Bag;
         if(op.Op=="craft"){
-            if(!Plans.TryGetValue(op.Id,out var plan)||!Known(op.Id))return "Discover the materials first";
+            if(PlanFor(op.Id) is not {} plan||!Known(op.Id))return "Discover the materials first";
             return CraftFrom(u,plan,out note);
         }
         int at=Array.FindIndex(field.Spots,s=>s.Id==op.Id);
@@ -175,15 +189,19 @@ public partial class Expedition {
         if(kind=="timber"&&bag.GetValueOrDefault("axe")==0)return "C   Craft a flint axe to cut timber";
         if(kind=="poppy"&&bag.GetValueOrDefault("knife")==0)return "Cut Duskbell with a flint knife   ·   C   Crafting";
         var material=Materials[kind];
-        if(bag.GetValueOrDefault(kind)>99999-material.Yield)return "Satchel is full";
+        int amount=kind=="timber"?TimberYield(patch):material.Yield;
+        if(!Cargo.HasRoom(bag,kind,amount))return "Satchel is full";
         var before=Plans.Keys.Where(Known).ToArray();
-        bag[kind]=bag.GetValueOrDefault(kind)+material.Yield;
-        field.Spots[at]=patch with {Ready=Seconds+Regrow};
+        Cargo.Add(bag,kind,amount);
+        // Small beach windfalls recover slowly, keeping inland freight worthwhile.
+        field.Spots[at]=patch with {Ready=Seconds+(patch.Shore?6:1)*Regrow};
         bool first=!Known(kind);
         if(first)field=field with {Discoveries=field.Discoveries.Append(kind).ToArray()};
         string unlock=Plans.Keys.FirstOrDefault(k=>Known(k)&&!before.Contains(k));
-        note="+"+material.Yield+" "+material.Label+(unlock!=null?"     ·     C   New plan   "+Plans[unlock].Label:first?"     ·     Discovered for everyone":"");
-        if(kind=="timber")note="+6 timber   ·   24 kg    ·    F   Load a nearby pack";
+        note=kind=="timber"?"+"+amount+" timber   ·   "+Cargo.Kg(Cargo.Mass(kind)*amount):"+"+amount+" "+material.Label;
+        if(unlock!=null)note+="     ·     C   New plan   "+PlanFor(unlock).Label;
+        else if(kind=="timber"&&!patch.Shore)note+="    ·    F   Load a nearby pack";
+        else if(first)note+="     ·     Discovered for everyone";
         FieldChanged();return null;
     }
 }

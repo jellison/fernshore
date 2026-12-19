@@ -32,7 +32,7 @@ public partial class FieldGuide {
         string key=item.Key;
         var anchor=GridItem(key,item.Pack);
         if(!anchor.HasArea())return;
-        var plan=item.Plan?CoastKit.Plans[key]:null;
+        var plan=item.Plan?Game.PlanFor(key):null;
         int rows=item.Plan?plan.Cost.Count+(plan.NeedsKnife?1:0):0;
         int w=PanelWidth,h=item.Plan?147+rows*32:PackOpen?150:119;
         float x=Start(item.Pack);

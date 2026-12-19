@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Linq;
+using System.Text.Json.Serialization;
 using System.Collections.Generic;
 
 // All dimensions in metres. Both gate types occupy the same two wall bays.
@@ -62,7 +63,9 @@ public readonly record struct Site(Vector2 Xz, bool Turned, Piece Kind) {
 }
 // Plain save/replication values. A gate retains the same ID when its opening changes.
 public sealed record PartData(string Id, float X, float Z, bool Turned, Piece Kind, bool Open, float Y, Dictionary<string,int> Items=null);
-public sealed record CampData(string StackId, int TimberLeft, PartData[] Parts, int Delivered=0);
+public sealed record CampData(string StackId, int TimberLeft, PartData[] Parts, int Delivered=0,
+    [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] bool Survival=false,
+    [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] int LargestHaul=0);
 
 public sealed class Segment {
     public string Id { get; }
@@ -78,26 +81,35 @@ public sealed class Segment {
 }
 public sealed class Camp {
     private const int InitialTimber = 64;
+    // Highest legal carrying roll (30 + 6) gives a 156 kg harness load.
+    private static readonly int MaxPackTimber=1560/Cargo.Mass("timber");
     public static readonly Vector2 Depot=new(3.5f,6.5f);
     public const float BuildRadius=21;
     public static bool InRange(Site site)=>site.Xz.DistanceTo(Depot)<=BuildRadius;
+    public bool Survival {get;}
+    public bool SuppliesAt(Site site)=>!Survival && InRange(site);
+    // A single pack delivery, independent of timber later spent or salvaged.
+    public int LargestHaul {get;private set;}
+    internal void RecordHaul(int n)=>LargestHaul=Math.Max(LargestHaul,n);
     // Net timber imported across the building ledger boundary. Salvaging
     // far from camp credits the satchel and debits this ledger in one action.
     public int Delivered {get;private set;}
-    public bool CanReceive(int n)=>n>=0 && n<=Cargo.MaxStack-(InitialTimber+Delivered);
+    public bool CanReceive(int n)=>n>=0 && n<=Cargo.MaxStack-(Survival?0:InitialTimber)-Delivered;
     public bool Exchange(int n){
-        if(n<0?-n>TimberLeft:!CanReceive(n))return false;
+        if(n<0?n< -TimberLeft:!CanReceive(n))return false;
         Delivered+=n; TimberLeft+=n;
         return true;
     }
     public readonly List<Segment> Parts = new();
     public string StackId { get; private set; } = Guid.NewGuid().ToString("N");
-    public int TimberLeft { get; private set; } = InitialTimber;
+    public int TimberLeft { get; private set; }
     public readonly Node3D Root;
     readonly Coast ground;
     readonly Flora flora;
     readonly Func<Vector2,float,bool> occupied;
-    public Camp(Node3D parent,Coast terrain,Flora vegetation,Func<Vector2,float,bool> actorAt) {
+    public Camp(Node3D parent,Coast terrain,Flora vegetation,Func<Vector2,float,bool> actorAt,bool survival=false) {
+        Survival=survival;
+        TimberLeft=survival?0:InitialTimber;
         ground=terrain; flora=vegetation; occupied=actorAt;
         Root=new Node3D{Name="Camp"}; parent.AddChild(Root);
     }
@@ -112,7 +124,7 @@ public sealed class Camp {
             var site=part.Site;
             snapshot[i]=new PartData(part.Id,site.Xz.X,site.Xz.Y,site.Turned,site.Kind,part.Open,part.Y,part.Items==null?null:new(part.Items));
         }
-        return new CampData(StackId,TimberLeft,snapshot,Delivered);
+        return new CampData(StackId,TimberLeft,snapshot,Delivered,Survival,LargestHaul);
     }
 
     private static Site SiteOf(PartData part) => new(new Vector2(part.X,part.Z),part.Turned,part.Kind);
@@ -120,8 +132,14 @@ public sealed class Camp {
     // Check the entire message before changing either bodies or timber. All legal
     // sites have both endpoints on the 2 m lattice and inside the playable coast.
     public static bool Valid(CampData data) {
-        if (data?.Parts==null || data.Parts.Length>2048 || data.Delivered is < -InitialTimber or > Cargo.MaxStack-InitialTimber ||
+        if (data?.Parts==null || data.Parts.Length>2048) return false;
+        int start=data.Survival?0:InitialTimber;
+        if (data.Delivered < -start || data.Delivered>Cargo.MaxStack-start ||
             data.TimberLeft<0 || data.TimberLeft>Cargo.MaxStack) return false;
+        // Survival has no loose depot balance. Only an in-progress edit can
+        // temporarily reserve timber between a chest or satchel and a piece.
+        if (data.Survival ? data.TimberLeft!=0 || data.LargestHaul<0 || data.LargestHaul>MaxPackTimber
+                          : data.LargestHaul!=0) return false;
         var ids=new HashSet<Guid>();
         bool Unique(string id) => id?.Length==32 && Guid.TryParseExact(id,"N",out var value)
                                    && value!=Guid.Empty && ids.Add(value);
@@ -136,11 +154,11 @@ public sealed class Camp {
             var site=SiteOf(part);
             if (!site.Xz.IsFinite() || !Inside(site.End(-1)) || !Inside(site.End(1)) ||
                 site!=Grid(site.Xz,site.Turned,site.Kind) ||
-                (site.Kind==Piece.Shelter||site.IsTile) && (site.Xz.Abs().X>110-site.HalfDepth || site.Xz.Abs().Y>110-site.HalfDepth || site.Near(Depot,.88f))) return false;
+                (site.Kind==Piece.Shelter||site.IsTile) && (site.Xz.Abs().X>110-site.HalfDepth || site.Xz.Abs().Y>110-site.HalfDepth || !data.Survival && site.Near(Depot,.88f))) return false;
             for (int j=0; j<i; j++) if (site.Intersects(SiteOf(data.Parts[j]))) return false;
             total+=site.Cost;
         }
-        return total==InitialTimber+data.Delivered && Supported(data.Parts.Select(p=>(SiteOf(p),p.Y)));
+        return total==start+data.Delivered && Supported(data.Parts.Select(p=>(SiteOf(p),p.Y)));
 
         static bool Inside(Vector2 p) => MathF.Abs(p.X)<=110f && MathF.Abs(p.Y)<=110f;
     }
@@ -148,7 +166,7 @@ public sealed class Camp {
     // Reconcile by stable ID, without replaying construction costs or testing
     // occupancy. A rider may already be passing through a saved open doorway.
     public void Restore(CampData data) {
-        if (!Valid(data)) throw new ArgumentException("Invalid camp snapshot.",nameof(data));
+        if (!Valid(data) || data.Survival!=Survival) throw new ArgumentException("Invalid camp snapshot.",nameof(data));
         var remaining=new Dictionary<string,Segment>(Parts.Count,StringComparer.Ordinal);
         foreach (var part in Parts) remaining.Add(part.Id,part);
         Parts.Clear();
@@ -177,7 +195,7 @@ public sealed class Camp {
         }
         RefreshSiding();
         StackId=data.StackId;
-        TimberLeft=data.TimberLeft; Delivered=data.Delivered;
+        TimberLeft=data.TimberLeft; Delivered=data.Delivered; LargestHaul=data.LargestHaul;
     }
     // Each connected roof needs a load path to at least one wall or door.
     // No arbitrary span limit. Removing the final support is blocked up front.
@@ -404,7 +422,7 @@ public sealed class Camp {
         }
         if(s!=Grid(s.Xz,s.Turned,s.Kind))return "Align to the build grid";
         if(s.HalfDepth==0 && Occupied(s))return "Make room here";
-        if(s.Near(Depot,.88f))return "Leave room for the timber stack";
+        if(!Survival && s.Near(Depot,.88f))return "Leave room for the timber stack";
         int supply=budget??TimberLeft;
         return supply<s.Cost ? $"Need {s.Cost-supply} more timber   ·   {supply} available" : null;
     }
@@ -458,7 +476,7 @@ public sealed class Camp {
     public string CanLevel(Vector2 p,float radius) {
         if(!ground.OnMap(p.X,p.Y)||ground.Height(p.X,p.Y)<.5f)return "Needs dry land";
         foreach(var part in Parts)if(part.Site.Near(p,radius+.5f))return "Too close to a foundation";
-        if(Depot.DistanceTo(p)<radius+1.4f)return "Too close to the timber stack";
+        if(!Survival && Depot.DistanceTo(p)<radius+1.4f)return "Too close to the timber stack";
         if(occupied(p,radius))return "Clear the work area";
         return null;
     }

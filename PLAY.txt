@@ -1,11 +1,48 @@
-FERNSHORE   /   BUILDING AND STORAGE                        P4.6   0.5.6
-Solo and local co-op   •   December 18, 2026
+FERNSHORE   /   FRESH-WORLD SURVIVAL                         P4.7   0.5.7
+Solo and local co-op   •   December 19, 2026
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
 and keep the .pck and data folder beside it. On an Apple silicon Mac, open
 Fernshore.app. These are private development builds. Windows is unsigned.
 The Mac build has an ad hoc signature and is not notarized. If macOS
 blocks it, the source package can also run from Godot .NET on your Mac.
+
+YOUR FIRST COAST
+
+  Survival starts on seed 417 with an empty satchel, bare ground and
+  four wild Parasaurs. Try to bring 24 timber home in one trip. Your
+  route is up to you. The guide suggests nearby supplies as you play.
+
+  Looking for Bracken or your earlier build? In solo play, press H,
+  then L to switch to Sandbox. Repeat to return to Survival. Each mode
+  keeps its own worlds and last seed. H then P opens temporary rescue
+  practice. H then J shows field notes.
+
+  1   Aim down and press E to gather loose driftwood and flint west of
+      the starting spot. Collect blue reeds for Fiber. Press C and
+      double-click the flint axe or press 6. Tab closes the panel.
+      Your group learns recipes by discovering the materials.
+
+  2   Find a pair of pale fallen logs near the clearing. Keep the axe
+      in your satchel, aim at the logs and press E. You can also equip
+      the axe on your hotbar and left-click. Each of the four coastal
+      sites gives 4 timber, or 16 kg. Two loads will slow you down.
+
+  3   Press B, then 0 and place a chest on dry ground with a left click.
+      Right-click to return to Explore. Cut a second bundle, face the
+      chest and press F. Hover your timber and press T to store it.
+      Close with Tab. Cut a third bundle and use B, then 6 to build a
+      shelter within 12 m of the chest. The 8 timber come from both
+      the chest and your bag. Save the last bundle for a saddle.
+
+  4   Collect yellow Sunblooms and walk north to the meadow. Offer
+      three flowers one at a time, or use a sleep dart and guard the
+      sleeping animal before feeding it. See FIND THE HERD below.
+
+  5   Craft a pack harness for 3 Fiber to haul cargo. To ride instead,
+      craft a saddle for 2 driftwood, 6 Fiber and 2 timber. You need
+      a flint knife and keep it. Face the tame and press F to fit gear.
+      Set aside 1 Fiber and 1 Sunbloom for field treatment.
 
 BUILD A HOME
 
@@ -23,8 +60,8 @@ BUILD A HOME
   rotate a quarter turn, R to change gate width. Right-click or Esc
   returns to Explore. Press B again to pick the next piece.
 
-  Try a 2 m square storehouse with the 44 timber left at the starter
-  camp. Leave room in front of the door for access.
+  Try a 2 m square storehouse after your first timber run. Allow
+  28 timber for the house and a chest. Keep the doorway clear.
 
   1   Choose a dry patch and level it. Place a foundation, then aim at
       the same square to add a floor. On flat ground you can also lay
@@ -35,10 +72,9 @@ BUILD A HOME
       the exposed palisade into solid siding. E opens and closes the
       door. Use a wide gate in the enclosure for your Parasaur.
 
-  3   Place a chest outside the door or just beside the house. The
-      complete example costs 28 timber and leaves 16. Build outward
-      on the same 2 m grid. Every connected roof must touch a wall or
-      door somewhere along its edges. No support colors to manage.
+  3   Place a chest outside the door, or reuse your first chest to
+      bring the cost down to 24 timber. Expand on the same 2 m grid.
+      Every connected roof needs a wall or door along one edge.
 
   4   To change the floor plan, select Salvage. Aim at a piece to see
       the refund. Empty a chest before removing it. Take up the boards
@@ -58,12 +94,17 @@ SHARED STORAGE
   12 m of you, nearest first. A stored knife can satisfy a recipe and
   stays in place. Bring your own tools when gathering in the field.
 
-  Building checks the placement point. Within 21 m of the starting
-  stockpile it uses that timber first. Next come chests within 12 m
-  of the site, then your satchel. Outside camp, carry enough timber for
-  the first chest and bring in more by pack. Load the chest from your
-  satchel. Salvage sends timber to the camp stockpile in range or to
-  nearby chests with room and then your bag. Tame cargo stays separate.
+  In Survival, building uses chests within 12 m of the placement
+  point, then your satchel. Salvage fills local chests and returns
+  the rest to you. Tame cargo stays separate until you unload it.
+  On foot, bring your tame alongside a chest, face the animal, press
+  F and click Unload. You and the animal must both be within 12 m of
+  the receiving chests. The whole timber load must fit.
+
+  In Sandbox the original stockpile has first priority for builds
+  and refunds within 21 m. On foot beside the stack, press Tab and
+  click Store or Take. Shift-click moves one timber. Bring a loaded
+  tame alongside, open its pack with F and click Unload to deliver.
 
 TRAVEL ON FOOT
 
@@ -72,34 +113,32 @@ TRAVEL ON FOOT
   A or D with Ctrl to dodge a charging Utahraptor. When holding a reed
   pipe, the traveler keeps facing the aim point while stepping sideways.
 
-  Walk up to the herd beyond the gate. Look for a head lowered to graze.
+  Walk up to the meadow herd. Look for a head lowered to graze.
   Give the animal room when it raises its crest. Parasaurs rest on the
   ground after a sleep dart, and reach toward a flower when feeding.
 
-RIDE BRACKEN
+RIDE A PARASAUR
 
-  On a new coast, Bracken is saddled near camp. Face his saddle and
-  press E. On a saved coast, use F to fit his saddle if needed. Turn
-  toward open ground and keep W held for the whole sequence.
+  Fit a saddle with F on foot. Close the panel, face the saddle and
+  press E. Turn toward open ground and keep W held.
 
   1   Hold Alt (Option on Mac) for a slow four-legged walk.
   2   Release Alt for the usual trot.
-  3   Hold Shift for the sprint. Bracken lifts his forelimbs, the rider
-      leans forward and the camera stays level with the trail.
+  3   Hold Shift to sprint. The forefeet lift and the rider leans
+      forward while the camera stays level with the trail.
   4   Release Shift to settle back onto four feet. Hold Alt to walk.
       Press V to look behind or E to dismount with space on the side.
 
-  The same controls work with every saddled Parasaur. If your mount
-  tires, release Shift and let stamina recover before trying again.
-  The original gate exercise is under BRACKEN'S GATE below.
+  If your mount tires, release Shift and let stamina recover before
+  trying again. Sandbox includes a saddled Parasaur named Bracken.
 
 TRY THE REED PIPE
 
-  1   Gather driftwood, flint and blue reeds west of camp with E.
-      Press C, then 1 to craft a flint knife and 2 for a reed pipe.
-      Close with Tab. Press E to open the gate and again to cut purple
-      Duskbells just beyond it.
-      Craft a sleep dart with C, then 3. Keep a Sunbloom for feeding.
+  1   Gather driftwood, flint and blue reeds with E. Press C, then
+      1 for a flint knife and 2 for a reed pipe. Close with Tab. Use
+      E with the knife in your bag to cut purple Duskbells north of
+      the clearing. Craft a sleep dart with C, then 3. Keep a yellow
+      Sunbloom for feeding.
 
   2   Click Inventory. Drag the reed pipe to hotbar slot 7, or hover
       over it and press 7. Darts load from your satchel automatically.
@@ -183,10 +222,10 @@ FIELD RESCUE
 SAVING AND CO-OP
 
   • F5 saves. The host also saves on normal exit, after a world edit and
-    about every 30 seconds of active play. The game opens your last seed.
-    The first P4.6 save keeps the prior P4.1–P4.5 file as .p5.
-    Use matching P4.6 builds for everyone in the same world.
-    See HOSTING.txt for earlier versions and recovery instructions.
+    about every 30 seconds of active play. Launching normally resumes
+    the last mode and its last seed. P4.6 worlds open in Sandbox. The
+    first save keeps the original file with a .p6 suffix. See HOSTING.txt
+    for older versions and recovery instructions. Everyone needs P4.7.
   • Press H, then Tab to open World & co-op. Choose Host this coast.
     A friend on your trusted local network can enter your host address
     on the same screen and choose Join a host.
@@ -195,7 +234,7 @@ SAVING AND CO-OP
     Use a private network. Keep the port closed to the public internet.
   • H pauses solo play, including bleeding. Co-op stays live while
     the guide is open. The clock stops when nobody is playing. Everyone
-    shares animals and the timber stack. Each saddle takes one rider.
+    shares animals, discoveries and chests. Each saddle takes one rider.
     A guest who disconnects returns to their separate private coast.
   • The host saves and disconnects guests on normal exit. A dedicated
     host is also available. See HOSTING.txt for details.
@@ -225,42 +264,29 @@ INVENTORY AND CRAFTING
   • Shift-drag or Shift-T moves one item. Right-click cancels a drag.
   • On foot, click Harness, Saddle or Remove below the pack to change
     gear. You can also drag gear onto its matching button to fit it.
-  • At camp, stand beside the stockpile on foot and press Tab. Use Store
-    or Take to move all your timber or the camp supply. Shift-click to
-    move one piece. To unload a tame directly, bring it alongside the
-    stockpile, face it, press F and click the timber unload button.
 
 THE TIMBER RUN
 
-  Use a tame from an earlier save, or start on seed 417 and follow
-  “Find the herd” below to earn a companion before equipping it.
+  1   Bring a flint axe and a pack harness. Use C, then 6 for the axe
+      or 4 for the harness. Check for a spare Fiber and Sunbloom.
+      Leave room in your chest before you set out.
 
-  1   Walk the west side of camp for flint, driftwood and blue reeds.
-      Gather with E. Press C, then 4 to make a pack harness
-      (3 fiber) and 6 for a flint axe (1 driftwood and 1 flint).
-      For the riding option, also make a knife with 1, then a saddle
-      with 5. The saddle uses 2 driftwood and 3 fiber. Keep the knife.
-      Close Crafting with Tab. Check for a spare Fiber and Sunbloom.
+  2   Face your tame, press F and click Harness. Close with Tab. Press
+      Q in Explore to lead it. The harness carries more than the saddle.
+      If your camp has a gate, face it, press R to widen it as needed
+      and E to open it. Lead your companion north past the herd.
 
-  2   Face a tame up close. Press F, check the name, then click
-      Harness. Close with Tab. Press Q in Explore to lead it. The harness
-      carries more than the saddle. Press R facing the gate
-      to widen it if needed. Use E to open it. Make sure your follower
-      comes through before heading north past the herd.
+  3   Look for four dark log piles on the upper trail. Watch the east
+      side for the Utahraptor. Each pile yields 6 timber weighing 24 kg.
+      Stand close with the axe in your satchel, aim down and press E.
+      Face the tame and press F. Hover over timber on the left and
+      press T to load it. Close with Tab. Repeat for 24 timber total.
 
-  3   The path bends inland. Look for four fallen trunks beside the
-      upper trail. Check the east side for the Utahraptor before you
-      stop to cut wood. Each trunk gives 6 timber weighing 24 kg. Walk
-      up with the axe in your satchel, aim down and press E. Face your
-      tame and press F. Hover over timber on the left and press T to
-      load it. Close with Tab. Repeat until the pack holds 24 timber.
-      F5 saves your progress along the way.
-
-  4   Walk the same path south. Lead the animal all the way through the
-      open gate and approach the timber stack and chest on the south
-      side of camp. On foot, face your tame, press F and click the
-      timber unload button. Check that all 24 timber reach the stack.
-      That pays for a shelter and four new wall sections.
+  4   Follow the path south. On foot, lead the animal beside a chest.
+      Face your tame, press F and click Unload. Leave at least 96 kg
+      of free space across the nearby chests. You can spend the full
+      delivery on a shelter and four walls. In Sandbox, unload beside
+      the camp stockpile instead.
 
   5   If you crafted a saddle, click Saddle on the same animal. The
       harness goes back into your satchel. You can swap a loaded pack
@@ -268,10 +294,8 @@ THE TIMBER RUN
       pack. Close with Tab, face your saddled animal and press E to ride.
       E dismounts in a clear spot.
 
-  6   Close the panels and dismount. Level a clear patch with 2, then
-      select 6 for a 4 m square shelter. Rotate with Q and left-click
-      to place it. Use 3 for walls and 4 for a gate. Test the opening
-      with your Parasaur. Save with F5 and reopen the same coast.
+  6   On foot, use B to level a clear patch and build. Try a wide
+      gate for your Parasaur. Save with F5 and reopen the same coast.
 
   Movement stays at full speed through 30 kg on foot. Above that you
   walk very slowly and cannot sprint or jump. The harness can take the
@@ -282,19 +306,18 @@ THE TIMBER RUN
 
 FIND THE HERD
 
-  You can start on foot with an empty satchel. Stand near the left wall
-  of camp and look down at the bright yellow flowers. In Explore, press E
-  when you see the gather prompt. One patch gives three Sunblooms.
+  Look for bright yellow flowers near the north edge of the clearing.
+  Press E in Explore. One patch gives three Sunblooms.
 
-  Open the gate and walk north up the path. The meadow begins by the
-  water, with more grazers up the hill. Watch the crests. If a head lifts,
-  step back and wait for it to lower. Running through the herd can scatter
-  the group. Each individual keeps its markings, stats and progress.
+  Walk north up the path. The meadow begins by the water, with more
+  grazers up the hill. Watch the crests. When a head lifts, step back
+  and wait. Running through the herd can scatter the group. Each animal
+  keeps its markings, stats and progress.
 
-  Press H, then J for notes on both taming methods and the timber run.
-  The group shares plans. Supplies stay with the character who picked
-  them up. Each spot recovers after 150 seconds on the active world clock.
-  A building piece can cover a spot until you move the piece.
+  The group shares plans. Supplies stay with whoever picked them up.
+  Coastal logs recover in 15 minutes of active play. Other patches,
+  including inland timber, recover in 150 seconds. A building piece
+  can cover a spot until you move the piece.
 
 GENTLE FEEDING   /   CONTENTED
 
@@ -319,15 +342,16 @@ BRING IT HOME
 
   Both routes can earn six bonus levels. Face your new companion and
   press Q in Explore to follow or wait. Any player can take the lead.
-  Widen and open the gate before leading it back. If a follower gets
-  stuck, walk around the obstacle in short stages.
+  If a follower gets stuck, walk around the obstacle in short stages.
 
-  The four wild Parasaurs start bare. Bracken starts saddled for the
-  original riding and clearance exercise. His gear can also be changed.
+BRACKEN'S GATE   /   SANDBOX ONLY
 
-BRACKEN'S GATE
+  In solo play, use H then L to switch modes. A fresh Sandbox coast
+  has a saddled Bracken, a gate and a timber stack. The enclosure uses
+  20 of the starting 64 timber, leaving 44 for your next project.
+  Sandbox saddles use 2 driftwood, 3 Fiber and a knife that you keep.
 
-  1   Start on seed 417. Walk up to the closed gate and look at the doors.
+  1   On Sandbox seed 417, approach the closed gate and face the doors.
       Press E to open them. The first opening is only wide enough for you.
   2   Walk through and continue about seven metres along the path. Press Q
       to call Bracken. He should stop on the other side of the opening.
@@ -347,15 +371,15 @@ CONTROLS
   Shift       Sprint                   Space       Jump on foot
   Ctrl        Dodge on foot            Z           Lure on foot
   E           Use, gather or treat     Q           Follow/wait in Explore
-  B           Build menu              F           Tame pack or chest
+  B           Build menu               F           Tame pack or chest
   Tab         Inventory or close       C           Crafting
-  G           End feeding attempt
+  G           End feeding attempt      H then L    Switch mode offline
   T           Transfer stack           Shift + T   Transfer one
   X           Drop stack               Shift + X   Drop one
   1–8         Select hotbar slot       Wheel       Cycle slots
   Left click  Use tool or fire         Right click Aim pipe or exit build
   Q           Rotate piece             R           Change gate width
-  V           Change view              Home        Return to clearing
+  V           Change view              Home        Return in Sandbox
   H / Esc     Field guide              H then P    Practice / return
   H then J    Field notes              H then Tab  World and co-op
   F5          Save this coast          M           Toggle sound
@@ -364,7 +388,7 @@ CONTROLS
   Default slots     1 Explore   2 Level   3 Wall   4 Gate
                     5 Salvage   6 Shelter
 
-In the guide, R twice replaces this seed and clears its progress.
+In the guide, R twice clears the current seed in the active mode.
 N twice switches between 417 and 932. Switch back to reopen your build.
 Both actions are available offline. Use Quit game to exit. Escape closes
 open panels or puts away a tool before opening the guide.
@@ -374,13 +398,11 @@ a quarter. Holding Shift continuously leaves you at normal speed.
 
 WHAT TO EXPECT
 
-A wall costs 4 timber, a shelter or narrow gate 8, and a wide gate 12.
-The starter enclosure uses 20 of your 64 timber. Salvaging refunds it all.
-The quick shelter is still available. The modular pieces support one
-storey. Place a single roof tile on each cell you want to shelter.
+Modular buildings support one storey. Place a single roof tile on
+each cell you want to shelter.
 
 The headland has boundaries and the mountains are scenery. If a follower
 gets caught on a rock, guide it around in smaller steps or ride it clear.
-Home returns the controlled character to the clearing. It is disabled
+In Sandbox, Home returns you to the clearing. This shortcut is disabled
 while threatened, when carrying timber or when riding an animal with
-cargo. Escape first, then walk your load home or unload it.
+cargo. In Survival, walk or ride back.

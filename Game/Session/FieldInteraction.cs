@@ -10,7 +10,13 @@ public partial class Expedition {
     Beast subject;
     public HerdPose Inspected=>subject?.State;
     public int TameCount=>herd.Count(b=>b.State.Trait!=null&&!Dead(b.State.Id));
-    public string FieldGoal {
+    public string FieldGoal=>FieldAdvice().Goal;
+    internal (string Heading,string Goal) FieldAdvice(){
+        if(Survival)return SurvivalAdvice();
+        bool hauling=TameCount>0||Have("axe")>0||Have("timber")>0;
+        return (hauling?"The timber run":Mounted?"First crossing":"The meadow herd",SandboxGoal);
+    }
+    string SandboxGoal {
         get{
             if(Mounted)return "F   Pack    ·    E   Dismount";
             if(BagWeight>Cargo.Limit)return "Heavy load   ·   F   Move cargo";
@@ -34,6 +40,131 @@ public partial class Expedition {
             if(Walker.Position.Z>-3)return "Follow the trail north past camp";
             return "Walk up and stop 4–6 m away";
         }
+    }
+    static readonly string[] directions={"N","NE","E","SE","S","SW","W","NW"};
+    internal static string CompassPoint(int eighths)=>directions[(eighths%8+8)%8];
+    string BearingTo(Vector2 at){
+        var delta=at-Flat(Walker.Position);
+        if(delta.LengthSquared()<1)return "here";
+        return Mathf.RoundToInt(delta.Length())+" m "+CompassPoint(Mathf.RoundToInt(Vector2.Up.AngleTo(delta)*4/Mathf.Pi));
+    }
+    // Guide the player to supplies that are actually available. A cut trunk
+    // or a patch hidden under a new building must never be a destination.
+    string FindSupply(string kind,string action,bool shore=false){
+        Patch closest=null;
+        float best=float.PositiveInfinity;
+        var here=Flat(Walker.Position);
+        for(int i=0;i<patchArt.Count;i++){
+            var p=field.Spots[i];
+            if(p.Kind!=kind || shore&&!p.Shore || !patchArt[i].Visible || p.Ready>Seconds)continue;
+            float d=Xz(p).DistanceSquaredTo(here);
+            if(d>=best)continue;
+            closest=p;best=d;
+        }
+        if(closest==null)return shore?"Look for fallen logs inland":action;
+        return action+"   ·   "+BearingTo(Xz(closest));
+    }
+    (string,string) PipeAdvice()=>("Reed pipe",Have("dart")==0?"C   Make a sleep dart":$"Aim for the body   ·   {ShotMin}–{ShotMax} m");
+    (string,string) WildAdvice(Beast beast){
+        var a=beast.State;
+        if(a.Mood=="resting"){
+            string watch=a.Guard<WatchSeconds?$"Guard within 4 m   ·   {(int)a.Guard} / {WatchSeconds} s":
+                Have("bloom")>0?"E   Feed one Sunbloom":"Gather a yellow Sunbloom";
+            return ("Wakes in "+Mathf.CeilToInt(a.Timer)+" s",watch);
+        }
+        if(a.Visitor==PlayerId)return ("Building trust","Hold still until "+beast.Name+" eats");
+        if(a.Visitor!=null)return ("Building trust","Give your friend room to feed");
+        if(a.Trust==0 && HeldItem=="pipe")return PipeAdvice();
+        if(a.Trust>0 || a.BackOff)return ("Trust   "+a.Trust+" / 3",a.BackOff?"Step back to 4–6 m":
+            Have("bloom")==0?"Gather a yellow Sunbloom":a.Mood is "alert" or "flee"?"Give the herd time to settle":"Offer another Sunbloom with E");
+        return ("The meadow herd",Have("bloom")>0?"Offer three Sunblooms, one at a time":"H then J   Sunblooms or sleep darts");
+    }
+    (string,string) ReturnAdvice(Beast b){
+        const string title="Back to camp";
+        if(NearestChestPosition is not {} chest){
+            if(Mounted)return (title,"E   Dismount to build a chest");
+            return (title,MenuTimber>=4?"B   Place a chest on dry ground":"A chest needs 4 timber in your bag");
+        }
+        if(Mounted)return (title,(NearbyChestCount>0?"E   Dismount by chest":"Ride to chest")+"   ·   "+BearingTo(chest));
+        if(b.Body.Position.DistanceTo(Walker.Position)>PackReach && b.State.Leader!=PlayerId)
+            return (title,"Approach "+b.Name+"   ·   "+BearingTo(b.Pos));
+        if(NearbyChestCount>0 && b.Body.Position.DistanceTo(Walker.Position)<=PackReach){
+            if(UnloadProblem(me,CompanionPack(b))==null)return (title,"F   Open pack and click Unload");
+            if(b.Pos.DistanceTo(chest)<=StorageReach)return (title,"Make room in nearby chests");
+        }
+        string action=b.State.Pack.Gear=="saddle" && RideIssue(b.State)==null?"E   Ride to chest":
+            b.State.Leader==PlayerId?"Lead "+b.Name+" to chest":"Q   Lead to chest";
+        return (title,action+"   ·   "+BearingTo(chest));
+    }
+    string RideIssue(HerdPose a){
+        if(Impaired(a.Id))return "Wait until the wound heals";
+        if(BagWeight+Cargo.Weight(a.Pack.Items)>Cargo.Capacity("saddle",a))return "Lighten the load to ride";
+        return null;
+    }
+    (string,string) SaddleAdvice(){
+        const string title="A riding saddle";
+        if(CraftCount("knife")==0)return (title,"C   Make a flint knife first");
+        foreach(var (kind,amount) in PlanFor("saddle").Cost){
+            int need=amount-CraftCount(kind);
+            if(need>0)return (title,FindSupply(kind,$"E   Gather {need} more {Materials[kind].Label}",kind=="timber"));
+        }
+        return (title,"C   Double-click the saddle");
+    }
+    // These are suggestions derived from the live world, not saved objectives.
+    // A player may befriend the herd before building, or skip a harness entirely.
+    (string,string) SurvivalAdvice(){
+        if(Mode!=Tool.Explore)return ("Building","B   Choose a tool   ·   Right click   Exit");
+        var b=ActiveHerd;
+        if(!Mounted){
+            var wild=subject??herd.Find(t=>t.State.Trait==null &&
+                (t.State.Visitor==PlayerId || t.State.Mood=="resting"&&t.Pos.DistanceTo(Flat(Walker.Position))<=18));
+            if(wild!=null && wild.State.Trait==null)return WildAdvice(wild);
+            if(HeldItem=="pipe" && subject==null && Have("dart")>0)return PipeAdvice();
+        }
+        var a=b?.State;
+        bool available=a!=null && !Down(a.Id) && (a.Leader==null||a.Leader==PlayerId) && (a.Rider==null||Mounted);
+        if(available && a.Pack.Items.GetValueOrDefault("timber")>0)
+            return ReturnAdvice(b);
+        if(Mounted)return ("On the trail",Have("timber")>0?"F   Transfer timber to the saddle":"E   Dismount to cut fallen logs");
+        if(available && (subject==b || a.Leader==PlayerId || b.Body.Position.DistanceTo(Walker.Position)<=PackReach)){
+            if(Have("saddle")>0 && a.Pack.Gear!="saddle")return ("Ready to ride","F   Fit the saddle on "+b.Name);
+            if(a.Pack.Gear==null){
+                if(Have("harness")>0)return ("Ready to haul","F   Fit the harness on "+b.Name);
+                int fiber=PlanFor("harness").Cost["reed"];
+                return ("Harness or saddle",CraftCount("reed")<fiber?
+                    FindSupply("reed","E   Gather fiber from reeds"):$"C   Pack harness for {fiber} fiber");
+            }
+            if(Have("timber")>0)return ("The timber run","F   Open pack   ·   T   Load timber");
+            if(a.Pack.Gear=="saddle"&&subject==b)return ("In the saddle",RideIssue(a)??"E   Mount "+b.Name+"   ·   F   Pack");
+            if(a.Pack.Gear=="harness"&&subject==b)return ("On the trail","Q   Follow or wait   ·   F   Pack");
+        }
+        if(Have("axe")==0){
+            if(CraftCount("axe")>0)return ("A flint axe","F   Take the axe from a chest");
+            if(CraftCount("wood")==0)return ("A flint axe",FindSupply("wood","E   Gather driftwood"));
+            if(CraftCount("stone")==0)return ("A flint axe",FindSupply("stone","E   Gather flint"));
+            return ("A flint axe","C   Double-click the flint axe");
+        }
+        bool roof=Stock.Parts.Any(p=>p.Site.Kind is Piece.Shelter or Piece.Roof);
+        var nearest=NearestChestPosition;
+        bool chest=nearest.HasValue;
+        if(!roof || !chest){
+            if(!chest&&MenuTimber>=4)return ("Choose a campsite",MenuTimber>=8?
+                "B   Shelter 8   ·   Chest 4 timber":"B   Place a chest on dry ground");
+            if(!roof&&MenuTimber>=8)return ("A roof overhead","B   Shelter or build piece by piece");
+            if(chest&&Have("timber")>0)return ("A roof overhead",NearbyChestCount==0?
+                "Back to chest   ·   "+BearingTo(nearest.Value):"F   Open chest   ·   T   Store timber");
+            return (chest?$"Shelter   {MenuTimber} / 8":"Shore timber",FindSupply("timber","E   Cut fallen logs",true));
+        }
+        if(TameCount==0){
+            if(herd.All(t=>Dead(t.State.Id)))return ("The herd is gone","H   World & co-op   ·   Try another coast");
+            if(Have("pipe")>0&&Have("dart")>0)return ("The meadow herd",SlotNumber("pipe") is int key?
+                key+"   Ready pipe   ·   Keep a Sunbloom":"Tab   Drag the pipe to your hotbar");
+            return ("The meadow herd",Have("bloom")>0?"Walk north   ·   Stop 4–6 m away":"H then J   Sunblooms or sleep darts");
+        }
+        if(available && a.Pack.Gear==null)return ("Harness or saddle","F   Equip a tame   ·   H then J   Notes");
+        if(Stock.LargestHaul>=Cargo.Haul)return ("Timber run complete",$"Best delivery   ·   {Stock.LargestHaul} timber");
+        if(available && a.Pack.Gear=="harness" && Have("saddle")==0 && a.Leader==null)return SaddleAdvice();
+        return ("The timber run",Stock.LargestHaul>0?$"Best load   ·   {Stock.LargestHaul} / {Cargo.Haul} in one trip":$"Haul {Cargo.Haul} timber   ·   Take a harness north");
     }
     void ClearSelection(){plant=null;subject=null;recoveryTarget=null;}
     void CancelFeeding(){
@@ -86,21 +217,24 @@ public partial class Expedition {
         if(plant!=null){
             var item=Materials[plant.Kind];
             if(plant.Kind=="timber"){
-                Hint=Have("axe")==0?"Windfall   ·   C   Make a flint axe":"E   Cut 6 timber   ·   24 kg";
-                Tip="F   Load a nearby pack";return true;
+                int count=TimberYield(plant);
+                Hint=Have("axe")==0?(Known("axe")?"Windfall   ·   C   Make a flint axe":"Windfall   ·   Needs a flint axe"):
+                    $"E   Cut {count} timber   ·   {Cargo.Kg(count*Cargo.Mass("timber"))}";
+                Tip=Survival&&TameCount==0?"B   Build    ·    H then J   Field notes":"F   Load a nearby pack";return true;
             }
             Hint=plant.Kind=="poppy"&&Have("knife")==0?"Duskbell   ·   C   Make a flint knife":"E   Gather "+item.Label+"   × "+item.Yield;
             Tip="Tab   Inventory     ·     C   Crafting";return true;
         }
         if(subject==null)return false;
         var s=subject.State;
-        if(s.Trait==null && subject.Pos.DistanceTo(Flat(Walker.Position))>OfferMax && DinoDistance<4.4f && Have("pipe")==0){subject=null;return false;}
+        if(!Survival && s.Trait==null && subject.Pos.DistanceTo(Flat(Walker.Position))>OfferMax && DinoDistance<4.4f && Have("pipe")==0){subject=null;return false;}
         float d=Flat(Walker.Position).DistanceTo(subject.Pos);
         if(s.Trait!=null){
             if(s.Rider!=null){Hint=subject.Name+" has a rider";return true;}
             Hint=s.Leader==PlayerId?"Q   Wait here":"Q   Follow me";
-            if(d<4.9f&&s.Pack.Gear=="saddle")Hint="E   Ride     ·     "+Hint;
-            Tip=d>PackReach?"Approach for gear and cargo":"F   Gear and cargo";
+            float range=Walker.Position.DistanceTo(subject.Body.Position);
+            if(range<=4.9f&&s.Pack.Gear=="saddle")Hint=(RideIssue(s)??"E   Ride")+"     ·     "+Hint;
+            Tip=range>PackReach?"Approach for gear and cargo":"F   Gear and cargo";
             return true;
         }
         if(s.Mood=="resting"){

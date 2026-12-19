@@ -1,14 +1,30 @@
-# Fernshore · Building and storage
+# Fernshore · Fresh-world survival
 
-**P4.6 · Desktop prototype 0.5.6**  |  19 December 2026  |  Solo and private LAN co-op
+**P4.7 · Desktop prototype 0.5.7**  |  19 December 2026  |  Solo and private LAN co-op
 
-Can you get a loaded Parasaur home past a Utahraptor? Start on seed **417**, or continue your own coast. Unpack the entire desktop archive and open **Fernshore.exe** on Windows or **Fernshore.app** on an Apple silicon Mac. See [PLAY.txt](PLAY.txt) for the complete route and controls.
+You wake on a bare coast. Four wild Parasaurs graze to the north. Farther up the trail a Utahraptor patrols the best timber. Can you bring home **24 timber in one trip**?
 
-![Build menu beside a finished storehouse](Results/P46/Build.png)
+Unpack the entire archive and launch **Fernshore.exe** on Windows or **Fernshore.app** on an Apple silicon Mac. A first launch opens **Survival** on seed **417**. [PLAY.txt](PLAY.txt) has the full route and controls.
+
+**Returning to Bracken or an earlier save?** In offline solo play press **H**, then **L** to enter **Sandbox**. Repeat to switch back. Each mode keeps its own worlds, characters and last seed. **Home** returns you to the clearing in Sandbox only. **H**, then **P** opens a temporary rescue exercise in either mode.
+
+## From empty hands to a riding saddle
+
+1. **Make an axe.** Follow the on-screen bearings. Gather loose driftwood, flint and blue reeds with **E**. Press **C**, double-click the flint axe, then close with **Tab**. Discovering a material unlocks plans for the whole group.
+2. **Start with a chest.** Use **E** with the axe in your bag at a pair of pale fallen logs. Each of four coastal sites yields **4 timber** at **16 kg**. Two bundles put you over 30 kg and slow you to a crawl. Build a chest with **B**, **0**, left-click. Right-click to leave building.
+3. **Raise a shelter.** Cut a second pair, face the chest, press **F** and hover over your timber. Press **T** to store it. Close with **Tab**. Carry the third bundle to a dry spot within 12 m of the chest. **B**, **6** selects an 8-timber shelter. Keep the fourth bundle for a saddle.
+4. **Earn a companion.** Walk north. Stop 4–6 m from a grazing Parasaur and offer a yellow Sunbloom with **E**. Hold still until it eats. Back up and repeat for three accepted offerings. A Contented tame regains stamina faster. For faster recovery from exhaustion, use a sleep dart, guard the sleeper and feed it to earn the Resilient trait.
+5. **Choose gear.** A pack harness costs 3 Fiber and carries the full inland haul. To ride, make a flint knife and craft a saddle for 2 driftwood, 6 Fiber and 2 timber. You keep the knife. Open the tame’s pack with **F** on foot and fit the gear. Keep a spare Fiber and Sunbloom for field treatment.
+
+The coastal logs return after 15 minutes of active play. Other supplies, including larger inland windfalls, return after 150 seconds. **H**, then **J** opens field notes.
+
+[P4.7 test records](Results/P47/Checks.md)
+
+![Ochre carrying the last two timber back to the shelter on seed 417](Results/P47/Ride.png)
 
 ## Build your first storehouse
 
-Press **B** on foot. Pick a tool by clicking its icon or pressing a number while the palette is open. The tool stays selected for repeated placements. Aim at the ground, rotate with **Q**, and left-click when the outline turns green. Right-click to return to Explore. **B** is now dedicated to building. **C** still opens crafting.
+Press **B** on foot. Pick a tool by clicking its icon or pressing a number while the palette is open. The tool stays selected for repeated placements. Aim at the ground, rotate with **Q**, and left-click when the outline turns green. Right-click to return to Explore.
 
 | Key in menu | Tool | Timber | Where it fits |
 | --- | --- | ---: | --- |
@@ -23,19 +39,20 @@ Press **B** on foot. Pick a tool by clicking its icon or pressing a number while
 | 9 | Roof | 3 | Requires a wall, a door or a connected supported roof |
 | 0 | Chest | 4 | One shared 300 kg chest per ground or deck cell |
 
-A foundation, floor, three walls, door, roof and a chest next door cost **28 timber**. That leaves 16 from the starting 44. A large build can grow horizontally. Each connected roof needs at least one wall or door along its edge. A second storey is outside this pass.
+A foundation, floor, three walls, door, roof and a chest next door cost **28 timber**. Reuse your first chest and the rest of the house costs exactly one 24-timber delivery. Build outward on a single storey. Each connected roof needs at least one wall or door along its edge.
 
-![Aiming a roof over the porch](Results/P46/Preview.png)
+![Sandbox roof preview over the porch](Results/P46/Preview.png)
 
 ## Use nearby chests
 
 Aim at a chest on foot and press **F**. In Explore, **E** also works. Drag a stack, use **T** for a quick transfer, or **Shift + T** for one. The right panel closes when the chest is out of reach. Hover a recipe under **C** for an ingredient breakdown.
 
-![A recipe using fiber and a knife from a shared chest](Results/P46/Craft.png)
+![Earlier Sandbox recipe using fiber and a knife from a shared chest](Results/P46/Craft.png)
 
 - Crafting looks within 12 m of the player. It spends the satchel first and then uses the closest chests. A required knife can stay in storage. Gathering still requires the carried tool.
-- Construction looks within 12 m of the proposed piece. The starting timber pile has its original 21 m range and first priority. The rest comes from chests, then the satchel. Remote sites work without a starting pile.
-- Refunds go to the starting pile in range, then to local storage or the satchel outside camp. Nonempty chests and unsupported roofs block dismantling. A tame's pack is never spent automatically.
+- Building and salvage use chests within 12 m of the placement point, then your satchel. Empty a chest before removing it and leave a support for each roof.
+- In Survival, unload a tame on foot with **F** and **Unload**. Only chests within 12 m of both you and your tame count. The whole timber load must fit. The nearest chests to the animal fill first. Crafting and construction leave packed cargo alone.
+- In Sandbox the original timber stockpile takes priority for construction and refunds within 21 m. Unload a tame beside the stack.
 
 [Build checks, migration and limitations](Results/P46/Checks.md)
 
@@ -47,15 +64,15 @@ The Utahraptor lifts its head to warn, lowers it before a strike and lands in a 
 
 [Review the checks and limitations](Results/P45/Checks.md) · [See the previous Bracken study](Results/P44/Checks.md)
 
-## Ride Bracken
+## Ride a Parasaur
 
-On a new coast, approach the saddled Parasaur by the gate and press **E**. If his saddle has been removed, use **F** to put it back. Face an open stretch of ground and keep **W** down. Hold **Alt** (**Option** on Mac) to walk, release it to trot, then hold **Shift** to sprint. Release Shift and watch the forefeet return to the ground. **V** looks behind. **E** dismounts.
+Approach a saddled Parasaur and press **E**. Keep **W** down. Hold **Alt** (**Option** on Mac) to walk, release it to trot, then hold **Shift** to sprint. Release Shift to settle back onto four feet. **V** looks behind. **E** dismounts.
 
-On every mount the blanket and straps bend with the animal’s back. The rider’s hips follow the saddle while the waist absorbs the changes in pitch. The riding speeds, stamina costs and collision sizes are unchanged.
+A fresh Sandbox world includes a saddled Bracken near the gate, 44 timber at the stockpile and the earlier saddle recipe of 2 driftwood and 3 Fiber with a flint knife. Try the original gate exercise in [PLAY.txt](PLAY.txt).
 
 ## Put the reed pipe to work
 
-1. Collect flint, driftwood and blue reeds. Craft a flint knife and a reed pipe with **C**, **1**, **2**. Pick Duskbell using **E** beyond the gate, then craft sleep darts with **C**, **3**. Keep a Sunbloom for the sleeping animal.
+1. Collect flint, driftwood and blue reeds. Craft a flint knife and a reed pipe with **C**, **1**, **2**. Close with **Tab**. Cut purple Duskbells north of the clearing with **E**, then craft sleep darts with **C**, **3**. Keep a Sunbloom for the sleeping animal.
 2. On the Inventory tab, drag the pipe onto slot **7**. You can also hover over it and press **7**. The item and its weight stay in your satchel. Every player has separate bindings.
 3. Close with **Tab**. Press **7** to equip. Approach a wild Parasaur to within 5–14 m. Aim at the body. Hold the right mouse button to focus, then left-click to fire. A green reticle indicates a clear shot. Missing costs ammunition. Press **7** again to put the pipe away.
 4. Stay within 4 m for eight seconds. Offer a Sunbloom with **E** before the animal wakes up.
@@ -78,21 +95,26 @@ In solo play, press **H**, then **P**. Practice starts on a temporary coast with
 3. **Stop the bleeding.** A downed tame has up to 150 seconds. Each further hit costs 35 seconds. Keep the hunter at least 8 m away from the animal. On foot in Explore, get within 3.5 m of the tame, press **E** once and stay close for 2 seconds. Successful treatment consumes **1 Fiber and 1 Sunbloom** from your satchel.
 4. **Guard the recovery.** The animal rests for 9 seconds, then can follow slowly for 45 seconds before it can be ridden again. Another bite during recovery is fatal. Press **Q** to lead it home.
 
-Bleeding continues out of sight while the world runs. The solo guide pauses the clock. Co-op stays live until the last player leaves. A dead animal is permanently lost. Anyone can recover its gear and cargo at the marked bag with **E** on foot. If you die, you return to camp and your supplies stay in a separate marked bag.
+Bleeding continues out of sight while the world runs. The solo guide pauses the clock. Co-op stays live until the last player leaves. A dead animal is permanently lost. Anyone can recover its gear and cargo at the marked bag with **E** on foot. If you die, you return to the starting beach and your supplies stay in a separate marked bag.
 
 ## Take the trail
 
-- Press **H**, then **J** for field notes. Gather with **E**. Tame a Parasaur by offering three Sunblooms or by guarding and feeding it after a sleep dart. Keep a spare yellow Sunbloom and gather Fiber from blue reeds for aid.
-- **Tab** opens your satchel while you walk or ride. **C** shows known recipes. Hover for costs and double-click on foot to craft. Make a flint axe and a harness for hauling, or a saddle for riding.
-- **F** opens the nearby tame’s pack or your mount’s pack. Fit equipment on foot. Drag between grids or hover and press **T** to transfer as much as fits. Hold **Shift** to transfer one. **Tab** or **Esc** closes the panels. **T** only transfers items between inventories.
-- Lead with **Q**. Widen the gate with **R**, open it with **E**, then follow the trail north. Walk the western edge of the last bend and watch the east side. Back off at the warning to avoid pursuit. Cut four fallen trunks with **E**. A harnessed Parasaur can carry all 24 timber (96 kg) in one trip.
-- Back at the stockpile, open the tame’s pack and unload. Select **6** with the panels closed to place an 8-timber shelter. Rotate with **Q**. Use **3** for walls and **4** for a gate. **F5** saves your coast.
+- Fit a harness and use **Q** in Explore to lead your Parasaur north. If you built a gate, widen it with **R** and open it with **E**. Follow the west side of the last bend and watch the trees to your right. Back away when the hunter warns.
+- Carry your axe. Use **E** on each inland log pile for 6 timber. Face your tame, press **F**, hover over the timber in your bag and press **T** to load. A harnessed Parasaur can carry all four bundles, **96 kg**, in one trip.
+- Lead your tame south to your chest and unload. Spend the timber on a storehouse or keep it for a larger build. **F5** saves your coast.
 
 ## Saves and co-op
 
-Use P4.6 on the host and all clients. Press **H**, then **Tab** for World & co-op. Keep the session on a trusted network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and moving a coast.
+Use P4.7 on the host and all clients. Press **H**, then **Tab** for World & co-op. Guests enter the host’s world. Keep TCP 27417 on a trusted private network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and transfers.
 
-Back up the save directory before upgrading. P4.6 uses save and network format 6. The first save preserves an original P4.1–P4.5 coast as a separate `.p5` file. P4 produces `.p4`. P3 and P3.1 both produce `.p3`. P1 and P2 produce `.p1` and `.p2`. These copies are separate from the rotating `.bak` file.
+Back up the save directory before upgrading. P4.7 uses save and network format **7**. A normal launch resumes Survival unless `last-mode.txt` contains `sandbox`. The launch options `--survival` and `--sandbox` work after the `--` separator on desktops and dedicated servers.
+
+| Mode | World on seed 417 | Last seed |
+| --- | --- | --- |
+| Survival | `survival-417.json` | `last-survival-seed.txt` |
+| Sandbox, including all earlier saves | `coast-417.json` | `last-seed.txt` |
+
+The first save of an older world keeps the original once, separate from the rotating `.bak` file. P4.6 creates `.p6`, P4.1–P4.5 create `.p5`, P4 creates `.p4`, P3 and P3.1 create `.p3`, and earlier worlds get `.p1` or `.p2`.
 
 Read the [P4.1 test record](Results/P41/Checks.md). Earlier records include [P4 expedition tests](Results/P4/Checks.md), [P3.1 checks](Results/P31/Checks.md), [inventory](Results/P31/packs.png), [crafting](Results/P31/craft.png), [P3 hauling tests](Results/P3/P3.md), [the loaded harness](Results/P3/timber.png) and [the earlier cargo screen](Results/P3/cargo.png).
 
@@ -121,9 +143,13 @@ Run from `Game` after building. The first command checks game logic, including d
 FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1600x900 --fixed-fps 15 -- --shoot --build-only
 ```
 
-The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.6 executable.
+The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.7 executable.
 
 ```sh
+python3 -B ../Tools/survival_test.py
+python3 -B ../Tools/survival_haul_test.py
+python3 -B ../Tools/modes_test.py
+python3 -B ../Tools/survival_lan_test.py
 python3 -B ../Tools/joinery_lan_test.py
 python3 -B ../Tools/belt_lan_test.py
 python3 -B ../Tools/drop_lan_test.py
@@ -139,6 +165,8 @@ python3 -B ../Tools/cargo_lan_test.py
 python3 -B ../Tools/mounted_transfer_test.py
 python3 -B ../Tools/build_stock_test.py
 ```
+
+The survival checks play through both taming routes, save and reload an earned mount and exercise shared storage with two guests. The haul test brings 24 timber back through a live patrol. The modes test connects a Sandbox player to a Survival server and checks both worlds on disconnect. To check migration and isolation of the two worlds on the same seed, set `FERN_P46` to the P4.6 executable and run `python3 -B ../Tools/p46_save_test.py`. Keep `GODOT` or `FERN_EXE` pointed at P4.7.
 
 The expedition test takes the full haul past the active patrol on seed 417. The rescue test branches one downed animal into separate recovery and loss saves. The LAN test stages a casualty for two clients. The hauling benchmark disables the predator to preserve the P3 comparison.
 
@@ -200,6 +228,8 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 | Game/Session/Hotbar.cs, Pipe.cs and Drop.cs | Item bindings, authority checks, aiming and loose items |
 | Game/UI/Belt.cs and Game/Art/HandGear.cs | Slots, pointer controls, reticle and first-person equipment |
 | Game/Session | World records, saves, command receipts, player and server simulation, network transport, guest interpolation and test scenarios |
+| Game/Session/WorldStore.cs and Continuity.cs | Mode selection, per-seed files, migration and backup |
+| Game/Session/Chests.cs | Shared crafting, building supplies, salvage and pack unloading |
 | Game/Session/CoastKit.cs | Recipe quantities, names, interaction ranges, durations, recovery rates and save validation |
 | Game/Session/Meadow.cs, Herd.cs and FieldInteraction.cs | Resource sites, discovery, individual persistence, behavior and interaction prompts |
 | Game/Session/Cargo.cs and Hauling.cs | Mass, carrying capacity, individual pack transactions, construction debits and refunds |

@@ -62,7 +62,7 @@ public partial class Expedition
         bool restore=IsGuest;
         Connecting=IsGuest=false;latest=null;
         if(restore&&localBackup!=null){
-            Rebuild(localBackup.State.Seed);
+            Rebuild(localBackup.State.Seed,localBackup.State.Camp.Survival);
             LoadDisk(localBackup);
         }
         if(restore)SetPause(true);
@@ -135,7 +135,7 @@ public partial class Expedition
             if(p.Type!="welcome"||p.State?.Version!=RecordFormat.Version||!RecordFormat.Valid(p.State)||!RecordFormat.IsId(p.Player)||
                !p.State.Frame.Users.Any(a=>a.Id==p.Player)||p.Seq<0)throw new InvalidDataException();
             IsGuest=true;Connecting=false;
-            Rebuild(p.State.Seed);
+            Rebuild(p.State.Seed,p.State.Camp.Survival);
             RestoreLand(p.State);
             PlayerId=p.Player;localSeq=p.Seq;
             me=new Member(PlayerId,Walker,traveler);
@@ -152,7 +152,7 @@ public partial class Expedition
             case "edit" when p.Change is {} change:
                 if(change.Revision!=Revision+1)throw new InvalidDataException("Out-of-sequence edit");
                 if(change.Field!=null && CoastKit.ValidField(change.Field)) ReceiveField(change.Field);
-                else if(change.Camp!=null && change.Camp.StackId==Stock.StackId)RestoreCamp(change.Camp);
+                else if(change.Camp!=null && change.Camp.Survival==Survival && change.Camp.StackId==Stock.StackId)RestoreCamp(change.Camp);
                 else if(change.Brush is {} b && Land.OnMap(b.X,b.Z)&&b.Height is >=.5f and <=64)ShapeLand(b);
                 else throw new InvalidDataException();
                 Revision=change.Revision;
@@ -179,19 +179,19 @@ public partial class Expedition
             });
     }
     void ReceiveFrame(SceneFrame f,bool first){
-        if(!RecordFormat.Valid(f)||f.Users.Length>10||f.Dino.Id!=DinoId||!f.Users.Any(u=>u.Id==PlayerId))
+        if(!RecordFormat.Valid(f,survival:Survival)||f.Users.Length>10||f.Dino?.Id!=DinoId||!f.Users.Any(u=>u.Id==PlayerId))
             throw new InvalidDataException("Bad frame");
         latest=f;interpolation=.05f;Seconds=f.Seconds;
         foreach(string id in players.Keys.Where(k=>!f.Users.Any(u=>u.Id==k)).ToArray()){
             var body=players[id].Body;players.Remove(id);island.RemoveChild(body);body.QueueFree();
         }
         var oldMount=RideBody(me);
-        SeatId=f.Dino.Rider;LeaderId=f.Dino.Leader;brackenPack=f.Dino.Pack;
+        SeatId=f.Dino?.Rider;LeaderId=f.Dino?.Leader;brackenPack=f.Dino?.Pack;
         ReceiveHerd(f,first);
         AcceptDanger(f.Danger,first);
         var newMount=RideBody(me);
         bool changed=oldMount!=newMount;
-        if(first||changed && newMount==Dino){
+        if(!Survival && (first||changed && newMount==Dino)){
             Dino.Position=f.Dino.Pos.Vec();
             Dino.Rotation=new(0,f.Dino.Angle,0);
         }
@@ -232,9 +232,11 @@ public partial class Expedition
             body.Position=body.Position.DistanceSquaredTo(target)>5?target:body.Position.Lerp(target,alpha);
         }
         BlendHerd(alpha);
-        Blend(Dino,latest.Dino.Pos);
-        Dino.Rotation=new(0,Mathf.LerpAngle(Dino.Rotation.Y,latest.Dino.Angle,alpha),0);
-        angleGlide=latest.Dino.Speed;
+        if(!Survival){
+            Blend(Dino,latest.Dino.Pos);
+            Dino.Rotation=new(0,Mathf.LerpAngle(Dino.Rotation.Y,latest.Dino.Angle,alpha),0);
+            angleGlide=latest.Dino.Speed;
+        }
         foreach(var pose in latest.Users){
             var u=players[pose.Id];
             if(RideBody(u) is {} mount){u.Body.Position=mount.Position+Vector3.Up*2;continue;}

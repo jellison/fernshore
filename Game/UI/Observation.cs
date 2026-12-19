@@ -36,7 +36,7 @@ public partial class FieldGuide {
         if(fill>0)DrawRect(new Rect2(x+18,y+76,267*fill,5),accent);
         if(!tame&&!sleeping)for(int i=1;i<3;i++)DrawRect(new Rect2(x+17+i*89,y+75,3,7),night);
         string line=tame?"Level "+(a.Wild.Sum()+a.Bonus.Sum())+"   ·   +"+a.Bonus.Sum()+" bonus levels":
-            sleeping?"Watch   "+(int)a.Guard+" / 8 s     ·     Wakes in "+Mathf.CeilToInt(a.Timer)+" s":
+            sleeping?$"Watch   {(int)a.Guard} / {CoastKit.WatchSeconds} s     ·     Wakes in {Mathf.CeilToInt(a.Timer)} s":
             "Trust   "+a.Trust+" / 3     ·     Quality   "+a.Quality+"%";
         Text(line,bold,16,18,108,parchment);
         if(tame){
@@ -46,6 +46,6 @@ public partial class FieldGuide {
             string label=gear==null?"No gear   ·   F   Fit harness or saddle":(gear=="saddle"?"Saddle":"Harness")+"   ·   "+
                 Cargo.Kg(Cargo.Weight(a.Pack.Items))+" / "+Cargo.Kg(Cargo.Capacity(gear,a));
             Text(label,bold,15,18,176,amber);
-        }else Text(sleeping?"Feed before it wakes":"Walk quietly near the herd",body,14,18,129,muted);
+        }else Text(sleeping?"Feed one Sunbloom before it wakes":a.Trust==0?"Walk quietly near the herd":"Step back between offers",body,14,18,129,muted);
     }
 }

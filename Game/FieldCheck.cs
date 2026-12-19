@@ -21,12 +21,14 @@ public partial class FieldCheck : Node
                 if(OS.GetCmdlineUserArgs().Contains("--equipment-only")){
                     checkedCount+=await Game.CheckBelt();
                     checkedCount+=await Game.CheckDrops();
+                }else if(OS.GetCmdlineUserArgs().Contains("--survival-only")){
+                    checkedCount+=await Game.CheckSurvival();
                 }else if(OS.GetCmdlineUserArgs().Contains("--building-only")){
                     checkedCount+=await Game.CheckHouse();
                 }else if(OS.GetCmdlineUserArgs().Contains("--chests-only")){
                     checkedCount+=await Game.CheckChests();
                 }else await Verify();
-                GD.Print($"PASS  Fernshore P4.6: {checkedCount} checks");
+                GD.Print($"PASS  Fernshore P4.7: {checkedCount} checks");
             }
             else
             {
@@ -163,6 +165,7 @@ public partial class FieldCheck : Node
         checkedCount+=await Game.CheckBelt();
         checkedCount+=await Game.CheckChests();
         checkedCount+=await Game.CheckHouse();
+        checkedCount+=await Game.CheckSurvival();
     }
 
     private static void KeyEvent(Key key, bool pressed)
@@ -315,6 +318,27 @@ public partial class FieldCheck : Node
         folder = ProjectSettings.GlobalizePath(folder);
         System.IO.Directory.CreateDirectory(folder);
         Game.ShowHud = true;
+        if(OS.GetCmdlineUserArgs().Contains("--survival-only")){
+            Game.Rebuild(417,true);await Advance(8);
+            await Capture(folder,"Landfall.png");
+            Tap(Key.H);await Capture(folder,"Modes.png");
+            Tap(Key.J);await Capture(folder,"Notes.png");
+            Tap(Key.Escape);
+            string sample=OS.GetEnvironment("FERNSHORE_SAMPLE");
+            if(string.IsNullOrWhiteSpace(sample))return;
+            Game.StudyReturn(sample);await Advance(6);
+            await Capture(folder,"Return.png");
+            Game.SetCamera(-.68f,-.23f);
+            await Capture(folder,"Ride.png");
+            Tap(Key.E);await Advance(5);
+            Game.Walker.Position=Game.Surface(new(1.85f,13.7f),.07f);
+            Game.SetCamera(.33f,-.115f);
+            Game.Tell("",0);await Advance(5);
+            await Capture(folder,"FirstCamp.png");
+            Game.ShowHud=false;Game.Walker.Position=Game.Surface(new(4.85f,11.2f),.07f);
+            Game.SetCamera(.76f,-.095f);await Advance(6);
+            await Capture(folder,"Camp.png");return;
+        }
         if(OS.GetCmdlineUserArgs().Contains("--build-only")){
             Game.HouseStudy();await Advance(4);
             await Capture(folder,"Home.png");

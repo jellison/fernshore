@@ -5,7 +5,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 
-// One writer owns this directory. Only coast-<seed>.json travels between hosts.
+// One writer owns this directory. Only the chosen coast or survival JSON travels between hosts.
 // The local profile remains here even when a different host's world is loaded.
 public sealed class WorldStore : IDisposable
 {
@@ -17,6 +17,9 @@ public sealed class WorldStore : IDisposable
 
     public string Profile { get; }
     public int LastSeed { get; private set; } = 417;
+
+    public bool LastSurvival { get; private set; }
+    public int LastSurvivalSeed { get; private set; } = 417;
 
     public WorldStore(string root)
     {
@@ -41,12 +44,17 @@ public sealed class WorldStore : IDisposable
             if (!RecordFormat.IsId(Profile)) throw new InvalidDataException("Invalid local profile.");
             if (int.TryParse(ReadText(SeedPath, 64), NumberStyles.Integer,
                              CultureInfo.InvariantCulture, out int seed)) LastSeed = seed;
+            if (int.TryParse(ReadText(SurvivalSeedPath, 64), NumberStyles.Integer,
+                             CultureInfo.InvariantCulture, out int fresh)) LastSurvivalSeed = fresh;
+            LastSurvival = ReadText(ModePath, 64)?.Trim() != "sandbox";
         }
         catch { Dispose(); throw; }
     }
 
     string SeedPath => Path.Combine(root, "last-seed.txt");
-    string CoastPath(int seed) => Path.Combine(root, "coast-" + seed.ToString(CultureInfo.InvariantCulture) + ".json");
+    string SurvivalSeedPath => Path.Combine(root, "last-survival-seed.txt");
+    string ModePath => Path.Combine(root, "last-mode.txt");
+    string CoastPath(int seed,bool survival) => Path.Combine(root, (survival ? "survival-" : "coast-") + seed.ToString(CultureInfo.InvariantCulture) + ".json");
 
     static string ReadText(string path, int limit)
     {
@@ -67,8 +75,9 @@ public sealed class WorldStore : IDisposable
         if (save?.State == null || save.SavedUtc == default || save.History == null)
             throw new InvalidDataException("Incomplete coast save.");
         bool legacy=reading && save.State.Version is 1 or 2;
-        if (!legacy && !(reading && save.State.Version is 3 or 4 or 5) && save.State.Version != RecordFormat.Version)
+        if (!legacy && !(reading && save.State.Version is 3 or 4 or 5 or 6) && save.State.Version != RecordFormat.Version)
             throw new InvalidDataException("Unsupported coast save version.");
+        if (save.State.Version<7 && save.State.Camp?.Survival==true) throw new InvalidDataException("Invalid legacy world mode.");
         if (!(legacy ? CoastKit.LegacyValid(save.State) : RecordFormat.Valid(save.State))) throw new InvalidDataException("Invalid coast save.");
         var keys = new HashSet<(string, long)>();
         foreach (var r in save.History)
@@ -79,15 +88,16 @@ public sealed class WorldStore : IDisposable
         }
     }
 
-    public DiskWorld Read(int seed)
+    public DiskWorld Read(int seed,bool survival=false)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
-        string text = ReadText(CoastPath(seed), MaxBytes);
+        string text = ReadText(CoastPath(seed,survival), MaxBytes);
         if (text == null) return null;
         DiskWorld save;
         try { save = RecordFormat.Decode<DiskWorld>(text); }
         catch (JsonException ex) { throw new InvalidDataException("Unreadable coast save.", ex); }
         Validate(save,true);
+        if (save.State.Camp.Survival != survival) throw new InvalidDataException("Coast mode mismatch.");
         if (save.State.Seed != seed) throw new InvalidDataException("Coast seed mismatch.");
         return save;
     }
@@ -100,19 +110,26 @@ public sealed class WorldStore : IDisposable
         ObjectDisposedException.ThrowIf(disposed, this);
         Validate(saved);
         int seed = saved.State.Seed;
-        var previous = Read(seed)?.State; // Refuse corrupt or incompatible files even on reset.
+        bool survival = saved.State.Camp.Survival;
+        string path = CoastPath(seed,survival);
+        var previous = Read(seed,survival)?.State; // Refuse corrupt or incompatible files even on reset.
         if (!reset && previous != null &&
             (previous.World != saved.State.World || previous.Revision > saved.State.Revision))
             throw new InvalidDataException("The saved coast has changed.");
         // Pin the original once, separate from the rotating backup.
-        if (previous?.Version is 1 or 2 or 3 or 4 or 5) {
-            string original=CoastPath(seed)+".p"+previous.Version;
-            if(!File.Exists(original))File.Copy(CoastPath(seed),original);
+        if (previous?.Version is 1 or 2 or 3 or 4 or 5 or 6) {
+            string original=path+".p"+previous.Version;
+            if(!File.Exists(original))File.Copy(path,original);
         }
-        Commit(CoastPath(seed), RecordFormat.Encode(saved), previous != null, keepBackup:true);
-        if (LastSeed != seed || !File.Exists(SeedPath))
-            Commit(SeedPath, seed.ToString(CultureInfo.InvariantCulture), File.Exists(SeedPath));
-        LastSeed = seed;
+        Commit(path, RecordFormat.Encode(saved), previous != null, keepBackup:true);
+        string selection = survival ? SurvivalSeedPath : SeedPath;
+        if ((survival ? LastSurvivalSeed : LastSeed) != seed || !File.Exists(selection))
+            Commit(selection, seed.ToString(CultureInfo.InvariantCulture), File.Exists(selection));
+        if (survival) LastSurvivalSeed = seed;
+        else LastSeed = seed;
+        if (LastSurvival != survival || !File.Exists(ModePath))
+            Commit(ModePath, survival ? "survival" : "sandbox", File.Exists(ModePath));
+        LastSurvival = survival;
     }
 
     // Flush the complete replacement on the same volume before switching names.

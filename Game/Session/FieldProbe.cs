@@ -8,46 +8,68 @@ using static CoastKit;
 // Walk, gather, craft, tame and ride through controls. Pack actions use the
 // same callbacks as the cargo panel after opening it with the keyboard.
 public partial class Expedition {
+    // Shared input and movement controls for the field and survival runs.
+    async Task Step(int n=1){
+        for(int i=0;i<n;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+    }
+    void Expect(bool ok,string message){
+        if(!ok)throw new InvalidOperationException($"{message} | {Walker.Position} | {Hint} | {Notice} | {herd[0].State.Mood}");
+        GD.Print("PASS  "+message);
+    }
+    void Tap(Key k){
+        foreach(bool pressed in new[]{true,false}){
+            using var e=new InputEventKey{Keycode=k,PhysicalKeycode=k,Pressed=pressed};
+            Input.ParseInputEvent(e);Input.FlushBufferedEvents();
+        }
+    }
+    async Task AimAt(Vector3 p){
+        var delta=p-(Walker.Position+Vector3.Up*1.65f);
+        SetCamera(Face(Flat(delta)),Mathf.Atan2(delta.Y,Flat(delta).Length()));
+        await Step(3);
+    }
+    async Task Walk(Vector2 target){
+        int limit=380;
+        Input.ActionPress("walk_w");
+        while(Flat(Walker.Position).DistanceTo(target)>.43f && --limit>0){
+            SetCamera(Face(target-Flat(Walker.Position)),-.03f);
+            await Step();
+        }
+        Input.ActionRelease("walk_w");
+        await Step(16);
+        if(limit<=0)throw new Exception($"Path blocked going to {target} from {Walker.Position}. Animals: "+string.Join(", ",herd.Select(b=>b.Pos)));
+    }
+    void Click(){
+        foreach(bool down in new[]{true,false}){
+            using var click=new InputEventMouseButton{ButtonIndex=MouseButton.Left,Pressed=down};
+            Input.ParseInputEvent(click);Input.FlushBufferedEvents();
+        }
+    }
+    async Task CalmTame(Beast b){
+        var a=b.State;
+        for(int i=1;i<=3;i++){
+            await Walk(b.Pos+Vector2.Down*4.7f);
+            await Step(70);
+            await AimAt(b.Body.Position+Vector3.Up*1.35f);
+            Expect(subject==b&&a.Mood=="graze","Reading a calm animal for offer "+i);
+            Tap(Key.E);await Step(5);
+            Expect(a.Mood=="approach"&&Have("bloom")==4-i,"Food remains in hand until approach "+i);
+            await Step(160);
+            Expect(a.Trust==i && Have("bloom")==3-i,"Accepted offering "+i+" exactly once");
+        }
+        Expect(a.Trait=="Contented","Three calm approaches earn Contented");
+    }
+    async Task Pick(int index,bool viaAxe=false){
+        var spot=field.Spots[index];
+        await AimAt(Surface(Xz(spot),spot.Shore||spot.Kind is "wood" or "stone"?.22f:.63f));
+        Expect(plant?.Id==spot.Id,"Can identify "+Materials[spot.Kind].Label+" on foot");
+        int n=Have(spot.Kind);
+        if(viaAxe)Click();else Tap(Key.E);
+        await Step(3);
+        Expect(Known(spot.Kind)&&Have(spot.Kind)==n+(spot.Shore?4:Materials[spot.Kind].Yield) && !patchArt[index].Visible,
+            "Gathered "+spot.Kind+" once and learned the material");
+    }
     async void ProbeField(string mode){
         try{
-            async Task Step(int n=1){
-                for(int i=0;i<n;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-            }
-            void Expect(bool ok,string message){
-                if(!ok)throw new InvalidOperationException($"{message} | {Walker.Position} | {Hint} | {Notice} | {herd[0].State.Mood}");
-                GD.Print("PASS  "+message);
-            }
-            void Tap(Key k){
-                foreach(bool pressed in new[]{true,false}){
-                    using var e=new InputEventKey{Keycode=k,PhysicalKeycode=k,Pressed=pressed};
-                    Input.ParseInputEvent(e);Input.FlushBufferedEvents();
-                }
-            }
-            async Task AimAt(Vector3 p){
-                var delta=p-(Walker.Position+Vector3.Up*1.65f);
-                SetCamera(Face(Flat(delta)),Mathf.Atan2(delta.Y,Flat(delta).Length()));
-                await Step(3);
-            }
-            async Task Walk(Vector2 target){
-                int limit=380;
-                Input.ActionPress("walk_w");
-                while(Flat(Walker.Position).DistanceTo(target)>.43f && --limit>0){
-                    SetCamera(Face(target-Flat(Walker.Position)),-.03f);
-                    await Step();
-                }
-                Input.ActionRelease("walk_w");
-                await Step(16);
-                if(limit<=0)throw new Exception($"Path blocked going to {target} from {Walker.Position}. Animals: "+string.Join(", ",herd.Select(b=>b.Pos)));
-            }
-            async Task Pick(int index){
-                var spot=field.Spots[index];
-                await AimAt(Surface(Xz(spot),spot.Kind is "wood" or "stone"?.22f:.63f));
-                Expect(plant?.Id==spot.Id,"Can identify "+Materials[spot.Kind].Label+" on foot");
-                int n=Have(spot.Kind);
-                Tap(Key.E);await Step(3);
-                Expect(Known(spot.Kind)&&Have(spot.Kind)==n+Materials[spot.Kind].Yield && !patchArt[index].Visible,
-                    "Gathered "+spot.Kind+" once and learned the material");
-            }
             await Step(8);
             var b=herd[0];var a=b.State;
             // Follow the same bends in the generated trail on both runs.
@@ -197,10 +219,7 @@ public partial class Expedition {
                     using(var pointer=new InputEventMouseMotion{Position=Hud.GridItem("pipe").GetCenter()})Hud.InventoryInput(pointer);
                     Tap(Key.Key7);Tap(Key.Tab);Tap(Key.Key7);await Step(4);
                     Expect(HeldItem=="pipe" && ShotReady,"Bound and equipped the pipe with a clear line of fire");
-                    foreach(bool down in new[]{true,false}){
-                        using var click=new InputEventMouseButton{ButtonIndex=MouseButton.Left,Pressed=down};
-                        Input.ParseInputEvent(click);Input.FlushBufferedEvents();
-                    }
+                    Click();
                     await Step(3);Tap(Key.Key7);await Step(2);
                     Expect(a.Mood=="resting"&&Have("dart")==0,"One dart sedates one target");
                     await Walk(b.Pos+Vector2.Down*3.25f);
@@ -223,17 +242,7 @@ public partial class Expedition {
                             "Re-approach preserves this individual and records a partial feeding");
                         RequestExit();return;
                     }
-                    for(int i=1;i<=3;i++){
-                        await Walk(b.Pos+Vector2.Down*4.7f);
-                        await Step(70);
-                        await AimAt(b.Body.Position+Vector3.Up*1.35f);
-                        Expect(subject==b&&a.Mood=="graze","Reading a calm animal for offer "+i);
-                        Tap(Key.E);await Step(5);
-                        Expect(a.Mood=="approach"&&Have("bloom")==4-i,"Food remains in hand until approach "+i);
-                        await Step(160);
-                        Expect(a.Trust==i && Have("bloom")==3-i,"Accepted offering "+i+" exactly once");
-                    }
-                    Expect(a.Trait=="Contented","Three calm approaches earn Contented");
+                    await CalmTame(b);
                 }
                 await AimAt(b.Body.Position+Vector3.Up*1.32f);
                 Tap(Key.E);await Step(4);

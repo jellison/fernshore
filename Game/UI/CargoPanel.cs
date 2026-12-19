@@ -59,8 +59,9 @@ public partial class FieldGuide {
         Ink(text,bold,15,r.GetCenter().X+(icon!=null?15:0),r.GetCenter().Y+5,
             active?mint:enabled?hot?amber:parchment:muted,true,false);
     }
+    bool ShowUnload=>Game.Survival?Game.PackCount("timber")>0 && !Game.PackBusy:Game.UnloadReady;
     int InventoryHeight(bool pack){
-        if(pack)return ChestOpen?299:Game.UnloadReady?377:325;
+        if(pack)return ChestOpen?299:ShowUnload?377:325;
         if(Crafting)return (PackOpen?253:209)+(Game.NearbyChestCount>0?27:0);
         return Game.AtStockpile?377:320;
     }
@@ -219,7 +220,11 @@ public partial class FieldGuide {
             }
         }
         Ink(tip,body,16,Start(true)+Pad,Margin+309,!Game.Mounted&&gear=="saddle"&&mass>limit?coral:parchment,false,false);
-        if(Game.UnloadReady)ActionChip(UnloadBox,"Unload "+Game.PackCount("timber")+" timber to camp",true);
+        if(ShowUnload){
+            string problem=Game.UnloadHint;
+            string destination=Game.Survival?" to nearby storage":" to camp";
+            ActionChip(UnloadBox,problem??"Unload "+Game.PackCount("timber")+" timber"+destination,problem==null);
+        }
     }
     void DrawInventory(){
         DrawSatchel();

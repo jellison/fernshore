@@ -92,6 +92,22 @@ public partial class Expedition
         }
     }
     public int NearbyChestCount=>RecipeChests.Count;
+    public Vector2? NearestChestPosition {
+        get {
+            if(me==null || Stock==null)return null;
+            var center=Flat(me.Body.Position);
+            Vector2? nearest=null;
+            float best=float.PositiveInfinity;
+            foreach(var part in Stock.Parts){
+                if(part.Site.Kind!=Piece.Chest)continue;
+                float distance=part.Site.Xz.DistanceSquaredTo(center);
+                if(distance>=best)continue;
+                nearest=part.Site.Xz;
+                best=distance;
+            }
+            return nearest;
+        }
+    }
     int StoredNear(Vector2 center,string key){
         int count=0;
         foreach(var p in Stock.Parts)if(Supplies(p,center))count+=p.Items.GetValueOrDefault(key);
@@ -105,6 +121,29 @@ public partial class Expedition
     // Resolve ties consistently, including after serialization and reconnects.
     Segment[] Sources(Vector2 center)=>Stock.Parts.Where(c=>Supplies(c,center))
         .OrderBy(c=>c.Site.Xz.DistanceSquaredTo(center)).ThenBy(c=>c.Id,StringComparer.Ordinal).ToArray();
+
+    // A preview only needs total space. On commit, recheck both positions
+    // and allocate the whole load in distance order before moving any timber.
+    string PlanUnload(Member u,Carrier pack,int timber,List<(Segment Chest,int Count)> transfers=null){
+        if(pack.Rider!=null || Riding(u))return "Dismount to unload";
+        var carrier=Flat(pack.Body.Position);
+        var player=Flat(u.Body.Position);
+        bool nearby=false;
+        IEnumerable<Segment> candidates=transfers==null?Stock.Parts:Sources(carrier);
+        foreach(var chest in candidates){
+            if(!Supplies(chest,carrier) || !Supplies(chest,player))continue;
+            nearby=true;
+            int room=(ChestCapacity-Cargo.Weight(chest.Items))/Cargo.Mass("timber");
+            if(room<=0)continue;
+            int n=Math.Min(timber,room);
+            transfers?.Add((chest,n));
+            timber-=n;
+            if(timber==0)return null;
+        }
+        if(nearby)return "Make room for "+timber+" more timber in nearby chests";
+        return Stock.Parts.Exists(p=>p.Site.Kind==Piece.Chest)
+            ?"Bring the pack within "+StorageReach+" m of a chest":"Build a timber chest to unload this pack";
+    }
 
     static int TakeUpTo(Dictionary<string,int> bag,string key,int n){
         int amount=Math.Min(n,bag.GetValueOrDefault(key));
@@ -140,13 +179,13 @@ public partial class Expedition
     }
 
     int BuildBudget(Member u,Site site)=>u.Bag.GetValueOrDefault("timber")+
-        (Camp.InRange(site)?Stock.TimberLeft:0)+StoredNear(site.Xz,"timber");
+        (Stock.SuppliesAt(site)?Stock.TimberLeft:0)+StoredNear(site.Xz,"timber");
 
     // Stock.Exchange brings external timber across the camp ledger boundary.
     // Reserve it before the edit, but do not debit a chest or the player until
     // the edit succeeds. Changed() is called once by the outer build operation.
     string BuildFrom(Member u,Site site,int cost,Func<string> build){
-        bool local=Camp.InRange(site);
+        bool local=Stock.SuppliesAt(site);
         int external=local?Math.Max(0,cost-Stock.TimberLeft):cost;
         if(external==0)return build();
         var sources=Sources(site.Xz);

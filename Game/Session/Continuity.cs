@@ -49,10 +49,12 @@ public partial class Expedition
                 string path=Option("--save-dir")??ProjectSettings.GlobalizePath(Dedicated?"user://server":"user://coasts");
                 store=new WorldStore(Path.GetFullPath(path));
                 profile=store.Profile;
-                if(!custom)seed=store.LastSeed;
             } catch(Exception ex) { SaveError(ex,true); }
         }
-        OpenWorld(seed);
+        bool survival=!IsTesting && !args.Contains("--sandbox") &&
+            (args.Contains("--survival") || (store?.LastSurvival??true));
+        if(!custom && store!=null)seed=survival?store.LastSurvivalSeed:store.LastSeed;
+        OpenWorld(seed,survival);
         if(IsTesting)return;
         if(Dedicated && saveBlocked){ RequestExit(2);return; }
         if(!saveBlocked && SaveStatus=="New coast" && !SaveWorld() && Dedicated){ RequestExit(2);return; }
@@ -65,7 +67,7 @@ public partial class Expedition
             if(!Hosting&&Dedicated) RequestExit(3);
         } else if(Option("--join") is string target)JoinHost(target);
         if(Option("--probe") is string probe && loopback && Option("--save-dir")!=null){
-            if(probe.StartsWith("risk-"))ExpeditionProbe(probe);else if(probe.StartsWith("field-"))ProbeField(probe);else ProbeSession(probe);
+            if(probe.StartsWith("survival-"))SurvivalProbe(probe);else if(probe.StartsWith("risk-"))ExpeditionProbe(probe);else if(probe.StartsWith("field-"))ProbeField(probe);else ProbeSession(probe);
         }
     }
     void SaveError(Exception ex,bool protect=false) {
@@ -77,8 +79,8 @@ public partial class Expedition
         Tell(SaveStatus,6);
     }
     void ResetMembers(){
-        WorldId=RecordFormat.Id(); DinoId=RecordFormat.Id(); PlayerId=UserKey(profile);
-        brackenPack=new PackData { Gear="saddle" };ClearCargo();
+        WorldId=RecordFormat.Id(); DinoId=Survival?null:RecordFormat.Id(); PlayerId=UserKey(profile);
+        brackenPack=Survival?null:new PackData { Gear="saddle" };ClearCargo();
         recipeChests.Clear();recipeCamp=null;
         LeaderId=SeatId=null; Revision=localSeq=0;Seconds=autosave=0;
         sleeping.Clear();history.Clear();players.Clear();peerUsers.Clear();
@@ -86,34 +88,36 @@ public partial class Expedition
         if(!Dedicated)players[PlayerId]=me;
         else { Walker.CollisionLayer=0;Walker.CollisionMask=0; }
     }
-    void OpenWorld(int seed) {
+    void OpenWorld(int seed,bool survival) {
         DiskWorld source=null;
-        try { source=store?.Read(seed); }catch(Exception ex){ SaveError(ex,true); }
-        Rebuild(seed);
+        try { source=store?.Read(seed,survival); }catch(Exception ex){ SaveError(ex,true); }
+        Rebuild(seed,survival);
         if(source!=null) {
             LoadDisk(source);
             SaveStatus="Restored coast "+Seed;
         } else if(saveBlocked)Tell(SaveStatus,7);
     }
     void RestoreLand(CoastState state){
-        if(!(state.Version<3 ? CoastKit.LegacyValid(state) : RecordFormat.Valid(state)))throw new InvalidDataException("Invalid world snapshot");
-        WorldId=state.World;DinoId=state.Frame.Dino.Id;Revision=state.Revision;
+        if(state.Camp.Survival!=Survival || !(state.Version<3 ? CoastKit.LegacyValid(state) : RecordFormat.Valid(state)))throw new InvalidDataException("Invalid world snapshot");
+        WorldId=state.World;DinoId=state.Frame.Dino?.Id;Revision=state.Revision;
         Land.RestoreEdits(state.Terrain);
-        if(!Dedicated)island.GetNode<Node3D>("TimberStore").Position=Surface(Camp.Depot);
+        if(!Dedicated&&!Survival)island.GetNode<Node3D>("TimberStore").Position=Surface(Camp.Depot);
         Land.AlignFlora(Trees);
         RestoreCamp(state.Camp);
-        var d=state.Frame.Dino;
-        brackenPack=d.Pack??new PackData {Gear="saddle"};
-        Dino.Position=d.Pos.Vec();Dino.Rotation=new(0,d.Angle,0);
-        Dino.Velocity=Vector3.Zero;
+        if(!Survival){
+            var d=state.Frame.Dino;
+            brackenPack=d.Pack??new PackData {Gear="saddle"};
+            Dino.Position=d.Pos.Vec();Dino.Rotation=new(0,d.Angle,0);
+            Dino.Velocity=Vector3.Zero;
+        }
         RestoreMeadow(state);
         RestoreDanger(state.Frame.Danger);
-        previousFoot=Flat(Dino.Position);
+        previousFoot=Survival?default:Flat(Dino.Position);
         Finished=state.Frame.Finished;Seconds=state.Frame.Seconds;
     }
     void RestoreCamp(CampData camp){
         Stock.Restore(camp);
-        Starter=Stock.Parts.FirstOrDefault(s=>s.Site.Xz==new Vector2(-2,-3)&&s.Site.IsGate);
+        Starter=Survival?null:Stock.Parts.FirstOrDefault(s=>s.Site.Xz==new Vector2(-2,-3)&&s.Site.IsGate);
         Focus=null;Valid=false;
     }
     void LoadDisk(DiskWorld source){
@@ -128,11 +132,11 @@ public partial class Expedition
             if(sleeping.Remove(PlayerId,out var prior)){
                 me.Apply(prior);
                 yaw=prior.Angle;pitch=prior.Pitch;
-                SeatId=state.Frame.Dino.Rider==PlayerId?PlayerId:null;
+                SeatId=state.Frame.Dino?.Rider==PlayerId?PlayerId:null;
                 // P2 had no weight system. Keep over-limit inventories intact on foot.
                 if(SeatId!=null && state.Version<3 && Cargo.Weight(me.Bag)>Cargo.Capacity("saddle",null))
                     SeatId=null;
-                LeaderId=state.Frame.Dino.Leader==PlayerId?PlayerId:null;
+                LeaderId=state.Frame.Dino?.Leader==PlayerId?PlayerId:null;
                 if(!Mounted)EnsureSpace(me);
             } else EnsureSpace(me);
             localSeq=LastSeq(PlayerId);
@@ -147,7 +151,7 @@ public partial class Expedition
         me.Angle=yaw;me.Look=pitch;
         IEnumerable<UserPose> poses=players.Values.Select(u=>u.Pose());
         if(disk)poses=poses.Concat(sleeping.Values);
-        var dino=new AnimalPose(DinoId,new Point(Dino.Position),Dino.Rotation.Y,angleGlide,SeatId,LeaderId,brackenPack);
+        var dino=Survival?null:new AnimalPose(DinoId,new Point(Dino.Position),Dino.Rotation.Y,angleGlide,SeatId,LeaderId,brackenPack);
         return new SceneFrame(dino,poses.ToArray(),Finished,Blocked,Seconds,RecordHerd(),Danger);
     }
     CoastState Snapshot(bool disk=false)=>new(RecordFormat.Version,WorldId,Seed,Revision,Stock.Capture(),
@@ -169,20 +173,25 @@ public partial class Expedition
         if(SaveWorld()) Tell("Coast saved");
         else Tell(SaveStatus);
     }
-    public void ChangeCoast(int seed,bool reset){
-        if(Training||IsGuest||Connecting||Hosting || !SaveWorld())return;
+    public void SwitchMode(){
+        int seed=(Survival?store?.LastSeed:store?.LastSurvivalSeed)??417;
+        ChangeCoast(seed,false,!Survival);
+    }
+    public void ChangeCoast(int seed,bool reset,bool? mode=null){
+        if(Training||IsGuest||Connecting||Hosting||Dedicated || !SaveWorld())return;
+        bool survival=mode??Survival;
         DiskWorld target=null;
         try {
-            if(!reset)target=store?.Read(seed);
+            if(!reset)target=store?.Read(seed,survival);
         } catch(Exception ex){SaveError(ex);return;}
         var previous=DiskImage();
-        Rebuild(seed);
+        Rebuild(seed,survival);
         if(target!=null)LoadDisk(target);
         if(!SaveWorld(reset)){
-            Rebuild(previous.State.Seed);
+            Rebuild(previous.State.Seed,previous.State.Camp.Survival);
             LoadDisk(previous);return;
         }
-        SetPause(false);Tell((reset?"Restarted coast ":"Opened coast ")+seed);
+        SetPause(false);Tell((reset?"Restarted ":"Opened ")+(Survival?"Survival":"Sandbox")+"   ·   "+seed);
     }
     void SaveAndClose() {
         if(Hosting){

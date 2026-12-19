@@ -50,7 +50,7 @@ public sealed class DangerState {
         foreach(var (id,w) in Wounds){
             if(w?.Valid()!=true)return false;
             var a=f.Herd.FirstOrDefault(b=>b.Id==id&&b.Trait!=null);
-            if(a==null&&id!=f.Dino.Id)return false;
+            if(a==null&&(f.Dino==null||id!=f.Dino.Id))return false;
             string rider=a==null?f.Dino.Rider:a.Rider, leader=a==null?f.Dino.Leader:a.Leader;
             if(w.Down && (leader!=null||rider!=null))return false;
             var gear=a==null?f.Dino.Pack:a.Pack;

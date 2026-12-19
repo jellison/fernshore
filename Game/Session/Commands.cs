@@ -63,6 +63,7 @@ public partial class Expedition
         if(!point.IsFinite()||!Enum.IsDefined(op.Kind))return "Invalid location";
         if(op.Op=="dismount")return Seat(u,false);
         if(op.Op=="home"){
+            if(Survival)return "Home is available in Sandbox";
             if(Threatened(u))return "Evade the Utahraptor first";
             if(u.Bag.GetValueOrDefault("timber")>0 || riding && (RideHerd(u)?.State.Pack??brackenPack).Items.Count>0)
                 return "Bring your load home on the trail";
@@ -128,7 +129,7 @@ public partial class Expedition
             case "mount":return MountAnimal(u,op.Id);
             case "wait":
             case "follow":
-                if(op.Id!=DinoId||Down(DinoId))return "Animal unavailable";
+                if(Survival||op.Id!=DinoId||Down(DinoId))return "Animal unavailable";
                 if(SeatId!=null)return "Bracken has a rider";
                 LeaderId=op.Op=="follow"?u.Id:null;
                 crossing=null;Blocked=false;blockedTime=0;
@@ -140,18 +141,19 @@ public partial class Expedition
     static Operation ForPiece(string op,Segment s)=>new(op,Id:s.Id,Kind:s.Site.Kind,Open:s.Open);
     public void Order(){
         if(Mode==Tool.Explore && !Mounted && CommandCompanion())return;
+        if(Survival){Tell("Look at a tame to give an order",1.4f);return;}
         Issue(new Operation(Following?"wait":"follow",DinoId));
     }
     public void Widen(Segment gate)=>Issue(ForPiece("refit",gate));
     public void Use(){
-        if(Mounted)Issue(new Operation("dismount",DinoId));
+        if(Mounted)Issue(new Operation("dismount",RideHerd(me)?.State.Id??DinoId));
         else if(Mode==Tool.Explore && Focus?.Site.Kind==Piece.Chest)Hud.ToggleInventory(Key.F);
         else if(Mode==Tool.Explore && Focus?.Site.Kind==Piece.Door)Issue(ForPiece("gate",Focus));
         else if(Mode==Tool.Explore && UseRecovery())return;
         else if(Mode==Tool.Explore && UseMeadow())return;
         else if(Focus!=null&&Focus.Site.Opens)Issue(ForPiece("gate",Focus));
         else if(canRide)Issue(new Operation("mount",DinoId));
-        else Tell("Approach Bracken or a gate",1.4f);
+        else Tell(Survival?"Approach an animal or a camp piece":"Approach Bracken or a gate",1.4f);
     }
     // FieldCheck stages the rider before testing camera clearance.
     public void Ride(bool on){ if(IsTesting && on!=Mounted)Seat(me,on); }

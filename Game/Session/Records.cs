@@ -27,7 +27,7 @@ public record Operation(string Op,string Id=null, float X=0,float Z=0,Piece Kind
 public record Packet(string Type, string Profile=null, string Player=null,long Seq=0, Operation Action=null,
     InputState Input=null, Receipt Result=null, CoastState State=null, SceneFrame Frame=null, Edit Change=null,string Note=null);
 public static class RecordFormat {
-    public const int Version=6;
+    public const int Version=7;
     public static readonly JsonSerializerOptions Json = new() {
         DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull, MaxDepth=18
     };
@@ -35,18 +35,21 @@ public static class RecordFormat {
     public static T Decode<T>(string text)=>JsonSerializer.Deserialize<T>(text,Json);
     public static string Id()=>Guid.NewGuid().ToString("N");
     public static bool IsId(string s)=>Guid.TryParseExact(s,"N",out _);
-    public static bool Valid(SceneFrame f,int version=Version){
-        if(f?.Dino is not {} a || f.Users==null || f.Users.Length>256 || !IsId(a.Id) ||
-           !a.Pos.Valid() || !float.IsFinite(a.Angle) || a.Speed is <0 or >100 ||
-           !double.IsFinite(f.Seconds) || f.Seconds<0 || a.Leader!=null && a.Rider!=null)return false;
+    public static bool Valid(SceneFrame f,int version=Version,bool survival=false){
+        if(f?.Users==null || f.Users.Length>256 || !double.IsFinite(f.Seconds) || f.Seconds<0)return false;
+        var a=f.Dino;
+        if(survival){
+            if(version<7 || a!=null || f.Finished || f.Blocked)return false;
+        }else if(a==null || !IsId(a.Id) || !a.Pos.Valid() || !float.IsFinite(a.Angle) ||
+                 !(a.Speed is >=0 and <=100) || a.Leader!=null && a.Rider!=null)return false;
         var ids=new HashSet<string>();
         foreach(var u in f.Users) {
             if(u==null || !Expedition.ValidBindings(u) || !IsId(u.Id) || !ids.Add(u.Id) || !u.Pos.Valid() || !float.IsFinite(u.Angle) ||
                !(u.Health is >0 and <=100)||!double.IsFinite(u.LastHurt)||!double.IsFinite(u.NextDodge)||!double.IsFinite(u.NextCall)||u.Deaths<0||!float.IsFinite(u.Pitch) || u.Energy is <0 or >1 || u.Speed is <0 or >100 || !(version==1 ? u.Bag==null : CoastKit.ValidBag(u.Bag))) return false;
         }
-        if(a.Leader!=null && !ids.Contains(a.Leader) || a.Rider!=null && !ids.Contains(a.Rider))return false;
+        if(a?.Leader!=null && !ids.Contains(a.Leader) || a?.Rider!=null && !ids.Contains(a.Rider))return false;
         if(version==1)return f.Herd==null && a.Pack==null;
-        if(!CoastKit.ValidHerd(f.Herd,ids)||f.Herd.Any(h=>h.Id==a.Id))return false;
+        if(!CoastKit.ValidHerd(f.Herd,ids)||f.Herd.Any(h=>h.Id==a?.Id))return false;
         if(version==2)return a.Pack==null && f.Herd.All(h=>h.Pack==null && h.Rider==null);
         var seats=new HashSet<string>();
         bool ValidSeat(PackData pack,string rider,HerdPose animal=null){
@@ -56,8 +59,10 @@ public static class RecordFormat {
             var user=f.Users.First(u=>u.Id==rider);
             return Cargo.Weight(user.Bag)+Cargo.Weight(pack.Items)<=Cargo.Capacity("saddle",animal);
         }
-        return (version==3?f.Danger==null:f.Danger?.Valid(f)==true) && ValidSeat(a.Pack,a.Rider) && f.Herd.All(h=>ValidSeat(h.Pack,h.Rider,h));
+        return (version==3?f.Danger==null:f.Danger?.Valid(f)==true) && (survival||ValidSeat(a.Pack,a.Rider)) && f.Herd.All(h=>ValidSeat(h.Pack,h.Rider,h));
     }
-    public static bool Valid(CoastState s)=>s!=null && s.Version is 3 or 4 or 5 or Version && IsId(s.World) && s.Revision>=0 &&
-        Valid(s.Frame,s.Version) && CoastKit.ValidField(s.Field) && s.Field.Spots.Count(p=>p.Kind=="timber")>=4 && Camp.Valid(s.Camp) && Coast.ValidEdits(s.Terrain);
+    public static bool Valid(CoastState s)=>s!=null && s.Version is 3 or 4 or 5 or 6 or Version && IsId(s.World) && s.Revision>=0 &&
+        Camp.Valid(s.Camp) && Valid(s.Frame,s.Version,s.Camp.Survival) && CoastKit.ValidField(s.Field) &&
+        s.Field.Spots.Count(p=>p.Kind=="timber"&&!p.Shore)>=4 &&
+        s.Field.Spots.Count(p=>p.Shore)==(s.Camp.Survival?4:0) && Coast.ValidEdits(s.Terrain);
 }
