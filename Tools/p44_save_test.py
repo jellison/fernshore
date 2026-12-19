@@ -1,4 +1,4 @@
-"""Open a P4.4 coast in P4.7. Point FERN_P44 and FERN_EXE at the two builds."""
+"""Open a P4.4 coast in P4.8. Point FERN_P44 and FERN_EXE at the two builds."""
 import os
 from pathlib import Path
 import tempfile
@@ -21,7 +21,7 @@ def run():
         assert a["Danger"]["Hunter"]["Id"] == b["Danger"]["Hunter"]["Id"]
         for key in ("Pattern", "Wild", "Id"):
             assert [animal[key] for animal in a["Herd"]] == [animal[key] for animal in b["Herd"]]
-        print("PASS  P4.4 mounted save reopened in P4.7. Dismounted and switched coasts. All animal identities, markings, wild stats, gear, building and terrain edits survived.")
+        print("PASS  P4.4 mounted save reopened in P4.8. Dismounted and switched coasts. All animal identities, markings, wild stats, gear, building and terrain edits survived.")
 
 
 if __name__ == "__main__":

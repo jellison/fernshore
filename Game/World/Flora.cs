@@ -29,7 +29,20 @@ public partial class Flora : Node3D
 
     private readonly Dictionary<(Form, int, int), Batch> _batches = new();
     private readonly Dictionary<Form, Mesh> _library = new();
-    private readonly List<Obstacle> _obstacles = new();
+    // Index solid footprints separately from render batches. A route search
+    // probes many successive points, typically within the same few metres.
+    private readonly Dictionary<(int, int),List<Obstacle>> _obstacles = new();
+    private static int Bin(float coordinate) => (int)Floor(coordinate / 8f);
+    private void Index(Obstacle o)
+    {
+        for (int i=Bin(o.X-o.Radius); i<=Bin(o.X+o.Radius); i++)
+        for (int j=Bin(o.Z-o.Radius); j<=Bin(o.Z+o.Radius); j++)
+        {
+            if (!_obstacles.TryGetValue((i,j),out var bucket))
+                _obstacles[(i,j)] = bucket = new();
+            bucket.Add(o);
+        }
+    }
     private Func<float, float, float> _height;
     private System.Random _rng = new(0);
     private StaticBody3D _solids;
@@ -39,12 +52,17 @@ public partial class Flora : Node3D
 
     public bool Blocked(float x, float z, float radius)
     {
-        foreach (var o in _obstacles)
+        for (int i=Bin(x-radius); i<=Bin(x+radius); i++)
+        for (int j=Bin(z-radius); j<=Bin(z+radius); j++)
         {
-            var dx = x - o.X;
-            var dz = z - o.Z;
-            var r = radius + o.Radius;
-            if (dx * dx + dz * dz < r * r) return true;
+            if (!_obstacles.TryGetValue((i,j),out var bucket)) continue;
+            foreach (var o in bucket)
+            {
+                var dx = x - o.X;
+                var dz = z - o.Z;
+                var r = radius + o.Radius;
+                if (dx * dx + dz * dz < r * r) return true;
+            }
         }
         return false;
     }
@@ -201,7 +219,7 @@ public partial class Flora : Node3D
                 Shape = new CylinderShape3D { Radius = radius * size, Height = h + .45f },
                 Position = point + Up * ((h - .45f) * .5f)
             };
-            _obstacles.Add(new Obstacle(x, z, size * radius));
+            Index(new Obstacle(x, z, size * radius));
             _solids.AddChild(hit);
         }
         int cx = (int)Floor(x / Cell), cz = (int)Floor(z / Cell);

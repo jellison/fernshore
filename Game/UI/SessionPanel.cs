@@ -176,7 +176,7 @@ public partial class FieldGuide
         Box(Left,Top,864,658,Shade(.97f),13);
         DrawTextureRect(crest,new Rect2(Left+34,Top+25,57,57),false);
         Ink("Fernshore",title,31,Left+106,Top+53,parchment,false,false);
-        Ink("P4.7    ·    "+(Game.Training?"PRACTICE":Game.Survival?"SURVIVAL":"SANDBOX")+"    ·    "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
+        Ink("P4.8    ·    "+(Game.Training?"PRACTICE":Game.Survival?"SURVIVAL":"SANDBOX")+"    ·    "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
         var stateColor=Game.Connecting || Disconnected?amber:Online?mint:muted;
         Diamond(Left+278,Top+54,4,stateColor);
         Ink(SessionState,bold,15,Left+291,Top+60,stateColor,false,false);
@@ -193,7 +193,7 @@ public partial class FieldGuide
         Ink("Tab   Inventory      C   Crafting      F   Tame inventory      J   Field notes",body,20,Left+34,Top+148,parchment);
         Ink("Z   Divert    ·    Ctrl   Dodge    ·    E   Treat with 1 Fiber + 1 Sunbloom or recover gear",body,18,Left+34,Top+177,parchment);
         for(int i=0;i<keys.Length;i++){
-            float x=Left+34+413*(i/8), y=Top+226+35*(i%8);
+            float x=Left+34+413*(i/9), y=Top+216+33*(i%9);
             Ink(keys[i].Item1,bold,17,x,y,amber,false,false);
             Ink(keys[i].Item2,body,17,x+103,y,parchment,false,false);
         }

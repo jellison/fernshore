@@ -152,7 +152,7 @@ public partial class Expedition
         IEnumerable<UserPose> poses=players.Values.Select(u=>u.Pose());
         if(disk)poses=poses.Concat(sleeping.Values);
         var dino=Survival?null:new AnimalPose(DinoId,new Point(Dino.Position),Dino.Rotation.Y,angleGlide,SeatId,LeaderId,brackenPack);
-        return new SceneFrame(dino,poses.ToArray(),Finished,Blocked,Seconds,RecordHerd(),Danger);
+        return new SceneFrame(dino,poses.ToArray(),Finished,Blocked,Seconds,RecordHerd(),Danger,disk?null:RouteReport());
     }
     CoastState Snapshot(bool disk=false)=>new(RecordFormat.Version,WorldId,Seed,Revision,Stock.Capture(),
         Land.CaptureEdits(),CaptureFrame(disk),field);

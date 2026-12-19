@@ -1,0 +1,131 @@
+using System.Collections.Generic;
+using Godot;
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+
+public partial class Expedition {
+    void PlaceTestAnimal(Beast b,Vector2 at,float angle=0){
+        FinishTame(b,"Contented");
+        b.Body.Position=Surface(at,.04f);
+        b.State.Pos=new Point(b.Body.Position);
+        b.State.Angle=angle;b.Body.Rotation=new(0,angle,0);
+        b.State.Pack.Gear="harness";
+        b.State.Pack.Items["timber"]=8;
+        b.PrevTrait=b.State.Trait;
+    }
+    void StagePassage(int seed,int count,bool second=false){
+        if(!IsTesting)throw new InvalidOperationException();
+        Rebuild(seed,true);SetPause(false);
+        Walker.Position=Surface(new(0,-10.35f),.07f);SetCamera(Mathf.Pi,-.08f);
+        me.Bag["timber"]=60;
+        void Put(int x,Piece kind){
+            var site=new Site(new(x,-1),false,kind);
+            var error=Execute(me,new Operation("place",X:x,Z:-1,Kind:kind),out _);
+            if(error!=null)throw new InvalidOperationException(site+" "+error);
+        }
+        Put(0,Piece.FootGate);
+        foreach(var x in new[]{-5,-3,3})Put(x,Piece.Wall);
+        if(second){
+            Put(6,Piece.StockGate);
+            Stock.Toggle(Stock.Parts[^1]);
+        }else Put(5,Piece.Wall);
+        Vector2[] starts={new(0,2.5f),new(-1.9f,5.5f),new(1.7f,7.25f)};
+        for(int i=0;i<count;i++)PlaceTestAnimal(herd[i],starts[i]);
+    }
+    void StageShelter(int seed){
+        if(!IsTesting)throw new InvalidOperationException();
+        Rebuild(seed,true);SetPause(false);
+        Walker.Position=Surface(new(-4,-3.2f),.07f);
+        me.Bag["timber"]=8;
+        var error=Execute(me,new Operation("place",X:-4,Z:5,Kind:Piece.Shelter),out _);
+        if(error!=null)throw new InvalidOperationException(error);
+        PlaceTestAnimal(herd[0],new(-4,10.8f));
+    }
+    public async Task<int> CheckRoutes(){
+        int n=0;
+        void Check(bool ok,string label){
+            if(!ok)foreach(var b in herd.Where(t=>t.State.Leader!=null)){
+                var f=followers.GetValueOrDefault(b.State.Id);
+                GD.Print($"ROUTE {b.Name} {b.Pos} goal {f?.Goal} problem {f?.Problem} gate {f?.Gate?.Site.Xz} stall {f?.Stall} corners {f?.Corners.Count}");
+            }
+            Expect(ok,label);n++;
+        }
+        StageShelter(417);
+        Walker.Position=Surface(new(-4,5),.05f);
+        me.Bag["timber"]=8;
+        foreach(int x in new[]{-5,-3}){
+            var error=Execute(me,new Operation("place",X:x,Z:7),out _);
+            if(error!=null)throw new InvalidOperationException("Enclosing the shelter failed: "+error);
+        }
+        await Step(8);OrderGroup();await Step(145);
+        Check(BlockedAdvice=="Clear a path" && herd[0].Pos.Y>8 && FollowingCount==1,
+            "A sealed shelter reports the stranded follower without dropping the order");
+        foreach(var wall in Stock.Parts.Where(s=>s.Site.Kind==Piece.Wall).ToArray()){
+            var error=Execute(me,new Operation("remove",wall.Id),out _);
+            if(error!=null)throw new InvalidOperationException(error);
+        }
+        await Step(155);
+        Check(BlockedId==null && herd[0].Pos.DistanceTo(Flat(Walker.Position))<3.45f && FollowingCount==1,
+            "Removing the obstruction lets the follower reach the player again");
+        foreach(int seed in new[]{417,932}){
+            StageShelter(seed);await Step(5);OrderGroup();
+            var b=herd[0];
+            bool around=false,clear=true;
+            for(int i=0;i<340;i++){
+                await Step();
+                if(Math.Abs(b.Pos.Y-5)<.5f && Math.Abs(b.Pos.X+4)>2.9f)around=true;
+                clear&=Stock.Passable(b.Pos,DinoRadius-.04f) && Dry(b.Pos);
+            }
+            Check(around && clear && b.Pos.DistanceTo(Flat(Walker.Position))<3.65f &&
+                b.State.Leader==PlayerId && BlockedId==null,"A hauler rounds the shelter and returns within pack reach on "+seed);
+            StagePassage(seed,3);var gate=Stock.Parts[0];
+            await Step(6);OrderGroup();await Step(165);
+            Check(FollowingCount==3 && BlockedAdvice=="Open the gate" && BlockedName=="Ochre" &&
+                RecordFormat.Valid(CaptureFrame(),survival:true) && RecordFormat.Valid(Snapshot(true)) &&
+                Snapshot(true).Frame.Trouble==null,"The queue waits at the closed gate and saves only persistent orders on "+seed);
+            Check(Stock.Toggle(gate)==null,"The closed entrance stays clear for the player");
+            await Step(95);
+            Check(BlockedAdvice=="Widen the gate" && herd.Take(3).All(b=>b.Pos.Y>0 && b.State.Speed<.15f),
+                "The queue holds on the approach side of a narrow opening");
+            // The stage supplies the refit. Movement and collision remain live.
+            string refit=BuildFrom(me,gate.Site,4,()=>Stock.Refit(gate));
+            Check(refit==null && gate.Open && gate.Gap>3,"The same open gate is widened");
+            int crossings=0;
+            bool separated=true,inside=true;
+            var old=herd.Take(3).Select(t=>t.Pos).ToArray();
+            for(int i=0;i<610;i++){
+                await Step();
+                if(herd.Take(3).Count(t=>Math.Abs(t.Pos.Y+1)<.85f)>1)separated=false;
+                for(int j=0;j<3;j++){
+                    b=herd[j];
+                    if(old[j].Y>=-1 && b.Pos.Y< -1){
+                        crossings++;
+                        inside&=Math.Abs(b.Pos.X)+DinoRadius<=gate.Gap/2+.015f;
+                    }
+                    old[j]=b.Pos;
+                }
+            }
+            Check(separated && inside && crossings==3 && herd.Take(3).All(t=>t.Pos.Y< -2.4f && t.State.Pack.Items["timber"]==8),
+                "Three loaded followers cross singly through the clear gap and keep their cargo on "+seed);
+            Check(BlockedId==null && herd.Take(3).All(t=>t.State.Speed<.14f) &&
+                old[0].DistanceTo(old[1])>2.45f && old[2].DistanceTo(old[0])>2.45f && old[2].DistanceTo(old[1])>2.45f,
+                "The column settles with turning space beyond the gate");
+            SetCamera(1.9f,-.21f);await Step(60);SetCamera(-1.9f,.05f);await Step(90);
+            Check(Enumerable.Range(0,3).All(k=>old[k].DistanceTo(herd[k].Pos)<.07f),
+                "Turning the camera does not move a resting group");
+            OrderGroup();await Step(4);
+            Check(FollowingCount==0 && BlockedName==null && followers.Count==0 &&
+                RecordFormat.Valid(Snapshot()),"Stop clears the queue and route state");
+        }
+        StagePassage(417,1,true);await Step(5);OrderGroup();
+        bool viaAlternate=false;
+        for(int i=0;i<440;i++){
+            await Step();
+            var pos=herd[0].Pos;
+            if(Math.Abs(pos.Y+1)<.12f && Math.Abs(pos.X-6)<.78f)viaAlternate=true;
+        }
+        Check(viaAlternate && herd[0].Pos.Y< -4 && BlockedId==null,"An adjacent open livestock gate is preferred to a closed entrance");
+        return n;
+    }
+}

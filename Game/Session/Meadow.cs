@@ -14,8 +14,6 @@ public partial class Expedition {
         public CharacterBody3D Body;
         public BrackenVisual Skin;
         public string PrevMood,PrevTrait;
-        public Segment Portal;
-        public float Side;
         public Vector2 Pos=>Flat(Body.Position);
         public string Name=>Names[State.Pattern];
     }

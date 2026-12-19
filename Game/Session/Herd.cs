@@ -16,7 +16,7 @@ public partial class Expedition {
                 b.Body.Position=a.Pos.Vec();b.Body.Rotation=new(0,a.Angle,0);
                 b.Body.Velocity=Vector3.Zero;
                 b.PrevMood=a.Mood;b.PrevTrait=a.Trait;
-                b.Portal=null;
+                ResetFollower(a.Id);
             }
         }
     }
@@ -53,7 +53,7 @@ public partial class Expedition {
                 a.Rider=null;b.Skin?.SetRider(false);
             }
             if(a.Leader!=null&&!players.ContainsKey(a.Leader)){
-                a.Mood="wait";a.Leader=null;b.Portal=null;
+                a.Mood="wait";a.Leader=null;ResetFollower(a.Id);
             }
             if(a.Visitor!=null&&!players.ContainsKey(a.Visitor)){
                 a.Mood="graze";a.Timer=12;a.Visitor=null;
@@ -83,7 +83,7 @@ public partial class Expedition {
             if(a.Trait==null)return "That animal is still wild";
             if(a.Rider!=null)return b.Name+" has a rider";
             bool follow=op.Op=="lead";
-            a.Leader=follow?u.Id:null;a.Mood=follow?"follow":"wait";b.Portal=null;
+            a.Leader=follow?u.Id:null;a.Mood=follow?"follow":"wait";ResetFollower(a.Id);
             note=b.Name+(follow?" is following":" will wait here");return null;
         }
         if(a.Trait!=null)return "Already tame   ·   Q   Follow or wait";
@@ -121,16 +121,18 @@ public partial class Expedition {
         note="Hold still   ·   Let "+b.Name+" come to you";
         return null;
     }
-    void Scatter(Beast focus,Vector2 origin,bool dart){
+    void Scatter(Beast focus,Vector2 origin,bool externalAlarm){
         foreach(var b in herd){
             var a=b.State;
             if(a.Trait!=null||a.Mood is "resting" or "flee"||b.Pos.DistanceTo(focus.Pos)>10)continue;
-            if(!dart&&(b==focus||a.Visitor!=null))Deduct(a);
+            if(!externalAlarm&&(b==focus||a.Visitor!=null))Deduct(a);
             var away=(b.Pos-origin).Normalized();
             if(away.LengthSquared()<.5f)away=Vector2.Up;
-            a.Mood="flee";a.Visitor=null;a.BackOff=false;
-            a.Destination=new Point(Surface(b.Pos+away*Min(6,Max(0,108-b.Pos.Length()))));
-            a.Timer=1.55f;
+            var exit=WildExit(b,away);
+            a.Visitor=null;a.BackOff=false;
+            a.Mood=exit==b.Pos?"alert":"flee";
+            a.Destination=new Point(Surface(exit));
+            a.Timer=exit==b.Pos?2.4f:1.85f;
         }
     }
     Vector2 Companion(Beast b,float dt){
@@ -141,9 +143,8 @@ public partial class Expedition {
             a.Winded=Max(0,a.Winded-dt);
             return Vector2.Zero;
         }
-        var target=AimFollow(b.Pos,Flat(leader.Body.Position),ref b.Portal,ref b.Side);
-        var dir=target-b.Pos;
-        float want=Math.Clamp((dir.Length()-(b.Portal==null?3.15f:.12f))*2.2f,0,b.Portal==null?8.5f:3.45f);
+        var dir=SteerFollower(a.Id,b.Body,leader,dt);
+        float want=dir.Length();
         a.Winded=Max(0,a.Winded-dt);
         if(want<1)a.Energy=Min(1,a.Energy+RestRate(a.Trait)*dt);
         else if(a.Winded>0)want=Min(want,3.3f);
@@ -169,9 +170,14 @@ public partial class Expedition {
         }
         if(a.Mood=="flee"){
             var escape=Flat(a.Destination.Vec())-b.Pos;
-            if(a.Timer>0&&escape.Length()>.55f)return escape.Normalized()*5.15f;
+            if(a.Timer>0&&escape.Length()>.55f){
+                var dir=escape.Normalized();
+                if(ClearWildStep(b,b.Pos+dir*.5f,Land.Height(b.Pos.X,b.Pos.Y)))
+                    return dir*Min(5.15f,escape.Length()*4);
+            }
             a.Mood="alert";a.Timer=2.4f;return Vector2.Zero;
         }
+        if(WatchHunter(b,dt))return Vector2.Zero;
         float near=1000;
         Vector2 threat=default;
         bool scare=false;
@@ -185,7 +191,8 @@ public partial class Expedition {
             }
         }
         if(scare||near<1.57f){
-            Scatter(b,threat,false);return Vector2.Zero;
+            if(a.Mood!="alert"||a.Timer<=1.2f)Scatter(b,threat,false);
+            return Vector2.Zero;
         }
         if(a.Mood=="approach"){
             if(a.Visitor==null||!players.TryGetValue(a.Visitor,out var u)||Riding(u)||u.Bag.GetValueOrDefault("bloom")<1){
@@ -218,10 +225,13 @@ public partial class Expedition {
         }
         if(a.Mood=="roam"){
             var diff=Flat(a.Destination.Vec())-b.Pos;
-            if(a.Timer<=0||diff.Length()<.65f){
+            // A new wall or parked tame can cut off the path back to
+            // the old grazing spot. Settle here and try another spot later.
+            var dir=diff.Normalized();
+            if(a.Timer<=0||diff.Length()<.65f||!ClearWildStep(b,b.Pos+dir*.5f,Land.Height(b.Pos.X,b.Pos.Y))){
                 a.Mood="graze";a.Timer=8+2*a.Pattern;return Vector2.Zero;
             }
-            return diff.Normalized()*.95f;
+            return dir*.95f;
         }
         if(a.Timer<=0){
             var home=Flat(a.Home.Vec());

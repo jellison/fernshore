@@ -86,6 +86,7 @@ public sealed class Camp {
     public static readonly Vector2 Depot=new(3.5f,6.5f);
     public const float BuildRadius=21;
     public static bool InRange(Site site)=>site.Xz.DistanceTo(Depot)<=BuildRadius;
+    public int LayoutVersion {get;private set;}
     public bool Survival {get;}
     public bool SuppliesAt(Site site)=>!Survival && InRange(site);
     // A single pack delivery, independent of timber later spent or salvaged.
@@ -167,6 +168,7 @@ public sealed class Camp {
     // occupancy. A rider may already be passing through a saved open doorway.
     public void Restore(CampData data) {
         if (!Valid(data) || data.Survival!=Survival) throw new ArgumentException("Invalid camp snapshot.",nameof(data));
+        LayoutVersion++;
         var remaining=new Dictionary<string,Segment>(Parts.Count,StringComparer.Ordinal);
         foreach (var part in Parts) remaining.Add(part.Id,part);
         Parts.Clear();
@@ -429,14 +431,14 @@ public sealed class Camp {
     public Segment Place(Site s) {
         if(Check(s)!=null) return null;
         var part=new Segment(s,HeightAt(s)); Parts.Add(part);
-        TimberLeft-=s.Cost; DrawPart(part);
+        LayoutVersion++;TimberLeft-=s.Cost; DrawPart(part);
         Cover(s,1);
         if(s.Kind is Piece.Wall or Piece.Roof)RefreshSiding();
         return part;
     }
     public void Remove(Segment part) {
         if(CanRemove(part)!=null || !Parts.Remove(part))return;
-        TimberLeft+=part.Site.Cost; Root.RemoveChild(part.Body); part.Body.QueueFree();
+        LayoutVersion++;TimberLeft+=part.Site.Cost; Root.RemoveChild(part.Body); part.Body.QueueFree();
         Cover(part.Site,-1);
         if(part.Site.Kind==Piece.Roof)RefreshSiding();
     }
@@ -444,7 +446,7 @@ public sealed class Camp {
         if(!Parts.Contains(part))return "Gate no longer present";
         if(!part.Site.Opens)return "Aim at a door or gate";
         if(part.Open && Occupied(part.Site))return "Clear the doorway first";
-        part.Open=!part.Open;DrawPart(part);return null;
+        LayoutVersion++;part.Open=!part.Open;DrawPart(part);return null;
     }
     public string Refit(Segment part) {
         if(!Parts.Contains(part))return "Gate no longer present";
@@ -452,11 +454,13 @@ public sealed class Camp {
         var next=part.Site with { Kind=part.Site.Kind==Piece.FootGate ? Piece.StockGate : Piece.FootGate };
         if(next.Cost > TimberLeft+part.Site.Cost)return "Need four more timber";
         if(part.Open && next.Kind==Piece.FootGate && Occupied(next))return "Clear the doorway first";
-        TimberLeft+=part.Site.Cost-next.Cost;part.Site=next;DrawPart(part);return null;
+        LayoutVersion++;TimberLeft+=part.Site.Cost-next.Cost;part.Site=next;DrawPart(part);return null;
     }
     public bool Passable(Vector2 p,float r) {
+        // Even a four-metre shelter fits inside a three-metre radius.
+        float limit=(3+r)*(3+r);
         foreach(var part in Parts) {
-            if(part.Site.IsDeck)continue;
+            if(part.Site.IsDeck || part.Site.Xz.DistanceSquaredTo(p)>limit)continue;
             if(part.Site.Kind==Piece.Roof){
                 if(r>.65f&&part.Site.Near(p,r))return false;
                 continue;

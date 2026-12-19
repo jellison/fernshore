@@ -1,12 +1,28 @@
-# Fernshore · Fresh-world survival
+# Fernshore · Leading the herd
 
-**P4.7 · Desktop prototype 0.5.7**  |  19 December 2026  |  Solo and private LAN co-op
+**P4.8 · Desktop prototype 0.5.8**  |  19 December 2026  |  Solo and private LAN co-op
 
 You wake on a bare coast. Four wild Parasaurs graze to the north. Farther up the trail a Utahraptor patrols the best timber. Can you bring home **24 timber in one trip**?
 
 Unpack the entire archive and launch **Fernshore.exe** on Windows or **Fernshore.app** on an Apple silicon Mac. A first launch opens **Survival** on seed **417**. [PLAY.txt](PLAY.txt) has the full route and controls.
 
-**Returning to Bracken or an earlier save?** In offline solo play press **H**, then **L** to enter **Sandbox**. Repeat to switch back. Each mode keeps its own worlds, characters and last seed. **Home** returns you to the clearing in Sandbox only. **H**, then **P** opens a temporary rescue exercise in either mode.
+**Returning to a P4.7 world?** Resume in the same mode and seed. For Bracken or a pre-P4.7 save, press **H**, then **L** in offline solo play to switch to **Sandbox**. Repeat to switch back. Each mode keeps its own worlds, characters and last seed. **Home** returns you to the clearing in Sandbox only. **H**, then **P** opens a temporary rescue exercise in either mode.
+
+## Try the new herd behavior
+
+On foot in Explore, face a tame and press **Q** to have it follow or wait. Use **Shift + Q** on foot or in the saddle for the group. The result depends on whether you already have followers.
+
+| Before you press Shift + Q | What happens |
+| --- | --- |
+| Nobody follows you | Call waiting tames within 18 m. The call works around corners. It skips wild, ridden and downed animals and any tame following a friend. |
+| One or more tames follow you | Stop all your followers where they are, including any that fell behind. To add just one tame instead, face it on foot and press **Q**. |
+
+1. **Try the gate.** On a fresh Sandbox coast, seed 417, open the narrow gate with **E**, walk through and continue about 7 m. Press **Q** to call Bracken. Look for his name and the hint to widen the gate. Return to the gate, face it and press **R**. Back away to give him room. He keeps his follow order. At a closed wide gate, use **E** instead.
+2. **Turn a corner.** Use **B**, **6** to place a shelter on clear ground with room on both sides. Leave build mode with a right-click. Lead Bracken around the shelter, stop and turn the camera. Watch the path he takes and where he settles.
+3. **Travel together.** Tame a second Parasaur. Bring both animals close, have them wait, then use **Shift + Q**. Walk down the trail and through the wide gate. Leave a few strides free on the far side. Use **Q** to park one animal, or **Shift + Q** to stop everyone following you.
+4. **Watch the meadow.** Look north from the far side of the herd toward the inland timber. If the Utahraptor comes into view, watch for wild Parasaurs turning toward it and calling. They may scatter as it closes. Wait for heads to lower before offering another Sunbloom. A hunter interrupting an offer costs no flower, trust or quality.
+
+[In-game footage](Results/P48/Herd.mp4) · [Gate warning](Results/P48/Blocked.png) · [P4.8 test records](Results/P48/Checks.md)
 
 ## From empty hands to a riding saddle
 
@@ -62,6 +78,8 @@ Press **V** to see your character on foot. Hold **W** and change pace with **Alt
 
 The Utahraptor lifts its head to warn, lowers it before a strike and lands in a recovery pose. Watch its head when deciding when to dodge. The four wild Parasaurs share Bracken’s gait and keep their own markings. Look for the head dip that invites a feeding attempt. Walk in too close and the animal lifts its crest.
 
+Breaking line of sight briefly pauses a warning. Stay hidden for more than 0.35 seconds and the warning ends. Once the chase begins, duck behind a wall or a large rock and change direction. The hunter searches near the last place it saw you or heard your whistle. Stay out of sight for more than 2.2 seconds to end the chase. A solid obstacle can stop a lunge.
+
 [Review the checks and limitations](Results/P45/Checks.md) · [See the previous Bracken study](Results/P44/Checks.md)
 
 ## Ride a Parasaur
@@ -105,16 +123,16 @@ Bleeding continues out of sight while the world runs. The solo guide pauses the 
 
 ## Saves and co-op
 
-Use P4.7 on the host and all clients. Press **H**, then **Tab** for World & co-op. Guests enter the host’s world. Keep TCP 27417 on a trusted private network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and transfers.
+Use P4.8 on the host and all clients for matching commands and follower hints. Press **H**, then **Tab** for World & co-op. Guests enter the host’s world. Keep TCP 27417 on a trusted private network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and transfers.
 
-Back up the save directory before upgrading. P4.7 uses save and network format **7**. A normal launch resumes Survival unless `last-mode.txt` contains `sandbox`. The launch options `--survival` and `--sandbox` work after the `--` separator on desktops and dedicated servers.
+Back up the save directory before upgrading. P4.8 keeps the P4.7 save format and network protocol at **7**. A normal launch resumes Survival unless `last-mode.txt` contains `sandbox`. The launch options `--survival` and `--sandbox` work after the `--` separator on desktops and dedicated servers.
 
 | Mode | World on seed 417 | Last seed |
 | --- | --- | --- |
 | Survival | `survival-417.json` | `last-survival-seed.txt` |
-| Sandbox, including all earlier saves | `coast-417.json` | `last-seed.txt` |
+| Sandbox, including all pre-P4.7 saves | `coast-417.json` | `last-seed.txt` |
 
-The first save of an older world keeps the original once, separate from the rotating `.bak` file. P4.6 creates `.p6`, P4.1–P4.5 create `.p5`, P4 creates `.p4`, P3 and P3.1 create `.p3`, and earlier worlds get `.p1` or `.p2`.
+The first save of a pre-P4.7 world keeps the original once, separate from the rotating `.bak` file. P4.6 creates `.p6`, P4.1–P4.5 create `.p5`, P4 creates `.p4`, P3 and P3.1 create `.p3`, and earlier worlds get `.p1` or `.p2`. P4.7 worlds already use format 7 and keep the usual rotating backup.
 
 Read the [P4.1 test record](Results/P41/Checks.md). Earlier records include [P4 expedition tests](Results/P4/Checks.md), [P3.1 checks](Results/P31/Checks.md), [inventory](Results/P31/packs.png), [crafting](Results/P31/craft.png), [P3 hauling tests](Results/P3/P3.md), [the loaded harness](Results/P3/timber.png) and [the earlier cargo screen](Results/P3/cargo.png).
 
@@ -143,9 +161,10 @@ Run from `Game` after building. The first command checks game logic, including d
 FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1600x900 --fixed-fps 15 -- --shoot --build-only
 ```
 
-The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.7 executable.
+The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.8 executable.
 
 ```sh
+python3 -B ../Tools/follow_lan_test.py
 python3 -B ../Tools/survival_test.py
 python3 -B ../Tools/survival_haul_test.py
 python3 -B ../Tools/modes_test.py
@@ -166,13 +185,33 @@ python3 -B ../Tools/mounted_transfer_test.py
 python3 -B ../Tools/build_stock_test.py
 ```
 
-The survival checks play through both taming routes, save and reload an earned mount and exercise shared storage with two guests. The haul test brings 24 timber back through a live patrol. The modes test connects a Sandbox player to a Survival server and checks both worlds on disconnect. To check migration and isolation of the two worlds on the same seed, set `FERN_P46` to the P4.6 executable and run `python3 -B ../Tools/p46_save_test.py`. Keep `GODOT` or `FERN_EXE` pointed at P4.7.
+To reopen mounted saves from P4.7, set `FERN_P47` to the previous executable and run `python3 -B ../Tools/p47_save_test.py`. Use fresh temporary saves for these tests.
+
+The follower test stages two tames at the starter gate on a disposable Sandbox save. Two guests then exercise individual and group orders, blocked movement and recovery under server control.
+
+The survival checks play through both taming routes, save and reload an earned mount and exercise shared storage with two guests. The haul test brings 24 timber back through a live patrol. The modes test connects a Sandbox player to a Survival server and checks both worlds on disconnect. To check migration and isolation of the two worlds on the same seed, set `FERN_P46` to the P4.6 executable and run `python3 -B ../Tools/p46_save_test.py`. Keep `GODOT` or `FERN_EXE` pointed at P4.8.
 
 The expedition test takes the full haul past the active patrol on seed 417. The rescue test branches one downed animal into separate recovery and loss saves. The LAN test stages a casualty for two clients. The hauling benchmark disables the predator to preserve the P3 comparison.
 
 For the P4 rescue upgrade, set `FERN_P4` to the prior executable and run `python3 -B ../Tools/p4_save_test.py`. For older migration checks, point `FERN_P1`, `FERN_P2` and `FERN_P3` at the matching prior executables. Run `python3 -B ../Tools/upgrade_test.py` for P1 and P2, and `python3 -B ../Tools/p3_save_test.py` for a loaded P3 pack.
 
 For the P4.5 upgrade, set `FERN_P45` and `FERN_EXE` to the two Linux executables and run `python3 -B ../Tools/p45_save_test.py`. The check compares the backup bytes with the original. To verify a P4.4 save, set `FERN_P44` and `FERN_EXE` to the two executables and run `python3 -B ../Tools/p44_save_test.py`.
+
+### Record the P4.8 crossing and chase
+
+These staged shots run the normal steering logic. The first command checks the new behavior without a display. The second records 349 frames. Add `--stills` at the end for the blocked follower and controls, or `--sample` for selected frames.
+
+```sh
+"$GODOT" --headless --fixed-fps 60 -- --verify --behavior-only
+mkdir -p ../Builds/Herd
+FERNSHORE_SHOTS="$PWD/../Builds/Herd" "$GODOT" --resolution 1280x720 --fixed-fps 30 -- --shoot --behavior-only
+for pass in 1 2; do
+  ffmpeg -y -framerate 30 -i ../Builds/Herd/take%03d.jpg -an -c:v libx264 -profile:v high -level:v 3.1 \
+    -vf 'scale=in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p' \
+    -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -preset slow -b:v 4500k \
+    -pass "$pass" -passlogfile ../Builds/Herd/encode -movflags +faststart -tag:v avc1 ../Builds/Herd.mp4
+done
+```
 
 ### Record a field review
 
@@ -224,7 +263,8 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 
 | Folder or file | Responsibility |
 | --- | --- |
-| Game/Expedition.cs and Cape.tscn | Scene setup, movement, sight lines, follow steering, camera, interaction and gate crossing |
+| Game/Expedition.cs and Cape.tscn | Scene setup, movement, sight lines, camera, interaction and gate crossing |
+| Game/Session/HerdOrders.cs and WildAlarm.cs | Which tames answer a group call, how wild grazers spot danger and where they flee |
 | Game/Session/Hotbar.cs, Pipe.cs and Drop.cs | Item bindings, authority checks, aiming and loose items |
 | Game/UI/Belt.cs and Game/Art/HandGear.cs | Slots, pointer controls, reticle and first-person equipment |
 | Game/Session | World records, saves, command receipts, player and server simulation, network transport, guest interpolation and test scenarios |

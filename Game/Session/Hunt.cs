@@ -13,6 +13,10 @@ public partial class Expedition {
     CharacterBody3D hunter;
     RaptorVisual raptor;
     HunterState Hunt=>Danger.Hunter;
+    // Short-lived sensory history belongs to the authority. If a chase is
+    // restored behind cover, wait for sight or a call before moving again.
+    Vector2? lastPrey;
+    void RememberPrey(Vector3 at)=>lastPrey=Flat(at);
     int heard;
     readonly Dictionary<string,RecoveryArt> bundles=new();
     readonly Vector2[] circuit=new Vector2[4];
@@ -29,7 +33,7 @@ public partial class Expedition {
     bool Threatened(Member u)=>Hunt.Mode is "warning" or "chase" or "lunge" or "windup" or "recover" &&
         hunter.Position.DistanceTo(u.Body.Position)<30;
     void SpawnDanger(){
-        heard=0;Danger=new();bundles.Clear();raptor=null;
+        heard=0;lastPrey=null;Danger=new();bundles.Clear();raptor=null;
         baselineRun=Baseline;
         // Follow the inland shoulder of the same bend, regardless of seed.
         for(int i=0;i<4;i++){
@@ -63,6 +67,7 @@ public partial class Expedition {
         }
         Danger=state;
         if(first){
+            lastPrey=null;
             hunter.Position=Hunt.Pos.Vec();hunter.Rotation=new(0,Hunt.Angle,0);
             heard=Danger.Serial;
         }
@@ -112,7 +117,7 @@ public partial class Expedition {
         if(mode=="warning"||mode=="windup")Cue(mode,hunter.Position);
         if(mode=="lunge"){h.Struck=false;Cue("snap",hunter.Position);}
         if(mode is "return" or "distracted"){
-            h.Target=null;h.Lost=h.Pursuit=h.Misses=0;
+            lastPrey=null;h.Target=null;h.Lost=h.Pursuit=h.Misses=0;
             h.Waypoint=Enumerable.Range(0,4).MinBy(i=>circuit[i].DistanceSquaredTo(Flat(hunter.Position)));
         }
     }
@@ -159,7 +164,6 @@ public partial class Expedition {
         Triage(dt);
         if(!players.Values.Any(u=>u.Body.Position.DistanceSquaredTo(hunter.Position)<=WatchRadius*WatchRadius))return;
         var h=Hunt;
-        h.Time=Max(0,h.Time-dt);
         var here=Flat(hunter.Position);
         Vector2 motion=default;
         void Turn(Vector2 dir,float rate){
@@ -195,11 +199,23 @@ public partial class Expedition {
             float align=Max(0,d.Dot(heading));
             motion=d*speed*align;
         }
-        if(h.Mode=="patrol")Detect();
+        bool startingPatrol=h.Mode=="patrol";
+        if(startingPatrol)Detect();
         bool found=TargetPos(h.Target,out var target);
-        var offset=Flat(target)-here;
-        float range=offset.Length();
         if(h.Target!=null&&!found)State("distracted",5);
+        var offset=Flat(target)-here;
+        if(found && h.Mode is "warning" or "chase"){
+            if(See(target)){
+                RememberPrey(target);
+                h.Lost=0;
+            }else{
+                // A moving player out of sight cannot steer the pursuer.
+                h.Lost+=dt;
+                offset=(lastPrey??here)-here;
+            }
+        }
+        if(!startingPatrol && !(h.Mode=="warning" && h.Lost>0))h.Time=Max(0,h.Time-dt);
+        float range=offset.Length();
         switch(h.Mode){
             case "patrol":case "return":{
                 var route=circuit[h.Waypoint]-here;
@@ -213,16 +229,26 @@ public partial class Expedition {
             }
             case "warning":
                 Turn(offset,3.7f);
-                if(range>19||!See(target))State("return",4);
-                else if(h.Time<=0)State("chase");
+                // A passing tree trunk should not end the encounter or
+                // let the hunter finish its warning behind cover.
+                if(range>19||h.Lost>.35f)State("return",4);
+                else if(h.Time<=0 && h.Lost==0)State("chase");
                 break;
             case "chase":
                 h.Pursuit+=dt;
-                h.Lost=See(target)?0:h.Lost+dt;
                 if(h.Lost>2.2f||h.Blocked>1.2f||range>24||h.Pursuit>13||hunter.Position.Z> -7){
                     State("distracted",5.5f);break;
                 }
-                if(range<=4.7f&&h.Lost==0&&Abs(hunter.Position.Y-target.Y)<2.35f){
+                if(h.Lost>0){
+                    // Search only as far as the last observed or heard point.
+                    // Slow down there and stop short of a closed passage.
+                    if(range>.6f){
+                        Turn(offset,6);
+                        var at=here+Heading*.45f;
+                        if(Dry(at)&&Stock.Passable(at,.54f)&&!Trees.Blocked(at.X,at.Y,.59f))
+                            motion=Heading*Min(6.65f,range*2)*Max(0,Heading.Dot(offset.Normalized()));
+                    }
+                }else if(range<=4.7f&&Abs(hunter.Position.Y-target.Y)<2.35f){
                     Turn(offset,8);
                     if(range<.4f||Heading.Dot(offset.Normalized())>.988f){
                         h.Angle=range>.08f?Face(offset):h.Angle;
@@ -263,7 +289,10 @@ public partial class Expedition {
                 h.Struck=true;
                 Bite(h.Target);
             }
-            if(h.Mode=="lunge" && h.Time<=0){
+            // MoveAndSlide is good for walking, but the first wall impact
+            // ends a committed leap. Otherwise it can slide around a post
+            // and score a bite on the far side while keeping its old heading.
+            if(h.Mode=="lunge" && (h.Time<=0 || hunter.IsOnWall())){
                 if(!h.Struck)h.Misses++;
                 State("recover",PauseAfter);
             }

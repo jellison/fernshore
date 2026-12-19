@@ -33,7 +33,7 @@ public partial class FieldGuide {
         }
         Step(0,"harness","Face a tame and press F. Fit a harness for hauling or a saddle to ride with E.");
         Step(1,"axe","Craft an axe with C. Follow the trail north past the herd. Harvest fallen trunks with E.");
-        Step(2,"timber","Use T over timber to load the pack. Close with Tab, then use Q to lead your tame.");
+        Step(2,"timber","Load timber with T. Close with Tab. Q leads one tame. Shift + Q calls or stops the group.");
         Step(3,"saddle","Press F by the camp stockpile to unload. Tab opens your own inventory.");
         Label("In inventory, X drops a stack. Shift + X drops one item. Use E to pick it back up.",body,16,34,541,muted);
     }
@@ -76,7 +76,7 @@ public partial class FieldGuide {
 
         Heading(466,"Ride or haul",$"Bring {Cargo.Haul} timber back in one trip. Watch for the Utahraptor.");
         var saddle=Game.PlanFor("saddle").Cost;
-        Step(495,"harness","F   Fit a harness for hauling or a saddle to ride. Press Q to lead a tame or E to ride.");
+        Step(495,"harness","F   Fit gear. E   Ride with a saddle. Q   Lead one tame. Shift + Q   Call or stop the group.");
         Step(521,"saddle",$"A harness takes {Game.PlanFor("harness").Cost["reed"]} fiber. A saddle needs a knife, {saddle["wood"]} driftwood, {saddle["reed"]} fiber and {saddle["timber"]} timber.");
         Step(547,"timber",$"T   Load timber. On foot within {Game.StorageReach} m of a chest, open the pack with F and click Unload.");
     }

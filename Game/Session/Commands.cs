@@ -28,7 +28,7 @@ public partial class Expedition
             case "remove":audio.RemovePiece();break;
             case "level":audio.Level();break;
             case "gate":audio.Gate();break;
-            case "follow":case "lead":audio.Call();break;
+            case "follow":case "lead":case "group":audio.Call();break;
             case "equip":case "unload":case "craft":audio.Place();break;
             case "gather":audio.Level();break;
             case "drop":audio.Level();break;
@@ -82,6 +82,7 @@ public partial class Expedition
             return "Clearing is full";
         }
         if(op.Op is "bind" or "swap" or "select")return BeltAction(u,op,out note);
+        if(op.Op=="group")return GroupAction(u,op,out note);
         if(riding && op.Op!="transfer")return "Dismount first";
         switch(op.Op){
             case "drop":return DropFromBag(u,op,out note);
@@ -131,8 +132,7 @@ public partial class Expedition
             case "follow":
                 if(Survival||op.Id!=DinoId||Down(DinoId))return "Animal unavailable";
                 if(SeatId!=null)return "Bracken has a rider";
-                LeaderId=op.Op=="follow"?u.Id:null;
-                crossing=null;Blocked=false;blockedTime=0;
+                SetBrackenLeader(op.Op=="follow"?u.Id:null);
                 note=LeaderId!=null?"Bracken is following":"Bracken will wait here";
                 return null;
             default:return "Unknown action";

@@ -10,6 +10,7 @@ public partial class Expedition
         public readonly string Id;
         public readonly CharacterBody3D Body;
         public readonly WalkerVisual Skin;
+        public readonly Column Escort=new();
         public float Energy=1,Angle,Look;
         public float Hp=100;
         public double LastHurt=-30,NextDodge,NextCall,StepEnd;
@@ -143,9 +144,9 @@ public partial class Expedition
                 return "Too heavy to ride   ·   Unload cargo or lighten your satchel";
             u.Selected=-1;u.Focus=false;
             if(b==null){
-                LeaderId=null;SeatId=u.Id;Blocked=false;crossing=null;blockedTime=angleGlide=0;
+                LeaderId=null;SeatId=u.Id;ResetFollower(DinoId);angleGlide=0;
             } else {
-                b.State.Leader=null;b.State.Mood="wait";b.Portal=null;b.State.Rider=u.Id;
+                b.State.Leader=null;b.State.Mood="wait";ResetFollower(b.State.Id);b.State.Rider=u.Id;
             }
             u.Angle=(b?.Body??Dino).Rotation.Y;u.Look=-.22f;
         } else {
@@ -209,23 +210,18 @@ public partial class Expedition
             }
             if(input.Jump)u.Control=input with {Jump=false};
         }
+        PrepareFollowers();
         if(Survival)return;
         if(LeaderId!=null && players.TryGetValue(LeaderId,out var leader)){
-            Vector2 dest=AimFollow(Flat(Dino.Position),Flat(leader.Body.Position));
-            Vector2 diff=dest-Flat(Dino.Position);
-            float dist=diff.Length();
-            float speed=Math.Clamp((dist-(crossing!=null?.08f:3.05f))*2.0f,0,crossing!=null?3.1f:7.8f);
-            if(crossing!=null&&crossing.Gap<DinoRadius*2 && dist<.36f) {speed=0;Blocked=true;}
-            else Blocked=blockedTime>.76f;
-            if(speed>.08f){
-                var d=diff.Normalized();drive=new(d.X*speed,0,d.Y*speed);
-                Dino.Rotation=new(0,Mathf.LerpAngle(Dino.Rotation.Y,Atan2(-d.X,-d.Y),1-Exp(-5*dt)),0);
-            }
+            var velocity=SteerFollower(DinoId,Dino,leader,dt);
+            drive=new(velocity.X,0,velocity.Y);
+            if(velocity.LengthSquared()>.01f)
+                Dino.Rotation=new(0,Mathf.LerpAngle(Dino.Rotation.Y,Face(velocity),1-Exp(-5*dt)),0);
         }
+        Blocked=FollowProblem(DinoId)!=null;
         if(Impaired(DinoId))drive=drive.LimitLength(2.7f);
         if(!Down(DinoId))Drive(Dino,drive,dt,false);
         float dinoSpeed=Flat(Dino.GetRealVelocity()).Length();
-        blockedTime=drive.Length()>1&&dinoSpeed<.25f?blockedTime+dt:0;
         angleGlide=Mathf.Lerp(angleGlide,dinoSpeed,1-Exp(-10*dt));
         if(SeatId!=null)players[SeatId].Body.Position=Dino.Position+Vector3.Up*2;
         UpdateObjective();

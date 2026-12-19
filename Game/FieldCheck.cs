@@ -18,7 +18,11 @@ public partial class FieldCheck : Node
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (verify)
             {
-                if(OS.GetCmdlineUserArgs().Contains("--equipment-only")){
+                if(OS.GetCmdlineUserArgs().Contains("--routes-only")){
+                    checkedCount+=await Game.CheckRoutes();
+                }else if(OS.GetCmdlineUserArgs().Contains("--behavior-only")){
+                    await Behavior();
+                }else if(OS.GetCmdlineUserArgs().Contains("--equipment-only")){
                     checkedCount+=await Game.CheckBelt();
                     checkedCount+=await Game.CheckDrops();
                 }else if(OS.GetCmdlineUserArgs().Contains("--survival-only")){
@@ -28,7 +32,7 @@ public partial class FieldCheck : Node
                 }else if(OS.GetCmdlineUserArgs().Contains("--chests-only")){
                     checkedCount+=await Game.CheckChests();
                 }else await Verify();
-                GD.Print($"PASS  Fernshore P4.7: {checkedCount} checks");
+                GD.Print($"PASS  Fernshore P4.8: {checkedCount} checks");
             }
             else
             {
@@ -166,6 +170,13 @@ public partial class FieldCheck : Node
         checkedCount+=await Game.CheckChests();
         checkedCount+=await Game.CheckHouse();
         checkedCount+=await Game.CheckSurvival();
+        await Behavior();
+    }
+    async Task Behavior(){
+        checkedCount+=await Game.CheckGroupOrders();
+        checkedCount+=await Game.CheckHunterBehavior();
+        checkedCount+=await Game.CheckWildAlarm();
+        checkedCount+=await Game.CheckRoutes();
     }
 
     private static void KeyEvent(Key key, bool pressed)
@@ -318,6 +329,7 @@ public partial class FieldCheck : Node
         folder = ProjectSettings.GlobalizePath(folder);
         System.IO.Directory.CreateDirectory(folder);
         Game.ShowHud = true;
+        if(OS.GetCmdlineUserArgs().Contains("--behavior-only")){await Game.BehaviorStudy(folder);return;}
         if(OS.GetCmdlineUserArgs().Contains("--survival-only")){
             Game.Rebuild(417,true);await Advance(8);
             await Capture(folder,"Landfall.png");

@@ -14,16 +14,18 @@ public partial class FieldGuide {
         float x=Size.X-332, y=(Online||Disconnected)?121:82;
         bool tame=a.Trait!=null, sleeping=a.Mood=="resting";
         string motion=a.Mood switch {
-            "alert"=>"Alert","flee"=>"Startled","approach"=>"Approaching","roam"=>"Walking",
+            "alert"=>"Alert","flee"=>"Fleeing","approach"=>"Approaching","roam"=>"Walking",
             "resting"=>"Sleeping","wait"=>"Waiting","follow"=>"Following",_=>"Grazing"
         };
         if(a.Rider!=null)motion="Ridden";
+        else if(tame && a.Leader!=null)motion=Game.FollowProblem(a.Id)!=null?"Blocked":
+            a.Leader==Game.PlayerId?"Following you":"With a friend";
         float hp=100;
         if(Game.Danger!=null && Game.Danger.Wounds.TryGetValue(a.Id,out var wound)){
             hp=wound.Hp;
             motion=wound.Stage switch {"critical"=>"Critical","stable"=>"Stabilized","wounded"=>"Wounded",_=>motion};
         }
-        var accent=hp<=35?dangerRed:tame?mint:amber;
+        var accent=hp<=35?dangerRed:tame && motion!="Blocked"?mint:amber;
         Box(x,y,303,tame?190:139,Shade(.86f),7);
         void Text(string s,Font f,int sz,float dx,float dy,Color c)=>Ink(s,f,sz,x+dx,y+dy,c,false,false);
         float distance=Expedition.Flat(a.Pos.Vec()).DistanceTo(Expedition.Flat(Game.Walker.Position));
@@ -46,6 +48,15 @@ public partial class FieldGuide {
             string label=gear==null?"No gear   ·   F   Fit harness or saddle":(gear=="saddle"?"Saddle":"Harness")+"   ·   "+
                 Cargo.Kg(Cargo.Weight(a.Pack.Items))+" / "+Cargo.Kg(Cargo.Capacity(gear,a));
             Text(label,bold,15,18,176,amber);
-        }else Text(sleeping?"Feed one Sunbloom before it wakes":a.Trust==0?"Walk quietly near the herd":"Step back between offers",body,14,18,129,muted);
+        }else{
+            string tip=a.Mood switch {
+                "resting"=>"Feed one Sunbloom before it wakes",
+                "flee"=>"Keep your distance",
+                "alert"=>a.BackOff?"Step back between offers":"Move slowly once it settles",
+                "approach"=>"Hold still while it comes closer",
+                _=>a.Trust==0?"Walk quietly near the herd":"Step back between offers"
+            };
+            Text(tip,body,14,18,129,muted);
+        }
     }
 }

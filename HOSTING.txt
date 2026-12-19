@@ -1,4 +1,4 @@
-FERNSHORE    /    PRIVATE CO-OP                            P4.7   0.5.7
+FERNSHORE    /    PRIVATE CO-OP                            P4.8   0.5.8
 
 Start the coast you want to share. Survival opens with empty hands.
 Sandbox includes Bracken and the starter gate. To host a pre-P4.7 save,
@@ -18,9 +18,11 @@ including the playing host. Capacity and frame rate at ten are unmeasured.
 
 SAVES AND COMPANIONS
 
-Use P4.7 on the host and all clients. Save format and network protocol
-are both 7. Back up your save directory before upgrading or moving a
-coast. Older builds cannot reopen format 7 worlds.
+Use P4.8 on the host and all clients for matching group commands and
+follower hints. The save format and network protocol remain at 7.
+P4.7 worlds reopen in the same mode and seed. Back up the save directory
+before upgrading or moving a coast. Builds before P4.7 cannot reopen
+format 7 worlds.
 
 Each mode has separate saves, even on the same seed.
 
@@ -35,28 +37,41 @@ or dedicated server, you can choose --survival or --sandbox and pass
 
   .\Fernshore.exe -- --sandbox --seed=417
 
-All previous worlds remain in Sandbox. Playing Survival leaves them
+All pre-P4.7 worlds remain in Sandbox. Playing Survival leaves them
 intact. The first save of a P4.6 world preserves the original once as
 coast-417.json.p6 for seed 417. P4.1–P4.5 get .p5, P4 gets .p4, P3 and
 P3.1 get .p3, and earlier coasts get .p1 or .p2. Each original remains
-separate from the rotating .bak backup.
+separate from the rotating .bak backup. P4.7 worlds already use format
+7 and keep the usual rotating backup.
 
 Chests and structures belong to everyone on this coast. The host
 validates the selected chest, player reach, capacity, stack counts and
 available ingredients before committing each transfer or craft. A friend
 can spend shared supplies while you have the chest open.
 
-To return to the previous build, shut down the game. In a separate
-directory, copy the matching original backup and your profile.txt.
-Rename the copied backup to its earlier name, e.g. coast-417.json.
-Launch the previous build with that save directory and the same seed.
+To return to a pre-P4.7 build, shut down the game. Copy the matching
+original backup and your profile.txt to a separate directory. Rename
+the copied backup to its earlier name, e.g. coast-417.json. Launch
+that build with the separate save directory and the same seed.
 
 P2 tames and satchels carry over. Bracken retains his original saddle.
 If a P2 rider had more weight than their saddle allows, they resume
 on foot with all their supplies. Mounts can carry one person each.
 Guests can ride different animals at the same time. A departing guest
-releases their saddle and follower. Materials stored on animals remain
+releases their saddle and followers. Materials stored on animals remain
 in the host's world along with the equipment on each tame.
+
+Everyone shares the tames. Face one on foot in Explore and press Q to
+lead it or tell it to wait. Coordinate handoffs with the current leader.
+Shift + Q works on foot or mounted. When nobody follows you, it calls
+waiting tames within 18 m. It skips wild, ridden and downed animals
+and leaves your friends' followers with them. If you already have
+followers, the same keys stop all of yours, even those out of sight.
+
+To test together, have one player lead a Parasaur while a friend calls
+a waiting tame. Take turns through a wide gate. If an animal is blocked,
+the other player can open the gate with E or widen it with R for 4 timber.
+Move clear of the opening to give the followers room.
 
 Inventory and Crafting stay live during play. A rider can press F to
 transfer items between their satchel and their mount. Other players must
@@ -93,7 +108,7 @@ CO-OP RESCUE
 DEDICATED SERVER
 
 Use a separate save directory. The examples below open Survival on seed
-417, creating that coast if needed. To host an earlier save, substitute
+417, creating that coast if needed. To host a Sandbox save, substitute
 --sandbox for --survival and select its seed. Run these commands beside
 the extracted executable or .app. Remove any old stop file first.
 

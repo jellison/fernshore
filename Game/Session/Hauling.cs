@@ -115,7 +115,7 @@ public partial class Expedition {
     public string ActiveTameId=>ActiveHerd?.State.Id??(Survival?null:DinoId);
     public bool HasActiveTame=>ActiveTameId is {} id && !Dead(id);
     public string ActiveName=>ActiveHerd?.Name??(Survival?"":"Bracken");
-    public bool ActiveBlocked=>!Survival && ActiveHerd==null && Blocked;
+    public bool ActiveBlocked=>ActiveTameId is {} id && FollowProblem(id)!=null;
     public bool ShowBrackenCall=>!Survival && !Mounted && SeatId==null && ActiveHerd==null && Inspected?.Trait==null;
     public string ActiveStatus {
         get {
@@ -127,11 +127,11 @@ public partial class Expedition {
             if(Mounted)return "Riding   ·   "+Cargo.Kg(Cargo.Weight(pack.Items)+BagWeight)+" / "+
                 Cargo.Kg(Cargo.Capacity("saddle",b?.State));
             if(b!=null){
-                string state=b.State.Rider!=null?"Ridden":b.State.Leader==PlayerId?"Following":
+                string state=b.State.Rider!=null?"Ridden":FollowProblem(b.State.Id)!=null?"Blocked":b.State.Leader==PlayerId?"Following":
                     b.State.Leader!=null?"With a friend":"Waiting";
                 return state+"   ·   "+Mathf.RoundToInt(Walker.Position.DistanceTo(b.Body.Position))+" m"+info;
             }
-            return (SeatId!=null?"Ridden":Blocked?"Blocked":Following?"Following":LeaderId!=null?"With a friend":"Waiting")+
+            return (SeatId!=null?"Ridden":FollowProblem(DinoId)!=null?"Blocked":Following?"Following":LeaderId!=null?"With a friend":"Waiting")+
                 "   ·   "+Mathf.RoundToInt(DinoDistance)+" m";
         }
     }

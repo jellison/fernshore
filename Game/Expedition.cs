@@ -48,10 +48,8 @@ public partial class Expedition : Node3D
     bool ghostOkay, ghostSiding, rotate,press,canRide,jump,shoulder,lookBack;
     bool seenPass;
     float passedFrom;
-    float pitch,yaw,noticeLife,blockedTime,strokeDelay,angleGlide;
+    float pitch,yaw,noticeLife,strokeDelay,angleGlide;
     float? heldHeight;
-    Segment crossing;
-    float crossingSide;
     public bool IsTesting {get;private set;}
     public override void _Ready()
     {
@@ -109,8 +107,8 @@ public partial class Expedition : Node3D
         island.AddChild(Trees=new Flora {Name="Flora"});Trees.Populate(Seed,Land.Height,Land.Clear,Land.TrailDistance);
         island.AddChild(marker=new Marker {Visible=false});
         Finished=Blocked=seenPass=canRide=rotate=press=jump=shoulder=lookBack=false;
-        crossing=null; crossingSide=0; ghost=null;ghostKind=null;Focus=null;
-        noticeLife=strokeDelay=blockedTime=angleGlide=0;
+        ResetRoutes(); ghost=null;ghostKind=null;Focus=null;
+        noticeLife=strokeDelay=angleGlide=0;
         Notice=Hint=Tip=""; Mode=Tool.Explore;Wide=false; heldHeight=null;
         Walker=Person("Walker",PlayerRadius,1.79f,8,23,new(0,8.3f));
         Walker.AddChild(traveler=new WalkerVisual{Visible=false});
@@ -234,7 +232,9 @@ public partial class Expedition : Node3D
             if(key==Key.Z)Issue(new Operation("lure"));
             if(key==Key.F1){ShowHud=!ShowHud;Hud.QueueRedraw();}
             if(key==Key.M){audio.Muted=!audio.Muted;Tell(audio.Muted?"Sound off":"Sound on");}
-            if(key==Key.Q && Mode==Tool.Explore)Order();
+            if(key==Key.Q && Mode==Tool.Explore){
+                if(k.ShiftPressed || Input.IsActionPressed("run"))OrderGroup();else Order();
+            }
             if(key==Key.G)CancelFeeding();
             if(key==Key.E)Use();
             if(key==Key.R) {
@@ -317,35 +317,6 @@ public partial class Expedition : Node3D
         bool visible=eye.DistanceTo(desired)>1.55f;
         if(!Survival)art.Visible=actor!=Dino||visible;
         foreach(var b in herd)if(b.Skin!=null)b.Skin.Visible=actor!=b.Body||visible;
-    }
-    // Followers stage on the near side of an opening before passing its centre.
-    // Keeping the chosen direction until clear prevents a left/right oscillation.
-    Vector2 AimFollow(Vector2 pos,Vector2 leader)=>AimFollow(pos,leader,ref crossing,ref crossingSide);
-    Vector2 AimFollow(Vector2 pos,Vector2 leader,ref Segment crossing,ref float crossingSide) {
-        if(crossing!=null) {
-            if(!Stock.Parts.Contains(crossing)||crossing.Site.Local(leader).Y*crossingSide<=0||
-                crossing.Site.Local(pos).Y*crossingSide>1.28f) crossing=null;
-        }
-        if(crossing==null) {
-            float best=10;
-            foreach(var part in Stock.Parts) {
-                Site s=part.Site;
-                if(!s.IsGate)continue;
-                var a=s.Local(pos); var b=s.Local(leader);
-                if(a.Y*b.Y>=0||Abs(a.Y)>11)continue;
-                float cut=Mathf.Lerp(a.X,b.X,a.Y/(a.Y-b.Y));
-                if(Abs(cut)>4.95f||Abs(cut)>best)continue;
-                crossing=part;crossingSide=Sign(b.Y);best=Abs(cut);
-            }
-        }
-        if(crossing==null)return leader;
-        var g=crossing.Site;
-        var local=g.Local(pos);
-        float dir=local.Y*crossingSide;
-        var normal=new Vector2(-g.Axis.Y,g.Axis.X)*crossingSide;
-        if(!crossing.Open)return g.Xz-normal*2.96f;
-        if(dir<-.7f&&Abs(local.X)>.42f)return g.Xz-normal*2.25f;
-        return g.Xz+normal*(crossing.Gap>2*DinoRadius?1.66f:-1.14f);
     }
     public override void _PhysicsProcess(double delta) {
         if(shuttingDown)return;
@@ -545,7 +516,7 @@ public partial class Expedition : Node3D
                 Tip="F   Gear and cargo";
             }
             else if(AtStockpile)Tip="Tab   Camp stockpile";
-            else if(Blocked)Hint=crossing!=null&&crossing.Gap<DinoRadius*2?"Bracken needs a wider opening":"Bracken is blocked";
+
         }
     }
 }

@@ -137,8 +137,10 @@ public partial class Coast : Node3D
                      : a*(1-v)+_surface[i+Side]*(v-u)+d*u;
     }
 
+    public int GroundVersion {get;private set;}
     public void Level(Vector2 xz,float radius,float target)
     {
+        GroundVersion++;
         if (!OnMap(xz.X,xz.Y) || radius<=0 || !float.IsFinite(radius) || !ValidHeight(target)) return;
         int x0=Math.Max(-Half,(int)MathF.Floor(xz.X-radius));
         int z0=Math.Max(-Half,(int)MathF.Floor(xz.Y-radius));

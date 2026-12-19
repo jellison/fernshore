@@ -83,7 +83,7 @@ public partial class Expedition
         if(Riding(person)){
             if(Seat(person,false)!=null){ReleaseSeat(person);EnsureSpace(person);Seating();}
         }
-        if(LeaderId==id){LeaderId=null;crossing=null;Blocked=false;blockedTime=0;}
+        if(LeaderId==id){LeaderId=null;ResetFollower(DinoId);}
         StopAid(id);
         sleeping[id]=person.Pose() with{Speed=0};
         players.Remove(id);ReleaseAbsentLeaders();
@@ -218,6 +218,7 @@ public partial class Expedition
             }
         }
         Seating();
+        guestTrouble=f.Trouble;
         Blocked=f.Blocked;
         if(!Finished&&f.Finished&&!first){audio.Call();Tell("Crossing complete");}
         Finished=f.Finished;

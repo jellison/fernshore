@@ -1,4 +1,4 @@
-FERNSHORE   /   FRESH-WORLD SURVIVAL                         P4.7   0.5.7
+FERNSHORE   /   LEADING THE HERD                            P4.8   0.5.8
 Solo and local co-op   •   December 19, 2026
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
@@ -7,16 +7,34 @@ Fernshore.app. These are private development builds. Windows is unsigned.
 The Mac build has an ad hoc signature and is not notarized. If macOS
 blocks it, the source package can also run from Godot .NET on your Mac.
 
+LEADING THE HERD
+
+  On foot in Explore, release Shift, aim at one tame and press Q to
+  have it follow or wait. For the group, press Shift + Q on foot or
+  while riding.
+
+  • If nobody follows you, Shift + Q calls waiting tames within 18 m,
+    even around corners. Wild, ridden and downed animals stay out of
+    the group. A tame following a friend stays with them.
+  • If any tame follows you, Shift + Q stops all your followers where
+    they are, including stragglers. To add just one nearby tame to a
+    group already following you, face it on foot and press Q.
+  • If you see a blocked animal's name, check the opening. E opens a
+    closed gate. R widens a narrow gate for 4 timber. Leave room on
+    the far side. A blocked follower keeps its order.
+
+  For a quick test, see BRACKEN'S GATE below. Use H then L offline
+  to switch between Survival and Sandbox. P4.7 saves stay in their
+  original mode.
+
 YOUR FIRST COAST
 
   Survival starts on seed 417 with an empty satchel, bare ground and
   four wild Parasaurs. Try to bring 24 timber home in one trip. Your
   route is up to you. The guide suggests nearby supplies as you play.
 
-  Looking for Bracken or your earlier build? In solo play, press H,
-  then L to switch to Sandbox. Repeat to return to Survival. Each mode
-  keeps its own worlds and last seed. H then P opens temporary rescue
-  practice. H then J shows field notes.
+  Each mode keeps its own worlds and last seed. H then P opens
+  temporary rescue practice. H then J shows field notes.
 
   1   Aim down and press E to gather loose driftwood and flint west of
       the starting spot. Collect blue reeds for Fiber. Press C and
@@ -188,9 +206,17 @@ THE UTAHRAPTOR
   On hearing its warning, stop, check who it is watching and back away.
   You can bring home the whole load without a fight.
 
+  Watch the wild herd from the far side of the meadow. When a grazer
+  spots the hunter, it may turn toward it and call. Nearby grazers can
+  scatter as the hunter closes. Wait for the herd to settle and lower
+  its heads before feeding again. If the hunter interrupts your offer,
+  you keep the flower, the animal's trust and its taming quality.
+
   • To divert it, get within 24 m on foot and press Z to whistle. Run
     away from your animal. In co-op, a friend can move in to give aid.
-    Alone, sprint for cover, break line of sight and circle back.
+    Alone, sprint for cover and change direction out of sight. The
+    hunter searches near the last place it saw you or heard your
+    whistle. Stay hidden for at least 3 seconds before circling back.
   • To dodge, face the hunter with the mouse. As it commits to a lunge,
     hold A or D and tap Ctrl to step across its path. It lunges straight
     ahead. Ctrl with no movement key steps backward. On a mount, steer
@@ -225,7 +251,8 @@ SAVING AND CO-OP
     about every 30 seconds of active play. Launching normally resumes
     the last mode and its last seed. P4.6 worlds open in Sandbox. The
     first save keeps the original file with a .p6 suffix. See HOSTING.txt
-    for older versions and recovery instructions. Everyone needs P4.7.
+    for older versions and recovery instructions. Use P4.8 on the host
+    and all clients for the same follower controls and hints.
   • Press H, then Tab to open World & co-op. Choose Host this coast.
     A friend on your trusted local network can enter your host address
     on the same screen and choose Join a host.
@@ -341,8 +368,9 @@ SLEEP DART   /   RESILIENT
 BRING IT HOME
 
   Both routes can earn six bonus levels. Face your new companion and
-  press Q in Explore to follow or wait. Any player can take the lead.
-  If a follower gets stuck, walk around the obstacle in short stages.
+  press Q in Explore to follow or wait. Any player can take the lead
+  with an individual order. Use Shift + Q to call nearby waiting tames
+  when nobody follows you.
 
 BRACKEN'S GATE   /   SANDBOX ONLY
 
@@ -354,15 +382,22 @@ BRACKEN'S GATE   /   SANDBOX ONLY
   1   On Sandbox seed 417, approach the closed gate and face the doors.
       Press E to open them. The first opening is only wide enough for you.
   2   Walk through and continue about seven metres along the path. Press Q
-      to call Bracken. He should stop on the other side of the opening.
+      to call Bracken. Watch for his name and the hint to widen the gate.
   3   Turn back and approach the doorway until you see the Widen prompt.
       Press R. Back away along the trail to give Bracken room to follow.
       You can also widen the gate before calling him.
-  4   Press Q to stop him. Stand beside him, face the saddle and press E.
+  4   Lead him back through. Press B, then 6. Place a shelter on open
+      ground with room on both sides. Right-click to return to Explore.
+      Walk around a corner, stop and look back. Watch how he settles.
+  5   Press Q to stop him. Stand beside him, face the saddle and press E.
       Follow the path inland. Try sprinting and switching the camera.
-  5   Dismount. Press 2 and hold the left mouse button on a clear slope.
+  6   Dismount. Press 2 and hold the left mouse button on a clear slope.
       Drag across it to spread the starting height. Use 3 and 4 to snap
       timber walls and gates together. Try removing them with 5.
+  7   Tame a second Parasaur. Bring both tames within 18 m and ask them
+      to wait. Press Shift + Q to call them together. Lead them through
+      the wide gate, walk a few strides past it and look back. Stop one
+      with Q, then press Shift + Q to stop the remaining follower.
 
 CONTROLS
 
@@ -371,6 +406,7 @@ CONTROLS
   Shift       Sprint                   Space       Jump on foot
   Ctrl        Dodge on foot            Z           Lure on foot
   E           Use, gather or treat     Q           Follow/wait in Explore
+  Shift + Q   Call waiting tames or stop all your followers
   B           Build menu               F           Tame pack or chest
   Tab         Inventory or close       C           Crafting
   G           End feeding attempt      H then L    Switch mode offline

@@ -27,8 +27,8 @@ public partial class Expedition {
     void FallenPlayer(Member u){
         StopAid(u.Id);
         DropBag(u.Id,u.Body.Position,u.Bag);
-        if(LeaderId==u.Id){LeaderId=null;crossing=null;Blocked=false;}
-        foreach(var b in herd)if(b.State.Leader==u.Id){b.State.Leader=null;b.State.Mood="wait";b.Portal=null;}
+        if(LeaderId==u.Id){LeaderId=null;ResetFollower(DinoId);}
+        foreach(var b in herd)if(b.State.Leader==u.Id){b.State.Leader=null;b.State.Mood="wait";ResetFollower(b.State.Id);}
         u.Body.Position=Surface(new(0,8.3f),.04f);u.Body.Velocity=Vector3.Zero;
         u.Hp=100;u.Energy=1;u.Tired=false;u.StepEnd=0;u.Deaths++;u.Control=new();
         EnsureSpace(u);
@@ -62,10 +62,10 @@ public partial class Expedition {
                 ReleaseSeat(rider);rider.Body.Position=c.Body.Position;Seating();EnsureSpace(rider);
             }
         }
-        if(!Survival && id==DinoId){LeaderId=null;crossing=null;Blocked=false;angleGlide=0;}
+        if(!Survival && id==DinoId){LeaderId=null;ResetFollower(DinoId);angleGlide=0;}
         else {
             var b=herd.Find(b=>b.State.Id==id);
-            b.State.Leader=null;b.State.Mood="wait";b.Portal=null;b.State.Speed=0;
+            b.State.Leader=null;b.State.Mood="wait";ResetFollower(b.State.Id);b.State.Speed=0;
         }
         c.Body.Velocity=Vector3.Zero;
         w.Stage="critical";w.Until=Seconds+BleedTime;w.Hp=0;
@@ -157,7 +157,7 @@ public partial class Expedition {
                 u.NextCall=Seconds+5;
                 Cue("lure",u.Body.Position);
                 Hunt.Target=u.Id;Hunt.Pursuit=0;Hunt.Lost=0;Hunt.Misses=0;
-                State("chase");
+                State("chase");RememberPrey(u.Body.Position);
                 note="You have its attention   ·   Lead it away";return null;
             case "dodge":
                 if(Seconds<u.NextDodge||u.Energy<.18f)return "Recover before dodging";

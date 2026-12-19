@@ -14,7 +14,7 @@ public readonly record struct Point(float X,float Y,float Z) {
 }
 public record UserPose(string Id, Point Pos, float Angle, float Pitch, float Energy, bool Tired, float Speed, Dictionary<string,int> Bag=null, float Health=100,double LastHurt=-30,double NextDodge=0,double NextCall=0,int Deaths=0, string[] Belt=null, int Selected=-1,double LastShot=-30,bool Focus=false);
 public record AnimalPose(string Id, Point Pos, float Angle, float Speed, string Rider, string Leader, PackData Pack=null);
-public record SceneFrame(AnimalPose Dino, UserPose[] Users, bool Finished, bool Blocked, double Seconds, HerdPose[] Herd=null,DangerState Danger=null);
+public record SceneFrame(AnimalPose Dino, UserPose[] Users, bool Finished, bool Blocked, double Seconds, HerdPose[] Herd=null,DangerState Danger=null,Dictionary<string,string> Trouble=null);
 public record CoastState(int Version,string World,int Seed,long Revision,CampData Camp,Dictionary<int,float> Terrain,SceneFrame Frame, FieldData Field=null);
 public record Receipt(string Player, long Seq, bool Ok,string Note,string Op);
 public record DiskWorld(CoastState State, Receipt[] History, DateTime SavedUtc);
@@ -51,6 +51,9 @@ public static class RecordFormat {
         if(version==1)return f.Herd==null && a.Pack==null;
         if(!CoastKit.ValidHerd(f.Herd,ids)||f.Herd.Any(h=>h.Id==a?.Id))return false;
         if(version==2)return a.Pack==null && f.Herd.All(h=>h.Pack==null && h.Rider==null);
+        if(f.Trouble!=null && (f.Trouble.Count>5 || f.Trouble.Any(t=>
+            t.Value is not ("Open the gate" or "Widen the gate" or "Clear a path") ||
+            !(t.Key==a?.Id && a.Leader!=null || f.Herd.Any(h=>h.Id==t.Key && h.Leader!=null)))))return false;
         var seats=new HashSet<string>();
         bool ValidSeat(PackData pack,string rider,HerdPose animal=null){
             if(!Cargo.Valid(pack,animal))return false;

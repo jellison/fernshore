@@ -2,6 +2,7 @@ using Godot;
 using System;
 
 public partial class Expedition {
+    internal float WhistleCooldown=>Math.Max(0,(float)((me?.NextCall??0)-Seconds));
     // A patrolling hunter has no map marker. The player must actually see it.
     public bool HunterVisible(){
         if(Camera==null || Danger?.Hunter==null)return false;
@@ -34,14 +35,23 @@ public partial class FieldGuide {
         float d=RangeTo(h.Pos.Vec());
         return h.Mode=="patrol"?d<19 && Game.HunterVisible():d<35;
     }
+    bool Searching=>Game.Danger.Hunter is {Mode:"chase" or "warning",Lost:>.1f};
     bool CanStep=>!Game.Mounted&&Game.DodgeCooldown<=0&&Game.Stamina>=.18f;
+    string WhistleHint(){
+        var h=Game.Danger.Hunter;
+        if(h.Mode is "windup" or "lunge")return "Keep clear of the lunge";
+        if(Game.Walker.Position.DistanceTo(h.Pos.Vec())>24)return "Get within 24 m to whistle";
+        if(Game.WhistleCooldown>0)return $"Whistle ready in {Mathf.CeilToInt(Game.WhistleCooldown)} s";
+        return "Z   Whistle to draw it away";
+    }
     string ThreatTip(){
         var h=Game.Danger.Hunter;
+        if(Searching)return "Stay out of sight";
         if(Game.Mounted)return "Turn away and ride clear";
         if(h.Mode=="patrol")return "Keep your distance";
         if(h.Mode is "return" or "distracted")return "Give it room to leave";
         if(h.Target==Game.PlayerId)return CanStep?"Ctrl   Dodge across the lunge":"Move out of its path";
-        return "Z   Whistle to draw it away";
+        return WhistleHint();
     }
     void DrawThreat(){
         var h=Game.Danger.Hunter;
@@ -49,11 +59,13 @@ public partial class FieldGuide {
         bool struck=h.Mode is "windup" or "lunge";
         bool hostile=struck || h.Mode is "warning" or "chase";
         string now=h.Mode switch {
+            "warning" or "chase" when Searching=>prey==null?"Searching":"Searching for "+prey,
             "warning"=>prey==null?"Calling":"Watching "+prey,
             "chase"=>prey==null?"Closing in":"Chasing "+prey,
-            "windup"=>Game.Mounted?"Veer away!":h.Target!=Game.PlayerId?"Preparing to strike":
-                SatchelOpen?"Tab   Close inventory":CanStep?"Ctrl   Dodge sideways!":"Move sideways!",
-            "lunge"=>"Lunging!",
+            "windup"=>Game.Mounted?"Veer away!":h.Target!=Game.PlayerId?
+                (prey==null?"Preparing to strike":"Aiming at "+prey):
+                SatchelOpen?"Tab   Close inventory":BuildOpen?"B   Close build menu":CanStep?"Ctrl   Dodge sideways!":"Move sideways!",
+            "lunge"=>prey==null?"Lunging!":"Lunging at "+prey,
             "recover"=>"Recovering",
             "return"=>"Breaking off",
             "distracted"=>"Distracted",
@@ -125,7 +137,8 @@ public partial class FieldGuide {
             RightText(DistanceText(pos),body,15,x+251,y+28,parchment);
             RightText(TimeLeft(wound.Until-Game.Seconds),bold,17,x+313,y+28,col);
             if(details){
-                string hint=Game.Mounted?"Dismount to treat the wound":pos.DistanceTo(d.Hunter.Pos.Vec())<8?"Z   Draw the hunter away":
+                string hint=Game.Mounted?"Dismount to treat the wound":pos.DistanceTo(d.Hunter.Pos.Vec())<8?
+                    (d.Hunter.Target==Game.PlayerId?"Lead the hunter away":WhistleHint()):
                     Game.Have("reed")<1||Game.Have("bloom")<1?"Need 1 Fiber and 1 Sunbloom":"E   Treat with Fiber and Sunbloom";
                 Ink(hint,body,15,x+19,y+54,parchment,false,false);
             }

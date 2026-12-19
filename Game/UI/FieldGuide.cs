@@ -13,8 +13,8 @@ public partial class FieldGuide : Control {
     private float cy=>Size.Y/2;
     private static readonly string[] tools={"Explore","Level","Wall","Gate","Salvage","Shelter"};
     private static (string,string)[] Controls(bool survival)=>new (string,string)[]{
-        ("W A S D","Move"),("Mouse","Look"),("Shift / Alt","Sprint / walk"),("Space","Jump on foot"),("E","Gather, offer, ride or use gate"),("Q","Follow or wait in Explore"),("V","Change view / look behind"),survival?("G","End feeding"):("Home","Return without timber"),
-        ("1 – 8  /  B","Hotbar  /  Build menu"),("Left click","Use tool or fire dart"),("Right click","Focus pipe or exit build mode"),("Q","Rotate piece"),("R","Widen or narrow gate"),("Ctrl","Dodge in movement direction"),("Z","Whistle to draw a predator away"),("M / F1 / F11","Sound / HUD / fullscreen")};
+        ("W A S D","Move"),("Mouse","Look"),("Shift / Alt","Sprint / walk"),("Space","Jump on foot"),("E","Gather, offer, ride or use gate"),("Q","One tame   ·   Follow or wait"),("Shift + Q",$"Call within {Expedition.GroupRange} m / stop followers"),("V","Change view / look behind"),survival?("G","End feeding"):("Home","Return without timber"),
+        ("1 – 8  /  B","Hotbar  /  Build menu"),("Left click","Use tool or fire dart"),("Right click","Focus pipe or exit build mode"),("Q","Rotate piece"),("R","Widen or narrow gate"),("X / Shift X","Drop stack / one from bag"),("Ctrl","Dodge in movement direction"),("Z","Whistle to draw a predator away"),("M / F1 / F11","Sound / HUD / fullscreen")};
     static readonly (string,string)[] survivalControls=Controls(true), sandboxControls=Controls(false);
     (string,string)[] keys=>Game.Survival?survivalControls:sandboxControls;
     public override void _Ready(){
@@ -75,7 +75,9 @@ public partial class FieldGuide : Control {
         }
     }
     void Compass(){
-        float bearing=Game.Bearing;
+        // Keep the compass in the same space as the tracker arrows in rear view.
+        var forward=Expedition.Flat(-Game.Camera.GlobalBasis.Z);
+        float bearing=Mathf.PosMod(Mathf.RadToDeg(Vector2.Up.AngleTo(forward)),360);
         for(int d=-55;d<=415;d+=5){
             float off=d-bearing;
             if(Math.Abs(off)>54)continue;
@@ -92,6 +94,62 @@ public partial class FieldGuide : Control {
         Box(cx-w/2,baseline-26,w,38,Shade(.88f));
         Ink(txt,bold,18,cx,baseline,c,true,false);
     }
+    void DrawGoal(bool threat){
+        // Reuse the current goal region for a single actionable obstruction.
+        // Wounds and the predator keep their own trackers and take priority.
+        string id=threat?null:Game.BlockedId;
+        bool tamed=Game.TameCount>0;
+        Box(29,27,329,81,Shade(.79f),7);
+        Diamond(53,54,9,threat?dangerRed:amber);Diamond(53,54,5,night);
+        if(tamed && id==null && !threat)Diamond(53,54,3,mint);
+        string heading,goal;
+        Color color;
+        if(threat){
+            heading="Danger on the trail";goal=ThreatTip();color=dangerRed;
+        }else if(id!=null){
+            var position=Game.AnimalPosition(id);
+            heading=Game.BlockedName+" is blocked";
+            string advice=Game.BlockedAdvice;
+            if(!Game.Mounted && Game.Mode==Tool.Explore)advice=advice switch {
+                "Open the gate"=>"E   Open the gate",
+                "Widen the gate"=>"R   Widen the gate",
+                _=>advice
+            };
+            goal=advice+"   ·   "+DistanceText(position);
+            color=amber;
+            Pointer(new(327,67),position,color);
+        }else if(Game.Mode==Tool.Explore && Game.HeldItem!="pipe" && Game.Inspected is {Trait:null,Mood:"alert" or "flee",BackOff:false} wild){
+            heading="Herd on alert";
+            goal=wild.Mood=="flee"?"Check the trail for danger":"Alt   Walk quietly near the herd";
+            color=amber;
+        }else{
+            (heading,goal)=Game.FieldAdvice();
+            color=tamed||Game.Have("axe")>0?mint:parchment;
+        }
+        float room=id==null?296:254;
+        int nameSize=25,goalSize=17;
+        while(nameSize>18 && Width(heading,title,nameSize)>room-28)nameSize--;
+        while(goalSize>13 && Width(goal,body,goalSize)>room)goalSize--;
+        Ink(heading,title,nameSize,75,63,parchment,false,false);
+        Ink(goal,body,goalSize,47,91,color,false,false);
+    }
+
+    void DrawGroup(){
+        int following=Game.FollowingCount;
+        int count=following>0?following:Game.CallableCount;
+        if(following==0 && count<(Game.Mounted?1:2))return;
+        // This strip sits above the individual tame. A group command affects
+        // the current player's followers even when one has fallen behind.
+        float y=Size.Y-145;
+        string summary=count+(following>0?" following":" nearby");
+        Box(29,y,288,34,Shade(.84f),6);
+        Diamond(46,y+17,5,following>0?mint:amber);
+        Ink(summary,bold,15,59,y+22,parchment,false,false);
+        Stroke(new(153,y+8),new(153,y+26),rule,1);
+        Ink("Shift + Q",bold,15,166,y+22,amber,false,false);
+        Ink((following>0?"Stop":"Call")+(count>1?" all":""),body,15,240,y+22,parchment,false,false);
+    }
+
     public override void _Draw(){
         if(Game?.Stock==null)return;
         if(Game.IsPaused){Guide();return;}
@@ -114,16 +172,8 @@ public partial class FieldGuide : Control {
         if(!Game.ShowHud)return;
         Backdrop(true,135);Backdrop(false,178);
         float h=Size.Y,w=Size.X;
-        Box(29,27,329,81,Shade(.79f),7);
-        Diamond(53,54,9,amber);Diamond(53,54,5,night);
-        bool tamed=Game.TameCount>0;
-        if(tamed)Diamond(53,54,3,mint);
         bool threat=ThreatVisible();
-        var (heading,goal)=threat?("Danger on the trail",ThreatTip()):Game.FieldAdvice();
-        Ink(heading,title,Width(heading,title,25)>266?23:25,75,63,parchment,false,false);
-        int goalSize=17;
-        while(goalSize>13 && Width(goal,body,goalSize)>296)goalSize--;
-        Ink(goal,body,goalSize,47,91,threat?dangerRed:tamed||Game.Have("axe")>0?mint:parchment,false,false);
+        DrawGoal(threat);
         Compass();
         DrawObservation();
         if(threat)DrawThreat();
@@ -153,6 +203,8 @@ public partial class FieldGuide : Control {
                 Message(Game.Hint,Game.Inspected==null?cy+65:h-193,Game.Mode!=Tool.Explore&&!Game.Valid?new Color("ffb098"):parchment);
             DrawBelt();
         }
+        if(Game.Mode==Tool.Explore && (string.IsNullOrEmpty(Game.Notice)||cx-Width(Game.Notice,bold,18)/2>348))
+            DrawGroup();
         Message(Game.Notice,h-134,amber);
         if(Game.HasActiveTame){
             string stage=Game.Danger!=null && Game.Danger.Wounds.TryGetValue(Game.ActiveTameId,out var wound)?wound.Stage:null;
@@ -160,10 +212,10 @@ public partial class FieldGuide : Control {
             Ink(Game.ActiveName,title,23,105,h-67,parchment);
             bool down=stage is "critical" or "stable";
             Ink(down?stage=="critical"?"Critical":"Stabilized":Game.ActiveStatus,bold,16,105,h-42,down?dangerRed:Game.ActiveBlocked?amber:parchment);
-            if(Game.ShowBrackenCall&&!down) {
+            if(Game.Mode==Tool.Explore && Game.ShowBrackenCall && !down) {
                 string call=Game.Following?"Q   Wait":"Q   Follow";
-                Box(251,h-78,94,33,Shade(.84f));
-                Ink(call,bold,16,298,h-56,amber,true,false);
+                Box(242,h-91,94,31,Shade(.84f));
+                Ink(call,bold,16,289,h-70,amber,true,false);
             }
         }
         if(Game.Stamina<.999f || Game.Exhausted){
@@ -172,8 +224,8 @@ public partial class FieldGuide : Control {
             if(Game.Exhausted)Ink(Game.Stamina>=.25f?"Release Shift":"Recovering",bold,14,267,h-16,parchment);
         }
         string instructions=Game.Tip.Length==0?"WASD   Move   ·   Alt   Walk   ·   Shift   Sprint":Game.Tip;
-        if(threat&&!Game.Mounted&&Game.Danger.Hunter.Mode is "warning" or "chase" && Game.Danger.Hunter.Target==Game.PlayerId)
-            instructions="Z   Whistle     ·     Shift   Sprint";
+        if(threat && !Game.Mounted && Game.Danger.Hunter.Mode is "warning" or "chase" && Game.Danger.Hunter.Target==Game.PlayerId)
+            instructions=Searching?"Use trees and walls for cover":CanStep?"Shift   Sprint     ·     Ctrl   Dodge":"Move across its path";
         float available=Game.Mounted?w-420:cx-325;
         int size=17;
         while(size>12 && Width(instructions,bold,size)>available)size--;
