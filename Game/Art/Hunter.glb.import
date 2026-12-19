@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ciaihr25uoy2n"
-path="res://.godot/imported/Parasaur.glb-4837718ace459feec729b667870bddc9.scn"
+uid="uid://6jnq70jvrkcs"
+path="res://.godot/imported/Hunter.glb-8a166bb5c3a703ecf626763e6c0f0125.scn"
 
 [deps]
 
-source_file="res://Art/Parasaur.glb"
-dest_files=["res://.godot/imported/Parasaur.glb-4837718ace459feec729b667870bddc9.scn"]
+source_file="res://Art/Hunter.glb"
+dest_files=["res://.godot/imported/Hunter.glb-8a166bb5c3a703ecf626763e6c0f0125.scn"]
 
 [params]
 
@@ -32,7 +32,7 @@ meshes/lightmap_texel_size=0.2
 meshes/force_disable_compression=false
 skins/use_named_skins=true
 animation/import=true
-animation/fps=30
+animation/fps=60
 animation/trimming=false
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false

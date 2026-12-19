@@ -22,7 +22,7 @@ public partial class FieldCheck : Node
                     checkedCount+=await Game.CheckBelt();
                     checkedCount+=await Game.CheckDrops();
                 }else await Verify();
-                GD.Print($"PASS  Fernshore P4.4: {checkedCount} checks");
+                GD.Print($"PASS  Fernshore P4.5: {checkedCount} checks");
             }
             else
             {

@@ -1,4 +1,4 @@
-FERNSHORE   /   BRACKEN IN MOTION                        P4.4   0.5.4
+FERNSHORE   /   THE COAST IN MOTION                        P4.5   0.5.5
 Solo and local co-op   •   December 18, 2026
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
@@ -6,6 +6,17 @@ and keep the .pck and data folder beside it. On an Apple silicon Mac, open
 Fernshore.app. These are private development builds. Windows is unsigned.
 The Mac build has an ad hoc signature and is not notarized. If macOS
 blocks it, the source package can also run from Godot .NET on your Mac.
+
+TRAVEL ON FOOT
+
+  Press V to see the traveler. Hold W and Alt (Option on Mac) to walk.
+  Release Alt to run, hold Shift to sprint and tap Space to jump. Use
+  A or D with Ctrl to dodge a charging Utahraptor. When holding a reed
+  pipe, the traveler keeps facing the aim point while stepping sideways.
+
+  Walk up to the herd beyond the gate. Look for a head lowered to graze.
+  Give the animal room when it raises its crest. Parasaurs rest on the
+  ground after a sleep dart, and reach toward a flower when feeding.
 
 RIDE BRACKEN
 
@@ -20,8 +31,8 @@ RIDE BRACKEN
   4   Release Shift to settle back onto four feet. Hold Alt to walk.
       Press V to look behind or E to dismount with space on the side.
 
-  The walk modifier and new model apply to Bracken. If he cannot
-  sprint, let stamina recover and release Shift before trying again.
+  The same controls work with every saddled Parasaur. If your mount
+  tires, release Shift and let stamina recover before trying again.
   The original gate exercise is under BRACKEN'S GATE below.
 
 TRY THE REED PIPE
@@ -64,7 +75,7 @@ HOTBAR AND DROPS
     press E. Anyone on the coast can pick it up. Moving the last item
     of a kind out of your satchel clears its hotbar slot.
   • Press V on foot to see your stride. Hold Shift to sprint. Ride
-    a saddled Parasaur with E and try the same run at both speeds.
+    a saddled Parasaur with E and try walking, trotting and sprinting.
 
 PRACTICE A RESCUE
 
@@ -115,11 +126,11 @@ SAVING AND CO-OP
 
   • F5 saves. The host also saves on normal exit, after a world edit and
     about every 30 seconds of active play. The game opens your last seed.
-    Upgrading a P4 coast keeps a .p4 backup. P4.1 saves open directly.
+    Upgrading a P4 coast keeps a .p4 backup. P4.1–P4.4 open directly.
     See HOSTING.txt for earlier versions and recovery instructions.
   • Press H, then Tab to open World & co-op. Choose Host this coast.
     A friend on your trusted local network can enter your host address
-    on the same screen and choose Join a host. Use matching P4.4 builds.
+    on the same screen and choose Join a host. Use matching P4.5 builds.
   • The connection uses TCP 27417 with no authentication or encryption.
     Anyone who can reach the listening port can join and change the world.
     Use a private network. Keep the port closed to the public internet.
@@ -273,7 +284,7 @@ BRACKEN'S GATE
 CONTROLS
 
   Mouse       Look around              WASD        Move
-  Alt         Walk on Bracken          Option      Same on Mac
+  Alt         Walk on foot or mounted  Option      Same on Mac
   Shift       Sprint                   Space       Jump on foot
   Ctrl        Dodge on foot            Z           Lure on foot
   E           Use, gather or treat     Q           Follow/wait in Explore

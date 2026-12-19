@@ -158,7 +158,7 @@ public partial class FieldGuide : Control {
             DrawRect(new Rect2(34,h-23,220*Game.Stamina,5),Game.Exhausted?new Color("ff946c"):amber);
             if(Game.Exhausted)Ink(Game.Stamina>=.25f?"Release Shift":"Recovering",bold,14,267,h-16,parchment);
         }
-        string instructions=Game.Tip.Length==0?"WASD   Move     ·     Shift   Sprint":Game.Tip;
+        string instructions=Game.Tip.Length==0?"WASD   Move   ·   Alt   Walk   ·   Shift   Sprint":Game.Tip;
         if(threat&&!Game.Mounted&&Game.Danger.Hunter.Mode is "warning" or "chase" && Game.Danger.Hunter.Target==Game.PlayerId)
             instructions="Z   Whistle     ·     Shift   Sprint";
         float available=Game.Mounted?w-420:cx-325;

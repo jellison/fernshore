@@ -46,7 +46,7 @@ public partial class Expedition : Node3D
     bool ghostOkay, rotate,press,canRide,jump,shoulder,lookBack;
     bool seenPass;
     float passedFrom;
-    float pitch,yaw,noticeLife,stepWalk,stepDino,blockedTime,strokeDelay,angleGlide;
+    float pitch,yaw,noticeLife,blockedTime,strokeDelay,angleGlide;
     float? heldHeight;
     Segment crossing;
     float crossingSide;
@@ -68,7 +68,8 @@ public partial class Expedition : Node3D
         DiscoverInputs();
         var args=OS.GetCmdlineUserArgs();
         bool rideTake=args.Contains("--ride-take")||args.Contains("--ride-test");
-        IsTesting=rideTake||args.Contains("--verify")||args.Contains("--shoot");
+        bool trailTake=args.Contains("--trail-take")||args.Contains("--trail-test");
+        IsTesting=trailTake||rideTake||args.Contains("--verify")||args.Contains("--shoot");
         // Interpolate live actors only. Keep the simulation, test fixtures,
         // procedural coast and independent art review on their own timelines.
         if (!IsTesting && !args.Contains("--dedicated") && DisplayServer.GetName()!="headless")
@@ -78,7 +79,8 @@ public partial class Expedition : Node3D
         }
         StartSession(args);
         if(!IsTesting&&!Dedicated)Input.MouseMode=Input.MouseModeEnum.Captured;
-        if(rideTake)RideTake(args);
+        if(trailTake)TrailTake(args);
+        else if(rideTake)RideTake(args);
         else if(IsTesting)AddChild(new FieldCheck {Game=this});
     }
 
@@ -104,7 +106,7 @@ public partial class Expedition : Node3D
         island.AddChild(marker=new Marker {Visible=false});
         Finished=Blocked=seenPass=canRide=rotate=press=jump=shoulder=lookBack=false;
         crossing=null; crossingSide=0; ghost=null;ghostKind=null;Focus=null;
-        stepDino=stepWalk=noticeLife=strokeDelay=blockedTime=angleGlide=0;
+        noticeLife=strokeDelay=blockedTime=angleGlide=0;
         Notice=Hint=Tip=""; Mode=Tool.Explore;Wide=false; heldHeight=null;
         Walker=Person("Walker",PlayerRadius,1.79f,8,23,new(0,8.3f));
         Walker.AddChild(traveler=new WalkerVisual{Visible=false});
@@ -281,9 +283,9 @@ public partial class Expedition : Node3D
         Camera.Rotation=CameraLook(view);
         Vector3 desired=eye;
         if(chase){
-            // Bracken carries his tail high at speed. Give the rider a view
+            // Parasaurs carry their tails high at speed. Give the rider a view
             // past the crest without tying camera height to the stride.
-            float side=Mounted?(actor==Dino && !lookBack?1.62f:.68f):.91f;
+            float side=Mounted?(!lookBack?1.62f:.68f):.91f;
             desired+=Camera.Basis.Z*(Mounted?7.85f:3.85f)+Camera.Basis.X*side;
             if(check) {
                 using var q=PhysicsRayQueryParameters3D.Create(eye,desired,7);
@@ -340,8 +342,8 @@ public partial class Expedition : Node3D
         var wish=Facing*(-move.Y)+Facing.Cross(Vector3.Up)*move.X;
         // A measured pace for close quarters. Use the same analog input
         // the host already accepts. Sprint overrides the walk modifier.
-        if(SeatId==PlayerId && Input.IsActionPressed("bridle") && !Input.IsActionPressed("run"))
-            wish*=1.30f/5.7f;
+        if(Input.IsActionPressed("bridle") && !Input.IsActionPressed("run"))
+            wish*=Mounted?1.30f/5.7f:Overloaded(me)?1f:1.35f/4.7f;
         var input=new InputState(wish.X,wish.Z,!IsPaused && Input.IsActionPressed("run"),jump,yaw,pitch,Aiming);
         jump=false;
         if(IsGuest){
@@ -366,19 +368,9 @@ public partial class Expedition : Node3D
         art.SetGear(brackenPack.Gear,brackenPack.Items.GetValueOrDefault("timber"));
         art.Animate(delta,angleGlide,InjuryOf(DinoId)?.Stage??"well");
         PresentDanger(dt);
-        if(!Mounted && (IsGuest||Walker.IsOnFloor())){
-            float footspeed=IsGuest?latest.Users.First(u=>u.Id==PlayerId).Speed:Flat(Walker.GetRealVelocity()).Length();
-            if(footspeed>.2f){
-                float rate=.62f+Min(footspeed,2)*.22f+Mathf.SmoothStep(1.35f,4.45f,footspeed)*.49f+
-                    Mathf.SmoothStep(4.45f,7.5f,footspeed)*.27f;
-                stepWalk+=2*rate*dt;
-                if(stepWalk>=1){stepWalk-=1;audio.Step(false);}
-            }
-        }
+        if(!Mounted && (IsGuest || Walker.IsOnFloor()) && me.Skin.Footfall)audio.Step(false);
         if(RideHerd(me) is {} mount){
-            float footfall=mount.State.Speed;
-            stepDino+=2*dt*footfall/ParasaurVisual.StrideLength(footfall);
-            if(stepDino>=1){stepDino-=1;audio.Step(true);}
+            if(mount.Skin.Footfall)audio.Step(true);
         }else if(art.Footfall && (Mounted||DinoDistance<14))audio.Step(true);
         SetView(true);
         ShowGear(dt);
@@ -426,7 +418,7 @@ public partial class Expedition : Node3D
         marker.Visible=false;
         if(ghost!=null)ghost.Visible=false;
         if(Mounted) {
-            Tip=(SeatId==PlayerId?"Alt   Walk     ·     Shift   Sprint     ·     ":"")+"E   Dismount     ·     F   Pack     ·     V   Rear view";
+            Tip="Alt   Walk     ·     Shift   Sprint     ·     E   Dismount     ·     F   Pack     ·     V   Rear view";
             return;
         }
         var origin=Camera.Position;

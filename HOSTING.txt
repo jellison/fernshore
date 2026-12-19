@@ -1,4 +1,4 @@
-FERNSHORE    /    PRIVATE CO-OP                            P4.4   0.5.4
+FERNSHORE    /    PRIVATE CO-OP                            P4.5   0.5.5
 
 The simplest setup is a player host. Press H, then Tab. Choose Host this
 coast. Friends enter the host computer's reachable IPv4 address and choose
@@ -13,11 +13,11 @@ including the playing host. Capacity and frame rate at ten are unmeasured.
 
 SAVES AND COMPANIONS
 
-Use P4.4 on the host and every client. This build uses save format 5
+Use P4.5 on the host and every client. This build uses save format 5
 and network protocol 5. Back up the save directory before upgrading
 or transferring a coast.
 
-P4.1 saves open directly. Upgrading a P4 save keeps a backup. A P4
+P4.1–P4.4 saves open directly. Upgrading a P4 save keeps a backup. A P4
 world on seed 417 gets coast-417.json.p4. P3 and P3.1 both use .p3.
 Older coasts get .p1 or .p2. Each original is separate from the rotating
 .bak file. P4 and earlier builds cannot load a format 5 save.

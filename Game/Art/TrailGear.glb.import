@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b527rakwkquf3"
-path="res://.godot/imported/Walker.glb-3036a0c9d93ec67f15619152209a7d5a.scn"
+uid="uid://3owmvreka6n8"
+path="res://.godot/imported/TrailGear.glb-c177ea5d417c9253c99d58b296ff2718.scn"
 
 [deps]
 
-source_file="res://Art/Walker.glb"
-dest_files=["res://.godot/imported/Walker.glb-3036a0c9d93ec67f15619152209a7d5a.scn"]
+source_file="res://Art/TrailGear.glb"
+dest_files=["res://.godot/imported/TrailGear.glb-c177ea5d417c9253c99d58b296ff2718.scn"]
 
 [params]
 

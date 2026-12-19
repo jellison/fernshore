@@ -181,7 +181,9 @@ public partial class Expedition
             var running=u.Sprint(dt,moving&&!heavy,input.Run,ridden?.State);
             if(u.StepEnd>Seconds&&mount==null){
                 u.Body.Velocity=new Vector3(u.Evasion.X,u.Body.Velocity.Y,u.Evasion.Z);
-                Drive(u.Body,u.Evasion,dt,false);u.Control=input with {Jump=false};continue;
+                Drive(u.Body,u.Evasion,dt,false);
+                AnimateVisitor(u,u.Angle,Flat(u.Body.GetRealVelocity()).Length(),dt,true);
+                u.Control=input with {Jump=false};continue;
             }
             if(mount!=null) {
                 if(moving)
@@ -197,7 +199,7 @@ public partial class Expedition
                 }
             }else{
                 Drive(u.Body,wish*(heavy?.95f:running?7.5f:4.7f),dt,input.Jump&&!heavy);
-                if(u!=me || shoulder){
+                if(!Dedicated){
                     var stride=Flat(u.Body.GetRealVelocity());
                     float head=u.Held!="pipe"&&(u!=me||Mode==Tool.Explore)&&stride.Length()>.15f?Atan2(-stride.X,-stride.Y):u.Angle;
                     AnimateVisitor(u,head,stride.Length(),dt);
@@ -225,9 +227,11 @@ public partial class Expedition
         if(SeatId!=null)players[SeatId].Body.Position=Dino.Position+Vector3.Up*2;
         UpdateObjective();
     }
-    void AnimateVisitor(Member u,float head,float speed,float dt){
+    void AnimateVisitor(Member u,float head,float speed,float dt,bool dodging=false){
+        if(Dedicated)return;
         u.Skin.Rotation=new Vector3(0,Mathf.LerpAngle(u.Skin.Rotation.Y,head,1-Exp(-16*dt)),0);
         u.Skin.HoldPipe(u.Held=="pipe",u.Focus,Recoil(u),u.Look);
-        u.Skin.Animate(dt,speed,!IsGuest&&!u.Body.IsOnFloor());
+        bool airborne=IsGuest ? u.Body.Position.Y-Land.Height(u.Body.Position.X,u.Body.Position.Z)>.16f : !u.Body.IsOnFloor();
+        u.Skin.Animate(dt,speed,airborne,dodging);
     }
 }

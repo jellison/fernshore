@@ -42,7 +42,8 @@ public partial class Expedition {
             }
             b.PrevTrait=a.Trait;b.PrevMood=a.Mood;
             b.Skin.SetGear(a.Pack?.Gear,a.Pack?.Items.GetValueOrDefault("timber")??0);
-            b.Skin.Posture(a.Mood);b.Skin.Animate(dt,a.Speed);
+            b.Skin.Posture(a.Mood);
+            b.Skin.Animate(dt,a.Speed,InjuryOf(a.Id)?.Stage??"well");
         }
     }
     void ReleaseAbsentLeaders(){

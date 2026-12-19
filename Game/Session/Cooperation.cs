@@ -205,6 +205,7 @@ public partial class Expedition
             if(u==me && !first && pose.Deaths!=u.Deaths)AfterDeath();
             if(first||added||u==me&&changed||pose.Deaths!=u.Deaths)u.Apply(pose);
             u.SetVitals(pose);
+            u.Look=pose.Pitch;u.Angle=pose.Angle;
             u.Bag=pose.Bag;u.Energy=pose.Energy;u.Tired=pose.Tired;
             if(u==me&&(first||changed)){
                 if(first){yaw=pose.Angle;pitch=pose.Pitch;}
@@ -237,8 +238,14 @@ public partial class Expedition
         foreach(var pose in latest.Users){
             var u=players[pose.Id];
             if(RideBody(u) is {} mount){u.Body.Position=mount.Position+Vector3.Up*2;continue;}
+            var before=u.Body.Position;
             Blend(u.Body,pose.Pos);
-            if(u!=me||shoulder)AnimateVisitor(u,pose.Angle,pose.Speed,dt);
+            // Reconstruct the short dodge from the host's shared cooldown.
+            bool dodging=pose.NextDodge-Seconds>1.05-.205;
+            var vector=Flat(u.Body.Position-before);
+            float head=!dodging && u.Held!="pipe" && (u!=me||Mode==Tool.Explore) && vector.LengthSquared()>.000003f ?
+                MathF.Atan2(-vector.X,-vector.Y):pose.Angle;
+            AnimateVisitor(u,head,pose.Speed,dt,dodging);
         }
     }
     void SendControl(InputState i,float dt){

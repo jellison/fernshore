@@ -12,7 +12,7 @@ public partial class Expedition {
     sealed class Beast {
         public HerdPose State;
         public CharacterBody3D Body;
-        public ParasaurVisual Skin;
+        public BrackenVisual Skin;
         public string PrevMood,PrevTrait;
         public Segment Portal;
         public float Side;
@@ -80,9 +80,11 @@ public partial class Expedition {
         SetField(AddWoodland(new FieldData(spots.ToArray(),Array.Empty<string>())));
         foreach(var a in originals){
             var actor=Person(Names[a.Pattern],DinoRadius,2.38f,16,31,Flat(a.Pos.Vec()));
-            ParasaurVisual skin=null;
+            BrackenVisual skin=null;
             if(!Dedicated){
-                actor.AddChild(skin=new ParasaurVisual());
+                skin=new BrackenVisual();
+                skin.SetGear(null,0);
+                actor.AddChild(skin);
                 skin.SetWild(a.Pattern);
                 foreach(var node in skin.FindChildren("*","MeshInstance3D",true,false))((MeshInstance3D)node).Layers=3;
             }

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bj7wp11ip748k"
-path="res://.godot/imported/Raptor.glb-27d6705d09e80efc344a9e7917005637.scn"
+uid="uid://d1ybg242ih2f8"
+path="res://.godot/imported/Reed.glb-c7d17a55d293d83d2431a5b56eff4541.scn"
 
 [deps]
 
-source_file="res://Art/Raptor.glb"
-dest_files=["res://.godot/imported/Raptor.glb-27d6705d09e80efc344a9e7917005637.scn"]
+source_file="res://Art/Reed.glb"
+dest_files=["res://.godot/imported/Reed.glb-c7d17a55d293d83d2431a5b56eff4541.scn"]
 
 [params]
 

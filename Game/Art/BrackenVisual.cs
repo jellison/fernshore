@@ -13,7 +13,8 @@ public partial class BrackenVisual : Node3D
     BrackenTack tack;
     Coast land;
     LivePose display;
-    int neck;
+    int neck,nape;
+    ParasaurFeet feet;
     Transform3D neckRest;
     bool mounted, tracking;
     string equipment="saddle";
@@ -26,41 +27,14 @@ public partial class BrackenVisual : Node3D
     internal float TrotBlend { get; private set; }
     internal Skeleton3D Rig => rig;
 
-    // Cache the imported local joint transforms once. Sampling two independent
-    // wall clocks would gradually put the left and right supports out of phase.
-    sealed class Clip
-    {
-        readonly Transform3D[,] pose;
-        readonly int frames;
-        public Clip(AnimationPlayer player, Skeleton3D skeleton, string name)
-        {
-            var animation=player.GetAnimation(name);
-            frames=Mathf.RoundToInt(animation.Length*60);
-            if(frames<2)throw new InvalidOperationException("Empty motion "+name);
-            int joints=skeleton.GetBoneCount();
-            pose=new Transform3D[frames+1,joints];
-            player.Play(name);
-            for(int f=0;f<=frames;f++){
-                player.Seek(f*animation.Length/frames,true);
-                for(int j=0;j<joints;j++)pose[f,j]=skeleton.GetBonePose(j);
-            }
-            for(int j=0;j<joints;j++)pose[frames,j]=pose[0,j];
-        }
-
-        public Transform3D Sample(int joint,float cycle)
-        {
-            float frame=(cycle-Floor(cycle))*frames;
-            int a=Math.Min((int)frame,frames-1);
-            return pose[a,joint].InterpolateWith(pose[a+1,joint],frame-a);
-        }
-    }
-    sealed record Poses(Clip Idle,Clip Walk,Clip Trot,Clip Run,Clip Rest);
+    sealed record Poses(MotionClip Idle,MotionClip Walk,MotionClip Trot,MotionClip Run,MotionClip Rest,
+                        MotionClip Graze,MotionClip Alert,MotionClip Reach);
     static Poses clips;
 
     public override void _Ready()
     {
         for(Node p=GetParent();p!=null;p=p.GetParent())
-            if(p is Expedition game){ land=game.Land;break; }
+            if(p is Expedition game){ if(game.Dedicated)return; land=game.Land;break; }
         AddChild(frame=new Node3D{Name="BrackenPose"});
         model=GD.Load<PackedScene>("res://Art/Bracken.glb").Instantiate<Node3D>();
         model.RotateY(Mathf.Pi);
@@ -68,18 +42,23 @@ public partial class BrackenVisual : Node3D
         rig=(Skeleton3D)model.FindChildren("*","Skeleton3D",true,false)[0];
         var player=(AnimationPlayer)model.FindChildren("*","AnimationPlayer",true,false)[0];
         player.CallbackModeProcess=AnimationMixer.AnimationCallbackModeProcess.Manual;
-        Clip Read(string name)=>new(player,rig,name);
-        clips??=new Poses(Read("Idle"),Read("Walk"),Read("Trot"),Read("Run"),Read("Rest"));
+        MotionClip Read(string name)=>new(player,rig,name);
+        clips??=new Poses(Read("Idle"),Read("Walk"),Read("Trot"),Read("Run"),Read("Rest"),
+                          Read("Graze"),Read("Alert"),Read("Reach"));
         player.Stop();
         player.Active=false;
         neck=rig.FindBone("Neck");
+        nape=rig.FindBone("Nape");
+        skull=rig.FindBone("Skull");
+        feet=new ParasaurFeet(rig);
+        hide=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Bracken.gdshader")};
         neckRest=rig.GetBoneGlobalRest(neck).AffineInverse();
         foreach(MeshInstance3D mesh in model.FindChildren("*","MeshInstance3D",true,false))
         {
             mesh.Layers=3;
             mesh.ExtraCullMargin=1.5f;
             if(mesh.GetActiveMaterial(0) is BaseMaterial3D {VertexColorUseAsAlbedo:true})
-                mesh.MaterialOverride=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Bracken.gdshader")};
+                mesh.MaterialOverride=hide;
         }
         tack=new BrackenTack(frame,rig);
         tack.SetGear(equipment,bundles);
@@ -110,7 +89,7 @@ public partial class BrackenVisual : Node3D
         previous=world.Origin;
         bool reset=!tracking||travel>.38f+dt*13;
         float pace=reset ? Abs(reported) : travel/Max(dt,.0001f);
-        if(reset)travel=0;
+        if(reset){travel=0;tracking=false;}
         speed=reset?pace:Mathf.Lerp(speed,Min(pace,11f),1-Exp(-18*dt));
         moving=Mathf.MoveToward(moving,Mathf.SmoothStep(.03f,.84f,speed),dt*6f);
         trot=Mathf.MoveToward(trot,Mathf.SmoothStep(1.5f,4.65f,speed),dt*3.65f);
@@ -144,24 +123,18 @@ public partial class BrackenVisual : Node3D
 
     void Pose(float dt,string stage)
     {
-        bool down=stage is "critical" or "stable";
+        bool down=stage is "critical" or "stable" || mood is "resting" or "guard";
         frame.Visible=stage!="dead";
         if(!frame.Visible)return;
         fall=Mathf.MoveToward(fall,down?1:0,!tracking?1:dt*(down?1.45f:.7f));
         weak=Mathf.MoveToward(weak,stage=="wounded"?1:0,dt*1.6f);
         float settle=Mathf.SmoothStep(0,1,fall);
         float drive=Mathf.SmoothStep(0,1,moving);
+        Attitude(dt,drive,settle);
         for(int j=0;j<rig.GetBoneCount();j++)
-        {
-            var transform=clips.Walk.Sample(j,phase);
-            if(TrotBlend>0)transform=transform.InterpolateWith(clips.Trot.Sample(j,phase),TrotBlend);
-            if(SprintBlend>0)transform=transform.InterpolateWith(clips.Run.Sample(j,phase),SprintBlend);
-            if(drive<1)transform=clips.Idle.Sample(j,time/3.2f).InterpolateWith(transform,drive);
-            if(settle>0)transform=transform.InterpolateWith(clips.Rest.Sample(j,time/1.8f),settle);
-            if(j==neck && weak>0)
-                transform.Basis=new Basis(Vector3.Right,.18f*weak)*transform.Basis;
-            rig.SetBonePose(j,transform);
-        }
+            rig.SetBonePose(j,Gait(j,drive,settle));
+        feet.Conform(land,dt,!tracking,settle,SprintBlend);
+        if(voice?.Playing==true)voice.Position=rig.GetBoneGlobalPose(skull).Origin;
         tack.Update(dt,SprintBlend,time);
         Wounds(stage);
         display?.Mark();

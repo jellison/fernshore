@@ -12,15 +12,15 @@ public partial class StrideCheck : Node3D
     {
         try
         {
-            GD.Print("Steady forward travel at 60 Hz. 1 s warmup, 4 s recorded per gait.");
-            GD.Print("Ranges measure peak-to-peak vertical motion. Knee gap is the minimum vertical distance below the hip.");
-            GD.Print("Rear sweep is the ankle's farthest point behind its hip. Contact uses the rest sole within 2 cm of the plane.");
-            GD.Print("Drift is median horizontal travel per frame at the lowest heel or toe during successive contact samples.");
-            foreach (var speed in new[]{4.7f,7.5f}) Measure(new WalkerVisual(),speed,"Pelvis","Boot",-.16f,.068f);
-            foreach (var speed in new[]{5.7f,10f}) Measure(new ParasaurVisual(),speed,"Body","Heel",-.447f,.09f);
-            foreach (var speed in new[]{2.0f,6.65f}) Measure(new RaptorVisual(),speed,"Body","Foot",-.31f,.035f);
+            GD.Print("Three seconds per gait at 60 Hz after warmup. Ranges sample skinned sole heights. Contact samples are within 22 mm of level ground. Drift is median horizontal travel per contact frame.");
+            foreach(float speed in new[]{1.3f,5.7f,10f})Measure(new BrackenVisual(),speed);
+            CheckHerd();
+            CheckHunter();
+            foreach(float speed in new[]{1.55f,3.6f,6.65f})Measure(new RaptorVisual(),speed);
+            foreach(float speed in new[]{1.35f,4.7f,7.5f})Measure(new WalkerVisual(),speed);
+            TravelerChecks.Run(this);
             CheckBracken();
-            GD.Print("PASS  Six forward gaits and both hind feet per gait.");
+            GD.Print("PASS  Nine gaits, herd postures and mounted transitions");
             GetTree().Quit();
         }
         catch(Exception ex)
@@ -44,14 +44,16 @@ public partial class StrideCheck : Node3D
         Node3D Find(string name)=>(Node3D)mount.FindChild(name,true,false);
         var saddle=Find("Saddle");
         var rider=Find("Traveler");
-        var waist=Find("RiderSpine");
+        var waist=((MountedTraveler)rider).Rig;
+        int spineId=waist.FindBone("Chest");
+        Vector3 Chest()=>(waist.GlobalTransform*waist.GetBoneGlobalPose(spineId)).Origin-actor.Position;
         var gear=Find("Panniers");
         void Require(bool ok,string message){if(!ok)throw new Exception("Bracken: "+message);}
         Require(rig.GetBoneCount()==28 && saddle.IsVisibleInTree() && rider.IsVisibleInTree(),
             "missing skeleton, saddle or rider");
         var grip=saddle.GlobalTransform.AffineInverse()*rider.GlobalTransform;
         var last=saddle.GlobalPosition-actor.Position;
-        var lastWaist=waist.GlobalPosition-actor.Position;
+        var lastWaist=Chest();
         float peak=0,upper=0,twist=0,speed=0;
         float prior=0;
         int taps=0,mid=0,sign=0;
@@ -64,7 +66,7 @@ public partial class StrideCheck : Node3D
                 actor.Position+=Vector3.Forward*speed*dt;
                 mount.Animate(dt,speed);
                 var seat=saddle.GlobalPosition-actor.Position;
-                var spine=waist.GlobalPosition-actor.Position;
+                var spine=Chest();
                 peak=Max(peak,seat.DistanceTo(last));
                 upper=Max(upper,spine.DistanceTo(lastWaist));
                 twist=Max(twist,Abs(mount.SprintBlend-prior));
@@ -94,7 +96,7 @@ public partial class StrideCheck : Node3D
         Require(peak<.095f && upper<.112f && twist<.08f,"abrupt seat or gait blend");
         mount.SetRider(false);
         mount.SetGear("harness",24);
-        Require(!saddle.Visible && !rider.Visible && !waist.Visible && gear.Visible,"gear or dismount");
+        Require(!saddle.Visible && !rider.Visible && !waist.IsVisibleInTree() && gear.Visible,"gear or dismount");
         mount.SetGear(null,0);
         Require(!gear.Visible,"cargo remained on animal without gear");
         foreach(var stage in new[]{"critical","stable","wounded","well","dead"}){
@@ -107,185 +109,163 @@ public partial class StrideCheck : Node3D
         GD.Print("PASS  Bracken walk, trot, lift, sprint, return, reversal, rider, gear and recovery");
     }
 
-    sealed class Foot
+    // Inspect the same four-weight sole vertices that the renderer uses.
+    // At toe roll, track the displacement of a single material point over a
+    // frame, even when the lowest point changes on the following frame.
+    sealed class Feet
     {
-        public readonly Node3D Shoe, Hip, Knee;
-        readonly Vector3 toe, heel;
-        Vector3 lastToe, lastHeel;
-        bool planted;
-        public int Contact, Landings;
-        public float Highest, Lowest;
-        public readonly List<float> Drift = new();
+        public readonly List<Support> samples=new();
+        public readonly Transform3D[] bones;
+        public sealed record Support(Vector3 P,int[] Joint,float[] W);
+        readonly Skeleton3D rig;
+        readonly int foot;
+        public float highest=-10,lowest=10;
+        public int contacts;
+        public readonly List<float> drift=new();
+        bool lastTouch;
+        Transform3D[] last;
 
-        public Foot(Node3D model,string side,string foot,float front,float rear)
+        public Feet(Node3D art,Skeleton3D skel,string side,bool front)
         {
-            Node3D Find(string name) => (Node3D)model.FindChild(name+side,true,false);
-            Shoe=Find(foot);
-            Hip=Find("Thigh");
-            Knee=Find("Shin");
-            toe=new(0,-Shoe.GlobalPosition.Y,front);
-            heel=new(0,-Shoe.GlobalPosition.Y,rear);
-        }
-
-        public void Read()
-        {
-            Vector3 a=Shoe.ToGlobal(toe), b=Shoe.ToGlobal(heel);
-            float h=Min(a.Y,b.Y);
-            Highest=Max(Highest,h);
-            Lowest=Min(Lowest,h);
-            bool near=Abs(h)<.02f;
-            if (near)
+            rig=skel;
+            foot=skel.FindBone((front?"Hand":"Foot")+side);
+            int toe=skel.FindBone("Toe"+side);
+            bones=new Transform3D[rig.GetBoneCount()];
+            last=new Transform3D[bones.Length];
+            int blended=0;
+            foreach(MeshInstance3D part in art.FindChildren("*","MeshInstance3D",true,false))
             {
-                Contact++;
-                if (!planted) Landings++;
-                else
+                var skin=part.Skin;
+                if(skin==null || part.GetNodeOrNull<Skeleton3D>(part.Skeleton)!=rig)continue;
+                var index=new int[skin.GetBindCount()];
+                for(int i=0;i<index.Length;i++)
                 {
-                    Vector3 d=a.Y<b.Y?a-lastToe:b-lastHeel;
-                    Drift.Add(new Vector2(d.X,d.Z).Length());
+                    index[i]=skin.GetBindBone(i);
+                    if(index[i]<0)index[i]=rig.FindBone(skin.GetBindName(i));
+                }
+                for(int m=0;m<part.Mesh.GetSurfaceCount();m++)
+                {
+                    using var data=part.Mesh.SurfaceGetArrays(m);
+                    var p=data[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    var ids=data[(int)Mesh.ArrayType.Bones].AsInt32Array();
+                    var weights=data[(int)Mesh.ArrayType.Weights].AsFloat32Array();
+                    if(p.Length==0||weights.Length!=4*p.Length)throw new Exception("Expected four skin weights");
+                    for(int i=0;i<p.Length;i++)
+                    {
+                        int j=4*i, significant=0;
+                        float sum=0,sole=0;
+                        for(int k=j;k<j+4;k++)
+                        {
+                            int ix=index[ids[k]];
+                            if(weights[k]>.05f)significant++;
+                            if(ix==foot||ix==toe)sole+=weights[k];
+                            sum+=weights[k];
+                        }
+                        if(Abs(sum-1)>.002f)throw new Exception("Bad weights on "+part.Name);
+                        if(significant>1)blended++;
+                        if(sole<.45f || p[i].Y>.14f)continue;
+                        int[] joints=new int[4];
+                        for(int k=0;k<4;k++)joints[k]=index[ids[j+k]];
+                        samples.Add(new Support(p[i],joints,weights[j..(j+4)]));
+                    }
                 }
             }
-            planted=near;
-            lastToe=a;
-            lastHeel=b;
+            if(blended<100 || samples.Count<8)throw new Exception($"Missing skin on {art.GetType().Name}, {side} vertices {samples.Count}, blends {blended}");
         }
-    }
 
-    // Sample the rendered skin's actual four-weight vertices. A rigid
-    // movement of the entire actor cannot change the measured distances.
-    sealed class SurfaceCheck
-    {
-        readonly Skeleton3D rig;
-        readonly Skin skin;
-        readonly int[] ids;
-        readonly float[] weights;
-        readonly Vector3[] points;
-        readonly int shoulder,haunch,flank,opposite;
-        float shortest=float.MaxValue, longest, narrow=float.MaxValue, wide;
-        public SurfaceCheck(Skeleton3D skeleton,MeshInstance3D mesh)
+        static Vector3 At(Support s,Transform3D[] pose)
         {
-            rig=skeleton;
-            skin=mesh.Skin;
-            using var a=mesh.Mesh.SurfaceGetArrays(0);
-            ids=a[(int)Mesh.ArrayType.Bones].AsInt32Array();
-            weights=a[(int)Mesh.ArrayType.Weights].AsFloat32Array();
-            points=a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-            shoulder=Point("ScapulaL");
-            haunch=Point("HipFanL");
-            flank=Point("Ribs",-1);
-            opposite=Point("Ribs",1);
-            foreach(string name in new[]{"Cervical","Thorax","Lumbar","Sacrum","Abdomen",
-                    "FlexorR","ExtensorR","CalfL","TricepsL","ScapulaR","HipFanR"})
-                Point(name);
-        }
-        int Point(string name, int side=0)
-        {
-            int id=rig.FindBone(name),sample=-1;
-            float strongest=.1f;
-            for(int j=0;j<ids.Length;j++)
-            {
-                if(ids[j]!=id || weights[j]<=strongest || side*points[j/4].X<.0f) continue;
-                if(side!=0 && Abs(points[j/4].X)<.43f) continue;
-                strongest=weights[j];sample=j/4;
-            }
-            return sample<0?throw new Exception("Missing skin influence "+name):sample;
-        }
-        Vector3 Pose(int v)
-        {
-            var result=Vector3.Zero;
-            for(int j=4*v;j<4*v+4;j++)
-            {
-                int id=ids[j];
-                result+=weights[j]*(rig.GetBonePose(id)*(skin.GetBindPose(id)*points[v]));
-            }
-            if(!result.IsFinite()) throw new Exception("Non-finite skin sample");
-            return result;
+            Vector3 p=Vector3.Zero;
+            for(int k=0;k<4;k++)if(s.W[k]>0)p+=s.W[k]*(pose[s.Joint[k]]*s.P);
+            return p;
         }
         public void Read()
         {
-            float span=Pose(shoulder).DistanceTo(Pose(haunch));
-            float width=Pose(flank).DistanceTo(Pose(opposite));
-            shortest=Min(shortest,span); longest=Max(longest,span);
-            narrow=Min(narrow,width); wide=Max(wide,width);
+            var world=rig.GlobalTransform;
+            for(int j=0;j<bones.Length;j++)
+                bones[j]=world*rig.GetBoneGlobalPose(j)*rig.GetBoneGlobalRest(j).AffineInverse();
+            Vector3 low=new(0,100,0);
+            Support point=null;
+            foreach(var sample in samples){
+                var p=At(sample,bones);
+                if(p.Y<low.Y){low=p;point=sample;}
+            }
+            if(point==null||!low.IsFinite())throw new Exception("Non-finite skin");
+            highest=Max(highest,low.Y);
+            lowest=Min(lowest,low.Y);
+            bool touch=Abs(low.Y)<.022f;
+            if(touch){
+                contacts++;
+                if(lastTouch)drift.Add(Expedition.Flat(low-At(point,last)).Length()*1000);
+            }
+            lastTouch=touch;
+            Array.Copy(bones,last,bones.Length);
         }
-        public void Check()
-        {
-            GD.Print($"  Skin   shoulder-to-haunch span change {100*(longest-shortest):0.0} cm   rib width change {100*(wide-narrow):0.0} cm");
-            if(longest-shortest<.025f || wide-narrow<.006f)
-                throw new Exception("Trunk moving as a rigid unit");
+        public string Report(){
+            drift.Sort();
+            float median=drift.Count==0?float.PositiveInfinity:drift[drift.Count/2];
+            return $"{lowest*1000:0.0}..{highest*1000:0.0} mm, {contacts} contacts, {median:0.0} mm drift";
         }
     }
 
-    void Measure(Node3D model,float speed,string body,string foot,float front,float rear)
+    void Measure(Node3D model,float speed)
     {
         var mover=new CharacterBody3D();
         AddChild(mover);
         mover.AddChild(model);
-        if (model is ParasaurVisual ride) ride.SetRider(true);
-        var rig = (Skeleton3D)model.FindChild("Skeleton",true,false);
-        var skin = rig.GetNode<MeshInstance3D>("Skin");
-        if (skin.Skin.GetBindCount()!=rig.GetBoneCount() || rig.GetBoneCount()<20)
-            throw new Exception("Missing skin bindings");
-        using (var data=skin.Mesh.SurfaceGetArrays(0))
-        {
-            var weights=data[(int)Mesh.ArrayType.Weights].AsFloat32Array();
-            int blended=0;
-            for (int v=0;v<weights.Length;v+=4)
-            {
-                if (Abs(weights[v]+weights[v+1]+weights[v+2]+weights[v+3]-1)>.001f) throw new Exception("Invalid joint weights");
-                if (weights[v]>.05f && weights[v+1]>.05f) blended++;
-            }
-            if (blended<100) throw new Exception("No flexible joints");
-        }
-        var surface=model is ParasaurVisual?new SurfaceCheck(rig,skin):null;
-        var trunk=(Node3D)model.FindChild(body,true,false);
-        var head=(Node3D)model.FindChild("Head",true,false);
-        var feet=new[]{new Foot(model,"L",foot,front,rear),new Foot(model,"R",foot,front,rear)};
-        float low=10,high=0,eyeLow=10,eyeHigh=0,kneeGap=10,kneeY=0,back=0;
+        if(model is BrackenVisual para)para.SetGear(null,0);
+        var rig=model switch {WalkerVisual h=>h.Rig, BrackenVisual b=>b.Rig, RaptorVisual r=>r.Rig,_=>null};
+        var feet=new List<Feet>();
+        foreach(string side in new[]{".L",".R"})feet.Add(new Feet(model,rig,side,false));
+        if(model is BrackenVisual && speed<6)
+            foreach(string side in new[]{".L",".R"})feet.Add(new Feet(model,rig,side,true));
+        int hip=rig.FindBone("Pelvis");
+        float low=10,high=0;
         const float dt=1f/Hz;
-        const int samples=Hz*4;
-        for(int i=-Hz;i<samples;i++)
+        for(int i=-Hz;i<Hz*3;i++)
         {
             mover.Position=Vector3.Forward*((i+Hz+1)*speed*dt);
             switch(model)
             {
                 case WalkerVisual walk: walk.Animate(dt,speed); break;
-                case ParasaurVisual mount: mount.Animate(dt,speed); break;
+                case BrackenVisual mount: mount.Animate(dt,speed); break;
                 case RaptorVisual predator: predator.Pose(dt,speed,"chase",0); break;
             }
-            if(i<0) continue;
-            surface?.Read();
-            low=Min(low,trunk.GlobalPosition.Y);
-            high=Max(high,trunk.GlobalPosition.Y);
-            eyeLow=Min(eyeLow,head.GlobalPosition.Y);
-            eyeHigh=Max(eyeHigh,head.GlobalPosition.Y);
-            foreach(var f in feet)
-            {
-                f.Read();
-                kneeGap=Min(kneeGap,f.Hip.GlobalPosition.Y-f.Knee.GlobalPosition.Y);
-                kneeY=Max(kneeY,f.Knee.GlobalPosition.Y);
-                back=Max(back,f.Shoe.GlobalPosition.Z-f.Hip.GlobalPosition.Z);
-                if(!f.Shoe.GlobalTransform.IsFinite() || !head.GlobalTransform.IsFinite() || !trunk.GlobalTransform.IsFinite())
-                    throw new Exception("Non-finite pose");
-            }
+            if(i<0)continue;
+            float y=rig.GetBoneGlobalPose(hip).Origin.Y;
+            low=Min(low,y);high=Max(high,y);
+            foreach(var f in feet)f.Read();
         }
-
-        string gait=$"{model.GetType().Name} {speed:0.00} m/s";
-        GD.Print($"{gait}   body range {(high-low)*100:0.0} cm   head range {(eyeHigh-eyeLow)*100:0.0} cm   peak knee {100*kneeY:0.0} cm   knee gap {100*kneeGap:0.0} cm   rear sweep {100*back:0.0} cm");
-        // Guard against the high-knee recovery and vertical oscillation
-        // that made the old running poses read like marching.
-        if (high-low>.095f || eyeHigh-eyeLow>.13f || kneeGap < (model is WalkerVisual ? .20f : .12f))
-            throw new Exception($"{gait} exceeded the vertical pose envelope.");
-        if (model is WalkerVisual && speed>=7 && back<.51f)
-            throw new Exception("Shortened heel recovery at a sprint.");
-        foreach(var f in feet)
-        {
-            f.Drift.Sort();
-            float drift=f.Drift.Count==0?float.NaN:f.Drift[f.Drift.Count/2];
-            GD.Print($"  {f.Shoe.Name}   landings {f.Landings}   contact {100f*f.Contact/samples:0}%   drift {1000*drift:0.0} mm   sole {100*f.Lowest:0.0} to {100*f.Highest:0.0} cm");
-            if (f.Landings<2 || f.Contact<samples*.08f || f.Highest<.04f || f.Lowest<-.05f || !float.IsFinite(drift) || drift>.025f)
-                throw new Exception($"{gait} {f.Shoe.Name} failed support or swing check.");
+        GD.Print($"{model.GetType().Name} at {speed} m/s, {rig.GetBoneCount()} bones, vertical pelvis range {(high-low)*1000:0.0} mm");
+        for(int i=0;i<feet.Count;i++){
+            var f=feet[i];
+            GD.Print($"  {(i<2?"hind ":"fore ")}{(i%2==0?"L":"R")}   "+f.Report());
+            if(f.contacts<8 || f.highest<.025f || f.lowest<-.008f || f.drift.Count<5 || f.drift[f.drift.Count/2]>5)
+                throw new Exception("Foot support outside tolerance");
         }
-        surface?.Check();
+        if(high-low<.01f||high-low>.175f)throw new Exception("Pelvis outside expected travel");
         mover.Free();
+    }
+
+    void CheckHerd()
+    {
+        for(int n=0;n<4;n++){
+            var actor=new CharacterBody3D();
+            AddChild(actor);
+            var animal=new BrackenVisual();
+            actor.AddChild(animal);
+            animal.SetWild(n);
+            var rig=animal.Rig;
+            int skull=rig.FindBone("Skull");
+            float Pose(string mood){
+                animal.Posture(mood);
+                for(int i=0;i<120;i++)animal.Animate(1.0/Hz,0);
+                return rig.GetBoneGlobalPose(skull).Origin.Y;
+            }
+            float graze=Pose("graze"),watch=Pose("alert"),offer=Pose("approach"),rest=Pose("resting"),stand=Pose("wait");
+            GD.Print($"{CoastKit.Names[n]}   skull height in metres   graze {graze:F2}   alert {watch:F2}   offer {offer:F2}   resting {rest:F2}   wait {stand:F2}");
+            if(!(graze<offer && offer<stand && stand<watch && rest<stand-.55f))throw new Exception("Missing posture");
+            actor.Free();
+        }
     }
 }

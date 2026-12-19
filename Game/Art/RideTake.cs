@@ -5,6 +5,31 @@ using System.Linq;
 
 public partial class Expedition
 {
+    void CaptureBudget()
+    {
+        GetViewport().Msaa3D=Viewport.Msaa.Disabled;
+        RenderingServer.DirectionalShadowAtlasSetSize(2048,true);
+        var light=GetNode<DirectionalLight3D>("MorningSun");
+        light.DirectionalShadowMode=DirectionalLight3D.ShadowMode.Orthogonal;
+        light.DirectionalShadowMaxDistance=28;
+        foreach(var child in Trees.GetChildren())
+            if(child is MultiMeshInstance3D m)
+            {
+                bool detail=m.VisibilityRangeEnd>0;
+                var batch=m.Multimesh;
+                int count=0;
+                for(int i=0;i<batch.InstanceCount;i++){
+                    var pose=batch.GetInstanceTransform(i);
+                    var pos=pose.Origin;
+                    if(pos.X>(detail?30:72)||pos.X<(detail?-12:-32)
+                        ||pos.Z<(detail?-36:-56)||pos.Z>(detail?31:67))continue;
+                    if(i!=count) batch.SetInstanceTransform(count,pose);
+                    count++;
+                }
+                batch.VisibleInstanceCount=count;
+            }
+    }
+
     // A disposable seed 417 live ride. Set --fixed-fps 30 and --ride-take
     // to record. --ride-test exercises the identical inputs without a display.
     async void RideTake(string[] args)
@@ -24,27 +49,7 @@ public partial class Expedition
                 // Capture-only software-rendering budget. Restrict the shadow
                 // map and distant foliage in this temporary world. Terrain,
                 // collision, the rider and all animation use the live game.
-                GetViewport().Msaa3D=Viewport.Msaa.Disabled;
-                RenderingServer.DirectionalShadowAtlasSetSize(2048,true);
-                var light=GetNode<DirectionalLight3D>("MorningSun");
-                light.DirectionalShadowMode=DirectionalLight3D.ShadowMode.Orthogonal;
-                light.DirectionalShadowMaxDistance=28;
-                foreach(var child in Trees.GetChildren())
-                    if(child is MultiMeshInstance3D m)
-                    {
-                        bool detail=m.VisibilityRangeEnd>0;
-                        var batch=m.Multimesh;
-                        int count=0;
-                        for(int i=0;i<batch.InstanceCount;i++){
-                            var pose=batch.GetInstanceTransform(i);
-                            var pos=pose.Origin;
-                            if(pos.X>(detail?30:72)||pos.X<(detail?-12:-32)
-                                ||pos.Z<(detail?-24:-38)||pos.Z>(detail?31:67))continue;
-                            if(i!=count) batch.SetInstanceTransform(count,pose);
-                            count++;
-                        }
-                        batch.VisibleInstanceCount=count;
-                    }
+                CaptureBudget();
             }
             ShowHud=false;
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);

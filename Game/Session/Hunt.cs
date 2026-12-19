@@ -91,7 +91,6 @@ public partial class Expedition {
         hunter.Visible=!baselineRun&&hunter.Position.DistanceTo(Walker.Position)<=WatchRadius;
         float duration=Hunt.Mode switch{"warning"=>Warning,"windup"=>Windup,"lunge"=>Leap,"recover"=>PauseAfter,_=>1};
         if(hunter.Visible)raptor.Pose(dt,Hunt.Speed,Hunt.Mode,Math.Clamp(1-Hunt.Time/duration,0,1));
-        foreach(var b in herd)b.Skin.Injury(dt,InjuryOf(b.State.Id)?.Stage??"well");
         if(heard<Danger.Serial){
             foreach(var e in Danger.Sounds)if(e.Seq>heard&&Seconds-e.AtTime<1.2)audio.Danger(e.Kind,e.At.Vec());
             heard=Danger.Serial;

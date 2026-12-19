@@ -1,27 +1,41 @@
 using Godot;
 
-/// <summary>Bracken's gear shares one rigid seat. The rider absorbs the stride at the waist.</summary>
+/// <summary>Fitted gear for the common Parasaur rig. Soft tack deforms with the
+/// hide while the seat, stirrups and rider share one rigid frame.</summary>
 internal sealed class BrackenTack
 {
     private readonly Node3D _visual;
     private readonly Skeleton3D _rig;
     private readonly int _spine, _pelvis;
     private readonly Transform3D _inverseSpine, _inversePelvis;
-    private readonly Node3D _seat = new() { Name = "BrackenTack" };
-    private readonly MeshInstance3D _saddle, _legs, _torso, _panniers;
-    private readonly ShaderMaterial _cloth;
-    private readonly Transform3D _grip;
-    private float _lean, _lastHeight, _rise;
-    private bool _primed;
+    private Node3D _seat;
+    private MeshInstance3D _saddle, _panniers, _logs, _cloth, _frame;
+    private MountedTraveler _rider;
+    private static Parts _parts;
+    private static ShaderMaterial _surface;
 
-    // The tack was modelled around a shallower, wider rib cage facing -Z.
-    // Fit its panels and stirrups to the new withers. The torso keeps its
-    // original proportions and has its own pivot above the seat.
-    private static readonly Vector3 Fit = new(.934f, 1.122f, .992f);
+    // The imported mantle is weighted to the same named bones as the animal.
+    // Cache just its resources, so the export skeleton never runs in-game.
+    private sealed record Parts(Mesh Saddle, Mesh Bags, Mesh Mantle, Skin Binding,
+                                Mesh Frame, Mesh Short, Mesh Full)
+    {
+        public static Parts Load()
+        {
+            var source = GD.Load<PackedScene>("res://Art/TrailGear.glb").Instantiate<Node3D>();
+            try {
+                MeshInstance3D Part(string name) => (MeshInstance3D)source.FindChild(name, true, false);
+                var mantle = Part("Mantle");
+                return new(Part("Tree").Mesh, Part("Bags").Mesh, mantle.Mesh, mantle.Skin,
+                    Part("PackFrame").Mesh, Part("ShortLoad").Mesh, Part("FullLoad").Mesh);
+            } finally {
+                source.Free();
+            }
+        }
+    }
+
     private static readonly Transform3D Socket =
         new Transform3D(new Basis(Vector3.Up, Mathf.Pi), Vector3.Zero) *
         new Transform3D(new Basis(Vector3.Right, -.137f), new(0, 2.397f, -.578f));
-    private static readonly StringName Grip = "seat", Neck = "neck", Wind = "wind", Clock = "clock";
 
     public BrackenTack(Node3D visual, Skeleton3D rig)
     {
@@ -31,82 +45,65 @@ internal sealed class BrackenTack
         _pelvis = rig.FindBone("Pelvis");
         _inverseSpine = rig.GetBoneGlobalRest(_spine).AffineInverse();
         _inversePelvis = rig.GetBoneGlobalRest(_pelvis).AffineInverse();
-        // Inherit the actor's interpolation. All seat transforms are sampled
-        // in the same physics tick as the pose, including grade and bank.
-        visual.AddChild(_seat);
+    }
 
-        // Retain only the three shared equipment meshes. The original animal
-        // never enters the scene tree and never receives animation updates.
-        var source = GD.Load<PackedScene>("res://Art/Parasaur.glb").Instantiate<Node3D>();
-        MeshInstance3D Part(string name) => (MeshInstance3D)source.FindChild(name, true, false);
-        var leather = Part("Saddle");
-        var traveler = Part("Traveler");
-        var shirt = Part("RiderSpine");
-        MeshInstance3D Attach(string name, Mesh mesh, Vector3 position, Vector3 scale)
+    private void Fit()
+    {
+        _parts ??= Parts.Load();
+        _surface ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://Art/Traveler.gdshader") };
+        _visual.AddChild(_seat = new Node3D { Name = "BrackenTack" });
+        MeshInstance3D Attach(string name, Mesh mesh)
         {
-            var part = new MeshInstance3D {
-                Name = name, Mesh = mesh, Position = position, Scale = scale,
-                Layers = 3, Visible = false
-            };
+            var part = new MeshInstance3D { Name = name, Mesh = mesh, Layers = 3, MaterialOverride = _surface, Visible = false };
             _seat.AddChild(part);
             return part;
         }
-        var hip = (traveler.Position - leather.Position) * Fit;
-        var waist = hip + shirt.Position * Fit;
-        _saddle = Attach("Saddle", leather.Mesh, Vector3.Zero, Fit);
-        _legs = Attach("Traveler", traveler.Mesh, hip, Fit);
-        _torso = Attach("RiderSpine", shirt.Mesh, waist, Vector3.One);
-        _panniers = Attach("Panniers", null, -new Vector3(0, 2.23f, -.15f) * Fit, Fit);
-        source.Free();
-
-        _grip = new Transform3D(Basis.Identity.Scaled(Fit), waist);
-        _cloth = new ShaderMaterial { Shader = GD.Load<Shader>("res://Art/Rider.gdshader") };
-        _torso.MaterialOverride = _cloth;
+        _saddle = Attach("Saddle", _parts.Saddle);
+        _panniers = Attach("Panniers", _parts.Bags);
+        _frame = Attach("PackFrame", _parts.Frame);
+        _logs = Attach("Timber", null);
+        _cloth = new MeshInstance3D {
+            Name = "Mantle", Mesh = _parts.Mantle, Skin = _parts.Binding,
+            Skeleton = "..", Layers = 3, MaterialOverride = _surface, ExtraCullMargin = 1.5f, Visible = false
+        };
+        _rig.AddChild(_cloth);
+        Update(0,0,0);
     }
 
     public void SetGear(string gear, int bundles)
     {
+        if (_seat == null) {
+            if (gear == null) return;
+            Fit();
+        }
         _saddle.Visible = gear == "saddle";
-        _panniers.Visible = gear == "harness" || (gear != null && bundles > 0);
-        if (_panniers.Visible)
-            _panniers.Mesh = HaulArt.Panniers(gear == "harness", bundles);
+        _frame.Visible = gear == "harness";
+        _cloth.Visible = _panniers.Visible = gear != null;
+        _logs.Visible = gear != null && bundles > 0;
+        _logs.Mesh = !_logs.Visible ? null : bundles == 1 ? _parts.Short : _parts.Full;
     }
 
     public void SetRider(bool mounted)
     {
-        if (_legs.Visible != mounted) _primed = false;
-        _legs.Visible = _torso.Visible = mounted;
+        if (_rider == null) {
+            if (!mounted) return;
+            if (_seat == null) Fit();
+            _seat.AddChild(_rider = new MountedTraveler {
+                Name = "Traveler", Position = new(0, .246f, -.033f)
+            });
+        }
+        _rider.Visible = mounted;
     }
 
     public void Update(float dt, float run, float time)
     {
-        // Blend the same two rest-to-pose transforms as the dorsal skin.
-        // Sampling the skeleton in visual space includes terrain corrections.
+        if (_seat == null) return;
+        // Match the hide's blend near the withers. All children inherit the
+        // camera-independent terrain correction and physics interpolation.
         var back = _rig.GetBoneGlobalPose(_spine) * _inverseSpine;
         var hips = _rig.GetBoneGlobalPose(_pelvis) * _inversePelvis;
         var local = _visual.GlobalTransform.AffineInverse() * _rig.GlobalTransform;
         _seat.Transform = local * back.InterpolateWith(hips, .236f) * Socket;
-        if (!_legs.Visible) return;
-
-        // Lower body stays fixed against leather. Filter the vertical velocity
-        // to let the torso absorb the landing and lag behind acceleration.
-        float y = _seat.Position.Y;
-        bool continuous = _primed && dt > 0 && dt < .15f && Mathf.Abs(y - _lastHeight) < .2f;
-        _rise = continuous ? Mathf.Lerp(_rise, Mathf.Clamp((y - _lastHeight) / dt, -1, 1),
-                                       1 - Mathf.Exp(-19 * dt)) : 0;
-        _lean = continuous ? Mathf.Lerp(_lean, run, 1 - Mathf.Exp(-13 * dt)) : run;
-        _lastHeight = y;
-        _primed = true;
-        // Keep the line of sight stable on hills without cancelling steering.
-        var tilt = _seat.GlobalRotation;
-        tilt.Y = _seat.Rotation.Y;
-        float pitch = -.05f - .205f * _lean - .80f * tilt.X - .045f * _rise;
-        _torso.Rotation = new Vector3(pitch, -.66f * tilt.Y, -.79f * tilt.Z);
-        _torso.Position = _grip.Origin + Vector3.Up * (.007f * _lean - .014f * _rise);
-        _cloth.SetShaderParameter(Grip, _torso.Transform.AffineInverse() * _grip);
-        _cloth.SetShaderParameter(Neck, Basis.FromEuler(new Vector3(
-            -.78f * (tilt.X + pitch), -.29f * tilt.Y, -.16f * tilt.Z)));
-        _cloth.SetShaderParameter(Wind, .11f + .89f * _lean);
-        _cloth.SetShaderParameter(Clock, time);
+        if (_rider is { Visible:true }) _rider.Ride(dt, run, time);
     }
 }
