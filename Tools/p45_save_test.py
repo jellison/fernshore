@@ -22,7 +22,7 @@ def run():
         assert a["Danger"]["Hunter"]["Id"] == b["Danger"]["Hunter"]["Id"]
         for key in ("Pattern", "Wild", "Id"):
             assert [animal[key] for animal in a["Herd"]] == [animal[key] for animal in b["Herd"]]
-        print("PASS  P4.5 mounted save reopened in P4.8, dismounted and changed coasts. Terrain, buildings, identities, markings and gear survived. Original .p5 copy matches byte for byte.")
+        print("PASS  P4.5 mounted save reopened in P4.9, dismounted and changed coasts. Terrain, buildings, identities, markings and gear survived. Original .p5 copy matches byte for byte.")
 
 if __name__ == "__main__":
     run()

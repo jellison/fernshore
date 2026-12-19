@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Open real P4.7 mounted worlds on P4.8, retaining save format 7.
+"""Open real P4.7 mounted worlds on P4.9, retaining save format 7.
 
 Set FERN_P47 to the previous release and FERN_EXE to this release, or
 use GODOT for the current built source tree. Uses a disposable profile.

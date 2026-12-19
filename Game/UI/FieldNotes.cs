@@ -37,6 +37,25 @@ public partial class FieldGuide {
         Step(3,"saddle","Press F by the camp stockpile to unload. Tab opens your own inventory.");
         Label("In inventory, X drops a stack. Shift + X drops one item. Use E to pick it back up.",body,16,34,541,muted);
     }
+    private void DepartureKit(){
+        Label("In your bag",bold,17,252,606,parchment);
+        void Needed(int x,string key,string name){
+            bool ready=Game.Have(key)>0;
+            DrawItem(key,new(Left+x,Top+600),30);
+            Label(name,body,16,x+20,606,ready?mint:amber);
+            if(!ready)Ink("×",bold,20,Left+x+64,Top+607,amber,false,false);
+            else{
+                Stroke(new(Left+x+65,Top+600),new(Left+x+69,Top+604),mint,2);
+                Stroke(new(Left+x+69,Top+604),new(Left+x+76,Top+595),mint,2);
+            }
+        }
+        Needed(383,"axe","Axe");Needed(489,"reed","Fiber");
+        DrawItem("bloom",new(Left+593,Top+600),30);
+        bool flower=Game.Have("bloom")>0;
+        Label(flower?"Sunbloom  ✓":"Sunbloom  ×",body,16,614,606,flower?mint:amber);
+        bool aid=flower && Game.Have("reed")>0;
+        RightLabel(aid?"Aid ready":"Need "+(flower?"Fiber":Game.Have("reed")>0?"flower":"both"),bold,15,830,606,aid?mint:amber);
+    }
     private void SurvivalNotes(){
         void Heading(float y,string text,string hint){
             Label(text,title,22,34,y,parchment);
@@ -74,10 +93,10 @@ public partial class FieldGuide {
             "Press E to feed a Sunbloom before it wakes.");
         Separator(434);
 
-        Heading(466,"Ride or haul",$"Bring {Cargo.Haul} timber back in one trip. Watch for the Utahraptor.");
+        Heading(466,"Ride or haul",$"Best delivery   ·   {Game.Stock.LargestHaul} timber     /     Goal   ·   {Cargo.Haul} in a harness");
         var saddle=Game.PlanFor("saddle").Cost;
         Step(495,"harness","F   Fit gear. E   Ride with a saddle. Q   Lead one tame. Shift + Q   Call or stop the group.");
         Step(521,"saddle",$"A harness takes {Game.PlanFor("harness").Cost["reed"]} fiber. A saddle needs a knife, {saddle["wood"]} driftwood, {saddle["reed"]} fiber and {saddle["timber"]} timber.");
-        Step(547,"timber",$"T   Load timber. On foot within {Game.StorageReach} m of a chest, open the pack with F and click Unload.");
+        Step(547,"timber",$"Face a tame. T loads timber or unloads within {Game.StorageReach} m of a chest. N points home. Z draws danger away.");
     }
 }

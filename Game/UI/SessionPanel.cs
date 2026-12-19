@@ -176,7 +176,7 @@ public partial class FieldGuide
         Box(Left,Top,864,658,Shade(.97f),13);
         DrawTextureRect(crest,new Rect2(Left+34,Top+25,57,57),false);
         Ink("Fernshore",title,31,Left+106,Top+53,parchment,false,false);
-        Ink("P4.8    ·    "+(Game.Training?"PRACTICE":Game.Survival?"SURVIVAL":"SANDBOX")+"    ·    "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
+        Ink("P4.9    ·    "+(Game.Training?"PRACTICE":Game.Survival?"SURVIVAL":"SANDBOX")+"    ·    "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
         var stateColor=Game.Connecting || Disconnected?amber:Online?mint:muted;
         Diamond(Left+278,Top+54,4,stateColor);
         Ink(SessionState,bold,15,Left+291,Top+60,stateColor,false,false);
@@ -184,13 +184,18 @@ public partial class FieldGuide
         Button(556,31,150,"World & co-op",()=>Page(true),sessionPage,!Game.Training);
         Button(715,31,115,"J   Notes",()=>Page(false,true),notesPage);
         Separator(104);
-        if(notesPage){FieldNotes();Separator(564);Button(34,579,190,"Esc   Resume",()=>Game.SetPause(false),true);return;}
+        if(notesPage){
+            FieldNotes();Separator(564);Button(34,579,190,"Esc   Resume",()=>Game.SetPause(false),true);
+            if(Game.Survival)DepartureKit();
+            return;
+        }
         if(sessionPage&&!Game.Training)WorldPanel();else ControlPanel();
         Separator(510);
         Footer();
     }
     private void ControlPanel(){
-        Ink("Tab   Inventory      C   Crafting      F   Tame inventory      J   Field notes",body,20,Left+34,Top+148,parchment);
+        Ink(Game.Survival?"Tab   Bag     C   Craft     F   Pack     T   Load / unload timber     N   Camp / trail     J   Notes":
+            "Tab   Inventory      C   Crafting      F   Tame inventory      J   Field notes",body,Game.Survival?18:20,Left+34,Top+148,parchment);
         Ink("Z   Divert    ·    Ctrl   Dodge    ·    E   Treat with 1 Fiber + 1 Sunbloom or recover gear",body,18,Left+34,Top+177,parchment);
         for(int i=0;i<keys.Length;i++){
             float x=Left+34+413*(i/9), y=Top+216+33*(i%9);

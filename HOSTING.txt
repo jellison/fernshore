@@ -1,4 +1,4 @@
-FERNSHORE    /    PRIVATE CO-OP                            P4.8   0.5.8
+FERNSHORE    /    PRIVATE CO-OP                            P4.9   0.5.9
 
 Start the coast you want to share. Survival opens with empty hands.
 Sandbox includes Bracken and the starter gate. To host a pre-P4.7 save,
@@ -18,9 +18,9 @@ including the playing host. Capacity and frame rate at ten are unmeasured.
 
 SAVES AND COMPANIONS
 
-Use P4.8 on the host and all clients for matching group commands and
-follower hints. The save format and network protocol remain at 7.
-P4.7 worlds reopen in the same mode and seed. Back up the save directory
+Use P4.9 on the host and all clients for matching expedition controls
+and rescue hints. The save format and network protocol remain at 7.
+P4.7 and P4.8 worlds reopen in the same mode and seed. Back up the save directory
 before upgrading or moving a coast. Builds before P4.7 cannot reopen
 format 7 worlds.
 

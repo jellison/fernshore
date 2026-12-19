@@ -3,6 +3,11 @@ using System;
 
 public partial class Expedition {
     internal float WhistleCooldown=>Math.Max(0,(float)((me?.NextCall??0)-Seconds));
+    internal bool ShowsHunter(){
+        if(Danger?.Hunter==null)return false;
+        float range=Flat(Hunt.Pos.Vec()-Walker.Position).Length();
+        return Hunt.Mode=="patrol"?range<19 && HunterVisible():range<35;
+    }
     // A patrolling hunter has no map marker. The player must actually see it.
     public bool HunterVisible(){
         if(Camera==null || Danger?.Hunter==null)return false;
@@ -29,12 +34,7 @@ public partial class FieldGuide {
         DrawArc(center,15,0,Mathf.Tau,36,new Color(tint,.45f),1.4f,true);
         DrawColoredPolygon(new[]{center+dir*11,center-dir*7+across*7,center-dir*3,center-dir*7-across*7},tint);
     }
-    bool ThreatVisible(){
-        var h=Game.Danger?.Hunter;
-        if(h==null)return false;
-        float d=RangeTo(h.Pos.Vec());
-        return h.Mode=="patrol"?d<19 && Game.HunterVisible():d<35;
-    }
+    bool ThreatVisible()=>Game.ShowsHunter();
     bool Searching=>Game.Danger.Hunter is {Mode:"chase" or "warning",Lost:>.1f};
     bool CanStep=>!Game.Mounted&&Game.DodgeCooldown<=0&&Game.Stamina>=.18f;
     string WhistleHint(){
@@ -136,7 +136,17 @@ public partial class FieldGuide {
             Ink(label,body,15,x+127,y+28,col,false,false);
             RightText(DistanceText(pos),body,15,x+251,y+28,parchment);
             RightText(TimeLeft(wound.Until-Game.Seconds),bold,17,x+313,y+28,col);
-            if(details){
+            if(details && Game.Survival){
+                // This row stays visible under an attack warning. Show what is
+                // in the bag, without offering an action from across the map.
+                void Supply(float left,string item,string label){
+                    bool ready=Game.Have(item)>0;
+                    DrawItem(item,new(left,y+49),22);
+                    Ink(label+(ready?"   1 / 1":"   0 / 1"),body,15,left+18,y+54,ready?mint:dangerRed,false,false);
+                }
+                Supply(x+27,"reed","Fiber");
+                Supply(x+166,"bloom","Sunbloom");
+            }else if(details){
                 string hint=Game.Mounted?"Dismount to treat the wound":pos.DistanceTo(d.Hunter.Pos.Vec())<8?
                     (d.Hunter.Target==Game.PlayerId?"Lead the hunter away":WhistleHint()):
                     Game.Have("reed")<1||Game.Have("bloom")<1?"Need 1 Fiber and 1 Sunbloom":"E   Treat with Fiber and Sunbloom";
@@ -152,6 +162,7 @@ public partial class FieldGuide {
             if(closest==null||RangeTo(cache.Pos.Vec())<RangeTo(closest.Pos.Vec()))closest=cache;
         }
         if(closest==null)return;
+        if(Game.Survival)closest=Game.OwnGear()??closest;
         string name=closest.Owner==Game.PlayerId?"Your gear":
             Game.AnimalName(closest.Owner) is string animal?animal+"’s pack":"Gear cache";
         if(markers>1)name+="   +"+(markers-1);

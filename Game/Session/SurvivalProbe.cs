@@ -1,13 +1,31 @@
 using Godot;
 using System;
 using System.Linq;
+using System.IO;
 using System.Threading.Tasks;
 
-// Tools/survival_test.py and survival_haul_test.py use disposable worlds. Movement,
-// gathering, construction and taming use the same controls as FieldProbe.
+// Tools/survival_test.py, survival_haul_test.py and trail_test.py use disposable worlds.
+// Movement, gathering, construction and taming use the same controls as FieldProbe.
 public partial class Expedition {
     async void SurvivalProbe(string mode){
+        bool trailRun=mode=="survival-trail",hauling=trailRun || mode=="survival-haul";
+        string shots=trailRun && DisplayServer.GetName()!="headless"?OS.GetEnvironment("FERNSHORE_TRAIL_SHOTS"):null;
+        bool capture=!string.IsNullOrEmpty(shots);
+        bool clip=capture && OS.GetCmdlineUserArgs().Contains("--trail-film");
+        bool filming=false;
+        int frameIndex=0;
+        void ChooseFrame(){if(filming)RenderingServer.RenderLoopEnabled=(frameIndex++%2)==0;}
+        void SaveFrame(){
+            if(!filming)return;
+            using var frame=GetViewport().GetTexture().GetImage();
+            string path=Path.Combine(shots,$"run{frameIndex/2:000}.jpg");
+            if(frame.SaveJpg(path,.977f)!=Error.Ok)throw new IOException(path);
+        }
         try{
+            if(capture){
+                Directory.CreateDirectory(shots);
+                RenderingServer.RenderLoopEnabled=false;
+            }
             await Step(8);
             var b=herd[0];var a=b.State;
             var chest=new Vector2(3,10);
@@ -36,16 +54,28 @@ public partial class Expedition {
                     herd.Count==4&&TameCount==0&&field.Spots.Count(p=>p.Shore)==4,
                     "Empty hands, bare ground, four shore windfalls and four wild Parasaurs");
                 if(mode!="survival-new"){
-                    if(mode is not ("survival-calm" or "survival-dart" or "survival-haul"))throw new ArgumentException(mode);
+                    if(!hauling && mode is not ("survival-calm" or "survival-dart"))throw new ArgumentException(mode);
                     await Landfall();
                     if(mode=="survival-dart")await Sedate();
                     else await CalmTame(b);
-                    if(mode=="survival-haul")await Haul();
+                    if(hauling)await Haul();
                     else await RideHome();
                 }
             }
             Expect(SaveWorld(),"Saved the survival coast");
             RequestExit();
+
+            // Draw one ordinary player view at the current simulation time.
+            // Captures never reposition the camera, animals or player.
+            async Task View(string name){
+                if(!capture)return;
+                RenderingServer.RenderLoopEnabled=true;
+                await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                using var frame=GetViewport().GetTexture().GetImage();
+                string path=Path.Combine(shots,name+".png");
+                if(frame.SavePng(path)!=Error.Ok)throw new IOException(path);
+                if(!filming)RenderingServer.RenderLoopEnabled=false;
+            }
 
             // Find actual seed-specific sites, with no dependency on patch IDs
             // or the order that the generator happened to append resources.
@@ -99,9 +129,10 @@ public partial class Expedition {
                 await Build(Key.Key6,Piece.Shelter,shelter);
                 Expect(Stock.Sheltered(shelter)&&Stock.Parts.Single(p=>p.Site.Kind==Piece.Chest).Items.Count==0,
                     "Shelter consumed four carried and four stored timber");
+                await View("Shelter");
                 // Walk around the shelter's side to the last coastal windfall.
                 await Walk(new(-7.6f,2));await Walk(new(-6.3f,-3.5f));
-                if(mode=="survival-haul"){
+                if(hauling){
                     Tap(Key.C);Tap(Key.Key4);Tap(Key.Tab);await Step(3);
                     Expect(Have("harness")==1&&Have("reed")==0&&Have("timber")==0,
                         "Made a pack harness and left the fourth shore windfall untouched");
@@ -143,6 +174,7 @@ public partial class Expedition {
                 }
                 Expect(logs.Length==4&&!baselineRun,"Located four inland windfalls on the live patrol route");
                 await AimAt(b.Body.Position+Vector3.Up*1.32f);
+                await View("Companion");
                 Tap(Key.Q);await Step(3);await OpenPack();Equip("harness");
                 Expect(a.Leader==PlayerId&&Gear=="harness"&&Have("harness")==0,"Fitted the harness and called the follower");
                 Tap(Key.Tab);
@@ -150,10 +182,48 @@ public partial class Expedition {
                 for(int i=0;i<logs.Length;i++){
                     var log=field.Spots[logs[i]];
                     await Walk(new((log.X+Land.Trail(log.Z))*.5f,log.Z+1.85f));await Step(65);
-                    await Pick(logs[i]);await OpenPack();
-                    Hover("timber");Tap(Key.T);await Step(3);
-                    Expect(PackCount("timber")==6*(i+1)&&Have("timber")==0,"Loaded inland bundle "+(i+1));
-                    Tap(Key.Tab);
+                    await Pick(logs[i]);
+                    if(trailRun){
+                        // Use the shoulder view on the first pickup and the
+                        // return leg. Switch back to first person for danger.
+                        if(i is 0 or 3)Tap(Key.V);
+                        await AimAt(b.Body.Position+Vector3.Up*1.35f);
+                        Expect(subject==b && !Hud.SatchelOpen && TrailTransferHint?.StartsWith("T ")==true,
+                            "The selected hauler offers a field transfer");
+                        if(i==0 && capture){
+                            await View("Load");
+                            Tap(Key.H);Tap(Key.J);await Step(3);
+                            await View("Notes");
+                            Tap(Key.Escape);await Step(2);
+                        }
+                        Tap(Key.T);await Step(3);
+                        Expect(!Hud.SatchelOpen && a.Pack.Items["timber"]==6*(i+1) && Have("timber")==0,
+                            "T loaded inland bundle "+(i+1)+" without opening inventory");
+                        if(i==0){
+                            await View("Next");
+                            Tap(Key.V);
+                        }
+                        if(i==1){
+                            if(clip){
+                                filming=true;
+                                GetTree().ProcessFrame+=ChooseFrame;
+                                RenderingServer.FramePostDraw+=SaveFrame;
+                            }
+                            try{await Evade();}
+                            finally{
+                                if(clip){
+                                    GetTree().ProcessFrame-=ChooseFrame;
+                                    RenderingServer.FramePostDraw-=SaveFrame;
+                                    filming=false;RenderingServer.RenderLoopEnabled=false;
+                                }
+                            }
+                        }
+                        if(i==3)await View("FullPack");
+                    }else{
+                        await OpenPack();Hover("timber");Tap(Key.T);await Step(3);
+                        Expect(PackCount("timber")==6*(i+1)&&Have("timber")==0,"Loaded inland bundle "+(i+1));
+                        Tap(Key.Tab);
+                    }
                 }
                 // Step past the follower before turning back down the trail.
                 var here=Flat(Walker.Position);
@@ -161,6 +231,19 @@ public partial class Expedition {
                 await Walk(Trail(-50));await Walk(Trail(-45));
                 foreach(var point in trail.Reverse())await Walk(point);
                 await Walk(new(0,-3));await Walk(new(2,7));await Step(105);
+                if(trailRun){
+                    await AimAt(b.Body.Position+Vector3.Up*1.35f);
+                    Expect(subject==b && a.Leader==PlayerId && !Hud.SatchelOpen &&
+                        a.Pack.Items["timber"]==24 && Stock.LargestHaul==0 && TrailTransferHint?.StartsWith("T ")==true,
+                        "Returned with the loaded follower and a valid unload destination");
+                    await View("Arrival");
+                    Tap(Key.T);await Step(3);
+                    Expect(!Hud.SatchelOpen && a.Pack.Items.Count==0 && Stock.LargestHaul==24 &&
+                        Stock.Parts.Single(p=>p.Site.Kind==Piece.Chest).Items["timber"]==24,
+                        "T delivered the entire pack to the built chest");
+                    await View("Delivery");
+                    return;
+                }
                 await OpenPack();
                 Expect(a.Leader==PlayerId&&UnloadReady&&PackCount("timber")==24&&Stock.LargestHaul==0,
                     "Returned to the chest with the full harness");
@@ -168,6 +251,31 @@ public partial class Expedition {
                 Expect(PackCount("timber")==0&&Stock.Parts.Single(p=>p.Site.Kind==Piece.Chest).Items["timber"]==24&&
                     Stock.LargestHaul==24,"Delivered 24 timber into the hand-built chest in a single trip");
                 Tap(Key.Tab);
+            }
+            // Timber in the pack makes this follower easier to detect. Keep moving only after the hunter loses interest.
+            async Task Evade(){
+                await AimAt(hunter.Position+Vector3.Up);
+                Expect(Hunt.Target==a.Id && Hunt.Mode is "warning" or "chase",
+                    "The patrolling Utahraptor singles out the laden follower");
+                await View("Pursuit");
+                Tap(Key.Z);await Step(3);
+                Expect(Hunt.Target==PlayerId && Hunt.Mode=="chase","Z draws pursuit away from the half-full pack");
+                for(int turn=0;turn<2;turn++){
+                    for(int n=0;n<300 && Hunt.Mode is "chase" or "recover";n++)await Step();
+                    Expect(Hunt.Mode=="windup" && Hunt.Target==PlayerId,"The predator commits to the player");
+                    await AimAt(hunter.Position+Vector3.Up);
+                    for(int n=0;n<45 && Hunt.Time>.23f;n++)await Step();
+                    if(turn==0)await View("Dodge");
+                    Input.ActionPress("walk_a");
+                    try{Tap(Key.Ctrl);await Step(9);}finally{Input.ActionRelease("walk_a");}
+                    for(int n=0;n<60 && Hunt.Mode is "windup" or "lunge";n++)await Step();
+                    Expect(Hunt.Misses==turn+1 && Health==100 && DodgeCooldown>0,
+                        "A timed left dodge avoids strike "+(turn+1));
+                }
+                for(int n=0;n<130 && Hunt.Mode=="recover";n++)await Step();
+                Expect(Hunt.Mode=="distracted" && Hunt.Target==null && a.Leader==PlayerId &&
+                    !Down(a.Id) && a.Pack.Items["timber"]==12 && Have("timber")==0,
+                    "The hunter breaks off with both bundles safe and the follow order intact");
             }
             async Task RideHome(){
                 await AimAt(b.Body.Position+Vector3.Up*1.32f);
@@ -187,5 +295,6 @@ public partial class Expedition {
                     "Rode back to camp carrying the last of the harvested timber");
             }
         }catch(Exception e){GD.PrintErr("FAIL  "+e);RequestExit(1);}
+        finally{if(capture)RenderingServer.RenderLoopEnabled=true;}
     }
 }

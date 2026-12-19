@@ -23,6 +23,7 @@ public partial class Expedition
     void Feedback(Receipt r){
         if(!string.IsNullOrWhiteSpace(r.Note))Tell(r.Note,2.4f);
         if(!r.Ok)return;
+        if(r.Op=="unload")trailChestId=null;
         switch(r.Op){
             case "place":case "refit":audio.Place();break;
             case "remove":audio.RemovePiece();break;

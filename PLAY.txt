@@ -1,4 +1,4 @@
-FERNSHORE   /   LEADING THE HERD                            P4.8   0.5.8
+FERNSHORE   /   THE TIMBER RUN                              P4.9   0.5.9
 Solo and local co-op   •   December 19, 2026
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
@@ -6,6 +6,33 @@ and keep the .pck and data folder beside it. On an Apple silicon Mac, open
 Fernshore.app. These are private development builds. Windows is unsigned.
 The Mac build has an ad hoc signature and is not notarized. If macOS
 blocks it, the source package can also run from Godot .NET on your Mac.
+
+SURVIVAL   /   FROM BEACH TO CAMP
+
+  Start on 417 or resume your coast. The upper left arrow turns with
+  the camera. It points to a destination and leaves the path to you.
+  H then J checks the axe, Fiber and Sunbloom in your own bag.
+
+  T   In Explore, face a tame within reach to load timber. It takes as
+      much as fits, leaving the rest in your bag. In the saddle, T can
+      move your timber into that saddle. No food or tools move.
+      When your bag holds no timber, T on foot unloads the aimed pack
+      into storage within 12 m of both you and the tame. With a menu
+      open, T still transfers the item under the cursor.
+
+  N   In Explore, point home. Face a particular chest to mark it or
+      use N in the field to pick nearby storage. N again resumes the
+      trail. This is your own temporary bearing. It clears on unload
+      or reload. Inside the pause menu N retains its coast controls.
+
+  The pack meter shows one section per six timber. You can come back
+  with a smaller load at any time. A harness has room for all four
+  bundles. Leave 96 kg free across your camp chests to receive them.
+
+  If the hunter spots a companion, press Z on foot to draw it away.
+  Wait for the head to dip, then hold A or D and tap Ctrl. For a fallen
+  tame, follow the aid cue and carry one Fiber and one Sunbloom. Keep
+  the hunter away while you treat it. After recovery use Q to regroup.
 
 LEADING THE HERD
 
@@ -251,7 +278,7 @@ SAVING AND CO-OP
     about every 30 seconds of active play. Launching normally resumes
     the last mode and its last seed. P4.6 worlds open in Sandbox. The
     first save keeps the original file with a .p6 suffix. See HOSTING.txt
-    for older versions and recovery instructions. Use P4.8 on the host
+    for older versions and recovery instructions. Use P4.9 on the host
     and all clients for the same follower controls and hints.
   • Press H, then Tab to open World & co-op. Choose Host this coast.
     A friend on your trusted local network can enter your host address
@@ -306,11 +333,13 @@ THE TIMBER RUN
   3   Look for four dark log piles on the upper trail. Watch the east
       side for the Utahraptor. Each pile yields 6 timber weighing 24 kg.
       Stand close with the axe in your satchel, aim down and press E.
-      Face the tame and press F. Hover over timber on the left and
-      press T to load it. Close with Tab. Repeat for 24 timber total.
+      In Survival, face the tame and press T. For either mode you
+      can also use F, hover over timber on the left and press T.
+      Close with Tab. Repeat for 24 timber total.
 
   4   Follow the path south. On foot, lead the animal beside a chest.
-      Face your tame, press F and click Unload. Leave at least 96 kg
+      With no loose timber in Survival, face your tame and press T.
+      Or press F and click Unload. Leave at least 96 kg
       of free space across the nearby chests. You can spend the full
       delivery on a shelter and four walls. In Sandbox, unload beside
       the camp stockpile instead.
@@ -410,6 +439,7 @@ CONTROLS
   B           Build menu               F           Tame pack or chest
   Tab         Inventory or close       C           Crafting
   G           End feeding attempt      H then L    Switch mode offline
+  N           Camp / trail             T           Timber in Explore
   T           Transfer stack           Shift + T   Transfer one
   X           Drop stack               Shift + X   Drop one
   1–8         Select hotbar slot       Wheel       Cycle slots

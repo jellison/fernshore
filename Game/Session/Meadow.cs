@@ -198,7 +198,7 @@ public partial class Expedition {
         string unlock=Plans.Keys.FirstOrDefault(k=>Known(k)&&!before.Contains(k));
         note=kind=="timber"?"+"+amount+" timber   ·   "+Cargo.Kg(Cargo.Mass(kind)*amount):"+"+amount+" "+material.Label;
         if(unlock!=null)note+="     ·     C   New plan   "+PlanFor(unlock).Label;
-        else if(kind=="timber"&&!patch.Shore)note+="    ·    F   Load a nearby pack";
+        else if(kind=="timber"&&!patch.Shore)note+=Survival?"    ·    Face a tame and press T":"    ·    F   Load a nearby pack";
         else if(first)note+="     ·     Discovered for everyone";
         FieldChanged();return null;
     }

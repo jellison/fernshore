@@ -107,6 +107,7 @@ public partial class Expedition : Node3D
         island.AddChild(Trees=new Flora {Name="Flora"});Trees.Populate(Seed,Land.Height,Land.Clear,Land.TrailDistance);
         island.AddChild(marker=new Marker {Visible=false});
         Finished=Blocked=seenPass=canRide=rotate=press=jump=shoulder=lookBack=false;
+        trailChestId=lastTrailLoad=null;trailLoadedAt=0;
         ResetRoutes(); ghost=null;ghostKind=null;Focus=null;
         noticeLife=strokeDelay=angleGlide=0;
         Notice=Hint=Tip=""; Mode=Tool.Explore;Wide=false; heldHeight=null;
@@ -227,6 +228,10 @@ public partial class Expedition : Node3D
                 if(key==Key.Space)jump=true;
                 else Hud.InventoryInput(k);
                 return;
+            }
+            if(!Connecting && Survival && Mode==Tool.Explore){
+                if(key==Key.T){TrailTransfer();return;}
+                if(key==Key.N){ToggleBearing();return;}
             }
             if(key==Key.Ctrl)DodgeKey();
             if(key==Key.Z)Issue(new Operation("lure"));

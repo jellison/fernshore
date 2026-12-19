@@ -196,8 +196,7 @@ public partial class Expedition {
     string recoveryTarget;
     bool TargetRecovery(){
         if(Mode!=Tool.Explore)return false;
-        foreach(var (id,w) in Danger.Wounds){
-            if(w.Stage!="critical"||Walker.Position.DistanceTo(AnimalPosition(id))>3.5f)continue;
+        if(FirstCasualty(true) is {} id){
             string issue=AidIssue(me,id);
             Hint=issue??"E   Stabilize "+AnimalName(id);
             Tip="Stay close for 2 seconds    ·    1 Fiber + 1 Sunbloom";
@@ -213,7 +212,10 @@ public partial class Expedition {
         if(recoveryTarget==null)return false;
         // Allow gathering missing supplies on the same patch as a casualty.
         if(TargetMeadow(Camera.Position,-Camera.Basis.Z,6)&&plant!=null){recoveryTarget=null;return true;}
-        subject=null;Hint=AidIssue(me,recoveryTarget);return true;
+        subject=null;
+        Hint=Survival && Flat(hunter.Position-AnimalPosition(recoveryTarget)).Length()<8 ?
+            DiversionCue(recoveryTarget)??"Wait for a safe opening" : AidIssue(me,recoveryTarget);
+        return true;
     }
     bool UseRecovery(){
         if(recoveryTarget==null)return false;

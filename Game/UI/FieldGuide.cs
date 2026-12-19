@@ -95,17 +95,18 @@ public partial class FieldGuide : Control {
         Ink(txt,bold,18,cx,baseline,c,true,false);
     }
     void DrawGoal(bool threat){
-        // Reuse the current goal region for a single actionable obstruction.
-        // Wounds and the predator keep their own trackers and take priority.
-        string id=threat?null:Game.BlockedId;
+        bool urgent=threat && Game.Danger.Hunter.Mode is "warning" or "chase" or "windup" or "lunge";
+        var aid=urgent?null:Game.TrailAid();
+        string id=urgent || aid!=null?null:Game.BlockedId;
         bool tamed=Game.TameCount>0;
-        Box(29,27,329,81,Shade(.79f),7);
-        Diamond(53,54,9,threat?dangerRed:amber);Diamond(53,54,5,night);
-        if(tamed && id==null && !threat)Diamond(53,54,3,mint);
         string heading,goal;
+        Vector2? target=null;
+        int load=-1;
         Color color;
-        if(threat){
+        if(urgent || threat && !Game.Survival && id==null){
             heading="Danger on the trail";goal=ThreatTip();color=dangerRed;
+        }else if(aid is {} help){
+            (heading,goal,target)=help;color=amber;
         }else if(id!=null){
             var position=Game.AnimalPosition(id);
             heading=Game.BlockedName+" is blocked";
@@ -117,16 +118,36 @@ public partial class FieldGuide : Control {
             };
             goal=advice+"   ·   "+DistanceText(position);
             color=amber;
-            Pointer(new(327,67),position,color);
+            target=Expedition.Flat(position);
         }else if(Game.Mode==Tool.Explore && Game.HeldItem!="pipe" && Game.Inspected is {Trait:null,Mood:"alert" or "flee",BackOff:false} wild){
             heading="Herd on alert";
             goal=wild.Mood=="flee"?"Check the trail for danger":"Alt   Walk quietly near the herd";
             color=amber;
+        }else if(Game.Survival){
+            (heading,goal,target,load)=Game.SurvivalAdvice();
+            color=tamed||Game.Have("axe")>0?mint:parchment;
         }else{
             (heading,goal)=Game.FieldAdvice();
             color=tamed||Game.Have("axe")>0?mint:parchment;
         }
-        float room=id==null?296:254;
+        Box(29,27,329,81,Shade(.82f),7);
+        Diamond(53,54,9,urgent?dangerRed:amber);Diamond(53,54,5,night);
+        if(tamed && id==null && !urgent)Diamond(53,54,3,mint);
+        float room=296;
+        if(target is {} where && where.DistanceSquaredTo(Expedition.Flat(Game.Walker.Position))>.8f){
+            Pointer(new(327,66),new Vector3(where.X,0,where.Y),color);
+            room=251;
+        }
+        if(load>=0){
+            // One section per standard inland bundle. Partial transfers fill
+            // only the corresponding fraction, including items taken back out.
+            for(int i=0;i<4;i++){
+                float portion=Mathf.Clamp(4f*load/Cargo.Haul-i,0,1);
+                float x=47+74*i;
+                DrawRect(new Rect2(x,100,70,3),new Color(mint,.21f));
+                if(portion>0)DrawRect(new Rect2(x,100,70*portion,3),load>=Cargo.Haul?amber:mint);
+            }
+        }
         int nameSize=25,goalSize=17;
         while(nameSize>18 && Width(heading,title,nameSize)>room-28)nameSize--;
         while(goalSize>13 && Width(goal,body,goalSize)>room)goalSize--;
@@ -197,10 +218,14 @@ public partial class FieldGuide : Control {
             Diamond(w-span-13,95.5f,4,Game.Connecting || Disconnected?amber:mint);
             Ink(mode,bold,15,w-span-2,101,parchment,false,false);
         }
+        var transfer=Game.TrailTransferHint;
         if(!Game.Mounted){
             DrawSight();
-            if(!DrawAid())
-                Message(Game.Hint,Game.Inspected==null?cy+65:h-193,Game.Mode!=Tool.Explore&&!Game.Valid?new Color("ffb098"):parchment);
+            if(!DrawAid()){
+                var hint=Game.Hint;
+                if(transfer!=null)hint=string.IsNullOrEmpty(hint)?transfer:transfer+"     ·     "+hint;
+                Message(hint,Game.Inspected==null?cy+65:h-193,Game.Mode!=Tool.Explore&&!Game.Valid?new Color("ffb098"):parchment);
+            }
             DrawBelt();
         }
         if(Game.Mode==Tool.Explore && (string.IsNullOrEmpty(Game.Notice)||cx-Width(Game.Notice,bold,18)/2>348))
@@ -224,6 +249,7 @@ public partial class FieldGuide : Control {
             if(Game.Exhausted)Ink(Game.Stamina>=.25f?"Release Shift":"Recovering",bold,14,267,h-16,parchment);
         }
         string instructions=Game.Tip.Length==0?"WASD   Move   ·   Alt   Walk   ·   Shift   Sprint":Game.Tip;
+        if(Game.Mounted && transfer!=null)instructions=transfer+"     ·     "+instructions;
         if(threat && !Game.Mounted && Game.Danger.Hunter.Mode is "warning" or "chase" && Game.Danger.Hunter.Target==Game.PlayerId)
             instructions=Searching?"Use trees and walls for cover":CanStep?"Shift   Sprint     ·     Ctrl   Dodge":"Move across its path";
         float available=Game.Mounted?w-420:cx-325;

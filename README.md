@@ -1,14 +1,30 @@
-# Fernshore · Leading the herd
+# Fernshore · The timber run
 
-**P4.8 · Desktop prototype 0.5.8**  |  19 December 2026  |  Solo and private LAN co-op
+**P4.9 · Desktop prototype 0.5.9**  |  19 December 2026  |  Solo and private LAN co-op
 
 You wake on a bare coast. Four wild Parasaurs graze to the north. Farther up the trail a Utahraptor patrols the best timber. Can you bring home **24 timber in one trip**?
 
 Unpack the entire archive and launch **Fernshore.exe** on Windows or **Fernshore.app** on an Apple silicon Mac. A first launch opens **Survival** on seed **417**. [PLAY.txt](PLAY.txt) has the full route and controls.
 
-**Returning to a P4.7 world?** Resume in the same mode and seed. For Bracken or a pre-P4.7 save, press **H**, then **L** in offline solo play to switch to **Sandbox**. Repeat to switch back. Each mode keeps its own worlds, characters and last seed. **Home** returns you to the clearing in Sandbox only. **H**, then **P** opens a temporary rescue exercise in either mode.
+**Returning to a P4.7 or P4.8 world?** Resume in the same mode and seed. For Bracken or a pre-P4.7 save, press **H**, then **L** in offline solo play to switch to **Sandbox**. Repeat to switch back. Each mode keeps its own worlds, characters and last seed. **Home** returns you to the clearing in Sandbox only. **H**, then **P** opens a temporary rescue exercise in either mode.
 
-## Try the new herd behavior
+## Take a pack inland
+
+Build a chest and leave at least 96 kg of space in it. Tame a Parasaur and equip a harness. Press **H** then **J** to check for an axe and the two items you need to save a companion. Carry a spare Fiber and Sunbloom in your own bag. Nearby storage can supply construction and crafting. Treatment comes out of your bag.
+
+| In Survival | What happens |
+| --- | --- |
+| **E** at fallen logs | Harvest a bundle with an axe in your bag. An inland windfall yields six timber. |
+| **T** facing your tame | Stow as much loose timber as fits. The prompt shows the quantity. **F** still opens the full pack. Inside a pack, **T** acts on the hovered stack. |
+| **N** in Explore | Set a personal bearing toward storage or resume the run. Face a particular chest to select it. A delivery or reload clears the bearing. |
+| **Z** on foot | Divert the Utahraptor. When its head dips, hold a movement key and tap **Ctrl**. Stay ready for its second lunge. |
+| **T** back at camp | With no loose timber, dismount and face the loaded animal. You and the animal must both be within 12 m of storage. The entire delivery has to fit, even if it spans multiple chests. |
+
+The arrow points toward the next supply, animal or chest. Pick a safe route yourself. Each of the four green sections is six timber in a single pack. At 24 the guide points home. If the pack lacks room for another bundle, it suggests returning early. Your best delivery lives in the shared world. The goal is optional.
+
+[The first load](Results/P49/Next.png) · [The encounter](Results/P49/Pursuit.png) · [P4.9 test records](Results/P49/Checks.md)
+
+## Leading the herd
 
 On foot in Explore, face a tame and press **Q** to have it follow or wait. Use **Shift + Q** on foot or in the saddle for the group. The result depends on whether you already have followers.
 
@@ -123,16 +139,16 @@ Bleeding continues out of sight while the world runs. The solo guide pauses the 
 
 ## Saves and co-op
 
-Use P4.8 on the host and all clients for matching commands and follower hints. Press **H**, then **Tab** for World & co-op. Guests enter the host’s world. Keep TCP 27417 on a trusted private network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and transfers.
+Use P4.9 on the host and all clients for matching commands and rescue hints. Press **H**, then **Tab** for World & co-op. Guests enter the host’s world. Keep TCP 27417 on a trusted private network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and transfers.
 
-Back up the save directory before upgrading. P4.8 keeps the P4.7 save format and network protocol at **7**. A normal launch resumes Survival unless `last-mode.txt` contains `sandbox`. The launch options `--survival` and `--sandbox` work after the `--` separator on desktops and dedicated servers.
+Back up the save directory before upgrading. P4.9 keeps the P4.8 save format and network protocol at **7**. A normal launch resumes Survival unless `last-mode.txt` contains `sandbox`. The launch options `--survival` and `--sandbox` work after the `--` separator on desktops and dedicated servers.
 
 | Mode | World on seed 417 | Last seed |
 | --- | --- | --- |
 | Survival | `survival-417.json` | `last-survival-seed.txt` |
 | Sandbox, including all pre-P4.7 saves | `coast-417.json` | `last-seed.txt` |
 
-The first save of a pre-P4.7 world keeps the original once, separate from the rotating `.bak` file. P4.6 creates `.p6`, P4.1–P4.5 create `.p5`, P4 creates `.p4`, P3 and P3.1 create `.p3`, and earlier worlds get `.p1` or `.p2`. P4.7 worlds already use format 7 and keep the usual rotating backup.
+The first save of a pre-P4.7 world keeps the original once, separate from the rotating `.bak` file. P4.6 creates `.p6`, P4.1–P4.5 create `.p5`, P4 creates `.p4`, P3 and P3.1 create `.p3`, and earlier worlds get `.p1` or `.p2`. P4.7 and P4.8 worlds already use format 7 and keep the usual rotating backup.
 
 Read the [P4.1 test record](Results/P41/Checks.md). Earlier records include [P4 expedition tests](Results/P4/Checks.md), [P3.1 checks](Results/P31/Checks.md), [inventory](Results/P31/packs.png), [crafting](Results/P31/craft.png), [P3 hauling tests](Results/P3/P3.md), [the loaded harness](Results/P3/timber.png) and [the earlier cargo screen](Results/P3/cargo.png).
 
@@ -161,9 +177,11 @@ Run from `Game` after building. The first command checks game logic, including d
 FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1600x900 --fixed-fps 15 -- --shoot --build-only
 ```
 
-The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.8 executable.
+The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.9 executable.
 
 ```sh
+python3 -B ../Tools/trail_test.py
+python3 -B ../Tools/trail_lan_test.py
 python3 -B ../Tools/follow_lan_test.py
 python3 -B ../Tools/survival_test.py
 python3 -B ../Tools/survival_haul_test.py
@@ -185,17 +203,29 @@ python3 -B ../Tools/mounted_transfer_test.py
 python3 -B ../Tools/build_stock_test.py
 ```
 
-To reopen mounted saves from P4.7, set `FERN_P47` to the previous executable and run `python3 -B ../Tools/p47_save_test.py`. Use fresh temporary saves for these tests.
+To check a completed expedition across releases, point `FERN_P48` at the old build and run `python3 -B ../Tools/p48_save_test.py`. To reopen mounted saves from P4.7, set `FERN_P47` to that executable and run `python3 -B ../Tools/p47_save_test.py`. Use fresh temporary saves for these tests.
 
 The follower test stages two tames at the starter gate on a disposable Sandbox save. Two guests then exercise individual and group orders, blocked movement and recovery under server control.
 
-The survival checks play through both taming routes, save and reload an earned mount and exercise shared storage with two guests. The haul test brings 24 timber back through a live patrol. The modes test connects a Sandbox player to a Survival server and checks both worlds on disconnect. To check migration and isolation of the two worlds on the same seed, set `FERN_P46` to the P4.6 executable and run `python3 -B ../Tools/p46_save_test.py`. Keep `GODOT` or `FERN_EXE` pointed at P4.8.
+The survival checks play through both taming routes, save and reload an earned mount and exercise shared storage with two guests. The haul test brings 24 timber back through a live patrol. The modes test connects a Sandbox player to a Survival server and checks both worlds on disconnect. To check migration and isolation of the two worlds on the same seed, set `FERN_P46` to the P4.6 executable and run `python3 -B ../Tools/p46_save_test.py`. Keep `GODOT` or `FERN_EXE` pointed at P4.9.
 
 The expedition test takes the full haul past the active patrol on seed 417. The rescue test branches one downed animal into separate recovery and loss saves. The LAN test stages a casualty for two clients. The hauling benchmark disables the predator to preserve the P3 comparison.
 
 For the P4 rescue upgrade, set `FERN_P4` to the prior executable and run `python3 -B ../Tools/p4_save_test.py`. For older migration checks, point `FERN_P1`, `FERN_P2` and `FERN_P3` at the matching prior executables. Run `python3 -B ../Tools/upgrade_test.py` for P1 and P2, and `python3 -B ../Tools/p3_save_test.py` for a loaded P3 pack.
 
 For the P4.5 upgrade, set `FERN_P45` and `FERN_EXE` to the two Linux executables and run `python3 -B ../Tools/p45_save_test.py`. The check compares the backup bytes with the original. To verify a P4.4 save, set `FERN_P44` and `FERN_EXE` to the two executables and run `python3 -B ../Tools/p44_save_test.py`.
+
+### Record the P4.9 Survival route
+
+Use a fresh temporary save directory and a graphical display. The scripted player gathers supplies and handles all threats in the normal simulation. The optional `--trail-film` switch records every other rendered simulation step during the encounter. Leave it off to capture only the stills.
+
+```sh
+"$GODOT" --headless --fixed-fps 60 -- --verify --trail-only
+folder=$(mktemp -d)
+FERNSHORE_TRAIL_SHOTS="$folder/frames" "$GODOT" --resolution 1280x720 --fixed-fps 60 -- \
+  --loopback --survival --seed=417 --save-dir="$folder/save" --probe=survival-trail --trail-film
+ffmpeg -framerate 30 -i "$folder/frames/run%03d.jpg" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "$folder/encounter.mp4"
+```
 
 ### Record the P4.8 crossing and chase
 

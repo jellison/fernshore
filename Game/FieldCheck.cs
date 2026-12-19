@@ -18,7 +18,9 @@ public partial class FieldCheck : Node
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (verify)
             {
-                if(OS.GetCmdlineUserArgs().Contains("--routes-only")){
+                if(OS.GetCmdlineUserArgs().Contains("--trail-only")){
+                    await Trail();
+                }else if(OS.GetCmdlineUserArgs().Contains("--routes-only")){
                     checkedCount+=await Game.CheckRoutes();
                 }else if(OS.GetCmdlineUserArgs().Contains("--behavior-only")){
                     await Behavior();
@@ -32,7 +34,7 @@ public partial class FieldCheck : Node
                 }else if(OS.GetCmdlineUserArgs().Contains("--chests-only")){
                     checkedCount+=await Game.CheckChests();
                 }else await Verify();
-                GD.Print($"PASS  Fernshore P4.8: {checkedCount} checks");
+                GD.Print($"PASS  Fernshore P4.9: {checkedCount} checks");
             }
             else
             {
@@ -171,6 +173,12 @@ public partial class FieldCheck : Node
         checkedCount+=await Game.CheckHouse();
         checkedCount+=await Game.CheckSurvival();
         await Behavior();
+        await Trail();
+    }
+    async Task Trail(){
+        checkedCount+=await Game.CheckTrailTransfer();
+        checkedCount+=await Game.CheckTrailAid();
+        checkedCount+=await Game.CheckTrailGuide();
     }
     async Task Behavior(){
         checkedCount+=await Game.CheckGroupOrders();

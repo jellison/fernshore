@@ -7,8 +7,13 @@ public partial class FieldGuide {
         string load=Cargo.Kg(Game.BagWeight)+" / 30 kg";
         Ink("Tab",bold,16,43,141,amber,false,false);
         Ink(load,bold,16,81,141,Game.BagWeight>Cargo.Limit?new Color("ffa688"):parchment,false,false);
-        Ink("C",bold,16,243,141,amber,false,false);
-        Ink("Crafting",body,16,263,141,parchment,false,false);
+        if(Game.Survival && Game.NearestChestPosition!=null && Game.TameCount>0){
+            Ink("N",bold,16,237,141,amber,false,false);
+            Ink(Game.TrackingCamp?"Trail":"Camp",body,16,258,141,parchment,false,false);
+        }else{
+            Ink("C",bold,16,243,141,amber,false,false);
+            Ink("Crafting",body,16,263,141,parchment,false,false);
+        }
         if(Game.Mounted)return;
         var a=Game.Inspected;if(a==null)return;
         float x=Size.X-332, y=(Online||Disconnected)?121:82;

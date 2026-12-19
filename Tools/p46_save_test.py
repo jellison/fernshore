@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Upgrade a live P4.6 coast and keep both modes isolated on the same seed.
 
-Set FERN_P46 to the old executable and FERN_EXE to P4.8, or use GODOT for
-the built P4.8 source tree. The test only writes to a temporary profile.
+Set FERN_P46 to the old executable and FERN_EXE to P4.9, or use GODOT for
+the built P4.9 source tree. The test only writes to a temporary profile.
 """
 import json
 import os
