@@ -30,7 +30,7 @@ public partial class CoastStudy : Node3D
                 if(single<0 && shot>1 || single>=0 && shot!=single) continue;
                 var origin=new CharacterBody3D();
                 AddChild(origin);
-                var beast=new ParasaurVisual();
+                var beast=new BrackenVisual();
                 var human=new WalkerVisual();
                 var hunter=new RaptorVisual();
                 origin.AddChild(shot==2?human:shot==3?hunter:beast);

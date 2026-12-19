@@ -1,18 +1,18 @@
-# Fernshore · Tools and movement
+# Fernshore · Bracken in motion
 
-**P4.3 · Desktop prototype 0.5.3**  |  18 December 2026  |  Solo and private LAN co-op
+**P4.4 · Desktop prototype 0.5.4**  |  18 December 2026  |  Solo and private LAN co-op
 
 Can you get a loaded Parasaur home past a Utahraptor? Start on seed **417**, or continue your own coast. Unpack the entire desktop archive and open **Fernshore.exe** on Windows or **Fernshore.app** on an Apple silicon Mac. See [PLAY.txt](PLAY.txt) for the complete route and controls.
 
-![Reed pipe equipped in slot seven beside the axe in slot eight](Results/P41/hotbar.png)
+![Bracken raising his forelimbs on the way into a sprint](Results/P44/Lift.jpg)
 
-## Movement in P4.3
+## Ride Bracken
 
-Bracken now shifts weight through the spine. The shoulder blades slide against the ribcage and the pelvis follows the planted hind leg. The thigh, calf, upper forelimb and belly change shape through the step. The Parasaur uses the same rig in the pasture, under saddle and in the review scene.
+On a new coast, approach the saddled Parasaur by the gate and press **E**. If his saddle has been removed, use **F** to put it back. Face an open stretch of ground and keep **W** down. Hold **Alt** (**Option** on Mac) to walk, release it to trot, then hold **Shift** to sprint. Release Shift and watch the forefeet return to the ground. **V** looks behind. **E** dismounts.
 
-Press **V** on foot for third person. Run with **W**, then hold **Shift**. The traveler's knee, ankle and boot follow a continuous stride through push-off, and the Utahraptor carries its forelimbs with a slight delay. A separate display camera and pose interpolation let the picture update between simulation ticks.
+Bracken has one skinned model and a shared set of bones for the walk, trot and two-legged sprint. The saddle follows his back, the rider leans with the change of pace and the camera follows the mount without inheriting every vertical bounce. Other Parasaurs retain their previous models. The usual riding speeds, stamina cost, collision size and save format are unchanged.
 
-[Animation and gameplay checks](Results/P43/Checks.md) cover this build. The [previous results](Results/P42/Checks.md) refer to P4.2.
+[Checks and limitations](Results/P44/Checks.md) · [Previous movement review](Results/P43/Checks.md)
 
 ## Put the reed pipe to work
 
@@ -51,9 +51,9 @@ Bleeding continues out of sight while the world runs. The solo guide pauses the 
 
 ## Saves and co-op
 
-Use P4.3 on the host and all clients. Press **H**, then **Tab** for World & co-op. Keep the session on a trusted network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and moving a coast.
+Use P4.4 on the host and all clients. Press **H**, then **Tab** for World & co-op. Keep the session on a trusted network. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups and moving a coast.
 
-Back up the save directory before upgrading. P4.3 opens P4.1 and P4.2 coasts directly and uses save and network format 5. On the first save it keeps the original P4 world as a separate `.p4` file. P3 and P3.1 both produce `.p3`. P1 and P2 produce `.p1` and `.p2`. These copies are separate from the rotating `.bak` file.
+Back up the save directory before upgrading. P4.4 opens P4.1, P4.2 and P4.3 coasts directly and uses save and network format 5. On the first save it keeps the original P4 world as a separate `.p4` file. P3 and P3.1 both produce `.p3`. P1 and P2 produce `.p1` and `.p2`. These copies are separate from the rotating `.bak` file.
 
 Read the [P4.1 test record](Results/P41/Checks.md). Earlier records include [P4 expedition tests](Results/P4/Checks.md), [P3.1 checks](Results/P31/Checks.md), [inventory](Results/P31/packs.png), [crafting](Results/P31/craft.png), [P3 hauling tests](Results/P3/P3.md), [the loaded harness](Results/P3/timber.png) and [the earlier cargo screen](Results/P3/cargo.png).
 
@@ -82,7 +82,7 @@ Run from `Game` after building. The first command checks game logic, including d
 FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1600x900 --fixed-fps 15 -- --shoot --gear-only
 ```
 
-The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.3 executable.
+The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.4 executable.
 
 ```sh
 python3 -B ../Tools/belt_lan_test.py
@@ -103,6 +103,17 @@ python3 -B ../Tools/build_stock_test.py
 The expedition test takes the full haul past the active patrol on seed 417. The rescue test branches one downed animal into separate recovery and loss saves. The LAN test stages a casualty for two clients. The hauling benchmark disables the predator to preserve the P3 comparison.
 
 For the P4 rescue upgrade, set `FERN_P4` to the prior executable and run `python3 -B ../Tools/p4_save_test.py`. For older migration checks, point `FERN_P1`, `FERN_P2` and `FERN_P3` at the matching prior executables. Run `python3 -B ../Tools/upgrade_test.py` for P1 and P2, and `python3 -B ../Tools/p3_save_test.py` for a loaded P3 pack.
+
+### Record the mounted transition
+
+Run these commands from Game. The checks use temporary worlds and leave your saved coast alone. The recording uses an empty output folder, with frames 000–119 from the side and 120–239 from the live chase camera. For the video only, the capture mode hides the HUD, reduces distant foliage and shadow range, and disables multisampling. The player controls, collision, saddle and animations run in the normal game simulation.
+
+```sh
+"$GODOT" --headless --fixed-fps 30 -- --ride-test
+export FERNSHORE_SHOTS="$PWD/../Builds/Mounted"
+"$GODOT" --resolution 960x540 --fixed-fps 30 --audio-driver Dummy --disable-vsync -- --ride-take
+ffmpeg -framerate 30 -i "$FERNSHORE_SHOTS/frame%03d.jpg" -vf "scale=in_range=full:out_range=limited:out_color_matrix=bt709,format=yuv420p" -c:v libx264 -profile:v baseline -crf 17 -movflags +faststart ../Builds/Ride.mp4
+```
 
 ### Review the running animations
 
@@ -147,6 +158,10 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 | Game/UI/Items, ItemDetails.cs and FieldNotes.cs | Item icons, hover details and journal instructions |
 | Game/World | Shared terrain samples and collision, seeded coast, rocks, forest, water, lighting and brush marker |
 | Game/Build | Placement, snap lattice, support checks, refunds, gate collision and procedural timber meshes |
+| Models/Bracken.blend | Editable Blender 4.3.2 model, shared skeleton, five actions and the studio lights |
+| Game/Art/Bracken.glb and Bracken.gdshader | Game mesh, 60 Hz animation tracks and skin detail |
+| Game/Art/BrackenVisual.cs and BrackenTack.cs | Distance, gait blending, slope alignment, gear and rider |
+| Game/Art/RideTake.cs | Repeatable in-game transition test and recording |
 | Game/Art/StrideSkin.cs | Shared weighted meshes, joint bends, tail movement and the traveler’s cape |
 | Game/Art/ParasaurAnatomy.cs and ParasaurVisual.cs | Contact, movement through the spine and surface deformation under load |
 | Game/Art/RunCycle.cs and Tools/fit_run.py | Traveler stride controls and optional NumPy and SciPy generator |

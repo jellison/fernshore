@@ -1,4 +1,4 @@
-FERNSHORE   /   TOOLS AND MOVEMENT                       P4.3   0.5.3
+FERNSHORE   /   BRACKEN IN MOTION                        P4.4   0.5.4
 Solo and local co-op   •   December 18, 2026
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
@@ -6,6 +6,23 @@ and keep the .pck and data folder beside it. On an Apple silicon Mac, open
 Fernshore.app. These are private development builds. Windows is unsigned.
 The Mac build has an ad hoc signature and is not notarized. If macOS
 blocks it, the source package can also run from Godot .NET on your Mac.
+
+RIDE BRACKEN
+
+  On a new coast, Bracken is saddled near camp. Face his saddle and
+  press E. On a saved coast, use F to fit his saddle if needed. Turn
+  toward open ground and keep W held for the whole sequence.
+
+  1   Hold Alt (Option on Mac) for a slow four-legged walk.
+  2   Release Alt for the usual trot.
+  3   Hold Shift for the sprint. Bracken lifts his forelimbs, the rider
+      leans forward and the camera stays level with the trail.
+  4   Release Shift to settle back onto four feet. Hold Alt to walk.
+      Press V to look behind or E to dismount with space on the side.
+
+  The walk modifier and new model apply to Bracken. If he cannot
+  sprint, let stamina recover and release Shift before trying again.
+  The original gate exercise is under BRACKEN'S GATE below.
 
 TRY THE REED PIPE
 
@@ -102,7 +119,7 @@ SAVING AND CO-OP
     See HOSTING.txt for earlier versions and recovery instructions.
   • Press H, then Tab to open World & co-op. Choose Host this coast.
     A friend on your trusted local network can enter your host address
-    on the same screen and choose Join a host. Use matching P4.3 builds.
+    on the same screen and choose Join a host. Use matching P4.4 builds.
   • The connection uses TCP 27417 with no authentication or encryption.
     Anyone who can reach the listening port can join and change the world.
     Use a private network. Keep the port closed to the public internet.
@@ -256,6 +273,7 @@ BRACKEN'S GATE
 CONTROLS
 
   Mouse       Look around              WASD        Move
+  Alt         Walk on Bracken          Option      Same on Mac
   Shift       Sprint                   Space       Jump on foot
   Ctrl        Dodge on foot            Z           Lure on foot
   E           Use, gather or treat     Q           Follow/wait in Explore

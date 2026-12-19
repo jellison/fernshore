@@ -10,7 +10,7 @@ public partial class StrideStudy : Node3D {
     CharacterBody3D origin;
     WalkerVisual person;
     RaptorVisual hunter;
-    ParasaurVisual mount;
+    BrackenVisual mount;
     const int Rate=48;
     void Course(){
         Day.Create(this);
@@ -54,7 +54,7 @@ ROUGHNESS=.99;
         AddChild(lens=new Camera3D{Fov=37,Near=.08f,Far=115,Current=true});
         AddChild(origin=new CharacterBody3D());
         origin.AddChild(person=new WalkerVisual());
-        origin.AddChild(mount=new ParasaurVisual());
+        origin.AddChild(mount=new BrackenVisual());
         mount.SetRider(true);
         origin.AddChild(hunter=new RaptorVisual());
     }

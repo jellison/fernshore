@@ -19,6 +19,7 @@ public partial class StrideCheck : Node3D
             foreach (var speed in new[]{4.7f,7.5f}) Measure(new WalkerVisual(),speed,"Pelvis","Boot",-.16f,.068f);
             foreach (var speed in new[]{5.7f,10f}) Measure(new ParasaurVisual(),speed,"Body","Heel",-.447f,.09f);
             foreach (var speed in new[]{2.0f,6.65f}) Measure(new RaptorVisual(),speed,"Body","Foot",-.31f,.035f);
+            CheckBracken();
             GD.Print("PASS  Six forward gaits and both hind feet per gait.");
             GetTree().Quit();
         }
@@ -27,6 +28,83 @@ public partial class StrideCheck : Node3D
             GD.PrintErr("FAIL  "+ex);
             GetTree().Quit(1);
         }
+    }
+
+    // Exercise the mounted Blender skeleton, including reversing a sprint
+    // during its lift. Positions below are relative to the actor so forward
+    // travel cannot disguise a jump in the saddle socket.
+    void CheckBracken()
+    {
+        var actor=new CharacterBody3D();
+        var mount=new BrackenVisual();
+        AddChild(actor);
+        actor.AddChild(mount);
+        mount.SetRider(true);
+        var rig=mount.Rig;
+        Node3D Find(string name)=>(Node3D)mount.FindChild(name,true,false);
+        var saddle=Find("Saddle");
+        var rider=Find("Traveler");
+        var waist=Find("RiderSpine");
+        var gear=Find("Panniers");
+        void Require(bool ok,string message){if(!ok)throw new Exception("Bracken: "+message);}
+        Require(rig.GetBoneCount()==28 && saddle.IsVisibleInTree() && rider.IsVisibleInTree(),
+            "missing skeleton, saddle or rider");
+        var grip=saddle.GlobalTransform.AffineInverse()*rider.GlobalTransform;
+        var last=saddle.GlobalPosition-actor.Position;
+        var lastWaist=waist.GlobalPosition-actor.Position;
+        float peak=0,upper=0,twist=0,speed=0;
+        float prior=0;
+        int taps=0,mid=0,sign=0;
+        const float dt=1f/Hz;
+        int hand=rig.FindBone("Hand.L"),other=rig.FindBone("Hand.R");
+        float height(int bone)=>(rig.GlobalTransform*rig.GetBoneGlobalPose(bone)).Origin.Y-actor.Position.Y;
+        void Ride(float target,int ticks){
+            for(int i=0;i<ticks;i++){
+                speed=Mathf.MoveToward(speed,target,27*dt);
+                actor.Position+=Vector3.Forward*speed*dt;
+                mount.Animate(dt,speed);
+                var seat=saddle.GlobalPosition-actor.Position;
+                var spine=waist.GlobalPosition-actor.Position;
+                peak=Max(peak,seat.DistanceTo(last));
+                upper=Max(upper,spine.DistanceTo(lastWaist));
+                twist=Max(twist,Abs(mount.SprintBlend-prior));
+                if(mount.SprintBlend>.02f&&mount.SprintBlend<.98f)mid++;
+                if(mount.Footfall)taps++;
+                last=seat;lastWaist=spine;prior=mount.SprintBlend;
+                Require((saddle.GlobalTransform.AffineInverse()*rider.GlobalTransform).Origin.DistanceTo(grip.Origin)<.001f,
+                    "rider separated from saddle");
+                Require(seat.IsFinite() && spine.IsFinite() && seat.Y>1.95f && seat.Y<2.97f,"invalid seat path");
+                for(int j=0;j<rig.GetBoneCount();j++)
+                    Require(rig.GetBonePose(j).IsFinite(),"invalid skeletal pose");
+                if(target==10 && i>54)Require(Min(height(hand),height(other))>.38f,
+                    "sprint forelimbs never tucked");
+                if(target<=5.7f && i>60 && Min(height(hand),height(other))<.19f)sign++;
+            }
+        }
+        Ride(0,45); Ride(1.3f,135);
+        Require(mount.TrotBlend==0 && taps>=2,"missing walk cycle");
+        Ride(5.7f,90);
+        Require(mount.TrotBlend>.99f && mount.SprintBlend<.01f && sign>8,"missing four-legged trot");
+        Ride(10,100);
+        Require(mount.SprintBlend>.99f && mid>=13,"missing transition into sprint");
+        Ride(5.7f,70);
+        Require(mount.SprintBlend<.01f && mid>=26,"missing transition out of sprint");
+        Ride(10,15); Ride(5.7f,10); Ride(10,24); Ride(0,70);
+        GD.Print($"Bracken · 60 Hz · peak seat step {peak*1000:0.0} mm, waist {upper*1000:0.0} mm, peak sprint weight change {twist:0.000}, {mid} partial poses, {taps} hind contacts");
+        Require(peak<.095f && upper<.112f && twist<.08f,"abrupt seat or gait blend");
+        mount.SetRider(false);
+        mount.SetGear("harness",24);
+        Require(!saddle.Visible && !rider.Visible && !waist.Visible && gear.Visible,"gear or dismount");
+        mount.SetGear(null,0);
+        Require(!gear.Visible,"cargo remained on animal without gear");
+        foreach(var stage in new[]{"critical","stable","wounded","well","dead"}){
+            for(int i=0;i<95;i++)mount.Animate(dt,0,stage);
+            Require(Find("Wound").IsVisibleInTree()==(stage=="critical"),"wound state "+stage);
+            Require(Find("Dressing").IsVisibleInTree()==(stage is "stable" or "wounded"),"wrap state "+stage);
+            Require(rig.IsVisibleInTree()==(stage!="dead"),"visibility in "+stage);
+        }
+        actor.Free();
+        GD.Print("PASS  Bracken walk, trot, lift, sprint, return, reversal, rider, gear and recovery");
     }
 
     sealed class Foot
