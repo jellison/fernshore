@@ -11,7 +11,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ github.event_name == 'push' && github.ref_name || github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,46 +39,13 @@ jobs:
           mkdir -p "$dest"
           unzip -qj templates.tpz templates/macos.zip 'templates/windows_release_x86_64*.exe' templates/version.txt -d "$dest"
 
-      - name: Build and verify gameplay
-        working-directory: Game
-        run: |
-          dotnet build Fernshore.sln
-          "$GODOT" --headless --import
-          "$GODOT" --headless --fixed-fps 60 -- --verify --roaming-only
-          "$GODOT" --headless --fixed-fps 60 -- --verify
-
-      - name: Export desktop builds
-        working-directory: Game
-        run: |
-          mkdir -p ../Builds/{Windows,macOS}
-          "$GODOT" --headless --export-release Windows ../Builds/Windows/Fernshore.exe
-          "$GODOT" --headless --export-release macOS ../Builds/macOS/Fernshore.zip
-
-      - name: Package and checksum
-        env:
-          VERSION: ${{ github.event_name == 'push' && github.ref_name || github.sha }}
-        run: |
-          mkdir dist
-          win="Fernshore-$VERSION-Windows-x64.zip"
-          mac="Fernshore-$VERSION-macOS-arm64.zip"
-          test -s Builds/Windows/Fernshore.exe
-          test -s Builds/Windows/Fernshore.pck
-          test -s Builds/Windows/data_Fernshore_windows_x86_64/Fernshore.dll
-          (cd Builds/Windows && zip -qr "../../dist/$win" .)
-          mv Builds/macOS/Fernshore.zip "dist/$mac"
-          unzip -tq "dist/$mac" Fernshore.app/Contents/MacOS/Fernshore \
-            Fernshore.app/Contents/Resources/{Fernshore.pck,data_Fernshore_macos_arm64/Fernshore.dll}
-          for archive in "dist/$win" "dist/$mac"; do
-            zip -qr "$archive" PLAY.txt HOSTING.txt Notices
-            unzip -tq "$archive"
-          done
-          cd dist
-          sha256sum *.zip > SHA256SUMS.txt
+      - name: Build, verify and package desktop releases
+        run: python3 build.py --version "$VERSION"
 
       - uses: actions/upload-artifact@v4
         with:
           name: desktop
-          path: dist/
+          path: Builds/${{ env.VERSION }}/
           retention-days: 7
           compression-level: 0
           if-no-files-found: error

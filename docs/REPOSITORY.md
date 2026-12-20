@@ -47,7 +47,7 @@ The [Desktop release workflow](../.github/workflows/release.yml) runs on milesto
    git push origin refs/tags/P4.13
    ```
 
-The workflow builds with .NET 10 and Godot 4.8 .NET, runs the roaming and full headless checks, then exports both [desktop builds](../README.md#export-desktop-builds). A separate job uses GitHub’s built-in token to publish generated notes, Windows x64 and Apple silicon ZIPs, and `SHA256SUMS.txt` to **Releases**. Each ZIP includes the instructions and notices. Release assets remain available after the Actions artifact expires. Download all three files together and run `shasum -a 256 -c SHA256SUMS.txt` to verify them.
+The workflow calls the same [build script](../README.md#build-a-release) as local releases. It runs the default headless checks and packages Windows x64 and Apple silicon builds. A separate job uses GitHub’s built-in token to publish generated notes, Windows x64 and Apple silicon ZIPs, and `SHA256SUMS.txt` to **Releases**. Each ZIP includes the instructions and notices. Release assets remain available after the Actions artifact expires. Download all three files together and run `shasum -a 256 -c SHA256SUMS.txt` to verify them.
 
 If a build fails, inspect the Actions log. Retry transient failures on the same tag. For code changes, test a new commit and use a fresh tag. The workflow does not overwrite an existing release.
 
