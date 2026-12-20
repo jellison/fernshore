@@ -34,9 +34,21 @@ Once that succeeds, use the hosted repository on both machines. Commit changes o
 
 The recovered models use Blender 4.3.2. Export all actions at 60 fps. Keep the five GLBs so running the game does not require Blender. The reed pipe has only a runtime GLB in this collection. Trail gear also has a generator in `Tools/MakeTrailGear.py`. Keep both the authoring file and runtime export for future assets. All current binaries are stored directly in Git. If the team starts revising large binary files frequently, review Git LFS before importing the next batch. With LFS, back up the separate objects as well as Git.
 
-## Proposed release routine
+## Desktop releases
 
-1. Playtest a clean commit. Record the seed, platform, test outcomes and any issues. The [playtest template](Playtest-Log.md) provides a starting point.
-2. Tag the tested commit. Use [desktop exports](../README.md#export-desktop-builds) to produce an Apple silicon ZIP and a Windows x64 ZIP. Keep the runtime data, instructions and notices with each build.
-3. Attach the ZIPs, checksums and short release notes to the matching GitHub Release. Keep the repository private. Friends who only need a build can use a separate private download. No publishing workflow is enabled here.
-4. Back up player worlds, the private profile and signing credentials separately. Keep an independent copy of the project. A new `git bundle create ../Fernshore-backup.bundle --all` captures committed Git history. It omits uncommitted edits, ignored files, hosted release uploads and externally stored LFS objects.
+The [Desktop release workflow](../.github/workflows/release.yml) runs on milestone tags like `P4.13` (capital P, digits, a dot and digits). Branch pushes do not publish. Keep the repository private and use a GitHub tag ruleset to restrict creation, changes and deletion of `P*` tags to trusted maintainers.
+
+1. Update the game version and macOS version fields in `Game/export_presets.cfg` as appropriate. The tag names the release and downloads. It does not change the version inside the game.
+2. After the workflow reaches the default branch, use **Actions → Desktop release → Run workflow** to test a branch. The manual run saves a `desktop` artifact for seven days and never publishes. Playtest the builds and record results in the [playtest log](Playtest-Log.md). The macOS app is ad hoc signed and unnotarized.
+3. From the tested commit containing the workflow, push one fresh milestone tag. For example, if the next milestone is P4.13, run
+
+   ```sh
+   git tag -a P4.13 -m "Fernshore P4.13"
+   git push origin refs/tags/P4.13
+   ```
+
+The workflow calls the same [build script](../README.md#build-a-release) as local releases. It runs the default headless checks and packages Windows x64 and Apple silicon builds. A separate job uses GitHub’s built-in token to publish generated notes, Windows x64 and Apple silicon ZIPs, and `SHA256SUMS.txt` to **Releases**. Each ZIP includes the instructions and notices. Release assets remain available after the Actions artifact expires. Download all three files together and run `shasum -a 256 -c SHA256SUMS.txt` to verify them.
+
+If a build fails, inspect the Actions log. Retry transient failures on the same tag. For code changes, test a new commit and use a fresh tag. The workflow does not overwrite an existing release.
+
+Back up player worlds, the private profile and signing credentials separately. Keep an independent copy of the project. A new `git bundle create ../Fernshore-backup.bundle --all` captures committed Git history. It omits uncommitted edits, ignored files, hosted release uploads and externally stored LFS objects.

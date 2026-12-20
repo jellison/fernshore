@@ -1,0 +1,70 @@
+name: Desktop release
+
+on:
+  push:
+    tags: ['P[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      FERNSHORE_BUILD_LABEL: ${{ github.event_name == 'push' && github.ref_name || github.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install Godot 4.8 .NET and desktop templates
+        working-directory: ${{ runner.temp }}
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/4.8-stable
+          editor=Godot_v4.8-stable_mono_linux_x86_64
+          curl -fsSL --retry 3 "$base/$editor.zip" -o editor.zip
+          curl -fsSL --retry 3 "$base/Godot_v4.8-stable_mono_export_templates.tpz" -o templates.tpz
+          sha256sum --check <<'SUMS'
+          f470bda737ca82c46049b8a94886f56242652b3d65e3dae40606a34a53d60324  editor.zip
+          f2c760514f465d963bd50a213e3f13c8eac1dd225cd2ed1985f854e80ff79cfd  templates.tpz
+          SUMS
+          unzip -q editor.zip
+          echo "GODOT=$PWD/$editor/Godot_v4.8-stable_mono_linux.x86_64" >> "$GITHUB_ENV"
+          dest="$HOME/.local/share/godot/export_templates/4.8.stable.mono"
+          mkdir -p "$dest"
+          unzip -qj templates.tpz templates/macos.zip 'templates/windows_release_x86_64*.exe' templates/version.txt -d "$dest"
+
+      - name: Build, verify and package desktop releases
+        run: python3 build.py --version "$FERNSHORE_BUILD_LABEL"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: desktop
+          path: Builds/${{ env.FERNSHORE_BUILD_LABEL }}/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: desktop
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes --title "Fernshore $GITHUB_REF_NAME" \
+            *.zip SHA256SUMS.txt

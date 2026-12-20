@@ -4,7 +4,7 @@
 
 Unpack the complete archive and launch **Fernshore.exe** on Windows or **Fernshore.app** on Apple silicon. Choose **New world**, give it a name, and press **Start game**. Use the suggested seed, roll another or type a signed 32-bit integer. A blank seed picks one for you. Try **11209** for a view over the valley. [PLAY.txt](PLAY.txt) lists the controls.
 
-[Run from source](#run-from-source) · [Repository and releases](docs/REPOSITORY.md) · [Recovered milestones](docs/MILESTONES.md) · [Developer handoff](AGENTS.md)
+[Run from source](#run-from-source) · [Build a release](#build-a-release) · [Repository and releases](docs/REPOSITORY.md) · [Recovered milestones](docs/MILESTONES.md) · [Developer handoff](AGENTS.md)
 
 ## Roaming wildlife
 
@@ -247,7 +247,7 @@ The expedition test carries the full haul on seed 417 with wildlife active from 
 
 For the P4 rescue upgrade, set `FERN_P4` to the prior executable and run `python3 -B ../Tools/p4_save_test.py`. For older migration checks, point `FERN_P1`, `FERN_P2` and `FERN_P3` at the matching prior executables. Run `python3 -B ../Tools/upgrade_test.py` for P1 and P2, and `python3 -B ../Tools/p3_save_test.py` for a loaded P3 pack.
 
-For the P4.5 upgrade, set `FERN_P45` and `FERN_EXE` to the two Linux executables and run `python3 -B ../Tools/p45_save_test.py`. The check compares the backup bytes with the original. To verify a P4.4 save, set `FERN_P44` and `FERN_EXE` to the two executables and run `python3 -B ../Tools/p44_save_test.py`.
+For the P4.5 upgrade, set `FERN_P45` to the older executable and run `python3 -B ../Tools/p45_save_test.py`. The check compares the backup bytes with the original. For P4.4, set `FERN_P44` and run `python3 -B ../Tools/p44_save_test.py`. Both checks use `GODOT` for the current project or `FERN_EXE` for a standalone build.
 
 ### Record the P4.9 Survival route
 
@@ -311,6 +311,23 @@ ffmpeg -framerate 120 -i "$FERNSHORE_SHOTS/view-%04d.jpg" -vf "select='mod(n,2)'
 ```
 
 Set `FERN_TRACK` to 0 for the full Parasaur stride, 1 for the closer study, 2 for the player or 3 for the Utahraptor. By default the first two play in sequence. For a faster capture use `FERN_SHARP=1` and encode at 60 fps without selecting every second frame. The older `StrideStudy.tscn` scene remains available for comparisons. Both scenes are independent of player saves.
+
+## Build a release
+
+Install Python 3.10+, the .NET 10 SDK, Godot 4.8 stable .NET and its matching .NET export templates. Set `GODOT` to the editor executable if it isn't on your PATH as `godot`. Allow local loopback connections for multiplayer checks. From the repository root, run
+
+```sh
+python3 build.py
+```
+
+This is the same script used by [GitHub Actions](.github/workflows/release.yml). It compiles the solution, imports assets, checks roaming and the full gameplay suite across 42 world seeds, checks riding, the trail and animation, and runs the current Python scenarios in `Tools/`. It tests the project even if `FERN_EXE` is set. A failed check stops the build before export.
+
+Find both desktop ZIPs and `SHA256SUMS.txt` in `Builds/local/`. The script verifies the ZIPs before replacing those files. A failed test leaves earlier packages in place. Use `python3 build.py --version P4.13` to label the archives and output folder. The script creates no Git tags or GitHub releases.
+
+Two extra checks need resources outside the default headless build. Combine their flags when both are available.
+
+- `--menu-test` exercises the graphical menu on a display using a disposable save.
+- `--migration-tests` runs all historical save checks. Set absolute executable paths in `FERN_P1`, `FERN_P2`, `FERN_P3`, `FERN_P4`, `FERN_P44` through `FERN_P49`, `FERN_P410` and `FERN_P411`. For example, `FERN_P410` points to P4.10.
 
 ### Export desktop builds
 
