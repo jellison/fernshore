@@ -13,12 +13,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      VERSION: ${{ github.event_name == 'push' && github.ref_name || github.sha }}
+      FERNSHORE_BUILD_LABEL: ${{ github.event_name == 'push' && github.ref_name || github.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
 
@@ -40,12 +40,12 @@ jobs:
           unzip -qj templates.tpz templates/macos.zip 'templates/windows_release_x86_64*.exe' templates/version.txt -d "$dest"
 
       - name: Build, verify and package desktop releases
-        run: python3 build.py --version "$VERSION"
+        run: python3 build.py --version "$FERNSHORE_BUILD_LABEL"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: desktop
-          path: Builds/${{ env.VERSION }}/
+          path: Builds/${{ env.FERNSHORE_BUILD_LABEL }}/
           retention-days: 7
           compression-level: 0
           if-no-files-found: error
@@ -57,7 +57,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: desktop
       - name: Publish GitHub Release
