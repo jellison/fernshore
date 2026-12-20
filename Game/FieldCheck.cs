@@ -37,7 +37,7 @@ public partial class FieldCheck : Node
                 }else if(OS.GetCmdlineUserArgs().Contains("--chests-only")){
                     checkedCount+=await Game.CheckChests();
                 }else await Verify();
-                GD.Print($"PASS  Fernshore P4.12: {checkedCount} checks");
+                GD.Print($"PASS  Fernshore {Expedition.GameVersion}: {checkedCount} checks");
             }
             else
             {

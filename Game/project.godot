@@ -1,8 +1,9 @@
-; Fernshore - P4.12
+; Fernshore
 config_version=5
 
 [application]
 config/name="Fernshore"
+config/version="0.1.13"
 run/main_scene="res://Cape.tscn"
 config/features=PackedStringArray("4.8", "C#", "GL Compatibility")
 boot_splash/bg_color=Color(0.042,0.091,0.1,1)

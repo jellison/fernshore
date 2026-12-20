@@ -1,6 +1,6 @@
 # Fernshore · Wilderness
 
-**P4.12 · Desktop prototype 0.5.12**  |  19 December 2026  |  Solo and private LAN co-op
+**Desktop prototype 0.1.13**  |  Solo and private LAN co-op
 
 Unpack the complete archive and launch **Fernshore.exe** on Windows or **Fernshore.app** on Apple silicon. Choose **New world**, give it a name, and press **Start game**. Use the suggested seed, roll another or type a signed 32-bit integer. A blank seed picks one for you. Try **11209** for a view over the valley. [PLAY.txt](PLAY.txt) lists the controls.
 
@@ -151,7 +151,7 @@ Bleeding continues out of sight while the world runs. The solo guide pauses the 
 
 ## Saves and co-op
 
-Use P4.12 on the host and guests. Open **Esc → World & co-op → Host this world**. Friends select **Join LAN game** on the title and type your local address. Solo pauses in the menu. A co-op session continues while players are connected. The host saves everyone's shared progress. Keep TCP 27417 private. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups, transfers and recovery.
+Use the same build on the host and guests. Open **Esc → World & co-op → Host this world**. Friends select **Join LAN game** on the title and type your local address. Solo pauses in the menu. A co-op session continues while players are connected. The host saves everyone's shared progress. Keep TCP 27417 private. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups, transfers and recovery.
 
 Back up your saves before upgrading. Existing tools and assigned slots carry over. Older builds cannot read saves containing a hammer or hoe.
 
@@ -211,7 +211,7 @@ Run from `Game` after building. The first command checks the tools and hotbar. T
 FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1600x900 --fixed-fps 15 -- --shoot --build-only
 ```
 
-The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of a standalone P4.12 executable.
+The following tests use Python 3.10+, temporary saves and loopback networking. Export `GODOT` as above or set `FERN_EXE` to the absolute path of the current standalone executable.
 
 ```sh
 python3 -B ../Tools/trail_test.py
@@ -241,7 +241,7 @@ To check a completed expedition across releases, point `FERN_P48` at the old bui
 
 The follower test stages two tames at the starter gate on a disposable Sandbox save. Two guests then exercise individual and group orders, blocked movement and recovery under server control.
 
-The survival checks play through both taming routes, save and reload an earned mount and exercise shared storage with two guests. The trail test stages a 65-second rest at the initial spawn so the loaded animal can reach the hunter. Sighting, whistle, attacks, dodges and delivery use the normal simulation. The modes test connects a Sandbox player to a Survival server and checks both worlds on disconnect. To check migration and isolation of the two worlds on the same seed, set `FERN_P46` to the P4.6 executable and run `python3 -B ../Tools/p46_save_test.py`. Keep `GODOT` or `FERN_EXE` pointed at P4.12.
+The survival checks play through both taming routes, save and reload an earned mount and exercise shared storage with two guests. The trail test stages a 65-second rest at the initial spawn so the loaded animal can reach the hunter. Sighting, whistle, attacks, dodges and delivery use the normal simulation. The modes test connects a Sandbox player to a Survival server and checks both worlds on disconnect. To check migration and isolation of the two worlds on the same seed, set `FERN_P46` to the P4.6 executable and run `python3 -B ../Tools/p46_save_test.py`. Keep `GODOT` or `FERN_EXE` pointed at the current build.
 
 The expedition test carries the full haul on seed 417 with wildlife active from the start. A free-roaming hunter may miss the caravan entirely. The rescue test branches one downed animal into separate recovery and loss saves. The LAN test stages a casualty for two clients. The hauling benchmark disables the predator to preserve the P3 comparison.
 
@@ -322,7 +322,7 @@ python3 build.py
 
 This is the same script used by [GitHub Actions](.github/workflows/release.yml). It compiles the solution, imports assets, checks roaming and the full gameplay suite across 42 world seeds, checks riding, the trail and animation, and runs the current Python scenarios in `Tools/`. It tests the project even if `FERN_EXE` is set. A failed check stops the build before export.
 
-Find both desktop ZIPs and `SHA256SUMS.txt` in `Builds/local/`. The script verifies the ZIPs before replacing those files. A failed test leaves earlier packages in place. Use `python3 build.py --version P4.13` to label the archives and output folder. The script creates no Git tags or GitHub releases.
+The build reads the GitHub tag or a local version tag on the current commit. Untagged builds use the Godot project version. For example, `v0.1.13` produces both ZIPs and `SHA256SUMS.txt` under `Builds/v0.1.13/`. Each ZIP contains `VERSION.txt`. The optional `--version v0.1.13` asserts the expected version. A mismatch fails the build before compilation. Use the [release script](docs/REPOSITORY.md#desktop-releases) to update the game and create the matching Git tag.
 
 Two extra checks need resources outside the default headless build. Combine their flags when both are available.
 

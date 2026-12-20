@@ -177,7 +177,7 @@ public partial class FieldGuide
         Box(Left,Top,864,658,Shade(.97f),13);
         DrawTextureRect(crest,new Rect2(Left+34,Top+25,57,57),false);
         Ink("Fernshore",title,31,Left+106,Top+53,parchment,false,false);
-        Ink("P4.12    ·    "+(Game.Training?"PRACTICE":Game.Wilderness?"WILD":Game.Survival?"SURVIVAL":"SANDBOX")+"    ·    "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
+        Ink(Expedition.GameVersion+"    ·    "+(Game.Training?"PRACTICE":Game.Wilderness?"WILD":Game.Survival?"SURVIVAL":"SANDBOX")+"    ·    "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);
         var stateColor=Game.Connecting || Disconnected?amber:Online?mint:muted;
         Diamond(Left+278,Top+54,4,stateColor);
         Ink(SessionState,bold,15,Left+291,Top+60,stateColor,false,false);

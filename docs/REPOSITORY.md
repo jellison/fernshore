@@ -12,15 +12,14 @@ git tag --sort=version:refname
 git fsck --full
 ```
 
-The bundle contains the entire Git history through this handoff, including the editable models. It has no connection to a hosting account. To move the clone to GitHub later, create an empty private repository without an initial README or license. In the new clone, substitute the actual repository URL for the placeholder below. These commands publish the branch and the milestone tags.
+The legacy P tags are historical identifiers. Keep those tags in the bundle only. The bundle contains the entire Git history through this handoff, including the editable models. It has no connection to a hosting account. To move the clone to GitHub later, create an empty private repository without an initial README or license. In the new clone, substitute the actual repository URL for the placeholder below. These commands publish the branch.
 
 ```sh
 git remote add origin YOUR_PRIVATE_REPOSITORY_URL
 git push -u origin main
-git push origin --tags
 ```
 
-Once that succeeds, use the hosted repository on both machines. Commit changes on a development branch and test the same commit on the gaming PC. Use a new tag for each playable milestone. Keep playtest feedback, selected performance measurements and design decisions in text. The [milestone list](MILESTONES.md) records the recovery sources.
+Once that succeeds, use the hosted repository on both machines. Commit changes on a development branch and test the same commit on the gaming PC. Use a new version tag for each playable release. Keep playtest feedback, selected performance measurements and design decisions in text. The [milestone list](MILESTONES.md) records the recovery sources.
 
 ## Files and assets
 
@@ -36,16 +35,27 @@ The recovered models use Blender 4.3.2. Export all actions at 60 fps. Keep the f
 
 ## Desktop releases
 
-The [Desktop release workflow](../.github/workflows/release.yml) runs on milestone tags like `P4.13` (capital P, digits, a dot and digits). Branch pushes do not publish. Keep the repository private and use a GitHub tag ruleset to restrict creation, changes and deletion of `P*` tags to trusted maintainers.
+Release tags use `v{major}.{minor}.{build}`. For example, tag `v0.1.13` identifies game version `0.1.13`. The game reads `application/config/version` from `Game/project.godot`. From a clean checkout with current tags, use [release.py](../release.py) to update the project, .NET assembly, macOS preset, README and both player guides. It creates a local commit and annotated tag. It never pushes or replaces a tag.
 
-1. Update the game version and macOS version fields in `Game/export_presets.cfg` as appropriate. The tag names the release and downloads. It does not change the version inside the game.
-2. After the workflow reaches the default branch, use **Actions → Desktop release → Run workflow** to test a branch. The manual run saves a `desktop` artifact for seven days and never publishes. Playtest the builds and record results in the [playtest log](Playtest-Log.md). The macOS app is ad hoc signed and unnotarized.
-3. From the tested commit containing the workflow, push one fresh milestone tag. For example, if the next milestone is P4.13, run
+For example, to prepare v0.1.14 on a release branch for review, run
 
-   ```sh
-   git tag -a P4.13 -m "Fernshore P4.13"
-   git push origin refs/tags/P4.13
-   ```
+```sh
+git fetch origin --tags
+python3 release.py --commit-only v0.1.14
+```
+
+Push the branch for review. Use **Actions → Desktop release → Run workflow** to test the branch. Manual runs keep a seven-day artifact and skip publishing. Playtest the builds and record results in the [playtest log](Playtest-Log.md). The macOS app is ad hoc signed and unnotarized.
+
+After merging, check out the tested main commit and run
+
+```sh
+python3 release.py v0.1.14
+git push origin refs/tags/v0.1.14
+```
+
+If the versions already match, the script tags the current commit without creating another commit. For a local release without a separate review step, omit `--commit-only` to update and tag in one command. Push the version commit to the intended branch before publishing its tag.
+
+The [Desktop release workflow](../.github/workflows/release.yml) runs `python3 release.py --check v0.1.14` with the actual pushed tag before building. A mismatch stops publication. Keep the repository private and restrict changes to `v*` tags to trusted maintainers.
 
 The workflow calls the same [build script](../README.md#build-a-release) as local releases. It runs the default headless checks and packages Windows x64 and Apple silicon builds. A separate job uses GitHub’s built-in token to publish generated notes, Windows x64 and Apple silicon ZIPs, and `SHA256SUMS.txt` to **Releases**. Each ZIP includes the instructions and notices. Release assets remain available after the Actions artifact expires. Download all three files together and run `shasum -a 256 -c SHA256SUMS.txt` to verify them.
 
