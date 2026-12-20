@@ -18,6 +18,10 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Check release tag against game and package versions
+        if: github.event_name == 'push'
+        run: python3 release.py --check "$GITHUB_REF_NAME"
+
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'

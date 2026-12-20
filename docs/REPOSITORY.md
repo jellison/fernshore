@@ -36,16 +36,27 @@ The recovered models use Blender 4.3.2. Export all actions at 60 fps. Keep the f
 
 ## Desktop releases
 
-The [Desktop release workflow](../.github/workflows/release.yml) runs on milestone tags like `P4.13` (capital P, digits, a dot and digits). Branch pushes do not publish. Keep the repository private and use a GitHub tag ruleset to restrict creation, changes and deletion of `P*` tags to trusted maintainers.
+For P4 milestones, `P4.N` corresponds to desktop version `0.5.N`. The game reads its milestone from `Game/project.godot`. From a clean checkout with current tags, use [release.py](../release.py) to update the project, macOS preset, README and both player guides. It creates a local commit and annotated tag. It never pushes or replaces a tag.
 
-1. Update the game version and macOS version fields in `Game/export_presets.cfg` as appropriate. The tag names the release and downloads. It does not change the version inside the game.
-2. After the workflow reaches the default branch, use **Actions → Desktop release → Run workflow** to test a branch. The manual run saves a `desktop` artifact for seven days and never publishes. Playtest the builds and record results in the [playtest log](Playtest-Log.md). The macOS app is ad hoc signed and unnotarized.
-3. From the tested commit containing the workflow, push one fresh milestone tag. For example, if the next milestone is P4.13, run
+For example, to prepare P4.14 on a release branch for review, run
 
-   ```sh
-   git tag -a P4.13 -m "Fernshore P4.13"
-   git push origin refs/tags/P4.13
-   ```
+```sh
+git fetch origin --tags
+python3 release.py --commit-only P4.14
+```
+
+Push the branch for review. Use **Actions → Desktop release → Run workflow** to test the branch. Manual runs keep a seven-day artifact and skip publishing. Playtest the builds and record results in the [playtest log](Playtest-Log.md). The macOS app is ad hoc signed and unnotarized.
+
+After merging, check out the tested main commit and run
+
+```sh
+python3 release.py P4.14
+git push origin refs/tags/P4.14
+```
+
+If the versions already match, the script tags the current commit without creating another commit. For a local release without a separate review step, omit `--commit-only` to update and tag in one command. Push the version commit to the intended branch before publishing its tag.
+
+The [Desktop release workflow](../.github/workflows/release.yml) runs `python3 release.py --check P4.14` with the actual pushed milestone before building. A mismatch stops publication. Keep the repository private and restrict changes to `P*` tags to trusted maintainers.
 
 The workflow calls the same [build script](../README.md#build-a-release) as local releases. It runs the default headless checks and packages Windows x64 and Apple silicon builds. A separate job uses GitHub’s built-in token to publish generated notes, Windows x64 and Apple silicon ZIPs, and `SHA256SUMS.txt` to **Releases**. Each ZIP includes the instructions and notices. Release assets remain available after the Actions artifact expires. Download all three files together and run `shasum -a 256 -c SHA256SUMS.txt` to verify them.
 

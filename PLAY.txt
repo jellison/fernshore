@@ -1,5 +1,5 @@
 FERNSHORE   /   WILDERNESS                                  P4.12   0.5.12
-Solo and local co-op   •   December 19, 2026
+Solo and local co-op
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
 and keep the .pck and data folder beside it. On an Apple silicon Mac, open
@@ -315,7 +315,7 @@ SAVING AND CO-OP
   • Save with Esc then Save game, or F5. The host also saves on normal
     exit, after a world edit and about every 30 seconds of active play.
     New worlds use unique files. See HOSTING.txt for backups, moving
-    a world and recovery. Use P4.12 on the host and all guests.
+    a world and recovery. Use the same build on the host and all guests.
   • Back up saves before upgrading. Existing tools and hotbar bindings
     carry over. Older builds cannot read saves with hammers or hoes.
   • Press Esc then World & co-op and choose Host this world. A friend

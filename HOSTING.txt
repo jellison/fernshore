@@ -15,7 +15,7 @@ including the playing host. Capacity and frame rate at ten are unmeasured.
 
 SAVES AND COMPANIONS
 
-Use P4.12 on every machine. Back up the save folder before upgrading.
+Use the same build on every machine. Back up the save folder before upgrading.
 Existing gear and hotbar assignments carry over. Earlier versions
 cannot read saves containing hammers or hoes.
 
