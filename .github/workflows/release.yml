@@ -2,7 +2,7 @@ name: Desktop release
 
 on:
   push:
-    tags: ['P[0-9]+.[0-9]+']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
 
 permissions:
@@ -12,8 +12,6 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    env:
-      FERNSHORE_BUILD_LABEL: ${{ github.event_name == 'push' && github.ref_name || github.sha }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -44,12 +42,13 @@ jobs:
           unzip -qj templates.tpz templates/macos.zip 'templates/windows_release_x86_64*.exe' templates/version.txt -d "$dest"
 
       - name: Build, verify and package desktop releases
-        run: python3 build.py --version "$FERNSHORE_BUILD_LABEL"
+        id: desktop
+        run: python3 build.py
 
       - uses: actions/upload-artifact@v6
         with:
           name: desktop
-          path: Builds/${{ env.FERNSHORE_BUILD_LABEL }}/
+          path: ${{ steps.desktop.outputs.directory }}/
           retention-days: 7
           compression-level: 0
           if-no-files-found: error

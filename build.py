@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import os
+import plistlib
 from pathlib import Path
 import re
 import shutil
@@ -12,7 +13,9 @@ import sys
 import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
-ROOT = Path(__file__).resolve().parent
+import release
+
+ROOT = release.ROOT
 GAME = ROOT / "Game"
 TOOLS = ROOT / "Tools"
 
@@ -36,6 +39,23 @@ def verify(godot, migrations):
         if historical and not migrations:
             continue
         run(sys.executable, "-B", test)
+
+
+def build_tag(requested=None):
+    tag = None
+    if os.environ.get("GITHUB_REF_TYPE") == "tag":
+        tag = os.environ["GITHUB_REF_NAME"]
+    elif (ROOT / ".git").exists() and shutil.which("git"):
+        tags = release.git("tag", "--points-at", "HEAD", "--list", "v[0-9]*").splitlines()
+        if len(tags) > 1:
+            raise ValueError("Multiple version tags on HEAD: " + ", ".join(tags))
+        if tags:
+            tag = tags[0]
+    if tag and requested and requested != tag:
+        raise ValueError(f"Cannot override Git tag {tag} with {requested}")
+    tag = tag or requested or release.current_tag()
+    release.check(tag)
+    return tag
 
 
 def package(godot, version):
@@ -68,6 +88,7 @@ def package(godot, version):
         checksums = []
         for path, names in required.items():
             with ZipFile(path, "a", ZIP_DEFLATED) as archive:
+                archive.writestr("VERSION.txt", release.version(version) + "\n")
                 for file in extras:
                     if file.is_file():
                         archive.write(file, file.relative_to(ROOT))
@@ -75,6 +96,11 @@ def package(godot, version):
                 for name in names + ["PLAY.txt", "HOSTING.txt", "Notices/NOTICE.txt"]:
                     if not archive.getinfo(name).file_size:
                         raise ValueError(f"Empty release file: {name}")
+                if path == mac:
+                    info = plistlib.loads(archive.read("Fernshore.app/Contents/Info.plist"))
+                    for key in ("CFBundleVersion", "CFBundleShortVersionString"):
+                        if info[key] != release.version(version):
+                            raise ValueError(f"Unexpected macOS {key}: {info[key]}")
                 bad = archive.testzip()
                 if bad:
                     raise ValueError(f"Corrupt release file: {bad}")
@@ -94,7 +120,7 @@ def package(godot, version):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", default="local", help="Archive label and Builds subdirectory")
+    parser.add_argument("--version", help="Require this version tag, e.g. v0.1.13")
     parser.add_argument("--menu-test", action="store_true", help="Also test the graphical menu on a display")
     parser.add_argument("--migration-tests", action="store_true",
                         help="Also check upgrades from historical executables (see README)")
@@ -105,8 +131,10 @@ def main():
         missing = [f"FERN_{v}" for v in versions if not Path(os.getenv(f"FERN_{v}", "")).is_file()]
         if missing:
             parser.error("Set historical executable paths: " + ", ".join(missing))
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.version):
-        parser.error("Use a version such as P4.13")
+    try:
+        tag = build_tag(args.version)
+    except ValueError as error:
+        parser.error(str(error))
     if not shutil.which("dotnet"):
         parser.error("Install the .NET 10 SDK and add dotnet to PATH")
     godot = shutil.which(os.environ.get("GODOT", "godot"))
@@ -125,7 +153,10 @@ def main():
         with tempfile.TemporaryDirectory() as save:
             run(godot, "--resolution", "1440x810", "--fixed-fps", "60",
                 "--", "--loopback", f"--save-dir={save}", "--menu-test")
-    package(godot, args.version)
+    package(godot, tag)
+    if os.getenv("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            print(f"directory=Builds/{tag}", file=output)
 
 
 if __name__ == "__main__":

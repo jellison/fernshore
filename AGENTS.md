@@ -22,7 +22,7 @@ dotnet build Fernshore.sln
 
 Run `python3 build.py` from the repository root for the full [desktop release build](README.md#build-a-release) used by GitHub Actions.
 
-Use [release.py](docs/REPOSITORY.md#desktop-releases) to keep milestone tags, game labels and desktop versions synchronized.
+Use [release.py](docs/REPOSITORY.md#desktop-releases) to keep version tags, game labels and desktop versions synchronized.
 
 The P4.12 baseline had 13 focused roaming checks and 465 gameplay checks. The [README](README.md#reproduce-the-checks) includes additional Python scenarios. Use disposable worlds for destructive test branches. Separate headless results from what was observed in a running desktop build. The development machine is Apple silicon. The primary game target is Windows x64 at 1440p and at least 60 fps. Native performance is still a playtest question.
 

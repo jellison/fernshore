@@ -297,6 +297,6 @@ public partial class WorldMenu : Control {
             case Page.Load:LoadPage();break;
         }
         if(work!=null||notice!=null)Label(work??notice,0,page==Page.Home?696:721,17,error?new Color("ffb597"):gold,bold,580);
-        if(page==Page.Home)Label(Expedition.Milestone,0,Size.Y-y-36,16,sage,bold);
+        if(page==Page.Home)Label(Expedition.GameVersion,0,Size.Y-y-36,16,sage,bold);
     }
 }

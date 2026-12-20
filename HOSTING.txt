@@ -1,4 +1,4 @@
-FERNSHORE    /    PRIVATE CO-OP                            P4.12   0.5.12
+FERNSHORE    /    PRIVATE CO-OP                            0.1.13
 
 Open or create a world. Press Esc and choose World & co-op, then
 Host this world. Guests choose Join LAN game on the title screen and

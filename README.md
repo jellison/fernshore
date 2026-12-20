@@ -1,6 +1,6 @@
 # Fernshore · Wilderness
 
-**P4.12 · Desktop prototype 0.5.12**  |  Solo and private LAN co-op
+**Desktop prototype 0.1.13**  |  Solo and private LAN co-op
 
 Unpack the complete archive and launch **Fernshore.exe** on Windows or **Fernshore.app** on Apple silicon. Choose **New world**, give it a name, and press **Start game**. Use the suggested seed, roll another or type a signed 32-bit integer. A blank seed picks one for you. Try **11209** for a view over the valley. [PLAY.txt](PLAY.txt) lists the controls.
 
@@ -322,7 +322,7 @@ python3 build.py
 
 This is the same script used by [GitHub Actions](.github/workflows/release.yml). It compiles the solution, imports assets, checks roaming and the full gameplay suite across 42 world seeds, checks riding, the trail and animation, and runs the current Python scenarios in `Tools/`. It tests the project even if `FERN_EXE` is set. A failed check stops the build before export.
 
-Find both desktop ZIPs and `SHA256SUMS.txt` in `Builds/local/`. The script verifies the ZIPs before replacing those files. A failed test leaves earlier packages in place. The optional `--version` argument labels the archives and output folder. Use the [release script](docs/REPOSITORY.md#desktop-releases) to update the game and create a matching Git tag.
+The build reads the GitHub tag or a local version tag on the current commit. Untagged builds use the Godot project version. For example, `v0.1.13` produces both ZIPs and `SHA256SUMS.txt` under `Builds/v0.1.13/`. Each ZIP contains `VERSION.txt`. The optional `--version v0.1.13` asserts the expected version. A mismatch fails the build before compilation. Use the [release script](docs/REPOSITORY.md#desktop-releases) to update the game and create the matching Git tag.
 
 Two extra checks need resources outside the default headless build. Combine their flags when both are available.
 
