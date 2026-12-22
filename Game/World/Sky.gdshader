@@ -1,4 +1,5 @@
 shader_type sky;
+uniform bool open_sea=false;
 
 float hash(vec2 p){
     vec3 v = fract(p.xyx*vec3(.213, .307, .103));
@@ -32,5 +33,9 @@ void sky(){
     vec3 color=mix(blue,paint,cloud*.91);
     color+=vec3(.107,.083,.047)*edge*band*light;
     color+=vec3(.091,.078,.046)*pow(light,11.)+vec3(.169,.121,.052)*pow(light,118.);
-    COLOR=mix(color,vec3(1.,1.,.923),smoothstep(.99918,.99935,light));
+    color=mix(color,vec3(1.,1.,.923),smoothstep(.99918,.99935,light));
+    // The lower hemisphere continues the fully fogged water between
+    // the last terrain tile and the true horizon.
+    if(open_sea)color=mix(vec3(131.,166.,159.)/255.,color,smoothstep(-.002,.014,d.y));
+    COLOR=color;
 }

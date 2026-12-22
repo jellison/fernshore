@@ -2,7 +2,7 @@
 
 **Desktop prototype 0.1.14**  |  Solo and private LAN co-op
 
-Unpack the complete archive and launch **Fernshore.exe** on Windows or **Fernshore.app** on Apple silicon. Choose **New world**, give it a name, and press **Start game**. Use the suggested seed, roll another or type a signed 32-bit integer. A blank seed picks one for you. Try **11209** for a view over the valley. [PLAY.txt](PLAY.txt) lists the controls.
+Unpack the complete archive and launch **Fernshore.exe** on Windows or **Fernshore.app** on Apple silicon. Choose **New world**, give it a name, and press **Start game**. Use the suggested seed, roll another or type a signed 32-bit integer. A blank seed picks one for you. Every new world starts near the sea. [PLAY.txt](PLAY.txt) lists the controls.
 
 [Player wiki](https://jellison.github.io/fernshore/) · [Run from source](#run-from-source) · [Build a release](#build-a-release) · [Repository and releases](docs/REPOSITORY.md) · [Recovered milestones](docs/MILESTONES.md) · [Developer handoff](AGENTS.md)
 
@@ -55,13 +55,27 @@ All eight hotbar slots start empty. **Q** puts the equipped item away and leaves
 3. **Equip the hoe.** Hold the left mouse button and drag to level the ground to the height of the first spot.
 4. **Equip the hammer.** Right-click to open the [build menu](#build-your-first-storehouse). Choose a piece, rotate with **R** and left-click to place it. Right-click again to change pieces. **Q** stows the hammer.
 
-## The woodland
+## Woodland continents
 
-One bounded woodland, roughly 220 m across, contains ridges, valleys, clearings and two groups of wild Parasaurs. The seed determines the terrain, your starting area, forest, resource clusters, animals and the Utahraptor’s starting position. Mountains beyond the playable area are scenery. There is no fixed route, coastline, quest marker or required delivery. A level clearing, starter supplies and some distance from the predator give you a chance to get established. **H** opens controls. **H** then **J** opens optional notes.
+Choose **New world** to play on a continent. The seed fixes the coastline first. Woodland fills the land, with a level starting clearing, supplies, two groups of wild Parasaurs and a Utahraptor. There are still four wild Parasaurs and one hunter in the world. Exploration brings more woodland and supplies without respawning wildlife.
+
+The playtest targets landmasses roughly 2–4 km across. You start facing the water in a level clearing about **30 m from shore**. Walk straight ahead to reach the shallows. Turn around to explore inland. You can wade about half a meter deep. Deeper water stops walkers and mounts until water travel is available.
+
+Terrain, vegetation and supplies load in 32 m squares as you move. On returning, you should find the same trees, buildings, leveled ground and harvest timers. To test this, build near shore, walk several hundred meters inland, then retrace your steps. Try saving and continuing while away from the starting clearing.
+
+### Solo debug flight
+
+In solo play, press **F3** on foot to take off. The world keeps running. Use the mouse to look, **WASD** to move horizontally and **Space / Ctrl** to climb or descend. Normal speed is 24 m/s. Hold **Shift** for 96 m/s or **Alt** for 5 m/s. **F1** hides the overlay.
+
+Press **F3** again to land and continue on foot. If there is no clear ground below you, stay airborne and try again over land. A save made in flight puts you on foot on the last clear ground you flew over.
+
+On continents, fly up to 600 m above sea level and cross open water. Normal tiles stream around your character. A simplified surface shows the distant coastline, so descend and move closer to check trees, supplies or the precise waterline. Older maps retain their boundaries.
+
+The editor enables flight automatically. To make a flight playtest, add the Godot custom feature `debug_flight` to the playtest export preset. Normal release presets leave flight off. To opt into it for one run of a regular executable, append `-- --debug-flight`. Co-op and practice always block flight.
 
 ## Your worlds
 
-- **Continue** resumes the latest local save. **Load world** lists named woodlands and classic Survival coasts in order of last save. Click a world to open it. The wheel or paging buttons show more saves.
+- **Continue** resumes the latest local save. **Load world** lists Continent saves, named woodlands and classic Survival coasts in order of last save. Click a world to open it. The wheel or paging buttons show more saves.
 - **Esc** closes an open panel or puts away a tool first. In Explore it opens the game menu. **Save game** and **F5** update the current world. It also saves on creation, after edits, about every 30 seconds during play and on normal exit.
 - A new name gives you a separate world, even if the seed is identical. Characters, inventories, buildings, terrain edits and tames stay with that world. Pick **New world** to start over. Old worlds remain in the list.
 - Sandbox has been retired. Old `coast-*.json` files stay on disk and do not appear in the menus.
@@ -191,12 +205,12 @@ Use the same build on the host and guests. Open **Esc → World & co-op → Host
 
 Back up your saves before upgrading. Existing tools and assigned slots carry over. Older builds cannot read saves containing a hammer or hoe.
 
-Each named world has its own stable ID and format 8 file under `user://coasts/worlds/`. Keep your private profile on your own machine when sharing worlds. From a terminal the arguments below go **after** the Godot `--` separator. A dedicated server uses `user://server` by default.
+Named worlds have a stable ID under `user://coasts/worlds/`. New worlds use format 10. Format 9 continents keep their inland starts and format 8 woodlands keep their bounded terrain. Existing saves retain their original format. Older clients cannot join format 10 worlds. Keep your private profile on your own machine when sharing worlds. From a terminal the arguments below go **after** the Godot `--` separator. A dedicated server uses `user://server` by default.
 
 | Purpose | Example | Save path relative to the chosen folder |
 | --- | --- | --- |
-| Create a fresh woodland | `"--new-world=Aspen Vale" --seed=11209` | `worlds/<id>.json` |
-| Reopen that woodland | `--world=<id>` using the 32-character filename stem | `worlds/<id>.json` |
+| Create a fresh continent | `"--new-world=Aspen Vale" --seed=11209` | `worlds/<id>.json` |
+| Reopen that continent | `--world=<id>` using the 32-character filename stem | `worlds/<id>.json` |
 | Classic Survival | `--survival --seed=417` | `survival-417.json` |
 
 The first command creates a new world on every invocation. Reuse the ID to continue it. A bare `--seed` opens classic Survival. Classic P4.7 through P4.10 worlds already use format 7 and keep the usual rotating backup.
@@ -219,9 +233,11 @@ dotnet build Fernshore.sln
 
 ### Check world creation and saving
 
-From `Game`, run the following to sample 42 seeds, exercise the graphical menu in a fresh disposable save directory, and test dedicated creation and a returning LAN guest. The second command requires a graphical display.
+From `Game`, run the following to check streaming, sample 42 seeds, exercise the graphical menu in a fresh disposable save directory, and test dedicated creation and a returning LAN guest. The menu test requires a graphical display.
 
 ```sh
+"$GODOT" --headless --fixed-fps 60 -- --verify --continents-only
+"$GODOT" --headless --fixed-fps 60 -- --verify --flight-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --wild-only --many-worlds
 folder=$(mktemp -d)
 FERNSHORE_MENU_SHOTS="$folder/images" "$GODOT" --resolution 1440x810 --fixed-fps 60 -- --loopback --save-dir="$folder/save" --menu-test
@@ -372,7 +388,13 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 
 ## Where to work
 
-The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are in `Game/Session/WorldSessions.cs`, `WorldStore.cs` and `WorldCatalog.cs`. Terrain and clearings live in `Game/World/Wilderness.cs`. `Game/Session/Habitat.cs` scatters resources and chooses initial wildlife clearings. Their inputs and iteration order determine layout. Preserve these for format 8 when adding another generator. `Game/Session/WildernessChecks.cs` and `MenuTest.cs` cover the playable start and menu.
+The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are in `Game/Session/WorldSessions.cs`, `WorldStore.cs` and `WorldCatalog.cs`. Format 8 keeps the original generator in `Game/World/Wilderness.cs`. For formats 9 and 10, see `Continents.cs` for the land mask, spawn selection and biome sampling, `WorldTiles.cs` for terrain and edits, and `Game/Session/Streaming.cs` for tile lifetime. The opening encounters and supplies come from `Habitat.cs`. Outside the starting area, `WoodlandTiles.cs` and `WoodlandForage.cs` use independent tile seeds and natural heights. Preserve the layout for each save version when changing generation.
+
+The player view covers four tiles in each direction. One more ring is retained on reversal. The host also keeps collision near other players and animals. Ordinary movement loads one pending tile per physics tick, nearest first. Arrival and reload fill the immediate view synchronously. Only changed heights are stored, keyed by the two signed 32-bit vertex coordinates packed into a 64-bit integer. The exploration distance does not increase the saved terrain size. Construction and edits still count towards the existing save and network size limits.
+
+World sampling is procedural in every direction. The scene uses single-precision coordinates with a safety limit of ±8,388,608 m per axis. Precision degrades well before this limit. Long-range sailing would need a floating origin or equivalent coordinate handling.
+
+`--verify --continents-only` walks across a negative tile boundary and into the shallows, samples other landmasses and checks a distant build, harvest, unload and reload. Set `FERNSHORE_CONTINENT_SHOTS` to a directory for a seed 11209 overview at 12 m per pixel. Run without `--headless` for shoreline captures. `Tools/worlds_test.py` also checks a shared terrain edit with two separated guests.
 
 | Folder or file | Responsibility |
 | --- | --- |

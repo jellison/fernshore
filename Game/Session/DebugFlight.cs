@@ -1,0 +1,122 @@
+using Godot;
+using System;
+
+public partial class Expedition
+{
+    internal bool FlightEnabled {get;private set;}
+    internal bool Flying {get;private set;}
+    internal float FlightSpeed=>Input.IsActionPressed("run")?96:Input.IsActionPressed("bridle")?5:24;
+    Vector3 flightSavePoint;
+    Godot.Environment walkingEnvironment;
+    float walkingFar;
+
+    void StartFlight()
+    {
+        if(!CanSwitch){Tell("Debug flight is available in solo play");return;}
+        if(Mounted){Tell("Dismount before flying");return;}
+        Flying=true;
+        Notice="";
+        jump=press=aimHeld=false;
+        heldHeight=null;
+        HideSnap();
+        marker.Visible=false;
+        if(ghost!=null)ghost.Visible=false;
+        if(handGear!=null)handGear.Visible=false;
+        me.StepEnd=0;
+        Walker.Velocity=Vector3.Zero;
+        flightSavePoint=Walker.Position;
+        if(Land.Continental)
+        {
+            var lens=GetViewport().GetCamera3D();
+            walkingEnvironment=lens.Environment;
+            walkingFar=lens.Far;
+            var env=(Godot.Environment)Camera.Environment.Duplicate();
+            env.FogDepthBegin=60;
+            env.FogDepthEnd=1450;
+            lens.Environment=env;
+            lens.Far=1600;
+            Land.UpdateHorizon(Flat(Walker.Position));
+        }
+        Hud.QueueRedraw();
+    }
+
+    void StopFlight()
+    {
+        if(!Flying)return;
+        Flying=false;
+        if(Land.Continental)
+        {
+            var lens=GetViewport().GetCamera3D();
+            lens.Environment=walkingEnvironment;
+            lens.Far=walkingFar;
+            walkingEnvironment=null;
+            Land.ClearHorizon();
+        }
+        pitch=Math.Clamp(pitch,-1.32f,1.10f);
+        Hud.QueueRedraw();
+    }
+
+    bool CanLand(Vector2 p)
+    {
+        if(!Land.OnMap(p.X,p.Y) || !ClearFor(me,p,.48f) || HunterOccupies(p,.48f))return false;
+        float y=Land.Height(p.X,p.Y);
+        if(y<.05f)return false;
+        // Reject a cliff edge or an abrupt cut from the leveling tool.
+        for(int i=0;i<4;i++){
+            var edge=p+Vector2.FromAngle(i*Mathf.Pi/2)*.48f;
+            if(Math.Abs(Land.Height(edge.X,edge.Y)-y)>.42f)return false;
+        }
+        return true;
+    }
+
+    void LandFlight()
+    {
+        var at=Flat(Walker.Position);
+        // Prefer the exact point below the player. A trunk or another
+        // animal may occupy it, so try a few steps around it as well.
+        for(int i=0;i<=48;i++)
+        {
+            var p=at+Vector2.FromAngle(i*2.399963f)*(.5f*MathF.Sqrt(i));
+            if(!CanLand(p))continue;
+            Walker.Position=Surface(p,.045f);
+            Walker.Velocity=Vector3.Zero;
+            Walker.ResetPhysicsInterpolation();
+            StopFlight();
+            SetView(false);
+            Tell("Landed");
+            return;
+        }
+        Tell("No clear ground below   ·   Fly over land and press F3");
+    }
+
+    bool FlightInput(InputEvent input)
+    {
+        if(IsPaused)return false;
+        if(input is InputEventKey {Pressed:true,Echo:false} k)
+        {
+            var key=k.PhysicalKeycode==Key.None?k.Keycode:k.PhysicalKeycode;
+            if(key==Key.F3 && FlightEnabled && !Hud.BuildOpen && !Hud.SatchelOpen)
+            {
+                if(Flying)LandFlight();else StartFlight();
+                return true;
+            }
+            if(key is Key.F1 or Key.F11 or Key.M or Key.F5 or Key.V or Key.Escape)return false;
+        }
+        return Flying && input is not InputEventMouseMotion;
+    }
+
+    void Fly(Vector3 wish,float dt)
+    {
+        wish.Y=Input.GetAxis("flight_down","flight_up");
+        var p=Walker.Position+wish.LimitLength()*FlightSpeed*dt;
+        float edge=Land.Continental?Coast.CoordinateLimit-2:110;
+        p.X=Math.Clamp(p.X,-edge,edge);
+        p.Z=Math.Clamp(p.Z,-edge,edge);
+        float floor=Math.Max(0,Land.Height(p.X,p.Z));
+        p.Y=Math.Clamp(p.Y,floor+.12f,Land.Continental?600:105);
+        Walker.Position=p;
+        if(Land.Continental)Land.UpdateHorizon(Flat(p));
+        // Saves load on foot, even when an autosave occurs high over open sea.
+        if(CanLand(Flat(p)))flightSavePoint=Surface(Flat(p),.045f);
+    }
+}

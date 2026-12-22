@@ -72,7 +72,7 @@ public sealed partial class WorldStore : IDisposable
         if (save?.State == null || save.SavedUtc == default || save.History == null)
             throw new InvalidDataException("Incomplete coast save.");
         bool legacy=reading && save.State.Version is 1 or 2;
-        bool wilderness = save.State.Version==RecordFormat.WildernessVersion;
+        bool wilderness = RecordFormat.IsNamed(save.State.Version);
         if (!wilderness && !legacy && !(reading && save.State.Version is 3 or 4 or 5 or 6) && save.State.Version != RecordFormat.Version)
             throw new InvalidDataException("Unsupported coast save version.");
         if (wilderness ? save.State.Camp?.Survival!=true || !RecordFormat.ValidName(save.State.WorldName)
@@ -151,7 +151,7 @@ public sealed partial class WorldStore : IDisposable
         var previous = (named ? ReadNamed(saved.State.World) : Read(seed,survival))?.State;
         if (!reset && previous != null &&
             (previous.World != saved.State.World || previous.Revision > saved.State.Revision ||
-             previous.Seed!=seed || previous.WorldName!=saved.State.WorldName))
+             previous.Seed!=seed || named && previous.Version!=saved.State.Version || previous.WorldName!=saved.State.WorldName))
             throw new InvalidDataException("The saved coast has changed.");
         // Pin the original once, separate from the rotating backup.
         if (previous?.Version is 1 or 2 or 3 or 4 or 5 or 6) {

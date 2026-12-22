@@ -14,7 +14,7 @@ public partial class Flora : Node3D
         Pine, Spruce, Fir, Oak, Birch, Boulder, Granite,
         Driftwood, Pebbles, Shrub, Grass, Straw, Sedge, Fern, Daisy, Bellflower
     }
-    private const float Cell = 32f;
+    private const float Cell = Coast.Tile;
     private static readonly Vector3 Up = Vector3.Up;
 
     private readonly record struct Plant(Transform3D Pose, CollisionShape3D Hit, int Covers=0){
@@ -25,18 +25,22 @@ public partial class Flora : Node3D
     readonly HashSet<int> felled=new();
     internal Mesh TimberMesh(int variant)=>_library[(Form)(variant%5)];
     internal int TreeCount=>trunks.Count;
-    internal Transform3D TreePose(int id){
-        var (batch,slot)=trunks[id];
+    internal Transform3D TreePose(long key){
+        var owner=TreeOwner(key,out int id);
+        var (batch,slot)=owner.trunks[id];
         return batch.Items[slot].Pose;
     }
-    internal void SetFelled(int id,bool down,bool animate){
-        if(id<0||id>=trunks.Count||down==felled.Contains(id))return;
+    internal void SetFelled(long key,bool down,bool animate){
+        TreeOwner(key,out int id)?.SetLocalFelled(id,down,animate);
+    }
+    void SetLocalFelled(int id,bool down,bool animate){
+        if(down==felled.Contains(id))return;
         if(down)felled.Add(id);else felled.Remove(id);
         var (batch,slot)=trunks[id];
         var tree=batch.Items[slot] with {Covers=down?1:0};
         batch.Items[slot]=tree;
         tree.Hit.SetDeferred(CollisionShape3D.PropertyName.Disabled,down);
-        batch.Buffer.SetInstanceTransform(slot,tree.Display);
+        batch.Buffer?.SetInstanceTransform(slot,tree.Display);
         if(down&&animate)Fall(batch.Buffer.Mesh,tree.Pose);
     }
     internal void Fall(Mesh mesh,Transform3D pose){
@@ -57,7 +61,7 @@ public partial class Flora : Node3D
     }
 
     private readonly Dictionary<(Form, int, int), Batch> _batches = new();
-    private readonly Dictionary<Form, Mesh> _library = new();
+    private Dictionary<Form, Mesh> _library = new();
     // Index solid footprints separately from render batches. A route search
     // probes many successive points, typically within the same few metres.
     private readonly Dictionary<(int, int),List<Obstacle>> _obstacles = new();
@@ -81,19 +85,39 @@ public partial class Flora : Node3D
 
     // Each obstacle can overlap several bins. Only visit it in the bin
     // containing its center so each nearby trunk is targeted once.
-    internal void NearbyTrees(Vector3 pos,float reach,List<int> result){
+    internal void NearbyTrees(Vector3 pos,float reach,List<long> result){
         result.Clear();
+        if(_sections==null){FindTrees(pos,reach,0,result);return;}
+        for(int x=(int)Floor((pos.X-reach)/Cell);x<=(int)Floor((pos.X+reach)/Cell);x++)
+        for(int z=(int)Floor((pos.Z-reach)/Cell);z<=(int)Floor((pos.Z+reach)/Cell);z++){
+            var key=new Vector2I(x,z);
+            if(_sections.TryGetValue(key,out var section))section.FindTrees(pos,reach,TreeBase(key),result);
+        }
+    }
+
+    void FindTrees(Vector3 pos,float reach,long start,List<long> result){
         for(int i=Bin(pos.X-reach);i<=Bin(pos.X+reach);i++)
         for(int j=Bin(pos.Z-reach);j<=Bin(pos.Z+reach);j++){
             if(!_obstacles.TryGetValue((i,j),out var bucket))continue;
             foreach(var o in bucket)
                 if(o.Tree>=0&&Bin(o.X)==i&&Bin(o.Z)==j&&!felled.Contains(o.Tree))
-                    result.Add(o.Tree);
+                    result.Add(start+o.Tree);
         }
     }
 
     public bool Blocked(float x, float z, float radius)
     {
+        if(_sections!=null)
+        {
+            // The largest solid footprint reaches less than two metres.
+            float reach=radius+2;
+            var min=Coast.TileAt(new(x-reach,z-reach));
+            var max=Coast.TileAt(new(x+reach,z+reach));
+            for(int j=min.Y;j<=max.Y;j++)
+            for(int i=min.X;i<=max.X;i++)
+                if(_sections.TryGetValue(new(i,j),out var section) && section.Blocked(x,z,radius))return true;
+            return false;
+        }
         for (int i=Bin(x-radius); i<=Bin(x+radius); i++)
         for (int j=Bin(z-radius); j<=Bin(z+radius); j++)
         {
@@ -175,12 +199,22 @@ public partial class Flora : Node3D
             }
         }
 
-        // Low details are grouped in smaller batches that can be culled.
-        for (float px = -111; px < 111; px += .71f)
-        for (float pz = -111; pz < 111; pz += .71f)
+        Details(-111,-111,111,111,phase,Forest,clear,trailDistance);
+        DrawBatches();
+    }
+
+    private void Details(int left,int top,int right,int bottom,float phase,
+        Func<float,float,float> forest,Func<float,float,bool> clear,Func<float,float,float> trailDistance)
+    {
+        // Local offsets avoid accumulating floating-point error in distant tiles.
+        bool tile=right-left==Coast.Tile;
+        int ox=tile?left:0,oz=tile?top:0;
+        for (float px=left-ox;px<right-ox;px+=.71f)
+        for (float pz=top-oz;pz<bottom-oz;pz+=.71f)
         {
-            float x = px + Pick(0, .71f), z = pz + Pick(0, .71f);
-            float y = height(x, z);
+            float x=ox+px+Pick(0,.71f),z=oz+pz+Pick(0,.71f);
+            if(tile && (x>=right || z>=bottom))continue;
+            float y = _height(x, z);
             if (y < .04f) continue;
             float trail = trailDistance?.Invoke(x, z) ?? 20;
             if (trail < 1.32f) continue;
@@ -190,8 +224,8 @@ public partial class Flora : Node3D
                 if (r < .0024f && y > .45f && !clear(x, z))
                 {
                     // Parallel to the local waterline.
-                    float dx = height(x + .6f, z) - height(x - .6f, z);
-                    float dz = height(x, z + .6f) - height(x, z - .6f);
+                    float dx = _height(x + .6f, z) - _height(x - .6f, z);
+                    float dz = _height(x, z + .6f) - _height(x, z - .6f);
                     Place(Form.Driftwood, x, z, Pick(.6f, 1), angle: Atan2(dx, dz));
                 }
                 else if (r < .034f) Place(Form.Pebbles, x, z, Pick(.6f, 1.5f));
@@ -210,11 +244,15 @@ public partial class Flora : Node3D
             else if (!fringe && r < .065f && fleck < -.18f)
                 Place(Form.Fern, x, z, scale);
             else if (!fringe && r < .21f && fleck > .66f)
-                Place(Forest(x,z) > .12f ? Form.Bellflower : Form.Daisy, x, z, scale);
+                Place(forest(x,z) > .12f ? Form.Bellflower : Form.Daisy, x, z, scale);
             else if (r < .62f + .28f * fleck)
                 Place(fleck < -.44f ? Form.Straw : Form.Grass, x, z, scale * (1 + .16f * fleck));
         }
 
+    }
+
+    private void DrawBatches()
+    {
         foreach (var entry in _batches)
         {
             var (form, _, _) = entry.Key;
@@ -306,6 +344,11 @@ public partial class Flora : Node3D
     // floor over a foundation must not bring the grass back through the base.
     internal void Cover(Site site,int delta){
         if(site.Kind==Piece.Roof)return;
+        if(_sections!=null)
+        {
+            foreach(var section in _sections.Values)section.Cover(site,delta);
+            return;
+        }
         var center=site.Xz;
         foreach(var (key,batch) in _batches){
             var (kind,cx,cz)=key;
@@ -329,6 +372,11 @@ public partial class Flora : Node3D
 
     private void GroundChanged(Vector2 center,float radius,Func<Vector3,bool> affected)
     {
+        if(_sections!=null)
+        {
+            foreach(var section in _sections.Values)section.GroundChanged(center,radius,affected);
+            return;
+        }
         foreach (var pair in _batches)
         {
             var (_, cx, cz) = pair.Key;
@@ -363,7 +411,7 @@ public partial class Flora : Node3D
                     pose.Origin += shift;
                     item.Hit.Position += shift;
                     batch.Items[i] = item with {Pose=pose};
-                    batch.Buffer.SetInstanceTransform(i, batch.Items[i].Display);
+                    batch.Buffer?.SetInstanceTransform(i, batch.Items[i].Display);
                 }
                 else
                 {

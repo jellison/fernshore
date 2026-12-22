@@ -21,6 +21,8 @@ public partial class FieldCheck : Node
                 if(OS.GetCmdlineUserArgs().Contains("--forage-only")){checkedCount+=await Game.CheckForage();}
                 else if(OS.GetCmdlineUserArgs().Contains("--tools-only")){checkedCount+=await Game.CheckFieldTools();}
                 else if(OS.GetCmdlineUserArgs().Contains("--roaming-only")){checkedCount+=await Game.CheckRoaming();}
+                else if(OS.GetCmdlineUserArgs().Contains("--flight-only"))checkedCount+=await Game.CheckFlight();
+                else if(OS.GetCmdlineUserArgs().Contains("--continents-only"))checkedCount+=await Game.CheckContinents();
                 else if(OS.GetCmdlineUserArgs().Contains("--wild-only")){await Worlds();}
                 else if(OS.GetCmdlineUserArgs().Contains("--trail-only")){
                     await Trail();
@@ -186,6 +188,8 @@ public partial class FieldCheck : Node
         checkedCount+=await Game.CheckForage();
         checkedCount+=await Game.CheckWilderness(OS.GetCmdlineUserArgs().Contains("--many-worlds")?42:6);
         checkedCount+=Game.CatalogTests();
+        checkedCount+=await Game.CheckContinents();
+        checkedCount+=await Game.CheckFlight();
     }
     async Task Trail(){
         checkedCount+=await Game.CheckTrailTransfer();

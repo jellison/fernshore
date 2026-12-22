@@ -7,7 +7,7 @@ public partial class Coast
     // Format 1 uses row-major vertex indices on the 257 × 257 grid. Store the
     // resulting height, never a relative lift, so replaying a snapshot is safe.
     private readonly float[] _generated = new float[Side * Side];
-    private readonly Dictionary<int,float> _edits = new();
+    private readonly Dictionary<long,float> _edits = new();
 
     private void TrackEdit(int index)
     {
@@ -15,25 +15,33 @@ public partial class Coast
         else _edits[index] = _surface[index];
     }
 
-    public Dictionary<int,float> CaptureEdits() => new(_edits);
+    public Dictionary<long,float> CaptureEdits() => new(_edits);
 
     // The natural coast and its surrounding sea floor fit inside ±64 m.
     private static bool ValidHeight(float h) => float.IsFinite(h) && MathF.Abs(h) <= 64f;
 
-    public static bool ValidEdits(Dictionary<int,float> edits)
+    public static bool ValidEdits(Dictionary<long,float> edits,bool continental=false)
     {
-        if (edits == null || edits.Count > Side*Side) return false;
+        if (edits == null) return false;
+        if (continental)
+        {
+            foreach(var (key,h) in edits)
+                if (!ValidHeight(h) || !ValidSample(key)) return false;
+            return true;
+        }
+        if (edits.Count > Side*Side) return false;
         foreach (var (index, height) in edits)
             if (index < 0 || index >= Side*Side || !ValidHeight(height)) return false;
         return true;
     }
 
     /// <summary>Replace this seed's complete change set. An empty set restores the untouched coast.</summary>
-    public void RestoreEdits(Dictionary<int,float> edits)
+    public void RestoreEdits(Dictionary<long,float> edits)
     {
         if (!_built) throw new InvalidOperationException("Generate a coast before restoring its terrain.");
-        if (!ValidEdits(edits)) throw new ArgumentException("Invalid coast sample index or height.", nameof(edits));
+        if (!ValidEdits(edits,Continental)) throw new ArgumentException("Invalid coast sample index or height.", nameof(edits));
 
+        if (Continental) { RestoreWorld(edits); return; }
         var dirty = new bool[TileCount * TileCount];
         int firstRow=Side, lastRow=-1;
         void Write(int index,float height)
@@ -52,13 +60,13 @@ public partial class Coast
                 dirty[tz*TileCount+tx]=true;
         }
 
-        foreach (int index in _edits.Keys)
-            if (!edits.ContainsKey(index)) Write(index,_generated[index]);
+        foreach (long index in _edits.Keys)
+            if (!edits.ContainsKey(index)) Write((int)index,_generated[index]);
         _edits.Clear();
         foreach (var (index,height) in edits)
         {
-            Write(index,height);
-            TrackEdit(index);
+            Write((int)index,height);
+            TrackEdit((int)index);
         }
 
         if (lastRow < firstRow) return;
@@ -75,6 +83,7 @@ public partial class Coast
         if (_edits.Count==0) return;
         bool TouchesEdit(Vector3 p)
         {
+            if(Continental)return ChangedCell(p.X,p.Z);
             int x=(int)MathF.Floor(p.X+Half), z=(int)MathF.Floor(p.Z+Half);
             if (x<0 || z<0 || x>=Span || z>=Span) return false;
             int i=z*Side+x;

@@ -18,14 +18,15 @@ from lan_test import GAME, LOCAL, Session, require
 
 
 class WildernessClient(lan_test.Client):
-    # The coast tests deliberately retain their v7 handshake.
+    version = 10
+
     def send(self, **packet):
         if packet["Type"] == "hello":
-            packet["Seq"] = 8
+            packet["Seq"] = self.version
         super().send(**packet)
 
 
-def visit(root, profile, *options, gather=False, interact=None):
+def visit(root, profile, *options, gather=False, interact=None, version=10):
     with socket.socket() as reserve:
         reserve.bind((LOCAL, 0))
         port = reserve.getsockname()[1]
@@ -41,10 +42,10 @@ def visit(root, profile, *options, gather=False, interact=None):
                 args, stdout=out, stderr=subprocess.STDOUT, env=env) as host:
             session = Session(host, port)
             try:
-                with patch.object(lan_test, "Client", WildernessClient):
+                with patch.object(lan_test, "Client", WildernessClient), patch.object(WildernessClient, "version", version):
                     user = session.join(profile)
                 state = user.state
-                require(state["Version"] == 8 and state["WorldName"] and state["Camp"]["Survival"],
+                require(state["Version"] == version and state["WorldName"] and state["Camp"]["Survival"],
                         "Expected a named wilderness welcome")
                 require(len(state["Frame"]["Users"]) == 1 and user.pose()["Id"] == user.player,
                         "Expected just the returning profile on the dedicated host")
@@ -140,6 +141,39 @@ def run(root):
             and owner["Bag"].get("spear") == 1 and "knife" not in owner["Bag"],
             "Legacy tool migration must preserve names, inventory and selected slot")
     print("PASS  Equipped knife upgrades to a spear in the same slot on rejoin.")
+
+    # On a disposable branch of the same save, put a returning player well
+    # beyond the original boundary. A second player will arrive at spawn.
+    copy = json.loads(first_path.read_bytes())
+    traveler = copy["State"]["Frame"]["Users"][0]
+    # East of camp is inland on seed 417. Give the explorer a saved view
+    # that differs from a new arrival's view of the sea.
+    traveler["Pos"] = {"X": 192, "Y": 0, "Z": 0}
+    traveler["Angle"] = -1.25
+    traveler["Bag"]["hoe"] = 1
+    first_path.write_text(json.dumps(copy))
+
+    def split_party(session, explorer):
+        require(explorer.pose()["Angle"] == traveler["Angle"], "Reload reset the explorer's view")
+        with patch.object(lan_test, "Client", WildernessClient):
+            starter = session.join()
+        coast_view = first["Frame"]["Users"][0]["Angle"]
+        require(starter.pose()["Angle"] == coast_view and coast_view != 0,
+                "A new visitor did not face the same beach as the first player")
+        session.until(lambda: len(explorer.frame["Users"]) == 2, "both travelers")
+        a, b = explorer.pose()["Pos"], starter.pose()["Pos"]
+        require(a["X"] > 180 and abs(b["X"]) < 45, "Players failed to load in separate areas")
+        session.equip_tool(explorer, "hoe")
+        session.changed(explorer, "level", X=192, Z=6)
+        require(starter.edits[-1]["Brush"]["X"] == 192, "Guest did not receive the distant brush")
+        session.leave(starter)
+        session.until(lambda: len(explorer.frame["Users"]) == 1, "visitor departure")
+
+    visit(root, profile, "--world=" + first["World"], interact=split_party)
+    distant = visit(root, profile, "--world=" + first["World"])
+    require(distant["Terrain"] and distant["Frame"]["Users"][0]["Pos"]["X"] > 180,
+            "Distant terrain or returning traveler lost on restart")
+    print("PASS  Separated guests shared a leveling stroke and the explorer resumed on the edited continent.")
 
 
 if __name__ == "__main__":

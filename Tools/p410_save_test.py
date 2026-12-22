@@ -26,12 +26,12 @@ def add_hammer(session, user):
 def run(root):
     profile = uuid.uuid4().hex
     with patch.dict(os.environ, FERN_EXE=os.environ["FERN_P410"]):
-        old = visit(root, profile, "--new-world=Juniper", "--seed=11209", interact=kit)
+        old = visit(root, profile, "--new-world=Juniper", "--seed=11209", interact=kit, version=8)
     world = "--world=" + old["World"]
-    current = visit(root, profile, world, interact=add_hammer)
+    current = visit(root, profile, world, interact=add_hammer, version=8)
     assert identities(current) == identities(old) and current["WorldName"] == "Juniper"
     print("PASS  P4.10 named world, axe on slot 3, selected slot and all identities carried over.")
-    final = visit(root, profile, world)
+    final = visit(root, profile, world, version=8)
     pose = final["Frame"]["Users"][0]
     assert pose["Selected"] == 0 and pose["Belt"] == ["hammer", None, "axe", None, None, None, None, None]
     assert pose["Bag"] == {"hammer": 1, "axe": 1}

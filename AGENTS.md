@@ -9,7 +9,9 @@ Use the [Alderfall art direction](docs/ART-DIRECTION.md) for new work. Keep the 
 - Prioritize the core survival loop, solo and cooperative PvE. Dinosaurs do the heavy work. Avoid adding unrelated features while refining movement, taming, building and transport.
 - Wild Parasaurs and the Utahraptor roam from their current position. Seeded clearings govern initial placement. A whistle can lure the hunter away. The four free grazers can scatter without dying while population replacement remains unimplemented.
 - All eight hotbar slots are assignable. Q stows the tool, J toggles a follower, Shift + J calls or stops the group. A hammer opens the build menu with right click. The hoe levels terrain. [PLAY.txt](PLAY.txt) has controls and field instructions.
+- New named worlds use format 10 and start near shore on streamed woodland continents. Preserve format 9 inland starts, format 8 valleys and classic maps. Use `--verify --continents-only` for streaming and coastal checks.
 - Characters and saves belong to a world. Check existing saves and guest behavior when changing persistence, gear or simulation. [HOSTING.txt](HOSTING.txt) describes LAN play and recovery.
+- F3 toggles live solo player flight and lands at the destination in the editor and exports with the `debug_flight` feature. Check it with `--verify --flight-only`.
 - F2 toggles the FPS counter. Use the [1440p playtest](README.md#checking-performance) to check the 100 FPS goal on native Windows hardware.
 
 ## Player wiki

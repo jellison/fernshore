@@ -77,6 +77,7 @@ public partial class Expedition : Node3D
         bool rideTake=args.Contains("--ride-take")||args.Contains("--ride-test");
         bool trailTake=args.Contains("--trail-take")||args.Contains("--trail-test");
         IsTesting=trailTake||rideTake||args.Contains("--verify")||args.Contains("--shoot");
+        FlightEnabled=OS.IsDebugBuild() || OS.HasFeature("debug_flight") || args.Contains("--debug-flight") || IsTesting;
         // Interpolate live actors only. Keep the simulation, test fixtures,
         // procedural coast and independent art review on their own timelines.
         if (!IsTesting && !args.Contains("--dedicated") && DisplayServer.GetName()!="headless")
@@ -106,13 +107,22 @@ public partial class Expedition : Node3D
         }
         Bind("walk_w",Key.W);Bind("walk_s",Key.S);Bind("walk_a",Key.A);Bind("walk_d",Key.D);
         Bind("run",Key.Shift);Bind("bridle",Key.Alt);
+        Bind("flight_up",Key.Space);Bind("flight_down",Key.Ctrl);
     }
     public Vector3 Surface(Vector2 p,float h=0)=>new(p.X, Land.Height(p.X,p.Y)+h,p.Y);
     public bool Survival {get;private set;}
     public string WorldName {get; private set;}
     public bool Wilderness=>WorldName!=null;
-    public void Rebuild(int seed,bool survival=false,string worldName=null)
+    int WorldVersion {get;set;}
+    float LandingYaw=>Land.ShoreStart?Face(Land.Seaward):.065f;
+    public void Rebuild(int seed,bool survival=false,string worldName=null,int version=RecordFormat.ShoreVersion)
+        =>BuildWorld(seed,survival,worldName,version,null);
+    void Rebuild(CoastState state)
+        =>BuildWorld(state.Seed,state.Camp.Survival,state.WorldName,state.Version,
+            RecordFormat.IsContinental(state.Version)?state.Frame:null);
+    void BuildWorld(int seed,bool survival,string worldName,int version,SceneFrame restored)
     {
+        StopFlight();
         Hud.CloseBuild();Hud.CloseInventory();
         if(island!=null){SilenceHerd();RemoveChild(island);island.QueueFree();}
         Seed=seed;Survival=survival;WorldName=worldName;
@@ -120,8 +130,12 @@ public partial class Expedition : Node3D
         Dino=null;art=null;Starter=null;
         herd.Clear();patchArt.Clear();ClearSelection();
         island=new Node3D{Name="Island"};AddChild(island);
-        island.AddChild(Land=new Coast {Name="Coast"});Land.Generate(Seed,Wilderness);
-        island.AddChild(Trees=new Flora {Name="Flora"});Trees.Populate(Seed,Land.Height,Land.Clear,Land.TrailDistance,Wilderness);
+        WorldVersion=Wilderness?version:RecordFormat.Version;
+        island.AddChild(Land=new Coast {Name="Coast"});
+        Land.Generate(Seed,WorldVersion);
+        island.AddChild(Trees=new Flora {Name="Flora"});
+        if(Land.Continental)Trees.StartWoodland(Seed);
+        else Trees.Populate(Seed,Land.Height,Land.Clear,Land.TrailDistance,Wilderness);
         island.AddChild(marker=new Marker {Visible=false});
         Finished=Blocked=seenPass=canRide=rotate=press=jump=shoulder=lookBack=false;
         trailChestId=lastTrailLoad=null;trailLoadedAt=0;
@@ -140,7 +154,7 @@ public partial class Expedition : Node3D
         foreach(var node in traveler.FindChildren("*","MeshInstance3D",true,false))
             ((MeshInstance3D)node).Layers=3;
         island.AddChild(Camera=new Camera3D{Name="View",Near=.07f,Far=700,Fov=66,Current=true});
-        pitch=-.075f; yaw=.065f;aimHeld=false;lastSwing=-10;handGear=null;
+        pitch=-.075f; yaw=LandingYaw;aimHeld=false;lastSwing=-10;handGear=null;
         if(!Dedicated)LiveLens.Attach(this,Camera).AddChild(handGear=new HandGear{Visible=false});
         ResetMembers();
         Stock=new Camp(island,Land,Trees,Occupied,Survival);
@@ -154,8 +168,10 @@ public partial class Expedition : Node3D
                 depot.Position=Surface(Camp.Depot);
             }
         }
-        OpenMeadow();
-        SpawnDanger();
+        field=null;
+        StartStreaming(restored!=null);
+        OpenMeadow(restored?.Herd);
+        SpawnDanger(restored?.Danger.Hunter);
         previousFoot=Survival?default:Flat(Dino.Position);passedGate=null;SetView(false);UpdateObjective();Hud.QueueRedraw();
         GD.Print($"COAST seed={Seed}  timber={Stock.TimberLeft}  structures={Stock.Parts.Count}");
     }
@@ -227,6 +243,7 @@ public partial class Expedition : Node3D
             return;
         }
         if(InMenu){menu.Handle(input);return;}
+        if(FlightInput(input)){GetViewport().SetInputAsHandled();return;}
         if(!IsPaused && !Connecting && input is InputEventKey{Pressed:true,Echo:false} command &&
            (command.PhysicalKeycode==Key.None?command.Keycode:command.PhysicalKeycode)==Key.Q){
             SetTool(Tool.Explore);
@@ -306,7 +323,7 @@ public partial class Expedition : Node3D
         if(input is InputEventMouseMotion motion && Input.MouseMode==Input.MouseModeEnum.Captured){
             float sensitivity=Aiming?.00165f:.0024f;
             yaw-=motion.ScreenRelative.X*sensitivity;
-            pitch= Math.Clamp(pitch-motion.ScreenRelative.Y*sensitivity,-1.32f,1.10f);
+            pitch=Math.Clamp(pitch-motion.ScreenRelative.Y*sensitivity,Flying?-1.56f:-1.32f,Flying?1.56f:1.10f);
         }
         if(input is InputEventMouseButton b){
             if(b.ButtonIndex==MouseButton.Left) {
@@ -333,7 +350,7 @@ public partial class Expedition : Node3D
         var next=Flat(actor.Position+planar*dt);
         if(!Dry(next)) {
             planar=Vector3.Zero;
-            if(actor==Walker||actor==RideBody(me))Tell(Wilderness?"Edge of the valley":"Edge of the coastal trail",.55f);
+            if(actor==Walker||actor==RideBody(me))Tell(Land.Continental?"Water too deep":Wilderness?"Edge of the valley":"Edge of the coastal trail",.55f);
         }
         float y=leap&&actor.IsOnFloor()?5.9f:actor.IsOnFloor()&&velocity.Y<=0?-.45f:velocity.Y-18*dt;
         actor.Velocity=new Vector3(planar.X,y,planar.Z);
@@ -377,13 +394,14 @@ public partial class Expedition : Node3D
         }
         PollNetwork();
         if(AtTitle || Connecting || (IsPaused&&!Hosting&&!IsGuest) || (Dedicated&&players.Count==0))return;
+        if(Land.Continental)StreamWorld();
         float dt=(float)delta;
         noticeLife-=dt;if(noticeLife<=0)Notice="";
         var move=IsPaused||Dedicated?Vector2.Zero:Input.GetVector("walk_a","walk_d","walk_w","walk_s");
         var wish=Facing*(-move.Y)+Facing.Cross(Vector3.Up)*move.X;
         // A measured pace for close quarters. Use the same analog input
         // the host already accepts. Sprint overrides the walk modifier.
-        if(Input.IsActionPressed("bridle") && !Input.IsActionPressed("run"))
+        if(!Flying && Input.IsActionPressed("bridle") && !Input.IsActionPressed("run"))
             wish*=Mounted?1.30f/5.7f:Overloaded(me)?1f:1.35f/4.7f;
         var input=new InputState(wish.X,wish.Z,!IsPaused && Input.IsActionPressed("run"),jump,yaw,pitch,Aiming);
         jump=false;
@@ -411,11 +429,12 @@ public partial class Expedition : Node3D
             art.Animate(delta,angleGlide,InjuryOf(DinoId)?.Stage??"well");
         }
         PresentDanger(dt);
-        if(!Mounted && (IsGuest || Walker.IsOnFloor()) && me.Skin.Footfall)audio.Step(false);
+        if(!Flying && !Mounted && (IsGuest || Walker.IsOnFloor()) && me.Skin.Footfall)audio.Step(false);
         if(RideHerd(me) is {} mount){
             if(mount.Skin.Footfall)audio.Step(true);
         }else if(!Survival && art.Footfall && (Mounted||DinoDistance<14))audio.Step(true);
         SetView(true);
+        if(Flying){Hud.QueueRedraw();return;}
         if(HeldItem!="hammer" && (hammerChoice!=Tool.Explore||Hud.BuildOpen)){
             Hud.CloseBuild();ResetTool(Tool.Explore);
         }

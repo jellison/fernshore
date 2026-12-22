@@ -1,0 +1,109 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+
+public partial class Flora
+{
+    // One owner for each tile's batches, physics bodies and obstacle bins.
+    // Removing the owner drops all three together. Only the meshes are shared.
+    private Dictionary<Vector2I,Flora> _sections;
+    private Grove _grove;
+    private float _phase;
+
+    // A tile has at most 25 trunks. Use the bottom five bits for a trunk
+    // and two 20-bit coordinates for its tile, independent of load order.
+    const int TileBias=1<<19;
+    static long TreeBase(Vector2I key)=>((long)(key.X+TileBias)<<25) | ((long)(key.Y+TileBias)<<5);
+    internal static bool ValidTreeId(long id,bool streamed)=>streamed
+        ? id>=0 && id<(1L<<45) && (id&31)<25 : id is >=0 and <4096;
+
+    Flora TreeOwner(long key,out int slot)
+    {
+        slot=-1;
+        if(!ValidTreeId(key,_sections!=null))return null;
+        var section=this;
+        if(_sections!=null)
+        {
+            var tile=new Vector2I((int)(key>>25)-TileBias,(int)((key>>5)&0xfffff)-TileBias);
+            if(!_sections.TryGetValue(tile,out section))return null;
+            key&=31;
+        }
+        slot=(int)key;
+        return slot<section.trunks.Count?section:null;
+    }
+    internal bool HasTree(long key)=>TreeOwner(key,out _)!=null;
+
+    internal void RestoreCuts(Vector2I key,Dictionary<long,int> cuts)
+    {
+        if(cuts==null || cuts.Count==0)return;
+        long start=TreeBase(key);
+        var section=_sections[key];
+        for(int i=0;i<section.trunks.Count;i++)
+            if(cuts.GetValueOrDefault(start+i)==4)section.SetLocalFelled(i,true,false);
+    }
+
+    internal void StartWoodland(int seed)
+    {
+        _sections=new();
+        _grove=new Grove(seed);
+        _phase=new Random(seed^0x1FE427B).NextSingle()*120-60;
+        CreateLibrary();
+    }
+
+    internal void Grow(Vector2I key,int seed,Coast land,List<Segment> buildings,bool draw)
+    {
+        var section=new Flora {
+            _library=_library,
+            _rng=new Random(unchecked(seed ^ (key.X*73856093) ^ (key.Y*19349663))),
+            _height=(x,z)=>land.WorldHeight(x,z,true),
+            _solids=new StaticBody3D { CollisionLayer=2,CollisionMask=0 }
+        };
+        _sections.Add(key,section);
+        AddChild(section);
+        section.AddChild(section._solids);
+        int left=key.X*Coast.Tile,top=key.Y*Coast.Tile;
+        section.Trees(left,top,_grove,land);
+        if(draw)
+        {
+            section.Details(left,top,left+Coast.Tile,top+Coast.Tile,_phase,_grove.Density,land.Clear,null);
+            section.DrawBatches();
+        }
+        section._height=land.Height;
+        land.AlignFlora(section);
+        foreach(var part in buildings)section.Cover(part.Site,1);
+    }
+
+    internal void Unload(Vector2I key)
+    {
+        var section=_sections[key];
+        _sections.Remove(key);
+        RemoveChild(section);
+        section.QueueFree();
+    }
+
+    private void Trees(int left,int top,Grove grove,Coast land)
+    {
+        // Insetting a jittered candidate in its own cell leaves a pack-width
+        // passage even across tile edges. No neighbouring load order matters.
+        const int cells=5;
+        const float stride=Cell/cells;
+        for(int i=0;i<cells;i++)
+        for(int j=0;j<cells;j++)
+        {
+            float x=left+(i+.5f)*stride+Pick(-1.1f,1.1f);
+            float z=top+(j+.5f)*stride+Pick(-1.1f,1.1f);
+            float y=_height(x,z);
+            if(y<.6f || land.Clear(x,z))continue;
+            float density=grove.Density(x,z),roll=Pick(0,1);
+            if(roll<.07f+.05f*Math.Max(0,-density))
+                Place(_rng.Next(2)==0?Form.Boulder:Form.Granite,x,z,Pick(.52f,1.22f),.87f,.84f);
+            else if(y>=1.8f && roll<.56f+.53f*density)
+            {
+                bool broad=grove.Density(z,-x)+Pick(-.62f,.62f)>.30f+.035f*(y-12);
+                var kind=broad?(Form)_rng.Next((int)Form.Oak,(int)Form.Birch+1)
+                              :(Form)_rng.Next((int)Form.Pine,(int)Form.Fir+1);
+                Place(kind,x,z,Pick(.65f,1.35f),broad?.31f:.23f,broad?4.1f:6.7f);
+            }
+        }
+    }
+}

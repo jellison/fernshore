@@ -124,7 +124,7 @@ public partial class Expedition
         } else if(saveBlocked)Tell(SaveStatus,7);
     }
     void RestoreLand(CoastState state){
-        if(state.WorldName!=WorldName || state.Camp.Survival!=Survival || !(state.Version<3 ? CoastKit.LegacyValid(state) : RecordFormat.Valid(state)))throw new InvalidDataException("Invalid world snapshot");
+        if(state.WorldName!=WorldName || Wilderness && state.Version!=WorldVersion || state.Camp.Survival!=Survival || !(state.Version<3 ? CoastKit.LegacyValid(state) : RecordFormat.Valid(state)))throw new InvalidDataException("Invalid world snapshot");
         WorldId=state.World;DinoId=state.Frame.Dino?.Id;Revision=state.Revision;
         Land.RestoreEdits(state.Terrain);
         if(!Dedicated&&!Survival)island.GetNode<Node3D>("TimberStore").Position=Surface(Camp.Depot);
@@ -169,18 +169,20 @@ public partial class Expedition
             me.Angle=yaw;me.Look=pitch;
             Seating();
         }
+        if(Land.Continental)StreamWorld(true);
         ReleaseAbsentLeaders();
         SetView(false);UpdateObjective();Hud.QueueRedraw();
         GD.Print($"RESTORE world={WorldId} seed={Seed} rev={Revision} timber={Stock.TimberLeft}");
     }
     SceneFrame CaptureFrame(bool disk=false) {
         me.Angle=yaw;me.Look=pitch;
-        IEnumerable<UserPose> poses=players.Values.Select(u=>u.Pose());
+        IEnumerable<UserPose> poses=players.Values.Select(u=>disk && Flying && u==me
+            ? u.Pose() with {Pos=new Point(flightSavePoint),Speed=0} : u.Pose());
         if(disk)poses=poses.Concat(sleeping.Values);
         var dino=Survival?null:new AnimalPose(DinoId,new Point(Dino.Position),Dino.Rotation.Y,angleGlide,SeatId,LeaderId,brackenPack);
         return new SceneFrame(dino,poses.ToArray(),Finished,Blocked,Seconds,RecordHerd(),Danger,disk?null:RouteReport());
     }
-    CoastState Snapshot(bool disk=false)=>new(Wilderness?RecordFormat.WildernessVersion:RecordFormat.Version,WorldId,Seed,Revision,Stock.Capture(),
+    CoastState Snapshot(bool disk=false)=>new(WorldVersion,WorldId,Seed,Revision,Stock.Capture(),
         Land.CaptureEdits(),CaptureFrame(disk),field,WorldName);
     DiskWorld DiskImage()=>new(Snapshot(true),history.Values.SelectMany(l=>l).ToArray(),DateTime.UtcNow);
     bool SaveWorld(bool reset=false){
@@ -210,7 +212,7 @@ public partial class Expedition
         Rebuild(seed,survival);
         if(target!=null)LoadDisk(target);
         if(!SaveWorld(reset)){
-            Rebuild(previous.State.Seed,previous.State.Camp.Survival,previous.State.WorldName);
+            Rebuild(previous.State);
             LoadDisk(previous);return;
         }
         SetPause(false);Tell((reset?"Restarted ":"Opened ")+"coast "+seed);

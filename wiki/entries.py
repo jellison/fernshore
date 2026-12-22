@@ -135,10 +135,10 @@ def guides(f, pieces, items):
     tools = [items[key] for key in ("axe", "hammer")]
     kit = " and ".join(f"{sum(tool['cost'][key] for tool in tools)} [{key}]" for key in ("wood", "stone"))
     return {
-        "start": ("First steps", "trail.jpg", "Start empty-handed and build your first camp.", [
-            ("Choose a clearing", "Create a named woodland. Try seed 11209 for a valley view. Your starting "
-             "glade has loose supplies. The seed sets the landscape, but wildlife moves. Pick dry, level "
-             "ground with a clear view and keep a route to cover open."),
+        "start": ("First steps", "CoastalStart.png", "Start empty-handed and build your first camp.", [
+            ("Find your bearings", "Choose New world to start in a level woodland clearing facing the sea. "
+             "Try seed 11209 for the beach shown here. Walk about 30 m straight ahead to reach the shallows. "
+             "Turn around to explore inland. Look down near your starting spot for loose supplies."),
             ("Gather and craft", f"Press `E` to gather {kit}. Open crafting with `C`. Double-click [axe] and "
              "[hammer] to make both tools. A recipe appears when your group discovers all its ingredients. "
              "Spare materials can go toward a [hoe] for leveling."),
@@ -202,8 +202,16 @@ def guides(f, pieces, items):
              "marker and press `E` to take the contents."),
         ]),
         "worlds": ("Worlds and co-op", "ranger.jpg", "Create a world, save progress and join friends on LAN.", [
+            ("Exploring a continent", "Woodland, trees and supplies load as you travel. Walk along the shore "
+             "or head inland. You can wade in the shallows, but deeper water stops you and your mount. "
+             "Your buildings, leveled ground and felled forest trees persist when you return."),
+            ("Solo debug flight", "If the title screen shows F3 Player flight, press `F3` on foot in solo play "
+             "to take off. The world keeps running. Move with `WASD`, look with the mouse, climb with `Space` and "
+             "descend with `Ctrl`. Hold `Shift` for speed or `Alt` for a closer look. Press `F3` over clear ground "
+             "to land and keep walking. Saves made in flight resume on foot on the last clear ground you flew over."),
             ("Seeds and saves", "Each named world has its own character, bag, structures and tames. Reusing a seed "
-             "repeats the initial landscape. Continue opens your latest local save. Load world lists older saves, "
+             "in the same version repeats the landscape. Continue resumes your latest local save. "
+             "Load world lists continents and earlier landscapes, "
              "including [classic] coasts. Press `F5` to save or choose Save game in the `Esc` menu."),
             ("Host a session", "In a world open `Esc`, then World & co-op and Host this world. Friends choose Join LAN game "
              "and enter your local address. Only use a trusted private network. TCP port 27417 has no authentication "
@@ -213,7 +221,7 @@ def guides(f, pieces, items):
              "Disconnect or stop hosting before switching worlds."),
         ]),
         "classic": ("Classic timber run", "coast.jpg", "Follow a bearing on an older Survival coast.", [
-            ("Check the map", "Only classic Survival saves have this route. New woodlands have no fixed beach, "
+            ("Check the map", "Only classic Survival saves have this route. New continents have no fixed "
              "northbound trail or delivery target. In classic solo play use `H` then `P` to practice a [rescue] "
              "on a temporary island. Repeat to return."),
             ("Set a bearing", "Build a [Chest] and fit a [harness] to a [parasaur]. Face a chest and press `N` "

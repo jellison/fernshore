@@ -2,7 +2,9 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 #include "res://World/Woodland.gdshaderinc"
 uniform sampler2D sea_floor : filter_linear, repeat_disable;
-uniform float span=256.;
+uniform float span=256.0;
+uniform vec2 tile_center=vec2(0.0);
+uniform bool tiled=false;
 varying vec3 surface_point;
 
 void vertex(){
@@ -10,9 +12,9 @@ void vertex(){
 }
 void fragment(){
     vec2 p=surface_point.xz;
-    vec2 u=(p+span*.5+.5)/(span+1.);
+    vec2 u=(p-tile_center+span*.5+.5)/(span+1.);
     float depth=-texture(sea_floor,u).r;
-    depth=mix(depth,18.,smoothstep(span*.5-2.,span*.5+9.,max(abs(p.x),abs(p.y))));
+    if(!tiled) depth=mix(depth,18.,smoothstep(span*.5-2.,span*.5+9.,max(abs(p.x),abs(p.y))));
     vec3 eye=normalize(CAMERA_POSITION_WORLD-surface_point);
     float sheen=pow(1.-clamp(eye.y,0.,1.),3.);
     float light=pow(max(dot(eye,normalize(vec3(.61,.05,.79))),0.),18.);

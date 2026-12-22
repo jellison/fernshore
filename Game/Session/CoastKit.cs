@@ -8,9 +8,11 @@ using System.Text.Json.Serialization;
 public record Patch(string Id,string Kind,float X,float Z,double Ready=0,
     [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] bool Shore=false,
     [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] int Cuts=0);
-public record FieldData(Patch[] Spots,string[] Discoveries){
+public record FieldData(Patch[] Spots,string[] Discoveries,Dictionary<string,double> Regrowth=null){
+    // Partial hits on renewable timber sites beyond the opening area.
+    public Dictionary<string,int> SiteCuts {get;init;}=new();
     // Seeded forest trees only need save data once struck.
-    public Dictionary<int,int> Cuts {get;init;}=new();
+    public Dictionary<long,int> Cuts {get;init;}=new();
 }
 public record Recipe(string Product,string Label,Dictionary<string,int> Cost);
 public sealed class HerdPose {
@@ -64,8 +66,12 @@ public static class CoastKit {
     public static bool ValidBag(Dictionary<string,int> bag)=>bag!=null && bag.Count<=Materials.Count+Plans.Count &&
         bag.All(pair=>(Materials.ContainsKey(pair.Key)||Plans.ContainsKey(pair.Key))
             && pair.Value>=0 && pair.Value<=Cargo.MaxStack);
-    public static bool ValidField(FieldData f)=>f?.Spots is {Length:>=5 and <=128} && f.Discoveries is {Length:<=6}
-        && f.Cuts is {Count:<=4096} && f.Cuts.All(t=>t.Key is >=0 and <4096 && t.Value is >=1 and <=4)
+    public static bool ValidField(FieldData f,bool continental=false)=>f?.Spots is {Length:>=5 and <=128} && f.Discoveries is {Length:<=6}
+        && (f.Regrowth==null || continental && f.Regrowth.All(p=>RecordFormat.IsId(p.Key)&&double.IsFinite(p.Value)&&p.Value>=0))
+        && f.Cuts!=null && (continental || f.Cuts.Count<=4096)
+        && f.Cuts.All(t=>Flora.ValidTreeId(t.Key,continental) && t.Value is >=1 and <=4)
+        && f.SiteCuts!=null && (continental || f.SiteCuts.Count==0)
+        && f.SiteCuts.All(t=>RecordFormat.IsId(t.Key) && t.Value is >=1 and <4)
         && f.Spots.All(s=>s!=null&&RecordFormat.IsId(s.Id)&&s.Kind!=null&&Materials.ContainsKey(s.Kind)
             && (s.Cuts is >=0 and <4) && ((!s.Shore&&s.Cuts==0)||s.Kind=="timber") && Math.Abs(s.X)<110&&Math.Abs(s.Z)<110&&double.IsFinite(s.Ready)&&s.Ready>=0)
         && f.Spots.DistinctBy(s=>s.Id).Count()==f.Spots.Length &&
@@ -77,11 +83,11 @@ public static class CoastKit {
            s.Field.Spots.All(p=>p.Kind!="timber") && !s.Field.Discoveries.Contains("timber") &&
            s.Frame.Users.All(u=>u.Bag.Keys.All(k=>k is not ("timber" or "saddle" or "harness" or "axe" or "hammer" or "hoe")) &&
              u.Bag.GetValueOrDefault("spear")<=1 && u.Bag.GetValueOrDefault("pipe")<=1));
-    public static bool ValidHerd(HerdPose[] herd,HashSet<string> users){
+    public static bool ValidHerd(HerdPose[] herd,HashSet<string> users,bool continental=false){
         if(herd?.Length!=4)return false;
         int seen=0;
         foreach(var a in herd){
-            if(a?.Health?.Valid()!=true||!RecordFormat.IsId(a.Id)||!a.Pos.Valid()||!a.Home.Valid()||!a.Destination.Valid()||
+            if(a?.Health?.Valid()!=true||!RecordFormat.IsId(a.Id)||!a.Pos.Valid(continental)||!a.Home.Valid(continental)||!a.Destination.Valid(continental)||
                 a.Pattern is <0 or >3 || !float.IsFinite(a.Angle)||!(a.Speed is >=0 and <100)
                 || !(a.Timer is >=0 and <=1000) || !(a.Guard is >=0 and <=WatchSeconds)
                 || !(a.Energy is >=0 and <=1) || !(a.Winded is >=0 and <=10)

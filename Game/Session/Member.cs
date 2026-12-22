@@ -77,6 +77,7 @@ public partial class Expedition
         body.AddChild(visual);
         var person=new Member(id,body,visual);
         if(sleeping.Remove(id,out var prior))person.Apply(prior);
+        else if(Land.ShoreStart){person.Angle=LandingYaw;person.Look=-.075f;}
         if(!IsGuest)EnsureSpace(person);
         players.Add(id,person);
         return person;
@@ -88,6 +89,7 @@ public partial class Expedition
     }
     void EnsureSpace(Member u){
         var orig=Flat(u.Body.Position);
+        PrimeGround(orig);
         if(ClearFor(u,orig,PlayerRadius)) {
             float ground=Land.Height(orig.X,orig.Y);
             if(u.Body.Position.Y<ground)u.Body.Position=Surface(orig,.015f);
@@ -181,6 +183,11 @@ public partial class Expedition
             var input=Seconds-u.LastInput>.5 ? new InputState(Angle:u.Angle,Pitch:u.Look) : u.Control;
             u.Angle=input.Angle;u.Look=input.Pitch;u.Focus=input.Focus&&u.Held=="pipe";
             var wish=new Vector3(input.X,0,input.Z).LimitLength(1);
+            if(Flying && u==me){
+                Fly(wish,dt);
+                AnimateVisitor(u,u.Angle,0,dt);
+                continue;
+            }
             var ridden=RideHerd(u);
             var mount=ridden?.Body??(SeatId==u.Id?Dino:null);
             bool heavy=mount==null && Overloaded(u);

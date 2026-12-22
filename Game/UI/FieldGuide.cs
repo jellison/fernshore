@@ -166,9 +166,32 @@ public partial class FieldGuide : Control {
         Ink((following>0?"Stop":"Call")+(count>1?" all":""),body,15,240,y+22,parchment,false,false);
     }
 
+    void DrawFlight(){
+        var p=Game.Walker.Position;
+        float height=p.Y-Math.Max(0,Game.Land.Height(p.X,p.Z));
+        Backdrop(true,108);
+        Compass();
+        Box(28,31,245,42,Shade(.86f));
+        Diamond(48,52,5,amber);
+        Ink("DEBUG FLIGHT",bold,16,64,58,amber,false,false);
+        Ink($"{Game.FlightSpeed:0} m/s",body,16,201,58,parchment,false,false);
+        var coords=$"X  {p.X:0}     Z  {p.Z:0}     Height  {height:0} m";
+        float span=Width(coords,bold,16)+34;
+        Box(Size.X-span-28,31,span,42,Shade(.86f));
+        Ink(coords,bold,16,Size.X-span-11,58,parchment,false,false);
+        Message(Game.Notice,Size.Y-108,amber);
+        string keys="WASD   Move      Space / Ctrl   Up / down      Shift   Fast      Alt   Slow";
+        string back="F3   Land";
+        float w=Width(keys,bold,16)+Width(back,bold,16)+82;
+        Box(cx-w/2,Size.Y-75,w,46,Shade(.88f),8);
+        Ink(keys,bold,16,cx-w/2+22,Size.Y-46,parchment,false,false);
+        Ink(back,bold,16,cx+w/2-22-Width(back,bold,16),Size.Y-46,amber,false,false);
+    }
+
     public override void _Draw(){
         if(Game?.Stock==null || Game.InMenu)return;
         if(Game.IsPaused){Guide();return;}
+        if(Game.Flying){if(Game.ShowHud)DrawFlight();return;}
         if(BuildOpen){
             Compass();
             DrawBuild();DrawBelt();
