@@ -16,8 +16,6 @@ PLAY A WORLD
   Load world    Select a row to open it. Use the wheel or page buttons
                 to browse if you have more than five worlds.
   Join LAN game Visit a friend on your private network. The host saves.
-  Sandbox       Open the classic coast with Bracken and the starter gate.
-
   Esc opens the game menu. It closes the current panel or puts away a
   tool first. Choose Save game, Load world, New world or Save & main
   menu. Use F5 to save without leaving play. Solo pauses in the menu.
@@ -57,10 +55,10 @@ YOUR FIRST TOOLS
 
 CLASSIC WORLDS
 
-  Load world lists existing Survival and Sandbox saves alongside the
-  new worlds. Only classic coasts have fixed landmarks. Only classic
+  Load world lists classic Survival saves and named woodlands.
+  Only classic coasts have fixed landmarks. Only classic
   Survival has the optional 24-timber route and N bearing. Sections
-  mentioning the beach, a gate at spawn or paths north refer to those
+  mentioning the beach or paths north refer to those
   layouts. The regular gathering, taming and building controls work in
   the woodland too. Classic worlds keep their previous layout.
 
@@ -81,9 +79,6 @@ LEADING THE HERD
     before choosing a piece. Widening costs 4 timber. Give the animal
     room on the far side. A blocked follower keeps its order.
 
-  For a quick test, open Sandbox from the title screen and see
-  BRACKEN'S GATE below.
-
 FROM EMPTY HANDS TO A SADDLE
 
   Try the following in a fresh world. On classic Survival seed 417 the
@@ -95,16 +90,16 @@ FROM EMPTY HANDS TO A SADDLE
       In Inventory, assign the hammer to a slot. Close with Tab.
       Your group learns recipes by discovering the materials.
 
-  2   Find a pair of pale fallen logs near the clearing. Keep the axe
-      in your satchel, aim at the logs and press E. You can also equip
-      the axe on your hotbar and left-click. Each of the four smaller
-      sites gives 4 timber, or 16 kg. Two loads will slow you down.
+  2   Assign the axe to a hotbar slot and equip it. Aim at a trunk
+      and hold left click to chop. Each hit gives 4 timber at
+      shore sites or 6 elsewhere. The fourth hit fells the tree.
+      At 0.4 kg per timber, 75 fit in an otherwise empty satchel.
 
   3   Equip your hammer. Right-click and press 0 for a chest. Left-click
       on dry ground to place it. Press Q to stow the hammer. Cut a
       second bundle, face the chest and press F. Hover over your timber
       and press T to store it. Close with Tab. Cut a third bundle. Within
-      12 m of the chest, equip your hammer, right-click and press 6 for a
+      16 m of the chest, equip your hammer, right-click and press 6 for a
       shelter. Left-click to build with the 8 timber from the chest and
       your bag. Press Q. Keep the fourth bundle for a saddle.
 
@@ -113,8 +108,8 @@ FROM EMPTY HANDS TO A SADDLE
       sleeping animal before feeding it. See GENTLE FEEDING below.
 
   5   Craft a pack harness for 3 Fiber to haul cargo. To ride instead,
-      craft a saddle for 2 driftwood, 6 Fiber and 2 timber. You need
-      a flint knife and keep it. Face the tame and press F to fit gear.
+      craft a saddle for 2 driftwood, 6 Fiber and 2 timber.
+      Face the tame and press F to fit gear.
       Set aside 1 Fiber and 1 Sunbloom for field treatment.
 
 BUILD A HOME
@@ -163,6 +158,14 @@ BUILD A HOME
 
 SHARED STORAGE
 
+  On foot, press Tab and click Nearby chests to browse every chest
+  within 16 m of you. Drag or press T to move a stack, or Shift + T
+  for one. Transfers use the nearest chests first.
+
+  Click Quick stash to add materials to matching stacks in nearby
+  chests. Gear, hotbar items and unmatched materials stay with you.
+  Tame packs never participate in proximity storage.
+
   Face a chest on foot and press F, or press E in Explore. A chest
   carries 300 kg. Everyone on this coast can use it. Drag between
   panels, hover and press T for a stack or Shift + T for one item.
@@ -170,20 +173,14 @@ SHARED STORAGE
 
   Press C to craft. Hover a recipe to see the supplies in your bag and
   nearby chests. Crafting uses your bag first and then chests within
-  12 m of you, nearest first. A stored knife can satisfy a recipe and
-  stays in place. Bring your own tools when gathering in the field.
+  16 m of you, nearest first. Bring your own tools when gathering in the field.
 
-  In Survival, building uses chests within 12 m of the placement
-  point, then your satchel. Salvage fills local chests and returns
+  In Survival, building uses chests within 16 m of you, then your
+  satchel. Salvage fills local chests and returns
   the rest to you. Tame cargo stays separate until you unload it.
   On foot, bring your tame alongside a chest, face the animal, press
-  F and click Unload. You and the animal must both be within 12 m of
+  F and click Unload. You and the animal must both be within 16 m of
   the receiving chests. The whole timber load must fit.
-
-  In Sandbox the original stockpile has first priority for builds
-  and refunds within 21 m. On foot beside the stack, press Tab and
-  click Store or Take. Shift-click moves one timber. Bring a loaded
-  tame alongside, open its pack with F and click Unload to deliver.
 
 TRAVEL ON FOOT
 
@@ -209,14 +206,13 @@ RIDE A PARASAUR
       Press V to look behind or E to dismount with space on the side.
 
   If your mount tires, release Shift and let stamina recover before
-  trying again. Sandbox includes a saddled Parasaur named Bracken.
+  trying again.
 
 TRY THE REED PIPE
 
-  1   Gather driftwood, flint and blue reeds with E. Press C, then
-      1 for a flint knife and 2 for a reed pipe. Close with Tab. Use
-      E with the knife in your bag to cut purple Duskbells north of
-      the clearing. Craft a sleep dart with C, then 3. Keep a yellow
+  1   Gather driftwood and blue reeds with E. Press C, then 2 for
+      a reed pipe. Close with Tab. Use E to gather purple Duskbells
+      by hand north of the clearing. Craft a sleep dart with C, then 3. Keep a yellow
       Sunbloom for feeding.
 
   2   Click Inventory. Drag the reed pipe to hotbar slot 7, or hover
@@ -235,7 +231,11 @@ TRY THE REED PIPE
 
 HOTBAR AND DROPS
 
-  • Drag the hammer, hoe, pipe, axe, knife, Sunbloom, harness or saddle
+  • Craft a flint spear with C then 1 for 1 flint, 1 driftwood and
+    1 Fiber. Equip it and left-click to jab a nearby wild animal.
+    Repeated hits drive off the Utahraptor.
+
+  • Drag the hammer, hoe, pipe, axe, spear, Sunbloom, harness or saddle
     from Inventory to any slot. You can also hover and press 1–8.
     Drag between slots to swap. Right-click a slot in Inventory to clear
     it. The item stays in your bag. A cleared slot stays empty.
@@ -344,7 +344,7 @@ INVENTORY AND CRAFTING
   one item using your satchel and nearby chests. Number keys also work
   while Crafting is open.
 
-    1   Flint knife       2   Reed pipe       3   Sleep dart
+    1   Flint spear       2   Reed pipe       3   Sleep dart
     4   Pack harness      5   Saddle          6   Flint axe
     7   Stone hammer      8   Flint hoe
 
@@ -355,8 +355,9 @@ INVENTORY AND CRAFTING
   • Drag a stack across to the other grid or hover over it and press T.
     This moves as much as fits, in either direction.
   • Shift-drag or Shift-T moves one item. Right-click cancels a drag.
-  • On foot, click Harness, Saddle or Remove below the pack to change
-    gear. You can also drag gear onto its matching button to fit it.
+  • Each tame has one saddle slot. On foot, drag either a harness
+    or a riding saddle to that slot, or double-click it in your bag.
+    Empty the pack before clicking Remove.
 
 THE TIMBER RUN   /   CLASSIC ROUTE
 
@@ -364,26 +365,23 @@ THE TIMBER RUN   /   CLASSIC ROUTE
       or 4 for the harness. Check for a spare Fiber and Sunbloom.
       Leave room in your chest before you set out.
 
-  2   Face your tame, press F and click Harness. Close with Tab. Press
+  2   Face your tame, press F and double-click the harness. Close with Tab. Press
       J in Explore to lead it. For a narrow gate, equip your hammer,
       face the gate and press R before choosing a piece. Stow with Q,
       then press E to open the gate. Head north past the herd.
 
-  3   Look for four dark log piles on the upper trail. Watch for a
-      roaming Utahraptor. Each pile yields 6 timber weighing 24 kg.
-      Stand close with the axe in your satchel, aim down and press E.
-      In Survival, face the tame and press T. For either mode you
-      can also use F, hover over timber on the left and press T.
-      Close with Tab. Repeat for 24 timber total.
+  3   Chop an inland tree four times for 24 timber. Watch for a
+      roaming Utahraptor. In Survival, face your tame and press T.
+      You can also press F, hover over timber on the
+      left and press T. Close with Tab.
 
   4   Follow the path south. On foot, lead the animal beside a chest.
       With no loose timber in Survival, face your tame and press T.
-      Or press F and click Unload. Leave at least 96 kg
+      Or press F and click Unload. Leave at least 9.6 kg
       of free space across the nearby chests. You can spend the full
-      delivery on a shelter and four walls. In Sandbox, unload beside
-      the camp stockpile instead.
+      delivery on a shelter and four walls.
 
-  5   If you crafted a saddle, click Saddle on the same animal. The
+  5   If you crafted a saddle, double-click it in your bag with F open. The
       harness goes back into your satchel. You can swap a loaded pack
       if the new gear holds everything. Removing gear requires an empty
       pack. Close with Tab, face your saddled animal and press E to ride.
@@ -395,7 +393,7 @@ THE TIMBER RUN   /   CLASSIC ROUTE
 
   Movement stays at full speed through 30 kg on foot. Above that you
   walk very slowly and cannot sprint or jump. The harness can take the
-  full 96 kg haul in one trip. Each tame's weight stat adds to capacity.
+  full 9.6 kg haul in one trip. Each tame's weight stat adds to capacity.
   A saddle counts the rider's satchel and all packed goods together.
   Only the rider can transfer items while mounted.
   Moving items between them leaves the total riding load unchanged.
@@ -411,8 +409,8 @@ FIND THE HERD   /   CLASSIC ROUTE
   keeps its markings, stats and progress.
 
   The group shares plans. Supplies stay with whoever picked them up.
-  Smaller logs recover in 15 minutes of active play. Other patches,
-  including inland timber, recover in 150 seconds. A building piece
+  Shore trees grow back in 15 minutes. Inland supply sites and plants
+  recover in 150 seconds. Forest clearings persist. A building piece
   can cover a spot until you move the piece.
 
 GENTLE FEEDING   /   CONTENTED
@@ -441,34 +439,6 @@ BRING IT HOME
   with an individual order. Use Shift + J to call nearby waiting tames
   when nobody follows you.
 
-BRACKEN'S GATE   /   SANDBOX ONLY
-
-  Choose Sandbox on the title screen. A fresh Sandbox coast has a
-  saddled Bracken, a gate and a timber stack. The enclosure uses 20 of
-  the starting 64 timber, leaving 44 for your next project. Sandbox
-  saddles use 2 driftwood, 3 Fiber and a knife that you keep.
-
-  1   On Sandbox seed 417, craft and assign a hammer and hoe as in
-      YOUR FIRST TOOLS above. Approach the gate and press E to open it.
-      Its narrow opening lets you walk through.
-  2   Walk through and continue about seven metres along the path.
-      Press J to call Bracken. Watch for his name and the gate prompt.
-  3   Equip the hammer, face the gate and press R to widen it. Stow
-      the hammer with Q. Back away to give Bracken room to follow.
-  4   Lead him back through. Equip the hammer, right-click and press 6.
-      Place a shelter on open ground with room on both sides. Press Q.
-      Walk around a corner, stop and look back. Watch how he settles.
-  5   Press J to stop him. Stand beside him, face the saddle and press E.
-      Follow the path inland. Try sprinting and switching the camera.
-  6   Dismount, equip the hoe and hold left-click on a clear slope.
-      Drag across it to spread the starting height. Switch to the hammer.
-      Right-click for the menu each time you change pieces. Use 3 and 4
-      to snap walls and gates together, then 5 to salvage them.
-  7   Tame a second Parasaur. Bring both tames within 18 m and ask them
-      to wait. Press Shift + J to call them together. Lead them through
-      the wide gate, walk a few strides past it and look back. Stop one
-      with J, then press Shift + J to stop the remaining follower.
-
 CONTROLS
 
   Mouse       Look around              WASD        Move
@@ -487,15 +457,15 @@ CONTROLS
   Left click  Use tool or fire         Right click Hammer menu / aim pipe
   R           Rotate preview           G           Switch gate width
   R           Refit existing gate with hammer before choosing a piece
-  V           Change view              Home        Return in Sandbox
+  V           Change view
   H           Controls                 H then P    Classic practice
   H then J    Field notes              H then Tab  World and co-op
   F5          Save this world          M           Toggle sound
   F11         Fullscreen               F1          Toggle interface
 
-Only on classic coasts, offline, H then L switches modes. In the classic
-guide, R twice clears the current seed in that mode. N twice switches
-between seeds 417 and 932. Use the menus for woodland worlds.
+On classic Survival coasts, open H offline. Press R twice to reset
+the current seed. Press N twice to switch between seeds 417 and 932.
+Use the menus for woodland worlds.
 
 If you run out of stamina, release Shift and wait until the bar reaches
 a quarter. Holding Shift continuously leaves you at normal speed.
@@ -507,6 +477,3 @@ each cell you want to shelter.
 
 The current maps have boundaries and the mountains are scenery. If a follower
 gets caught on a rock, guide it around in smaller steps or ride it clear.
-In Sandbox, Home returns you to the clearing. This shortcut is disabled
-while threatened, when carrying timber or when riding an animal with
-cargo. In Survival, walk or ride back.

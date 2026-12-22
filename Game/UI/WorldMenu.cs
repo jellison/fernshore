@@ -223,8 +223,7 @@ public partial class WorldMenu : Control {
         }
         Button("new","New world",row,()=>Open(Page.New),worlds.Count==0,width:400);row+=64;
         Button("load","Load world",row,()=>Open(Page.Load),width:400);row+=64;
-        Button("join","Join LAN game",row,()=>Open(Page.Join),width:400);row+=64;
-        Button("sandbox","Sandbox",row,()=>Start("Opening sandbox…",Game.OpenSandbox),width:400);row+=74;
+        Button("join","Join LAN game",row,()=>Open(Page.Join),width:400);row+=74;
         DrawLine(new(x,y+row),new(x+400,y+row),new Color(sage,.26f));
         Button("quit","Quit game",row+14,Quit,width:400);
     }
@@ -277,7 +276,7 @@ public partial class WorldMenu : Control {
         }
         for(int i=first;i<Math.Min(first+PerPage,worlds.Count);i++){
             var w=worlds[i];
-            string kind=w.Wilderness?"Woodland":w.Survival?"Classic coast":"Sandbox";
+            string kind=w.Wilderness?"Woodland":"Classic coast";
             string details=$"{kind}   ·   Seed {w.Seed}   ·   {w.Tames} tame{(w.Tames==1?"":"s")}   ·   {w.Pieces} piece{(w.Pieces==1?"":"s")}";
             Button("slot"+(i-first),w.Name,211+(i-first)*86,()=>Load(w),false,details,567,
                 hint:w.SavedUtc.ToLocalTime().ToString("MMM d, HH:mm"));

@@ -16,7 +16,7 @@ GAME = Path(__file__).resolve().parents[1] / "Game"
 
 def play(folder, executable, probe, *, baseline=False):
     args = [executable] if executable else [os.environ.get("GODOT", "godot"), "--path", str(GAME)]
-    args.extend(["--headless", "--fixed-fps", "60", "--", "--sandbox", "--loopback", "--save-dir=" + str(folder)])
+    args.extend(["--headless", "--fixed-fps", "60", "--", "--starter-fixture", "--loopback", "--save-dir=" + str(folder)])
     if probe:
         args.append("--probe=" + probe)
         if baseline:

@@ -24,8 +24,8 @@ public partial class Expedition {
     // Lock one identity for the whole menu. A follower walking past an open
     // cargo screen can never redirect a transfer intended for a different tame.
     public string CargoId=>cargoId;
-    public bool CanAccessCargo=>ChestOpen?ViewedChest!=null:Selected.Body!=null;
-    public void ClearCargo(){cargoId=null;preview=default;ChestOpen=false;chestPreview=null;}
+    public bool CanAccessCargo=>NearbyOpen?!Mounted&&NearbyChestCount>0:ChestOpen?ViewedChest!=null:Selected.Body!=null;
+    public void ClearCargo(){cargoId=null;preview=default;NearbyOpen=ChestOpen=false;chestPreview=null;}
     public bool SelectCargo(){
         ClearCargo();
         bool Choose(Carrier c){
@@ -83,12 +83,12 @@ public partial class Expedition {
     public bool AtStockpile=>NearStack(me);
     public string UnloadHint=>UnloadProblem(me,Selected);
     public bool UnloadReady=>UnloadHint==null;
-    public string CargoName=>ChestOpen?"Timber chest":Selected.Name;
+    public string CargoName=>NearbyOpen?"Nearby chests":ChestOpen?"Timber chest":Selected.Name;
     public bool PackBusy=>Selected.Rider is {} rider && rider!=PlayerId;
     public string Gear=>Selected.Pack?.Gear;
-    public int PackCount(string key)=>(ChestOpen?ViewedChest?.Items:Selected.Pack?.Items)?.GetValueOrDefault(key)??0;
-    public int PackWeight=>(ChestOpen?ViewedChest?.Items:Selected.Pack?.Items) is {} items?Cargo.Weight(items):0;
-    public int PackCapacity(string gear)=>ChestOpen?ChestCapacity:Cargo.Capacity(gear,Selected.Animal);
+    public int PackCount(string key)=>NearbyOpen?CraftCount(key)-Have(key):(ChestOpen?ViewedChest?.Items:Selected.Pack?.Items)?.GetValueOrDefault(key)??0;
+    public int PackWeight=>NearbyOpen?RecipeChests.Sum(c=>Cargo.Weight(c.Items)):(ChestOpen?ViewedChest?.Items:Selected.Pack?.Items) is {} items?Cargo.Weight(items):0;
+    public int PackCapacity(string gear)=>NearbyOpen?NearbyChestCount*ChestCapacity:ChestOpen?ChestCapacity:Cargo.Capacity(gear,Selected.Animal);
     public int BagWeight=>Cargo.Weight(me.Bag);
     Beast ActiveHerd {
         get {
@@ -150,12 +150,16 @@ public partial class Expedition {
         if(c.Rider!=null)return c.Pack.Gear=="saddle" && Cargo.Weight(u.Bag)<=free ? count:0;
         return toPack?Math.Min(count,Math.Max(0,free)/Cargo.Mass(item)):count;
     }
-    public int Transferable(string item,bool toPack)=>ChestOpen?ChestLimit(me,ViewedChest,item,toPack):TransferLimit(me,Selected,item,toPack);
+    public int Transferable(string item,bool toPack)=>NearbyOpen?NearbyLimit(me,RecipeChests,item,toPack):ChestOpen?ChestLimit(me,ViewedChest,item,toPack):TransferLimit(me,Selected,item,toPack);
     // Bind requests to the gear, rider and two stack counts shown at issue time.
     // This uses the existing command field so v3 save files stay compatible.
     static string StackStamp(Member u,Carrier c,string item)=>
         FormattableString.Invariant($"{c.Pack.Gear}|{c.Rider}|{u.Bag.GetValueOrDefault(item)}|{c.Pack.Items.GetValueOrDefault(item)}");
     public void TransferAmount(string kind,bool toPack,int count){
+        if(NearbyOpen){
+            Issue(new Operation("nearby",Item:kind,Incoming:toPack,Count:count,Expected:NearbyStamp(me,RecipeChests,kind)));
+            return;
+        }
         if(ChestOpen){
             var chest=ViewedChest;
             if(chest==null || kind==null){Tell("Stand within reach of the chest");return;}

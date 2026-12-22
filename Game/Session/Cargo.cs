@@ -11,7 +11,7 @@ public sealed class PackData {
 public static class Cargo {
     public const int Limit=300, MaxStack=99999, Haul=24;
     public static int Mass(string key)=>key switch {
-        "timber"=>40, "saddle"=>35, "harness"=>12, "axe"=>14, "knife"=>3, "pipe"=>4,
+        "timber"=>4, "saddle"=>35, "harness"=>12, "axe"=>14, "spear"=>9, "pipe"=>4,
         "hammer" or "hoe"=>10,
         "stone"=>5, "wood"=>6, "reed" or "dart" or "bloom" or "poppy"=>1,
         _=>throw new ArgumentException("Unknown item")

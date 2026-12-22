@@ -41,6 +41,7 @@ class Client:
         self.sock = sock
         self.profile = profile
         self.acks = []
+        self.jabs = []
         self.edits = []
         self.state = self.frame = None
         self.send(Type="hello", Profile=profile, Seq=7)
@@ -71,6 +72,8 @@ class Client:
             conserved(self.camp)
         elif kind == "frame":
             self.frame = p["Frame"]
+        elif kind == "jab":
+            self.jabs.append(p["Player"])
         elif kind == "ack":
             self.acks.append(p["Result"])
         elif kind == "edit":
@@ -211,7 +214,7 @@ def server(directory, mode, *, survival=False):
     exe = os.environ.get("FERN_EXE")
     args = [exe, "--headless"] if exe else [os.environ.get("GODOT", "godot"), "--headless", "--path", str(GAME)]
     stop = (directory / f"stop-{uuid.uuid4().hex}").resolve()
-    args += ["--", "--" + mode, "--survival" if survival else "--sandbox",
+    args += ["--", "--" + mode, "--survival" if survival else "--starter-fixture",
              "--loopback", f"--port={port}", f"--save-dir={save.resolve()}",
              "--seed=417", f"--stop-file={stop}"]
     log = directory / "server.log"

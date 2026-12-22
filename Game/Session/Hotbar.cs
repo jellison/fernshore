@@ -7,7 +7,7 @@ using static CoastKit;
 public partial class Expedition {
     // Slots point into the owner's bag. Binding, swapping and clearing never
     // relocate a stack or move weight out of the player's carried load.
-    public static bool CanBind(string item)=>item is "pipe" or "knife" or "axe" or "hammer" or "hoe" or "bloom" or "harness" or "saddle";
+    public static bool CanBind(string item)=>item is "pipe" or "spear" or "axe" or "hammer" or "hoe" or "bloom" or "harness" or "saddle";
     public static bool ValidBindings(UserPose user){
         if(!double.IsFinite(user.LastShot)||user.Selected is < -1 or >=8)return false;
         if(user.Belt==null)return user.Selected==-1;
@@ -88,7 +88,7 @@ public partial class Expedition {
         handGear.Visible=!shoulder&&HeldItem!=null;
         float speed=IsGuest?latest?.Users.FirstOrDefault(v=>v.Id==PlayerId)?.Speed??0:Flat(Walker.GetRealVelocity()).Length();
         float swing=(float)((Seconds-lastSwing)/.34);
-        float kick=HeldItem=="pipe"?Recoil(me):swing is >=0 and <=1?Mathf.Sin(Mathf.Pi*swing):0;
+        float kick=HeldItem=="spear"?JabPhase(me):HeldItem=="axe"?ChopPhase(me):HeldItem=="pipe"?Recoil(me):swing is >=0 and <=1?Mathf.Sin(Mathf.Pi*swing):0;
         handGear.Present(shoulder?null:HeldItem,Aiming,kick,speed,dt,Have("dart")>0);
     }
     void HandHint(){
@@ -110,11 +110,10 @@ public partial class Expedition {
                     Hint="Dart range   ·   5–14 m";
                 else if(subject==null&&plant==null&&Focus==null)Hint=Aiming?"":"Hold right mouse to aim";
                 break;
+            case "spear":Tip="Left click   Jab   ·   2.3 m";break;
             case "hammer":
                 Tip="Right click   Choose a building piece";
                 break;
-            case "axe": if(plant?.Kind=="timber")Hint="Left click   ·   Cut "+TimberYield(plant)+" timber";break;
-            case "knife":if(plant?.Kind=="poppy")Hint="Left click   ·   Cut Duskbell";break;
             case "bloom":if(subject?.State is {Trait:null})Tip="Left click   ·   Offer Sunbloom";break;
             case "harness":case "saddle":Tip="Left click   ·   Fit "+Cargo.Label(HeldItem);break;
         }
@@ -128,10 +127,15 @@ public partial class Expedition {
             case "hammer":
                 Tell("Right click   Choose a building piece");
                 break;
-            case "axe":case "knife":
-                lastSwing=Seconds;
-                if(plant?.Kind==(item=="axe"?"timber":"poppy"))Issue(new Operation("gather",plant.Id));
-                else Tell(item=="axe"?"Aim at fallen timber":"Aim at a Duskbell");
+            case "spear":
+                if(Seconds-me.JabStart>=JabDuration && Seconds>=me.StepEnd)
+                    Issue(new Operation("jab",Slot:me.Selected,AimYaw:yaw,AimPitch:pitch,Shoulder:shoulder));
+                break;
+            case "axe":
+                if(Seconds>=me.StepEnd && Seconds-Math.Max(me.ChopStart,me.LastChopRequest)>=ChopDuration){
+                    me.LastChopRequest=Seconds;
+                    Issue(new Operation("chop",plant?.Kind=="timber"?plant.Id:null));
+                }
                 break;
             case "bloom":
                 if(subject!=null&&subject.State.Trait==null)Issue(new Operation("offer",subject.State.Id));

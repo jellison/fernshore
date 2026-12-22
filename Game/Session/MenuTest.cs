@@ -76,10 +76,9 @@ public partial class Expedition {
             Check(Notice=="Game saved","Quick save from the field");
             Tap(Key.Escape);await Draw();await Hit("load");await Snap("Load");await Hit("slot1",true);
             Check(!InMenu&&WorldId==id&&WorldName=="Aspen Vale","Load older world from list");
-            Tap(Key.Escape);await Draw();await Hit("title",true);await Hit("sandbox",true);
-            Check(!InMenu&&!Survival&&Dino!=null,"Open classic sandbox with Bracken");
-            Tap(Key.Escape);await Draw();await Hit("title",true);await Hit("load");await Hit("slot1",true);
-            Check(Wilderness&&WorldId==id&&store.ListWorlds().Count==3,"Return from classic coast to a named woodland");
+            Tap(Key.Escape);await Draw();await Hit("title",true);
+            await Hit("continue",true);
+            Check(Wilderness&&Survival&&WorldId==id&&store.ListWorlds().Count==2,"Continue stays in the last Survival world");
             Tap(Key.Escape);await Draw();await Hit("resume");
             Check(!InMenu&&!IsPaused&&Input.MouseMode==Input.MouseModeEnum.Captured,"Resume returns mouse control to the game");
             GD.Print("PASS  World menu: "+count+" checks");RequestExit();

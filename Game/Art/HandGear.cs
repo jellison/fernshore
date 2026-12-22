@@ -6,13 +6,42 @@ using static System.MathF;
 // The grip and item share a surface and cast no shadows onto the world.
 public partial class HandGear : Node3D {
     static readonly Dictionary<string, ArrayMesh> shapes=new();
-    MeshInstance3D tool;
+    MeshInstance3D tool,sleeve;
+    internal static readonly Vector3 GripWrist=new(.074f,-.017f,.018f);
     string shown;
     float time,focus,lift,pace,phase;
+
+    // Both camera views crest at 28% and contact the trunk halfway through.
+    internal static (float wind,float strike) ChopWeights(float phase){
+        float cut=Mathf.SmoothStep(.28f,.5f,phase);
+        return (Mathf.SmoothStep(0,.28f,phase)*(1-cut),cut*(1-Mathf.SmoothStep(.54f,1,phase)));
+    }
+    // Draw back, drive the point to full reach at 240 ms, then recover.
+    internal static (float draw,float thrust) JabWeights(float phase){
+        float extend=Mathf.SmoothStep(.18f,.40f,phase);
+        return (Mathf.SmoothStep(0,.18f,phase)*(1-extend),
+            extend*(1-Mathf.SmoothStep(.46f,1,phase)));
+    }
+    internal static ArrayMesh SpearMesh(){
+        if(!shapes.TryGetValue("worldSpear",out var mesh))
+            shapes["worldSpear"]=mesh=new Carver().Build("spear",false,false);
+        return mesh;
+    }
+    internal static ArrayMesh AxeMesh(){
+        if(!shapes.TryGetValue("worldAxe",out var mesh))
+            shapes["worldAxe"]=mesh=new Carver().Build("axe",false,false);
+        return mesh;
+    }
 
     public override void _Ready(){
         AddChild(tool=new MeshInstance3D{
             Name="InHand", Layers=3, Visible=false,
+            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        if(!shapes.TryGetValue("sleeve",out var mesh))
+            shapes["sleeve"]=mesh=new Carver().Build("sleeve",false,false);
+        AddChild(sleeve=new MeshInstance3D{
+            Name="AxeSleeve",Mesh=mesh,Layers=3,Visible=false,
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off
         });
         // Compress camera-space depth to keep the tip inside the player's
@@ -21,8 +50,9 @@ public partial class HandGear : Node3D {
     }
     public void Present(string item,bool aiming,float kick,float speed,float dt,bool loaded){
         if(tool==null)return;
+        sleeve.Visible=item is "axe" or "spear";
         bool pipe=item=="pipe";
-        if(item is not ("pipe" or "axe" or "knife" or "bloom" or "hammer" or "hoe")){
+        if(item is not ("pipe" or "axe" or "spear" or "bloom" or "hammer" or "hoe")){
             tool.Visible=false;shown=null;lift=focus=0;return;
         }
         var key=pipe&&loaded ? "loaded" : item;
@@ -57,11 +87,31 @@ public partial class HandGear : Node3D {
                 (hoe ? new Vector3(-.123f,-.032f,-.106f) : new Vector3(-.122f,-.005f,-.092f))*stroke;
             tool.Rotation=new Vector3((hoe?1.03f:1.19f)-.37f*low-(hoe?.67f:.91f)*stroke,
                 .32f+.06f*stroke,(hoe?.05f:.34f)+(hoe?.37f:.24f)*stroke+.04f*drift*Cos(phase));
-        }else{
-            bool axe=item=="axe";
-            tool.Position=(axe ? new Vector3(.272f,-.193f,-.47f) : new(.223f,-.17f,-.412f))
-                +sway+new Vector3(-.088f,.038f,-.135f)*kick;
-            tool.Rotation=new Vector3(1.24f-.3f*low-.82f*kick,.3f,.11f+.05f*drift*Cos(phase));
+        }else if(item=="axe"){
+            var (wind,strike)=ChopWeights(kick);
+            // Sweep across the view, turning the cutting edge into the trunk.
+            float sweep=.12f-.54f*wind+.46f*strike;
+            var plane=new Basis(Vector3.Back,sweep);
+            tool.Position=sway+new Vector3(.26f,-.35f,-.47f)+
+                plane*new Vector3(0,.16f+.14f*wind,0)+new Vector3(0,.08f*strike,-.02f*wind-.055f*strike);
+            tool.Basis=plane*new Basis(Vector3.Right,1.31f-.3f*low+.40f*wind-.24f*strike)*
+                new Basis(Vector3.Back,.12f+.43f*strike);
+
+        }else if(item=="spear"){
+            var (draw,thrust)=JabWeights(kick);
+            tool.Position=new Vector3(.253f,-.194f,-.49f)+sway*(1-thrust)+
+                new Vector3(.051f,.012f,.104f)*draw+new Vector3(-.15f,.103f,-.379f)*thrust;
+            var point=new Vector3(.105f+.13f*draw,.355f-.10f*draw,-1.72f).Lerp(new(0,0,-2.25f),thrust);
+            tool.Basis=Basis.LookingAt(point-tool.Position)*new Basis(Vector3.Back,-.39f+.20f*thrust);
+        }
+        if(sleeve.Visible){
+            // Only the glove rotates with the haft. Keep the forearm running
+            // from inside the glove through the lower right edge of the view.
+            var wrist=tool.Transform*GripWrist;
+            var forearm=new Vector3(.49f,-.51f,-.16f)-wrist;
+            var frame=Basis.LookingAt(-forearm);
+            frame.Z=forearm/.5f;
+            sleeve.Transform=new Transform3D(frame,wrist);
         }
     }
 
@@ -71,13 +121,14 @@ public partial class HandGear : Node3D {
         static readonly Color Hide=new("5e3628"), Hem=new("aa6541"), Palm=new("885032"),
             Reed=new("cd8c4d"), Honey=new("e8b670"), Jade=new("326c63"), Cord=new("e7be78"),
             Flint=new("68828a"), Edge=new("c1d6ce");
-        public ArrayMesh Build(string item,bool loaded){
+        public ArrayMesh Build(string item,bool loaded,bool glove=true){
             surface.Begin(Mesh.PrimitiveType.Triangles);
-            Glove(item=="pipe",item is "hammer" or "hoe");
-            if(item=="pipe")Pipe(loaded);
+            if(glove)Glove(item=="pipe",item is "hammer" or "hoe",item is "axe" or "spear");
+            if(item=="sleeve")Sleeve(Vector3.Zero,Z*250,2);
+            else if(item=="pipe")Pipe(loaded);
             else if(item=="bloom")Flower();
             else if(item is "hammer" or "hoe")WorkTool(item=="hoe");
-            else Tool(item=="axe");
+            else Tool(item=="axe",glove);
             var result=surface.Commit();
             surface.Dispose();
             result.SurfaceSetMaterial(0,new StandardMaterial3D{
@@ -118,9 +169,7 @@ public partial class HandGear : Node3D {
                 if(j!=2)Tri(p,r,s,tone);
             }
         }
-        void Glove(bool pipe,bool longSleeve){
-            Vector3 wrist=new(74,-17,18),elbow=pipe ? new(258,-146,150) : new(219,87,198);
-            float length=longSleeve?2.4f:1;
+        void Sleeve(Vector3 wrist,Vector3 elbow,float length){
             Rod(wrist,wrist.Lerp(elbow,length),37,Hide,37+17*length,16);
             void Strap(float t,float span,float r,Color c)=>Rod(wrist.Lerp(elbow,t),wrist.Lerp(elbow,t+span),r,c,r+17*span,16);
             Strap(.02f,.09f,42,Hem);Strap(.017f,.014f,43,Cord);
@@ -130,6 +179,10 @@ public partial class HandGear : Node3D {
             Strap(.134f,.004f,42,Cord);Strap(.191f,.005f,43,Cord);
             Strap(.238f,.011f,43,Hem);
             Strap(.262f,.02f,44,Cord);Strap(.34f,.09f,46,Hem);Strap(.43f,.018f,47,Cord);
+        }
+        void Glove(bool pipe,bool longSleeve,bool separateSleeve){
+            var wrist=GripWrist*1000;
+            if(!separateSleeve)Sleeve(wrist,pipe ? new(258,-146,150) : new(219,87,198),longSleeve?2.4f:1);
             Orb(wrist,new(45,36,38),Hide);
             Orb(new(42,-6,5),new(43,38,53),Hide);
             // Palm heel, overlapping thumb, then individually bent fingers.
@@ -217,9 +270,9 @@ public partial class HandGear : Node3D {
                 Segment(-168,-165,20,new("ce542b"));
             }
         }
-        void Tool(bool axe){
-            float top=axe?-277:-83;
-            Segment(top,156,16,Reed,18,true);
+        void Tool(bool axe,bool firstPerson){
+            float top=axe?-277:-1170;
+            Segment(top,axe?156:firstPerson?310:465,16,Reed,18,true);
             Segment(-66,78,18.8f,Hide);
             for(int i=0;i<17;i++)Segment(-66+i*8,-59+i*8,19.2f,Hem);
             Binding(-79,20,13);
@@ -241,7 +294,18 @@ public partial class HandGear : Node3D {
                     Lash(c+Y*4,d+Y*4,i%2==0?Cord:Honey);
                 }
             }else{
-                Blade(new Vector2[]{new(21,-70),new(-18,-70),new(-31,-115),new(-27,-147),new(-18,-185),new(-12,-198),new(-11,-210),new(-5,-227),new(15,-184),new(26,-140),new(28,-104)},new(4,-133),12);
+                // Split ash shaft, knapped flint point and fiber lashings.
+                Blade(new Vector2[]{new(0,-1380),new(38,-1292),new(56,-1210),new(34,-1166),
+                    new(13,-1148),new(-14,-1148),new(-34,-1168),new(-55,-1212),new(-35,-1299)},
+                    new(0,-1220),18,1.05f);
+                Segment(-1174,-1092,20,Jade);
+                Binding(-1155,22,36);Binding(-1094,20,17);
+                for(int k=0;k<4;k++){
+                    float z=-1140+k*11;
+                    Rod(new(-18,12,z),new(18,12,z+16),3,Honey);
+                    Rod(new(-18,-12,z),new(18,-12,z+16),3,Honey);
+                }
+                if(!firstPerson)Binding(441,19,28);
             }
         }
         void WorkTool(bool hoe){
@@ -351,8 +415,9 @@ public partial class HandGear : Node3D {
                 Rod(P(-15,d,-24),P(-25,-d,25),4.5f,side<0?Cord:Hem);
             }
         }
-        void Blade(Vector2[] edge,Vector2 center,float thick){
-            Vector3 V(Vector2 p,float d)=>new(p.X,d,p.Y);
+        void Blade(Vector2[] edge,Vector2 center,float thick,float roll=0){
+            var orientation=new Basis(Z,roll);
+            Vector3 V(Vector2 p,float d)=>orientation*new Vector3(p.X,d,p.Y);
             for(int sign=-1;sign<=1;sign+=2){
                 var root=V(center,sign*thick);
                 Vector3 Facet(int k)=>V(edge[k].Lerp(center,.2f+.09f*(k%3)),sign*thick*(.36f+.1f*(k%4)));

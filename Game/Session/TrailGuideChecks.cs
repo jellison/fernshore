@@ -62,7 +62,7 @@ public partial class Expedition {
             Tap(Key.N);
             Walker.Position=Surface(new(2,7),.04f);
             b.Body.Position=Surface(new(0,5),.04f);
-            chest.Items["timber"]=75;
+            chest.Items["timber"]=750;
             Check(SurvivalAdvice().Goal.Contains("room"),"A full chest gets a storage warning");
             chest.Items.Clear();
             Check(SurvivalAdvice().Goal.Contains("Unload"),"A nearby empty chest prompts an unload");

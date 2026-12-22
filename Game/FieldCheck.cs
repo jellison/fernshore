@@ -433,10 +433,10 @@ public partial class FieldCheck : Node
             Game.StagePack();await Advance(6);
             Tap(Key.F);await Advance(4);
             Check(Game.CargoName=="Ochre","F opens the correct tame");
-            Push(Game.Hud.GearBox("harness"));
+            Push(Game.Hud.GridItem("harness"),true);
             Check(Game.Gear=="harness","Harness fits by mouse");
             MoveStack("timber");await Advance(2);
-            Check(Game.PackWeight==960 && Game.Have("timber")==0,"T loads all 24 timber on Ochre");
+            Check(Game.PackWeight==96 && Game.Have("timber")==0,"T loads all 24 timber on Ochre");
             MoveStack("bloom");MoveStack("stone");MoveStack("poppy");
             Tap(Key.Tab);Game.FramePack();Game.ShowHud=true;await Advance(5);
             Tap(Key.F);Game.Tell("",0);PointAt(Game.Hud.Size*.5f);await Advance(3);
@@ -449,11 +449,11 @@ public partial class FieldCheck : Node
             Check(Game.Hud.HoverDetail=="saddle","Saddle recipe displays after a hover");
             await Capture(folder,"craft.png");
             Push(saddle,true);await Advance(2);
-            Check(Game.Have("saddle")==1 && Game.Have("knife")==1 && Game.Have("reed")==5 &&
-                Game.Have("wood")==3,"Saddle double-click charges materials and keeps the knife");
+            Check(Game.Have("saddle")==1 && Game.Have("spear")==1 && Game.Have("reed")==5 &&
+                Game.Have("wood")==3,"Saddle double-click charges materials and keeps the spear");
             Tap(Key.Tab);Tap(Key.F);await Advance(2);
-            Push(Game.Hud.GearBox("saddle"));
-            Check(Game.Gear=="harness" && Game.PackWeight>=960,"Disabled swap does not affect cargo");
+            Push(Game.Hud.GridItem("saddle"),true);
+            Check(Game.Gear=="saddle" && Game.PackWeight>=96,"Lighter cargo permits a saddle swap");
             Game.Walker.Position=Game.Surface(new(-.5f,6.9f),.04f);
             Game.SetCamera(.13f,-.04f);await Advance(5);
             Check(Game.AtStockpile && Game.UnloadReady,"Approached the camp stack with the pack open");
@@ -464,7 +464,6 @@ public partial class FieldCheck : Node
             await Capture(folder,"cargo.png");
             Push(Game.Hud.UnloadBox);
             Check(Game.Stock.TimberLeft==64 && Game.PackCount("timber")==0,"Mouse unloads to the nearby stockpile");
-            Push(Game.Hud.GearBox("saddle"));
             Check(Game.Gear=="saddle" && Game.Have("harness")==1,"Mouse swaps gear and keeps harness");
             Tap(Key.Tab);Tap(Key.H);Tap(Key.J);await Capture(folder,"notes.png");
             return;

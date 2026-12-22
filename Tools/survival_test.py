@@ -47,14 +47,14 @@ def exercise(seed, method, trait):
             assert part == expected
         timber = [s for s in coast["Field"]["Spots"] if s["Kind"] == "timber"]
         assert sum(bool(s.get("Shore")) for s in timber) == 4
-        assert all((s["Ready"] > coast["Frame"]["Seconds"]) == bool(s.get("Shore")) for s in timber)
+        assert all(s.get("Cuts", 0) == int(bool(s.get("Shore"))) and s["Ready"] == 0 for s in timber)
         assert {"wood", "stone", "reed", "bloom", "timber"} <= set(coast["Field"]["Discoveries"])
         for world, rider in ((coast, player), (resumed, None)):
             frame = world["Frame"]
             user = frame["Users"][0]
             assert world["World"] == fresh["World"] and user["Id"] == player and not user["Deaths"]
             assert user["Bag"] == coast["Frame"]["Users"][0]["Bag"]
-            assert user["Bag"]["axe"] == user["Bag"]["knife"] == 1
+            assert user["Bag"]["axe"] == user["Bag"]["hoe"] == 1
             assert user["Bag"].get("bloom", 0) == (2 if method == "dart" else 0)
             assert user["Belt"] == coast["Frame"]["Users"][0]["Belt"]
             assert frame["Danger"]["Hunter"]["Id"] == origin["Danger"]["Hunter"]["Id"]

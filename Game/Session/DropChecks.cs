@@ -23,22 +23,22 @@ public partial class Expedition
             }
         }
         Rebuild(417);SetPause(false);SetCamera(0,-.05f);await Wait(5);
-        me.Bag=new(){{"timber",8},{"pipe",1}};
-        Check(Overloaded(me),"Eight pieces of timber exceed the satchel threshold");
+        me.Bag=new(){{"timber",75},{"pipe",1}};
+        Check(Overloaded(me),"75 pieces of timber and a pipe exceed the satchel threshold");
         DropItem("timber",true,false);
         var loose=Danger.Caches.Single();
-        Check(loose.Loose&&loose.Items["timber"]==1&&Have("timber")==7&&!Overloaded(me),
+        Check(loose.Loose&&loose.Items["timber"]==1&&Have("timber")==74&&!Overloaded(me),
             "Single drop moves one item to the ground and clears encumbrance");
-        ApplyCommand(me,new Operation("drop",PlayerId,Item:"timber",Count:1,Expected:"8",Seq:localSeq));
-        Issue(new Operation("drop",PlayerId,Item:"timber",Count:1,Expected:"8"));
-        Issue(new Operation("drop",PlayerId,Item:"timber",Count:-1,Expected:"7"));
-        Check(Have("timber")==7&&loose.Items["timber"]==1,
+        ApplyCommand(me,new Operation("drop",PlayerId,Item:"timber",Count:1,Expected:"75",Seq:localSeq));
+        Issue(new Operation("drop",PlayerId,Item:"timber",Count:1,Expected:"75"));
+        Issue(new Operation("drop",PlayerId,Item:"timber",Count:-1,Expected:"74"));
+        Check(Have("timber")==74&&loose.Items["timber"]==1,
             "Replay, stale count and negative drop do not duplicate a stack");
         DropItem("timber",true,true);
         DropItem("pipe",true,true);
         await Wait(3);
         var pipe=Danger.Caches.Single(c=>c.Items.ContainsKey("pipe"));
-        Check(Danger.Caches.Count==2&&loose.Items["timber"]==8&&Have("timber")==0&&Have("pipe")==0&&
+        Check(Danger.Caches.Count==2&&loose.Items["timber"]==75&&Have("timber")==0&&Have("pipe")==0&&
               bundles[loose.Id].Loose&&bundles[pipe.Id].Visible&&recoveryTarget==null,
             "Matching drops merge, different items stay separate and E is free when looking away");
         var saved=RecordFormat.Decode<DiskWorld>(RecordFormat.Encode(DiskImage()));

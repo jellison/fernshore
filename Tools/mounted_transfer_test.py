@@ -31,7 +31,7 @@ def run(root):
     for user in frame["Users"]:
         rider = user["Id"] == guests[0].player
         user["Pos"].update(X=0.2, Y=3.1, Z=4.6 if rider else 5.8)
-        user["Bag"] = {"reed": 20 if rider else 3}
+        user["Bag"] = {"reed": 632 if rider else 3}
     path.write_text(json.dumps(doc))
 
     with server(root, "dedicated") as s:
@@ -49,7 +49,7 @@ def run(root):
                 return (d.get("Rider") == rider and d["Pack"]["Gear"] == "saddle"
                         and d["Pack"]["Items"].get("timber", 0) == pack
                         and bags[a.player].get("timber", 0) == hand
-                        and bags[a.player]["reed"] == 20
+                        and bags[a.player]["reed"] == 632
                         and bags[b.player] == {"reed": 3}
                         and c.camp["TimberLeft"] + hand + pack == 44)
             s.until(lambda: all(agrees(c) for c in guests), "rider and stack balances")
@@ -59,7 +59,7 @@ def run(root):
         balance(4, 13, None)
         action(s, a, "mount", Id=bracken)
         balance(4, 13, a.player)
-        # 17 timber and 20 fiber weigh exactly 70 kg. Either direction
+        # 17 timber and 632 fiber weigh exactly 70 kg. Either direction
         # must work, and stale requests from before mounting must fail.
         transfer(a, bracken, 1, True, False, Expected="saddle||4|13")
         request, receipt = transfer(a, bracken, 4, True, Expected=f"saddle|{a.player}|4|13")

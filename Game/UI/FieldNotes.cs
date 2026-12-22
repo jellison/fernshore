@@ -25,14 +25,14 @@ public partial class FieldGuide {
             $"Guard within {(int)CoastKit.WatchDistance} m for {CoastKit.WatchSeconds} s. Feed with E.");
         Separator(316);
         Label("The timber run",title,23,34,355,parchment);
-        RightLabel("Four windfalls   ·   24 timber",body,16,830,355,muted);
+        RightLabel("Four axe hits   ·   24 timber",body,16,830,355,muted);
         void Step(int n,string key,string text){
             float y=391+36*n;
             DrawItem(key,new(Left+50,Top+y),32);
             Label(text,body,17,85,y+6,parchment);
         }
         Step(0,"harness","Face a tame and press F. Fit a harness for hauling or a saddle to ride with E.");
-        Step(1,"axe","Craft an axe with C. Follow the trail north past the herd. Harvest fallen trunks with E.");
+        Step(1,"axe","Craft an axe with C. Follow the trail north past the herd. Equip it and left-click.");
         Step(2,"timber","Load timber with T. Close with Tab. J leads one tame. Shift + J calls or stops the group.");
         Step(3,"saddle","Press F by the camp stockpile to unload. Tab opens your own inventory.");
         Label("In inventory, X drops a stack. Shift + X drops one item. Use E to pick it back up.",body,16,34,541,muted);
@@ -74,12 +74,12 @@ public partial class FieldGuide {
         if(Game.Wilderness){
             Heading(140,"Gathering and building","E   Gather     ·     C   Crafting     ·     Q   Put away");
             Step(172,"axe","Gather flint and driftwood for tools. In Tab, drag a tool to any slot. Press its number to equip.");
-            Step(201,"hoe","Hold left click and drag the hoe to level ground. A flint axe cuts fallen logs for timber.");
+            Step(201,"hoe","Hold left click and drag the hoe to level ground. Equip the axe and hold left click at a tree.");
             Step(230,"hammer",$"Right-click with the hammer to build or salvage. Use timber in your bag or chests within {Game.StorageReach} m.");
         }else{
             Heading(140,"A place to settle","Choose dry ground with room to turn a mount.");
             Step(172,"axe","Gather flint and driftwood with E. Press C and double-click the flint axe.");
-            Step(201,"hammer","Use an axe to cut fallen logs. Equip a hammer and right-click to build. A hoe levels land.");
+            Step(201,"hammer","Equip the axe and hold left click at a tree. Equip a hammer and right-click to build. A hoe levels land.");
             Step(230,"wood","A chest costs 4 timber. Press F to open and T to store. Build a shelter for 8 or design your own.");
         }
         Separator(248);
@@ -101,7 +101,7 @@ public partial class FieldGuide {
             "Step back after each bite. Offer three in all.",
             "To switch methods, press G to end feeding.");
         Route(454,"dart",new Color("d3a7ed"),"Resilient   ·   Shorter exhaustion",
-            "Craft a knife, reed pipe and sleep dart.",
+            "Craft a reed pipe and sleep dart.",
             "Tab   Slot the pipe. Close and press its key.",
             $"Left-click at {CoastKit.ShotMin}–{CoastKit.ShotMax} m. Guard within 4 m for {CoastKit.WatchSeconds} s.",
             "Press E to feed a Sunbloom before it wakes.");
@@ -111,7 +111,7 @@ public partial class FieldGuide {
         else Heading(466,"Ride or haul",$"Best delivery   ·   {Game.Stock.LargestHaul} timber     /     Goal   ·   {Cargo.Haul} in a harness");
         var saddle=Game.PlanFor("saddle").Cost;
         Step(495,"harness","F   Fit gear. E   Ride with a saddle. J   Lead one tame. Shift + J   Call or stop the group.");
-        Step(521,"saddle",$"A harness takes {Game.PlanFor("harness").Cost["reed"]} fiber. A saddle needs a knife, {saddle["wood"]} driftwood, {saddle["reed"]} fiber and {saddle["timber"]} timber.");
+        Step(521,"saddle",$"A harness takes {Game.PlanFor("harness").Cost["reed"]} fiber. A saddle needs {saddle["wood"]} driftwood, {saddle["reed"]} fiber and {saddle["timber"]} timber.");
         Step(547,"timber",Game.Wilderness?
             $"Face a tame. T loads your timber into its pack or unloads the pack within {Game.StorageReach} m of a chest.":
             $"Face a tame. T loads timber or unloads within {Game.StorageReach} m of a chest. N points home. Z draws danger away.");

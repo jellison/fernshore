@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Use a full game client to switch modes and visit a different mode over LAN."""
+"""Use a full game client to verify Survival startup and visit another world over LAN."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json, os, subprocess, socket, time
@@ -21,12 +21,17 @@ def client(folder, probe, *args):
 with TemporaryDirectory(prefix="fernshore-modes-") as tmp:
     root = Path(tmp).resolve()
     guest = root / "visitor"
-    client(guest, "modes")
-    current = guest / "coast-932.json"
+    guest.mkdir()
+    retired = guest / "coast-417.json"
+    retired.write_bytes(b"unused")
+    (guest / "last-mode.txt").write_text("sandbox")
+    client(guest, "modes", "--sandbox", "--seed=417")
+    assert retired.read_bytes() == b"unused" and not (guest / "coast-932.json").exists()
+    current = guest / "survival-932.json"
     first = guest / "survival-417.json"
     private = json.loads(current.read_bytes())["State"]
     home = first.read_bytes()
-    assert private["Frame"]["Dino"] and json.loads(home)["State"]["Frame"]["Users"][0]["Bag"]["wood"]==2
+    assert private["Camp"]["Survival"] and "Dino" not in private["Frame"] and json.loads(home)["State"]["Frame"]["Users"][0]["Bag"]["wood"]==2
     world = root / "world"
     world.mkdir()
     host = play(world,417,"calm")

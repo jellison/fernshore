@@ -9,8 +9,8 @@ public partial class FieldGuide {
         "reed"=>"Bind a harness, saddle, pipe or dart.",
         "bloom"=>"Offer to a wild Parasaur with E.",
         "poppy"=>"Combine with fiber to make a sleep dart.",
-        "knife"=>"Equip to cut Duskbells. Keep for crafting.",
-        "axe"=>"Equip and click a fallen tree to gather timber.",
+        "spear"=>"Left-click to jab a nearby wild animal.",
+        "axe"=>"Hold left click at a trunk to gather timber.",
         "hammer"=>"Right-click to choose. Left-click to build or salvage.",
         "hoe"=>"Hold left-click and drag to level the ground.",
         "pipe"=>"Assign a slot, equip it, then left-click to fire.",
@@ -35,7 +35,7 @@ public partial class FieldGuide {
         var anchor=GridItem(key,item.Pack);
         if(!anchor.HasArea())return;
         var plan=item.Plan?Game.PlanFor(key):null;
-        int rows=item.Plan?plan.Cost.Count+(plan.NeedsKnife?1:0):0;
+        int rows=item.Plan?plan.Cost.Count:0;
         int w=PanelWidth,h=item.Plan?147+rows*32:PackOpen?150:119;
         float x=Start(item.Pack);
         float y=Margin+InventoryHeight(item.Pack)+8;
@@ -57,10 +57,10 @@ public partial class FieldGuide {
                 RightText("Need",bold,14,x+w-15,y+103,muted);
             }else RightText("Have / Need",bold,14,x+w-15,y+103,muted);
             float top=y+127;
-            void Ingredient(string ingredient,int n,bool tool=false){
+            void Ingredient(string ingredient,int n){
                 int have=Game.CraftCount(ingredient);
                 DrawItem(ingredient,new(x+29,top-4),28);
-                Ink(Cargo.Label(ingredient)+(tool?"   ·   kept":""),body,16,x+53,top+2,parchment,false,false);
+                Ink(Cargo.Label(ingredient),body,16,x+53,top+2,parchment,false,false);
                 if(shared){
                     int carried=Game.Have(ingredient);
                     RightText(carried.ToString(),bold,16,x+245,top+2,carried>0?parchment:muted);
@@ -70,7 +70,6 @@ public partial class FieldGuide {
                 top+=32;
             }
             foreach(var (material,n) in plan.Cost)Ingredient(material,n);
-            if(plan.NeedsKnife)Ingredient("knife",1,true);
             string reason=CraftIssue(key);
             Ink(reason??"Ready to craft",bold,15,x+15,y+h-14,reason==null?mint:amber,false,false);
             RightText(Cargo.Kg(Cargo.Mass(key)),bold,15,x+w-15,y+h-14,muted);

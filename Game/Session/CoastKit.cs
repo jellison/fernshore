@@ -6,11 +6,16 @@ using System.Text.Json.Serialization;
 // A site is stored in world coordinates. Its recovery deadline is measured in
 // simulated seconds so that stopping a server never replenishes the valley.
 public record Patch(string Id,string Kind,float X,float Z,double Ready=0,
-    [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] bool Shore=false);
-public record FieldData(Patch[] Spots,string[] Discoveries);
-public record Recipe(string Product,string Label,bool NeedsKnife,Dictionary<string,int> Cost);
+    [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] bool Shore=false,
+    [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] int Cuts=0);
+public record FieldData(Patch[] Spots,string[] Discoveries){
+    // Seeded forest trees only need save data once struck.
+    public Dictionary<int,int> Cuts {get;init;}=new();
+}
+public record Recipe(string Product,string Label,Dictionary<string,int> Cost);
 public sealed class HerdPose {
     public string Id {get;set;}
+    public WildHealth Health {get;set;}=new();
     public int Pattern {get;set;}
     public Point Pos {get;set;}
     public Point Home {get;set;}
@@ -42,14 +47,14 @@ public static class CoastKit {
         ["wood"]=("Driftwood",2),["poppy"]=("Duskbell",2),["timber"]=("Timber",6)
     };
     public static readonly Dictionary<string,Recipe> Plans=new(){
-        ["knife"]=new("knife","Flint knife",false,new(){{"stone",1},{"wood",1}}),
-        ["pipe"]=new("pipe","Reed pipe",true,new(){{"reed",2},{"wood",1}}),
-        ["dart"]=new("dart","Sleep dart",true,new(){{"poppy",1},{"reed",1}}),
-        ["harness"]=new("harness","Pack harness",false,new(){{"reed",3}}),
-        ["saddle"]=new("saddle","Parasaur saddle",true,new(){{"wood",2},{"reed",3}}),
-        ["axe"]=new("axe","Flint axe",false,new(){{"stone",1},{"wood",1}}),
-        ["hammer"]=new("hammer","Stone hammer",false,new(){{"stone",1},{"wood",1}}),
-        ["hoe"]=new("hoe","Flint hoe",false,new(){{"stone",1},{"wood",1}})
+        ["spear"]=new("spear","Flint spear",new(){{"stone",1},{"wood",1},{"reed",1}}),
+        ["pipe"]=new("pipe","Reed pipe",new(){{"reed",2},{"wood",1}}),
+        ["dart"]=new("dart","Sleep dart",new(){{"poppy",1},{"reed",1}}),
+        ["harness"]=new("harness","Pack harness",new(){{"reed",3}}),
+        ["saddle"]=new("saddle","Parasaur saddle",new(){{"wood",2},{"reed",3}}),
+        ["axe"]=new("axe","Flint axe",new(){{"stone",1},{"wood",1}}),
+        ["hammer"]=new("hammer","Stone hammer",new(){{"stone",1},{"wood",1}}),
+        ["hoe"]=new("hoe","Flint hoe",new(){{"stone",1},{"wood",1}})
     };
     public static readonly Recipe ShoreSaddle=Plans["saddle"] with {
         Cost=new(){{"wood",2},{"reed",6},{"timber",2}}
@@ -60,8 +65,9 @@ public static class CoastKit {
         bag.All(pair=>(Materials.ContainsKey(pair.Key)||Plans.ContainsKey(pair.Key))
             && pair.Value>=0 && pair.Value<=Cargo.MaxStack);
     public static bool ValidField(FieldData f)=>f?.Spots is {Length:>=5 and <=128} && f.Discoveries is {Length:<=6}
+        && f.Cuts is {Count:<=4096} && f.Cuts.All(t=>t.Key is >=0 and <4096 && t.Value is >=1 and <=4)
         && f.Spots.All(s=>s!=null&&RecordFormat.IsId(s.Id)&&s.Kind!=null&&Materials.ContainsKey(s.Kind)
-            && (!s.Shore||s.Kind=="timber") && Math.Abs(s.X)<110&&Math.Abs(s.Z)<110&&double.IsFinite(s.Ready)&&s.Ready>=0)
+            && (s.Cuts is >=0 and <4) && ((!s.Shore&&s.Cuts==0)||s.Kind=="timber") && Math.Abs(s.X)<110&&Math.Abs(s.Z)<110&&double.IsFinite(s.Ready)&&s.Ready>=0)
         && f.Spots.DistinctBy(s=>s.Id).Count()==f.Spots.Length &&
         f.Discoveries.All(k=>k!=null&&Materials.ContainsKey(k)) && f.Discoveries.Distinct().Count()==f.Discoveries.Length;
     public static bool LegacyValid(CoastState s)=>s!=null && s.Version is 1 or 2 &&
@@ -70,12 +76,12 @@ public static class CoastKit {
         (s.Version==1?s.Field==null:ValidField(s.Field) && s.Field.Spots.Length<=123 &&
            s.Field.Spots.All(p=>p.Kind!="timber") && !s.Field.Discoveries.Contains("timber") &&
            s.Frame.Users.All(u=>u.Bag.Keys.All(k=>k is not ("timber" or "saddle" or "harness" or "axe" or "hammer" or "hoe")) &&
-             u.Bag.GetValueOrDefault("knife")<=1 && u.Bag.GetValueOrDefault("pipe")<=1));
+             u.Bag.GetValueOrDefault("spear")<=1 && u.Bag.GetValueOrDefault("pipe")<=1));
     public static bool ValidHerd(HerdPose[] herd,HashSet<string> users){
         if(herd?.Length!=4)return false;
         int seen=0;
         foreach(var a in herd){
-            if(a==null||!RecordFormat.IsId(a.Id)||!a.Pos.Valid()||!a.Home.Valid()||!a.Destination.Valid()||
+            if(a?.Health?.Valid()!=true||!RecordFormat.IsId(a.Id)||!a.Pos.Valid()||!a.Home.Valid()||!a.Destination.Valid()||
                 a.Pattern is <0 or >3 || !float.IsFinite(a.Angle)||!(a.Speed is >=0 and <100)
                 || !(a.Timer is >=0 and <=1000) || !(a.Guard is >=0 and <=WatchSeconds)
                 || !(a.Energy is >=0 and <=1) || !(a.Winded is >=0 and <=10)

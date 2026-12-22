@@ -25,7 +25,7 @@ public partial class Expedition {
             await Tick(6);
             if(mode=="guest-coast"){
                 await Until(()=>IsGuest && Survival && Seed==417 && HasActiveTame && Dino==null,
-                    "Sandbox traveler joined a live survival coast",1200);
+                    "Survival traveler joined a live survival coast",1200);
                 var local=localBackup.State;
                 var mount=herd.Single(t=>t.State.Pack.Gear=="saddle");
                 await AimAt(mount.Body.Position+Vector3.Up*1.2f);
@@ -36,26 +36,22 @@ public partial class Expedition {
                 KeyPress(Key.H);KeyPress(Key.L);
                 await Until(()=>IsGuest && IsPaused && Survival,"Switching the host's mode is disabled");
                 DisconnectSession();
-                await Until(()=>!IsGuest && !Survival && WorldId==local.World && Seed==932 &&
-                    DinoId==local.Frame.Dino.Id && Starter!=null && Stock.TimberLeft==44,
-                    "Client returned to its original private sandbox");
+                await Until(()=>!IsGuest && Survival && WorldId==local.World && Seed==932 &&
+                    Dino==null && Starter==null && Stock.TimberLeft==0,
+                    "Client returned to the original private survival coast");
             }else if(mode=="modes"){
                 string fresh=WorldId;
                 await Until(()=>Survival && Seed==417 && Have("wood")==0,"First launch starts empty");
                 await AimAt(Surface(Xz(field.Spots[0]),.23f));KeyPress(Key.E);await Tick(3);
                 await Until(()=>Have("wood")==2,"Gathered before switching");
                 KeyPress(Key.H);KeyPress(Key.L);await Tick(3);
-                await Until(()=>!Survival && Seed==417 && Have("wood")==0,"Bracken world has a separate satchel");
-                KeyPress(Key.H);KeyPress(Key.N);KeyPress(Key.N);await Tick(3);
-                string second=WorldId;
-                await Until(()=>!Survival && Seed==932,"Moved Sandbox to seed 932");
-                KeyPress(Key.H);KeyPress(Key.L);await Tick(3);
-                await Until(()=>Survival && Seed==417 && WorldId==fresh && Have("wood")==2,"Recovered Survival and the original satchel");
-                KeyPress(Key.H);KeyPress(Key.P);await Tick(3);
+                await Until(()=>IsPaused && Survival && WorldId==fresh && Have("wood")==2,"L cannot switch modes");
+                KeyPress(Key.P);await Tick(3);
+                await Until(()=>Training && Survival && Starter==null && Dino==null,"Practice uses survival rules");
                 KeyPress(Key.H);KeyPress(Key.P);await Tick(3);
                 await Until(()=>Survival && WorldId==fresh && Have("wood")==2 && !Training,"Temporary rescue did not alter Survival");
-                KeyPress(Key.H);KeyPress(Key.L);await Tick(3);
-                await Until(()=>!Survival && Seed==932 && WorldId==second,"Each mode remembers its last seed");
+                KeyPress(Key.H);KeyPress(Key.N);KeyPress(Key.N);await Tick(3);
+                await Until(()=>Survival && Seed==932 && Have("wood")==0,"Second survival coast has a separate satchel");
             }else if(mode=="resume"){
                 await Until(()=>Seed==417 && Stock.TimberLeft==40 && Starter!=null && Starter.Open && Mounted
                     && Land.CaptureEdits().Count>0,"Reopened while mounted with open gate, edited soil and correct stock",4);

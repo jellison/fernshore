@@ -14,8 +14,8 @@ public partial class FieldGuide {
     public bool ChestOpen {get;private set;}
     public string HoverDetail=>hoverSeconds>=.32 && held==null ? hover.Key:null;
 
-    static readonly string[] inventoryOrder={"timber","wood","stone","reed","bloom","poppy","knife","axe","hammer","hoe","pipe","dart","harness","saddle"};
-    static readonly string[] shortcuts={"knife","pipe","dart","harness","saddle","axe","hammer","hoe"};
+    static readonly string[] inventoryOrder={"timber","wood","stone","reed","bloom","poppy","spear","axe","hammer","hoe","pipe","dart","harness","saddle"};
+    static readonly string[] shortcuts={"spear","pipe","dart","harness","saddle","axe","hammer","hoe"};
     const int Cols=6,Step=68,CellSize=62,PanelWidth=434,Pad=16,Margin=24;
     static readonly int gridSize=Cols*((inventoryOrder.Length+Cols-1)/Cols);
     readonly string[] bag=new string[gridSize], freight=new string[gridSize];
@@ -129,7 +129,6 @@ public partial class FieldGuide {
         if(!Game.Known(key))return "Find the materials first";
         if(plan.Product!="dart"&&Game.Have(key)>0)return "Already in your inventory";
         if(Game.Have(key)>=Cargo.MaxStack)return "Stack full";
-        if(plan.NeedsKnife && Game.CraftCount("knife")==0)return "A flint knife is required";
         foreach(var (item,n) in plan.Cost){
             int available=Game.CraftCount(item);
             if(available<n)return "Missing "+(n-available)+" "+Cargo.Label(item);
@@ -183,7 +182,7 @@ public partial class FieldGuide {
             return;
         }
         if(!PackOpen)return;
-        if(!ChestOpen && !item.Pack && item.Key is "harness" or "saddle" && GearBox(item.Key).HasPoint(cursor)){
+        if(!ChestOpen && !item.Pack && item.Key is "harness" or "saddle" && SaddleSlot.HasPoint(cursor)){
             Fit(item.Key);return;
         }
         if(item.Pack&&Crafting){Game.Tell("Switch to Inventory to drop items here");return;}
@@ -233,6 +232,9 @@ public partial class FieldGuide {
         if(hover.Plan){
             if(btn.DoubleClick)Make(hover.Key);
             return;
+        }
+        if(btn.DoubleClick&&PackOpen&&!ChestOpen&&!hover.Pack&&hover.Key is "saddle" or "harness"){
+            Fit(hover.Key);return;
         }
         held=new Grab(hover,Amount(hover.Key,hover.Pack),PackOpen?Amount(hover.Key,!hover.Pack):0,
             Game.CargoId,Game.Gear,cursor,btn.ShiftPressed);

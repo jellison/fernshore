@@ -19,8 +19,8 @@ def run():
         assert [p["Items"] for p in camp["Parts"] if "Items" in p] == [{"timber": 24}]
         patches = [p for p in restored["Field"]["Spots"] if p["Kind"] == "timber"]
         inland = [p for p in patches if not p.get("Shore")]
-        assert len(inland) == 4 and all(p["Ready"] > restored["Frame"]["Seconds"] for p in inland)
-        assert sum(p["Ready"] > 0 for p in patches if p.get("Shore")) == 3
+        assert len(inland) == 4 and all(p.get("Cuts") == 1 for p in inland)
+        assert sum(p.get("Cuts") == 1 for p in patches if p.get("Shore")) == 3
         for state in (delivered, restored):
             frame = state["Frame"]
             player = frame["Users"][0]
