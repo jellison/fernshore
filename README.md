@@ -22,13 +22,17 @@ In the Windows [Trail Kit preview](docs/ART-DIRECTION.md#trail-kit), launch **Ri
 
 The [Understory preview](docs/ART-DIRECTION.md#understory) adds **Gather.cmd**. It opens a separate copy of seed **11209** with a short foraging trail. Open the chest on your right with **F**. Hover over the axe and spear and press **T** on each. Assign them to number keys in the satchel. Hold left click with the axe to fell a tree in four swings. Left-click with the spear for a close jab. Gather Duskbells and other ground resources with **E**. Sample progress stays in the `Grove` folder. Older saves carrying a flint knife load with the spear in its place.
 
+The Windows Firecrest preview includes **Meet-Rook.cmd**. This separate woodland save starts about six metres from the [revised Utahraptor](docs/ART-DIRECTION.md#asset-handoff). On the first visit he is distracted for 30 seconds. Walk around him to check his stance, then give him space. Normal hunting resumes when the timer ends. The preview saves progress in `Rook`.
+
 ## Checking performance
 
 Press **F2** to toggle the upper-left counter. It measures rendered frames over about a second and shows the average frame time, pixel dimensions and game VSync setting. Green means at least **100 FPS** (10 ms per frame or less on average). Amber means below 100. **F1** hides the rest of the interface independently.
 
 In the Windows FPS preview, **Test-1440p.cmd** starts a separate copy of the outfitted lodge in `FrameTest` with the game's FPS limit and VSync off for that session. Check for **2560×1440** in the overlay. Larger screens use a centered borderless window. Smaller screens use their current fullscreen resolution. Let the scene settle, then ride into the woods and turn back toward the lodge. A driver-level frame limit can still cap the result.
 
-For a regular build, launch with `-- --fps` to show the counter immediately or `--disable-vsync --max-fps 0 -- --fps-1440p` for the same display settings in your own worlds.
+In the Firecrest preview **Test-Native.cmd** starts the same lodge scene in fullscreen at the desktop resolution with its own save in `Native`. Both test launchers disable the game frame cap and VSync for the session. Check the displayed dimensions before comparing a 3440×1440 ultrawide with 2560×1440.
+
+For a regular build, launch with `-- --fps` to show the counter immediately, `--disable-vsync --max-fps 0 -- --fps-1440p` for the 2560×1440 test or `--fullscreen --disable-vsync --max-fps 0 -- --fps` for the native test in your own worlds.
 
 ## Roaming wildlife
 

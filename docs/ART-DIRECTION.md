@@ -18,6 +18,12 @@ For a new asset, follow the [scripted blockout and manual Blender workflow](ASSE
 
 ## Asset handoff
 
+![Previous and revised Firecrest at the same point in the walk](Firecrest.jpg)
+
+**Firecrest stance.** Match the right-hand view on seed 11209. The skull is about 23% narrower and the chest about 25% narrower than in the Canopy build. Preserve the taper into the muzzle and the original side profile. During foot recovery, let the raised claw unfold slightly to clear the shin. The leg should swing forward under the hip. Avoid widening the knee arc to make room for the claw.
+
+The level-ground check compares each knee and hock with its own foot through idle, gait changes and sprints. The widest distance between foot pivots fell from 47.9 to 36.9 cm. The largest sideways offset of a knee or hock from its foot fell from 27.1 to 6.4 cm. Check both figures in the Godot rig after editing the skin or any action.
+
 The 0.1.13 sprint uses a 4.4 m stride. Rook’s 60-frame Run action lowers the head, brings the wings in, lifts the recovering foot and extends the planted sweep. Keep the toe rotation and the 39-bone Firecrest rig when editing this action. Check the actual rig at 6.65 and 10 m/s in `StrideCheck.tscn` after export.
 
 | Design | Blender source | Runtime GLB | Base triangles | Actions |
