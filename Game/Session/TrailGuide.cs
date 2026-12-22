@@ -30,7 +30,7 @@ public partial class Expedition {
         var p=AvailableSupply(kind,shore);
         if(p==null && shore==true)p=AvailableSupply(kind,false);
         if(p!=null)return Towards(title,action,Xz(p));
-        return new(title,kind=="timber"?"No logs ready   ·   Check storage":"No "+Materials[kind].Label+" ready");
+        return new(title,kind=="timber"?"No trees ready   ·   Check storage":"No "+Materials[kind].Label+" ready");
     }
 
     bool CanGuide(Beast b)=>b!=null && b.State.Trait!=null && !Down(b.State.Id) && !Dead(b.State.Id)
@@ -123,7 +123,7 @@ public partial class Expedition {
             if(load>=Cargo.Haul || logs==null || space<next || a.Leader!=PlayerId&&!Mounted)
                 return ReturnToCamp(b,load,FindChest(trailChestId));
         }
-        if(logs==null)return new(title,"No inland logs ready   ·   N   Camp",null,meter);
+        if(logs==null)return new(title,"No inland trees ready   ·   N   Camp",null,meter);
         if(space<next)return new(title,"F   Make room for 6 timber",b.Pos,meter);
         if(!Mounted && a.Leader!=PlayerId){
             if(!harness){
@@ -134,8 +134,8 @@ public partial class Expedition {
         }
         if(!Mounted && Have("axe")==0)return AxeAdvice();
         var target=Xz(logs);
-        if(Mounted && Flat(Walker.Position).DistanceTo(target)<6)return new(title,"E   Dismount to cut logs",target,meter);
-        return Towards(title,Mounted?"Ride to logs":"Next windfall",target,meter);
+        if(Mounted && Flat(Walker.Position).DistanceTo(target)<6)return new(title,"E   Dismount to chop trees",target,meter);
+        return Towards(title,Mounted?"Ride to trees":"Next tree",target,meter);
     }
 
     TrailCue AxeAdvice(){
@@ -189,7 +189,7 @@ public partial class Expedition {
             if(!roof && MenuTimber>=8)return new("A roof overhead","Hammer   Choose a shelter or pieces");
             if(nearest!=null && Have("timber")>0)return NearbyChestCount==0?
                 Towards("A roof overhead","Return to chest",nearest.Value):new("A roof overhead","F   Open chest   ·   T   Store timber",nearest);
-            return Supply(nearest!=null?$"Shelter   {MenuTimber} / 8":"Shore timber","E   Fallen logs","timber",true);
+            return Supply(nearest!=null?$"Shelter   {MenuTimber} / 8":"Shore timber","Equip axe   ·   Left click","timber",true);
         }
         if(TameCount==0){
             if(herd.All(t=>Dead(t.State.Id)))return new("The herd is gone","H   World & co-op   ·   Another coast");

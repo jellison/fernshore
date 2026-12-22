@@ -13,7 +13,7 @@ public partial class Expedition {
     bool visitingFromTitle;
     public bool InMenu=>menu?.Visible==true;
     public bool AtTitle {get;private set;}
-    public string DisplayName=>WorldName??((Survival?"Survival":"Sandbox")+" · "+Seed);
+    public string DisplayName=>WorldName??("Survival · "+Seed);
     public bool HasSavesFolder=>store!=null && !saveBlocked;
     public int MissingEntries=>store?.UnreadableCount??0;
     public bool CanSwitch=>!Training&&!Hosting&&!IsGuest&&!Connecting&&!Dedicated;
@@ -52,20 +52,16 @@ public partial class Expedition {
         try{return EnterSession(store.Read(entry));}
         catch(Exception e){SaveError(e);return SaveStatus;}
     }
-    public string OpenSandbox(){
-        if(!HasSavesFolder)return SaveStatus;
-        try{return EnterSession(store.Read(store.LastSeed,false),store.LastSeed);}
-        catch(Exception e){SaveError(e);return SaveStatus;}
-    }
     string EnterSession(DiskWorld saved,int seed=417,string name=null){
         if(!HasSavesFolder)return SaveStatus;
+        if(saved!=null&&!saved.State.Camp.Survival)return "Unsupported world";
         if(!AtTitle && !CanSwitch)return "Leave co-op or practice first.";
         if(!AtTitle && WorldId==saved?.State.World){ResumeSession();return null;}
         if(!AtTitle && !SaveWorld())return SaveStatus;
         var prior=AtTitle?null:DiskImage();
         var state=saved?.State;
         try{
-            Rebuild(state?.Seed??seed,state?.Camp.Survival??(name!=null),state?.WorldName??name);
+            Rebuild(state?.Seed??seed,true,state?.WorldName??name);
             if(saved!=null)LoadDisk(saved);
             AtTitle=false;
             if(saved==null){

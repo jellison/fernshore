@@ -136,7 +136,7 @@ public partial class Expedition
             link.Drop(0);return;
         }
         if(Connecting){
-            if(p.Type!="welcome"||p.State?.Version is not (RecordFormat.Version or RecordFormat.WildernessVersion)||!RecordFormat.Valid(p.State)||!RecordFormat.IsId(p.Player)||
+            if(p.Type!="welcome"||p.State?.Version is not (RecordFormat.Version or RecordFormat.WildernessVersion)||!RecordFormat.Valid(p.State)||(!p.State.Camp.Survival&&!starterFixture)||!RecordFormat.IsId(p.Player)||
                !p.State.Frame.Users.Any(a=>a.Id==p.Player)||p.Seq<0)throw new InvalidDataException();
             IsGuest=true;Connecting=false;
             Rebuild(p.State.Seed,p.State.Camp.Survival,p.State.WorldName);
@@ -152,6 +152,16 @@ public partial class Expedition
             return;
         }
         switch(p.Type){
+            case "jab" when p.Player!=null:
+                if(players.TryGetValue(p.Player,out var attacker)){
+                    attacker.JabStart=Seconds;
+                    attacker.JabShoulder=p.Action?.Shoulder==true;
+                }
+                break;
+            case "swing" when p.Player!=null:
+                if(players.TryGetValue(p.Player,out var actor))actor.ChopStart=Seconds;
+                break;
+            case "impact":case "miss":ChopFeedback(p.Note,p.Type=="impact");break;
             case "frame":ReceiveFrame(p.Frame,false);break;
             case "edit" when p.Change is {} change:
                 if(change.Revision!=Revision+1)throw new InvalidDataException("Out-of-sequence edit");
@@ -254,7 +264,7 @@ public partial class Expedition
             // Reconstruct the short dodge from the host's shared cooldown.
             bool dodging=pose.NextDodge-Seconds>1.05-.205;
             var vector=Flat(u.Body.Position-before);
-            float head=!dodging && u.Held!="pipe" && (u!=me||Mode==Tool.Explore) && vector.LengthSquared()>.000003f ?
+            float head=!dodging && u.Held is not ("pipe" or "axe" or "spear") && (u!=me||Mode==Tool.Explore) && vector.LengthSquared()>.000003f ?
                 MathF.Atan2(-vector.X,-vector.Y):pose.Angle;
             AnimateVisitor(u,head,pose.Speed,dt,dodging);
         }

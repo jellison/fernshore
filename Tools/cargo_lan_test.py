@@ -69,7 +69,10 @@ def exercise(root):
     animal = first["Id"]
     first.update(Mood="wait", Trait="Contented", Trust=3, Bonus=[2, 2, 2])
     first["Pos"].update(X=1.8, Y=3.1, Z=6.5)
+    # Leave 7 kg free in the saddle for the contested swap.
+    ballast = 640 + (first["Wild"][2] + 2) * 10 - 70
     for p in state["Frame"]["Users"]:
+        p["Bag"]["reed"] = 260 if p["Id"] == clients[0].player else ballast - 260
         p["Pos"].update(X=0.3, Y=3.1, Z=4.3 if p["Id"] == clients[0].player else 5.6)
         p["Bag"]["hammer"] = 1
         p["Bag"]["harness" if p["Id"] == clients[0].player else "saddle"] = 1
@@ -115,19 +118,19 @@ def exercise(root):
                             and not c.pose()["Bag"].get("hammer") for c in clients),
                 "both hammers put down and hotbar slots cleared")
 
-        # The harness weighs 1.2 kg. Seven timbers put the traveler just
-        # below 30 kg. An eighth must suppress both sprinting and jumping.
+        # Fiber, a harness and seven timber put the traveler exactly
+        # at 30 kg. An eighth must suppress both sprinting and jumping.
         store(a, 7, False)
         check(None, 0, (7, 0))
         a.send(Type="input", Input={"X": 1, "Run": True})
-        s.until(lambda: a.pose()["Speed"] > 6, "normal sprint with 29.2 kg")
+        s.until(lambda: a.pose()["Speed"] > 6, "normal sprint with 30 kg")
         a.move()
         s.until(lambda: a.pose()["Speed"] < .05, "stop sprinting")
         store(a, 1, False)
         check(None, 0, (8, 0))
         y = a.pose()["Pos"]["Y"]
         a.send(Type="input", Input={"X": -1, "Run": True, "Jump": True})
-        s.until(lambda: a.pose()["Speed"] > .7, "start walking with 33.2 kg")
+        s.until(lambda: a.pose()["Speed"] > .7, "start walking with 30.4 kg")
         start = a.frame["Seconds"]
         s.until(lambda: a.frame["Seconds"] - start >= .16, "sustain the heavy walk")
         require(.7 < a.pose()["Speed"] < 1.1 and abs(a.pose()["Pos"]["Y"] - y) < .2,
@@ -135,10 +138,12 @@ def exercise(root):
         a.move()
         s.until(lambda: a.pose()["Speed"] < .05, "stop walking")
         action(s, a, "home", False)
-        print("PASS  29.2 kg sprints, 33.2 kg walks slowly, jumping and shortcut disabled", flush=True)
+        print("PASS  30 kg sprints, 30.4 kg walks slowly, jumping and shortcut disabled", flush=True)
         store(a, 16, False)
         transfer(a, 24, True, False)  # Cannot load a bare tame.
         action(s, a, "equip", Id=animal, Item="harness")
+        for c, count in ((a, 260), (b, ballast - 260)):
+            action(s, c, "transfer", Id=animal, Item="reed", Incoming=True, Count=count)
         check("harness", 0, (24, 0))
         action(s, b, "mount", False, Id=animal)
         for invalid in (0, -1, 25, 2147483647):
@@ -178,6 +183,8 @@ def exercise(root):
         print("PASS  Deposit versus saddle swap serialized, legal swap preserved four timber and both pieces of gear",
               flush=True)
 
+        action(s, a, "transfer", Id=animal, Item="reed", Incoming=False, Count=260)
+        action(s, b, "transfer", Id=animal, Item="reed", Incoming=False, Count=ballast - 260)
         seats = [c.make("mount", Id=animal) for c in clients]
         win, _ = contest(s, clients, seats)
         rider, other = clients[win], clients[1 - win]

@@ -18,7 +18,6 @@ public sealed partial class WorldStore : IDisposable
     public string Profile { get; }
     public int LastSeed { get; private set; } = 417;
 
-    public bool LastSurvival { get; private set; }
     public int LastSurvivalSeed { get; private set; } = 417;
 
     public WorldStore(string root)
@@ -46,14 +45,12 @@ public sealed partial class WorldStore : IDisposable
                              CultureInfo.InvariantCulture, out int seed)) LastSeed = seed;
             if (int.TryParse(ReadText(SurvivalSeedPath, 64), NumberStyles.Integer,
                              CultureInfo.InvariantCulture, out int fresh)) LastSurvivalSeed = fresh;
-            LastSurvival = ReadText(ModePath, 64)?.Trim() != "sandbox";
         }
         catch { Dispose(); throw; }
     }
 
     string SeedPath => Path.Combine(root, "last-seed.txt");
     string SurvivalSeedPath => Path.Combine(root, "last-survival-seed.txt");
-    string ModePath => Path.Combine(root, "last-mode.txt");
     string CoastPath(int seed,bool survival) => Path.Combine(root, (survival ? "survival-" : "coast-") + seed.ToString(CultureInfo.InvariantCulture) + ".json");
 
     static string ReadText(string path, int limit)
@@ -138,15 +135,12 @@ public sealed partial class WorldStore : IDisposable
             if(!File.Exists(original))File.Copy(path,original);
         }
         Commit(path, RecordFormat.Encode(saved), previous != null, keepBackup:true);
-        if (named) return; // Keep the legacy seed and mode selectors independent.
+        if (named) return; // Keep the classic seed selectors independent.
         string selection = survival ? SurvivalSeedPath : SeedPath;
         if ((survival ? LastSurvivalSeed : LastSeed) != seed || !File.Exists(selection))
             Commit(selection, seed.ToString(CultureInfo.InvariantCulture), File.Exists(selection));
         if (survival) LastSurvivalSeed = seed;
         else LastSeed = seed;
-        if (LastSurvival != survival || !File.Exists(ModePath))
-            Commit(ModePath, survival ? "survival" : "sandbox", File.Exists(ModePath));
-        LastSurvival = survival;
     }
 
     // Flush the complete replacement on the same volume before switching names.

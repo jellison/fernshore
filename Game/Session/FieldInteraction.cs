@@ -7,6 +7,7 @@ using static CoastKit;
 
 public partial class Expedition {
     Patch plant;
+    readonly System.Collections.Generic.List<int> nearbyTrees=new();
     Beast subject;
     public HerdPose Inspected=>subject?.State;
     public int TameCount=>herd.Count(b=>b.State.Trait!=null&&!Dead(b.State.Id));
@@ -34,7 +35,7 @@ public partial class Expedition {
             if(TameCount!=0){
                 if(Have("axe")==0)return "C   Make a flint axe for timber";
                 if(!herd.Any(b=>b.State.Pack.Gear!=null))return "F   Fit gear beside a tame";
-                return Walker.Position.Z>-39?"Follow the trail north for timber":"Use E on fallen logs   ·   F   Load";
+                return Walker.Position.Z>-39?"Follow the trail north for timber":"Left-click with axe   ·   F   Load";
             }
             if(Have("bloom")==0)return "Gather yellow Sunblooms with E";
             if(Walker.Position.Z>-3)return "Follow the trail north past camp";
@@ -95,6 +96,7 @@ public partial class Expedition {
         Issue(new Operation(target.State.Leader==PlayerId?"stay":"lead",target.State.Id));return true;
     }
     bool UseMeadow(){
+        if(plant?.Kind=="timber")return true;
         if(plant!=null)Issue(new Operation("gather",plant.Id));
         else if(subject?.State.Trait!=null)Issue(new Operation("mount",subject.State.Id));
         else if(subject!=null)Issue(new Operation("offer",subject.State.Id));
@@ -111,11 +113,21 @@ public partial class Expedition {
             score=miss/radius+t*.028f;
             return t>0 && t<reach+radius+.32f && miss<radius && score<best;
         }
+        if(!whistle)Trees.NearbyTrees(Walker.Position,Reach,nearbyTrees);
+        if(!whistle)foreach(int i in nearbyTrees){
+            var pos=Trees.TreePose(i).Origin;
+            if(pos.DistanceSquaredTo(Walker.Position)>Reach*Reach)continue;
+            if(!Hits(pos+Vector3.Up,shoulder?1.08f:.85f,out float score)||!TreeSight(me,pos))continue;
+            var trunk=ForestTree(i);
+            if(!Harvestable(trunk))continue;
+            plant=trunk;best=score;
+        }
         for(int i=0;!whistle&&i<patchArt.Count;i++){
             var obj=patchArt[i];if(!obj.Visible)continue;
             var patch=field.Spots[i];
+            if(!Harvestable(patch))continue;
             var low=patch.Kind is "wood" or "stone" or "timber";
-            var target=obj.Position+Vector3.Up*(low?.23f:.57f);
+            var target=obj.Position+Vector3.Up*(patch.Kind=="timber"?.85f:low?.23f:.57f);
             if(obj.Position.DistanceTo(Walker.Position)>Reach || !Hits(target,patch.Kind=="timber"?1.19f:low?.74f:.89f,out float score))continue;
             if(!Sight(me,target))continue;
             plant=patch;best=score;
@@ -136,14 +148,13 @@ public partial class Expedition {
             var item=Materials[plant.Kind];
             if(plant.Kind=="timber"){
                 int count=TimberYield(plant);
-                Hint=Have("axe")==0?(!Wilderness && Known("axe")?"Windfall   ·   C   Make a flint axe":"Windfall   ·   Needs a flint axe"):
-                    $"E   Cut {count} timber   ·   {Cargo.Kg(count*Cargo.Mass("timber"))}";
+                Hint=Have("axe")==0?(!Wilderness && Known("axe")?"Tree   ·   C   Make a flint axe":"Tree   ·   Needs a flint axe"):
+                    HeldItem=="axe"?$"Hold left click   Chop +{count} timber   ·   {4-plant.Cuts} hits left":
+                    "Tree   ·   Equip your flint axe";
                 if(Wilderness)return true;
                 Tip=Survival&&TameCount==0?"Hammer   Build    ·    H then J   Field notes":Survival?"Face your tame   ·   T   Load timber":"F   Load a nearby pack";return true;
             }
-            Hint=plant.Kind=="poppy"&&Have("knife")==0?
-                (Wilderness?"Duskbell   ·   Needs a flint knife":"Duskbell   ·   C   Make a flint knife"):
-                "E   Gather "+item.Label+"   × "+item.Yield;
+            Hint="E   Gather "+item.Label+"   × "+item.Yield;
             if(!Wilderness)Tip="Tab   Inventory     ·     C   Crafting";
             return true;
         }

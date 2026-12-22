@@ -23,7 +23,11 @@ public partial class Expedition
         public bool Tired,Released;
         public string[] Belt=new string[8];
         public int Selected=-1;
-        public double LastShot=-30;
+        public double LastShot=-30,ChopStart=-30,LastChopRequest=-30;
+        public string ChopTarget;
+        public double JabStart=-30;
+        public Operation PendingJab;
+        public bool JabShoulder;
         public bool Focus;
         public string Held=>Selected is >=0 and <8 && Belt[Selected] is string k && Bag.GetValueOrDefault(k)>0?k:null;
         public void PruneBelt(){
@@ -204,7 +208,7 @@ public partial class Expedition
                 Drive(u.Body,wish*(heavy?.95f:running?7.5f:4.7f),dt,input.Jump&&!heavy);
                 if(!Dedicated){
                     var stride=Flat(u.Body.GetRealVelocity());
-                    float head=u.Held!="pipe"&&(u!=me||Mode==Tool.Explore)&&stride.Length()>.15f?Atan2(-stride.X,-stride.Y):u.Angle;
+                    float head=u.Held is not ("pipe" or "axe" or "spear")&&(u!=me||Mode==Tool.Explore)&&stride.Length()>.15f?Atan2(-stride.X,-stride.Y):u.Angle;
                     AnimateVisitor(u,head,stride.Length(),dt);
                 }
             }
@@ -229,6 +233,8 @@ public partial class Expedition
     void AnimateVisitor(Member u,float head,float speed,float dt,bool dodging=false){
         if(Dedicated)return;
         u.Skin.Rotation=new Vector3(0,Mathf.LerpAngle(u.Skin.Rotation.Y,head,1-Exp(-16*dt)),0);
+        u.Skin.HoldSpear(u.Held=="spear",JabPhase(u),u.JabShoulder);
+        u.Skin.HoldAxe(u.Held=="axe",ChopPhase(u));
         u.Skin.HoldPipe(u.Held=="pipe",u.Focus,Recoil(u),u.Look);
         bool airborne=IsGuest ? u.Body.Position.Y-Land.Height(u.Body.Position.X,u.Body.Position.Z)>.16f : !u.Body.IsOnFloor();
         u.Skin.Animate(dt,speed,airborne,dodging);

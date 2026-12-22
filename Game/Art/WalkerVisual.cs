@@ -9,7 +9,11 @@ public partial class WalkerVisual : Node3D
     private Boot left,right;
     private int cape;
     private Coast land;
-    private MeshInstance3D pipe;
+    private MeshInstance3D pipe,axe,spear;
+    private TravelerRig.Limb rightArm;
+    private Transform3D handRest;
+    private bool wieldAxe,wieldSpear,shoulderJab;
+    private float chop,jab;
     private Transform3D inverseHead;
     private Vector3 last;
     private float phase,clock,speed,motion,run,dash,air,grip,raise,dodge,heading,lastYaw,turn;
@@ -28,11 +32,24 @@ public partial class WalkerVisual : Node3D
                 break;
             }
         figure=new TravelerRig(this);
+        rightArm=new TravelerRig.Limb(figure,"Hand.R");
+        handRest=Rig.GetBoneGlobalRest(Rig.FindBone("Hand.R"));
         left=new Boot(figure,".L",1);
         right=new Boot(figure,".R",-1);
         inverseHead=Rig.GetBoneGlobalRest(figure.Head).AffineInverse();
         cape=Rig.FindBone("Cape");
         Pose(0,0,0);
+    }
+
+    public void HoldSpear(bool equipped,float phase,bool shoulder=false){
+        shoulderJab=shoulder;
+        wieldSpear=equipped;
+        jab=phase;
+    }
+
+    public void HoldAxe(bool equipped,float phase){
+        wieldAxe=equipped;
+        chop=phase;
     }
 
     public void HoldPipe(bool equipped,bool aiming,float recoil,float look=0)
@@ -67,7 +84,7 @@ public partial class WalkerVisual : Node3D
         // Keep the boots moving in the direction travelled while the head
         // and reed pipe face the reticle. Hysteresis at a sideways step keeps
         // small changes in heading from reversing stride on adjacent ticks.
-        bool fixedGaze=held || dodging;
+        bool fixedGaze=held || wieldAxe || wieldSpear || dodging;
         float yaw=Atan2(root.Basis.Z.X,root.Basis.Z.Z);
         float angle=0;
         if(distance>.0001f)
@@ -123,7 +140,11 @@ public partial class WalkerVisual : Node3D
             var brace=Basis.FromEuler(new(.117f*duck,-.68f*heading*duck,.23f*turn*duck));
             pose[figure.Spine].Basis=hip.Inverse()*brace*hip*pose[figure.Spine].Basis;
         }
-        if(grip>0)UpperBody(moving,jogging,sprint);
+        if(grip>0&&!wieldAxe&&!wieldSpear)UpperBody(moving,jogging,sprint);
+        if(wieldAxe)ChopPose();
+        else if(axe!=null)axe.Visible=false;
+        if(wieldSpear)JabPose();
+        else if(spear!=null)spear.Visible=false;
         figure.Resolve();
 
         // Follow the same editable height field as the collider. Drop out of
@@ -139,6 +160,69 @@ public partial class WalkerVisual : Node3D
         }
         figure.Apply();
         UpdatePipe();
+    }
+
+    private void JabPose()
+    {
+        if(spear==null)Rig.AddChild(spear=new MeshInstance3D{Name="FlintSpear",Mesh=HandGear.SpearMesh(),Layers=3});
+        spear.Visible=true;
+        var (draw,thrust)=HandGear.JabWeights(jab);
+        var facing=new Basis(Vector3.Up,-heading);
+        var pose=figure.Pose;
+        var hip=pose[figure.Pelvis].Basis;
+        var lean=new Basis(Vector3.Up,.46f*thrust-.35f*draw)*new Basis(Vector3.Right,.16f*thrust);
+        pose[figure.Spine].Basis=hip.Inverse()*facing*lean*hip*pose[figure.Spine].Basis;
+        figure.Resolve();
+
+        // The rig faces +Z. Lead with the shoulder, rolling the wrist as
+        // the elbow straightens. Attach the shaft to the solved palm.
+        // Turn the thrust toward the offset over-the-shoulder reticle.
+        var aim=facing*new Basis(Vector3.Up,shoulderJab?-.46f*thrust:0)*new Basis(Vector3.Right,-pitch);
+        var reach=new Vector3(-.38f,-.23f,.28f)+new Vector3(-.06f,.05f,-.36f)*draw+
+            new Vector3(.19f,.22f,.53f)*thrust;
+        var palm=new Vector3(-.318f,.8f,.058f);
+        var wrist=aim*new Basis(Vector3.Right,-1.45f)*new Basis(Vector3.Up,.32f*thrust);
+        var gripPoint=facing*new Vector3(0,1.39f,0)+aim*reach;
+        rightArm.Reach(new Transform3D(wrist*handRest.Basis,gripPoint+wrist*(handRest.Origin-palm)),
+            facing*new Vector3(-.88f,-1,-.38f));
+        figure.Resolve();
+        var contact=rightArm.Contact*handRest.AffineInverse()*palm;
+        var shaft=aim*new Basis(Vector3.Up,Pi+.14f)*new Basis(Vector3.Right,.24f*(1-thrust));
+        spear.Transform=new Transform3D(shaft,contact);
+    }
+
+    private void ChopPose()
+    {
+        if(axe==null)Rig.AddChild(axe=new MeshInstance3D{Name="FlintAxe",Mesh=HandGear.AxeMesh(),Layers=3});
+        axe.Visible=true;
+        var (wind,strike)=HandGear.ChopWeights(chop);
+        var pose=figure.Pose;
+        // The rig faces +Z. Rotate the shoulders into the cut, leaving the
+        // existing lower-body locomotion and ground alignment intact.
+        var turnBody=new Basis(Vector3.Up,-heading-.44f*wind+.48f*strike);
+        var pelvis=pose[figure.Pelvis].Basis;
+        pose[figure.Spine].Basis=pelvis.Inverse()*turnBody*new Basis(Vector3.Right,.13f*strike-.08f*wind)*
+            pelvis*pose[figure.Spine].Basis;
+        figure.Resolve();
+        Vector3 palm=new(-.318f,.8f,.058f);
+        // A bent elbow leads the downswing. The hand travels over the
+        // shoulder and across the chest before the wrist rolls through.
+        float sweep=.55f*wind-.24f*strike;
+        var plane=new Basis(Vector3.Back,sweep);
+        float pitch=.64f-1.12f*wind+1.52f*strike;
+        var gripPoint=new Vector3(-.24f,1.32f,.12f)+
+            new Vector3(-.09f-.14f*wind+.34f*strike,.37f*Cos(pitch),.39f*Sin(pitch))+
+            new Vector3(0,-.58f,0)*(1-wind-strike);
+        var facing=new Basis(Vector3.Up,-heading);
+        float arc=.28f-1.14f*wind+.76f*strike;
+        var wrist=facing*plane*new Basis(Vector3.Right,-1.32f+.65f*arc);
+        rightArm.Reach(new Transform3D(wrist*handRest.Basis,facing*gripPoint+wrist*(handRest.Origin-palm)),
+            facing*new Vector3(-.65f,-1,-.5f));
+        figure.Resolve();
+        // Anchor to the solved palm even at the arm's extension limit.
+        var contact=rightArm.Contact*handRest.AffineInverse()*palm;
+        var handle=facing*new Basis(Vector3.Up,.4f*strike)*plane*new Basis(Vector3.Right,arc)*new Basis(Vector3.Up,Pi/2)*new Basis(Vector3.Right,Pi/2);
+        axe.Transform=new Transform3D(handle,contact);
     }
 
     private void UpperBody(float moving,float jogging,float sprint)
@@ -181,7 +265,7 @@ public partial class WalkerVisual : Node3D
 
     private void UpdatePipe()
     {
-        if(grip<.78f)
+        if(wieldAxe||wieldSpear||grip<.78f)
         {
             if(pipe!=null)pipe.Visible=false;
             return;

@@ -33,9 +33,9 @@ public partial class Expedition {
             Have("stone")==2 && other.State.Pack.Items["timber"]==8 && chest.Items.Count==0,
             "T loads only timber and a double tap cannot reverse the load into a chest");
         await Step(21);
-        chest.Items["timber"]=74;
+        chest.Items["timber"]=749;
         Check(TrailTransferHint?.Contains("room")==true && TrailTransfer() && pack["timber"]==24 &&
-            chest.Items["timber"]==74 && Stock.LargestHaul==0,"A full destination leaves the entire haul in the pack");
+            chest.Items["timber"]==749 && Stock.LargestHaul==0,"A full destination leaves the entire haul in the pack");
         chest.Items.Clear();
         Check(TrailTransferHint?.StartsWith("T   Unload 24")==true,"The storage shortcut appears when both player and pack are close");
         Tap(Key.T);await Step(2);

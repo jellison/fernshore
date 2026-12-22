@@ -71,14 +71,16 @@ public partial class Expedition {
         }
         Expect(a.Trait=="Contented","Three calm approaches earn Contented");
     }
-    async Task Pick(int index,bool viaAxe=false){
+    async Task Pick(int index){
         var spot=field.Spots[index];
         await AimAt(Surface(Xz(spot),spot.Shore||spot.Kind is "wood" or "stone"?.22f:.63f));
         Expect(plant?.Id==spot.Id,"Can identify "+Materials[spot.Kind].Label+" on foot");
         int n=Have(spot.Kind);
-        if(viaAxe)Click();else Tap(Key.E);
-        await Step(3);
-        Expect(Known(spot.Kind)&&Have(spot.Kind)==n+(spot.Shore?4:Materials[spot.Kind].Yield) && !patchArt[index].Visible,
+        if(spot.Kind=="timber"){
+            if(HeldItem!="axe")await WieldFromBag("axe",Key.Key8);
+            Click();await Step(20);
+        }else{Tap(Key.E);await Step(3);}
+        Expect(Known(spot.Kind)&&Have(spot.Kind)==n+(spot.Shore?4:Materials[spot.Kind].Yield) && patchArt[index].Visible==(spot.Kind=="timber"),
             "Gathered "+spot.Kind+" once and learned the material");
     }
     async void ProbeField(string mode){
@@ -99,7 +101,7 @@ public partial class Expedition {
                     await Step(65);
                     await Pick(windfalls[i]);
                     if(alone){
-                        Expect(BagWeight<=Cargo.Limit&&BagWeight+2*Cargo.Mass("timber")>Cargo.Limit,"Carrying one bundle at normal speed");
+                        Expect(BagWeight<=Cargo.Limit&&BagWeight+18*Cargo.Mass("timber")<=Cargo.Limit,"A full run fits in the satchel");
                         await HomeTrail();
                         Tap(Key.Tab);
                         Expect(Hud.SatchelOpen&&!Hud.PackOpen&&!Hud.Crafting&&!IsPaused&&AtStockpile,
@@ -113,9 +115,11 @@ public partial class Expedition {
                         Expect(PackCount("timber")==6*(i+1)&&Have("timber")==0,"Loaded bundle "+(i+1)+" onto "+b.Name);
                         if(i==3){
                             Equip("saddle");
+                            Expect(Gear=="saddle","A loaded saddle holds 24 timber");
+                            Equip("harness");
                             Equip(null);
                             Expect(Gear=="harness"&&PackCount("timber")==24&&Have("saddle")==1&&Have("harness")==0,
-                                "Neither an over-capacity swap nor stripping a loaded harness loses equipment or cargo");
+                                "Swapping gear and attempting to strip a loaded harness preserves equipment and cargo");
                         }
                         Tap(Key.Tab);
                     }
@@ -202,7 +206,7 @@ public partial class Expedition {
                 await Pick(0);
                 await Walk(new(-4,5.3f));await Pick(1);
                 if(haul){
-                    // The original starter flint pays for the axe and knife.
+                    // The original starter flint pays for the axe and hoe.
                     // Collect a second supply to make the construction tool.
                     foreach(var kind in new[]{"stone","wood"}){
                         int at=Enumerable.Range(0,field.Spots.Length)
@@ -220,14 +224,14 @@ public partial class Expedition {
                     await Walk(new(-5.4f,3.3f));await Pick(2);
                     var beforeCraft=Seconds;
                     Tap(Key.C);await Step(2);
-                    Expect(!IsPaused&&Seconds>beforeCraft&&Hud.SatchelOpen&&Hud.Crafting&&Known("knife")&&Known("pipe")&&!Known("dart"),
+                    Expect(!IsPaused&&Seconds>beforeCraft&&Hud.SatchelOpen&&Hud.Crafting&&Known("hoe")&&Known("pipe")&&!Known("dart"),
                         "C opens live crafting with discovered recipes");
                     if(haul){
-                        Tap(Key.Key1);Tap(Key.Key4);Tap(Key.Key6);Tap(Key.Tab);await Step(2);
-                        Expect(Have("knife")==1&&Have("axe")==1&&Have("harness")==1,"Made a knife, axe and pack harness on foot");
+                        Tap(Key.Key8);Tap(Key.Key4);Tap(Key.Key6);Tap(Key.Tab);await Step(2);
+                        Expect(Have("hoe")==1&&Have("axe")==1&&Have("harness")==1,"Made a hoe, axe and pack harness on foot");
                     }else{
-                        Tap(Key.Key1);Tap(Key.Key2);Tap(Key.Key1);Tap(Key.Tab);await Step(2);
-                        Expect(Have("knife")==1&&Have("pipe")==1&&Have("wood")==1&&Have("reed")==1,"Knife and pipe paid once, duplicate tool prevented");
+                        Tap(Key.Key8);Tap(Key.Key2);Tap(Key.Key8);Tap(Key.Tab);await Step(2);
+                        Expect(Have("hoe")==1&&Have("pipe")==1&&Have("wood")==1&&Have("reed")==1,"Hoe and pipe paid once, duplicate tool prevented");
                     }
                 }
                 await Walk(new(-2.45f,2.25f));await Pick(3);

@@ -48,7 +48,7 @@ def exercise(root):
         require(original["TimberLeft"] == 44, "Expected seed 417 starter stock")
 
         # Both builders earn one hammer. Each has one set of ingredients
-        # left to contribute to the chest, for one knife and one axe.
+        # left to contribute to the chest, for one hoe and one axe.
         for index, c in enumerate(users):
             s.gather_pair(c, second=bool(index))
             s.equip_tool(c, "hammer", slot=index, craft=True)
@@ -81,29 +81,29 @@ def exercise(root):
         print("PASS  Nonempty chest protected, stale transfer rejected, one withdrawal and safe replay after restock",
               flush=True)
 
-        # One knife leaves exactly enough for one axe. Both players have empty
+        # One hoe leaves exactly enough for one axe. Both players have empty
         # bags for materials. Only the chest can cover either recipe.
-        s.changed(a, "craft", Id="knife")
-        check(s, users, 28, {"wood": 1, "stone": 1}, [{"knife": 1}, {}])
+        s.changed(a, "craft", Id="hoe")
+        check(s, users, 28, {"wood": 1, "stone": 1}, [{"hoe": 1}, {}])
         crafter, crafted = contest(s, users, [u.make("craft", Id="axe") for u in users])
         bags = [{}, {}]
         bags[crafter]["axe"] = 1
-        s.changed(a, "transfer", **transfer(chest, "knife", 1, 1, 0, True))
-        check(s, users, 28, {"knife": 1}, bags)
+        s.changed(a, "transfer", **transfer(chest, "hoe", 1, 1, 0, True))
+        check(s, users, 28, {"hoe": 1}, bags)
         print("PASS  Two crafts competing for the final shared ingredients yielded one axe", flush=True)
 
         # Move all remaining timber to the chest. Six walls leave enough for
         # one more wall. Both proposed sites must be legal with enough timber.
         s.changed(a, "store", Id=original["StackId"], Count=28, Incoming=False)
         s.changed(a, "transfer", **transfer(chest, "timber", 28, 28, 0, True))
-        check(s, users, 0, {"knife": 1, "timber": 28}, bags)
+        check(s, users, 0, {"hoe": 1, "timber": 28}, bags)
         for z in (1, 3):
             for x in (-5, -3, -1):
                 s.changed(b, "place", X=x, Z=z, Kind=WALL)
-        check(s, users, 0, {"knife": 1, "timber": 4}, bags)
+        check(s, users, 0, {"hoe": 1, "timber": 4}, bags)
         requests = [u.make("place", X=x, Z=5, Kind=WALL) for u, x in zip(users, (-5, -3))]
         builder, built = contest(s, users, requests)
-        check(s, users, 0, {"knife": 1}, bags)
+        check(s, users, 0, {"hoe": 1}, bags)
         saved = a.camp
         require(find(saved, DOOR, -1, 5)["Open"], "Door did not stay open")
         print("PASS  Six walls and one contested final placement spent exactly 28 stored timber",
@@ -115,19 +115,19 @@ def exercise(root):
         for receipts in (withdrawals, crafted, built):
             replay(s, users, receipts)
         require(a.camp == b.camp == saved, "Restart or command replay changed camp identity or contents")
-        check(s, users, 0, {"knife": 1}, bags)
+        check(s, users, 0, {"hoe": 1}, bags)
         print("PASS  Restart preserved stacked pieces, open door, chest contents, player bags and receipts",
               flush=True)
 
         winning = find(saved, WALL, requests[builder]["X"], 5)
         contest(s, users, [u.make("remove", Id=winning["Id"], Kind=WALL) for u in users])
-        check(s, users, 4, {"knife": 1}, bags)
+        check(s, users, 4, {"hoe": 1}, bags)
         s.changed(users[1 - builder], "place", X=requests[1 - builder]["X"], Z=5, Kind=WALL)
-        s.changed(b, "transfer", **transfer(chest, "knife", 1, 0, 1, False))
-        bags[1]["knife"] = 1
+        s.changed(b, "transfer", **transfer(chest, "hoe", 1, 0, 1, False))
+        bags[1]["hoe"] = 1
         check(s, users, 0, {}, bags)
         contest(s, users, [u.make("remove", Id=chest, Kind=CHEST) for u in users])
-        action(s, a, "transfer", False, **transfer(chest, "knife", 1, 0, 1, False))
+        action(s, a, "transfer", False, **transfer(chest, "hoe", 1, 0, 1, False))
         for kind in (ROOF, DOOR, WALL, FLOOR, BASE):
             for part in a.camp["Parts"]:
                 if part["Kind"] == kind and part["Z"] > 0:

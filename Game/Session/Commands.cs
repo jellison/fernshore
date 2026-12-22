@@ -68,7 +68,7 @@ public partial class Expedition
         if(!point.IsFinite()||!Enum.IsDefined(op.Kind))return "Invalid location";
         if(op.Op=="dismount")return Seat(u,false);
         if(op.Op=="home"){
-            if(Survival)return "Home is available in Sandbox";
+            if(Survival)return "Walk or ride back to camp";
             if(Threatened(u))return "Evade the Utahraptor first";
             if(u.Bag.GetValueOrDefault("timber")>0 || riding && (RideHerd(u)?.State.Pack??brackenPack).Items.Count>0)
                 return "Bring your load home on the trail";
@@ -94,10 +94,13 @@ public partial class Expedition
         if((op.Op is "place" or "refit" or "remove") && u.Held!="hammer")
             return "Equip a hammer to build or dismantle";
         switch(op.Op){
+            case "stash":case "nearby":return NearbyAction(u,op,out note);
             case "drop":return DropFromBag(u,op,out note);
             case "dart":return FireDart(u,op,out note);
             case "treat":case "recover":case "dodge":case "lure":return RiskAction(u,op,out note);
             case "store":case "unload":case "transfer":case "equip":return CargoAction(u,op,out note);
+            case "jab":return StartJab(u,op);
+            case "chop":return StartChop(u,op.Id);
             case "gather":case "craft":return KitAction(u,op,out note);
             case "offer":case "lead":case "stay":case "abandon":
                 return HerdAction(u,op,out note);

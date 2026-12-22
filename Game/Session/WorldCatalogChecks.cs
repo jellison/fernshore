@@ -82,9 +82,9 @@ public static class WorldCatalogChecks
             File.WriteAllText(Path.Combine(root,"coast-1.json"),"{}");
             File.WriteAllText(Path.Combine(root,"notes.json"),"{}");
             var usable=reopened.ListWorlds();
-            Check(reopened.UnreadableCount==3 && usable.Count==2 && usable.First().Id==b &&
-                reopened.ListWorlds().Count==2 && reopened.UnreadableCount==3,
-                "Scanning skips unreadable or wrongly named slots, backup files and unrelated JSON");
+            Check(reopened.UnreadableCount==2 && usable.Count==2 && usable.First().Id==b &&
+                reopened.ListWorlds().Count==2 && reopened.UnreadableCount==2,
+                "The catalog ignores retired coast files and counts only damaged playable slots");
             Check(Refused(()=>reopened.Read(latest)) && Refused(()=>reopened.Write(later)) &&
                 File.ReadAllText(FileFor(a))=="{broken" && File.Exists(FileFor(a)+".bak"),
                 "Damaged primary files and backups survive failed reads and writes");

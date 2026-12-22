@@ -23,6 +23,7 @@ public partial class FieldGuide {
     void Drop(Tile item,bool one){
         if(item.Key==null||item.Plan)return;
         if(Game.Mounted){Game.Tell("Dismount to drop items");return;}
+        if(item.Pack&&Game.NearbyOpen){Game.Tell("Take it into your bag before dropping it");return;}
         if(item.Pack&&!Game.CanAccessCargo){DropPack();return;}
         Game.DropItem(item.Key,!item.Pack,!one);
         RefreshContents();hoverSeconds=0;

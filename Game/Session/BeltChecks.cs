@@ -10,7 +10,7 @@ public partial class Expedition {
         if(!IsTesting)throw new InvalidOperationException();
         Rebuild(417);SetPause(false);
         var b=herd[0];
-        me.Bag=new(){{"pipe",1},{"dart",3},{"bloom",4},{"axe",1},{"knife",1},{"stone",5},{"reed",2},{"wood",3}};
+        me.Bag=new(){{"pipe",1},{"dart",3},{"bloom",4},{"axe",1},{"spear",1},{"stone",5},{"reed",2},{"wood",3}};
         field=field with {Discoveries=CoastKit.Materials.Keys.ToArray()};
         Walker.Position=Surface(b.Pos+new Vector2(.65f,8.6f),.035f);
         Walker.Velocity=Vector3.Zero;

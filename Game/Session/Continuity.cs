@@ -21,7 +21,7 @@ public partial class Expedition
     public double Seconds {get;private set;}
     WorldStore store;
     string profile=RecordFormat.Id();
-    bool loopback,saveBlocked;
+    bool loopback,saveBlocked,starterFixture;
     int port=27417;
     double autosave;
     long localSeq;
@@ -51,13 +51,15 @@ public partial class Expedition
                 profile=store.Profile;
             } catch(Exception ex) { SaveError(ex,true); }
         }
-        bool survival=!IsTesting && !args.Contains("--sandbox") &&
-            (args.Contains("--survival") || (store?.LastSurvival??true));
+        // Isolated regression scenarios exercise the original gate and mounted actor.
+        starterFixture=loopback && Option("--save-dir")!=null && DisplayServer.GetName()=="headless" &&
+            args.Contains("--starter-fixture") && (Dedicated||args.Contains("--host")||Option("--probe")!=null);
+        bool survival=!IsTesting&&!starterFixture;
         if(!custom && store!=null)seed=survival?store.LastSurvivalSeed:store.LastSeed;
         string world=Option("--world");
         string newName=Option("--new-world")?.Trim();
         bool direct=Dedicated || IsTesting || custom || world!=null || newName!=null ||
-            args.Contains("--host") || args.Contains("--sandbox") || args.Contains("--survival") ||
+            args.Contains("--host") || args.Contains("--survival") ||
             Option("--join")!=null || loopback && Option("--probe")!=null;
         if(!direct){
             TitleScreen();
@@ -197,13 +199,9 @@ public partial class Expedition
         if(SaveWorld()) Tell("Game saved");
         else Tell(SaveStatus);
     }
-    public void SwitchMode(){
-        int seed=(Survival?store?.LastSeed:store?.LastSurvivalSeed)??417;
-        ChangeCoast(seed,false,!Survival);
-    }
-    public void ChangeCoast(int seed,bool reset,bool? mode=null){
+    public void ChangeCoast(int seed,bool reset){
         if(AtTitle||Training||IsGuest||Connecting||Hosting||Dedicated || !SaveWorld())return;
-        bool survival=mode??Survival;
+        bool survival=Survival;
         DiskWorld target=null;
         try {
             if(!reset)target=store?.Read(seed,survival);
@@ -215,7 +213,7 @@ public partial class Expedition
             Rebuild(previous.State.Seed,previous.State.Camp.Survival,previous.State.WorldName);
             LoadDisk(previous);return;
         }
-        SetPause(false);Tell((reset?"Restarted ":"Opened ")+(Survival?"Survival":"Sandbox")+"   ·   "+seed);
+        SetPause(false);Tell((reset?"Restarted ":"Opened ")+"coast "+seed);
     }
     void SaveAndClose() {
         if(Hosting){

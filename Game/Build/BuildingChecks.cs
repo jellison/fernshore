@@ -33,8 +33,8 @@ public partial class Expedition {
         }
         Rebuild(417);SetPause(false);
         Walker.Position=Surface(new(-3,10.25f),.04f);await Wait(10);
-        me.Bag=new(){{"axe",1},{"knife",1}};
-        BindSlot(6,"axe");BindSlot(7,"knife");FixtureEquip("hammer",0);
+        me.Bag=new(){{"axe",1},{"spear",1}};
+        BindSlot(6,"axe");BindSlot(7,"spear");FixtureEquip("hammer",0);
         Palette();await Wait();
         Check(Hud.BuildOpen&&!Hud.SatchelOpen&&!IsPaused&&MenuTimber==44,"Right-click with a hammer opens a live building palette with reachable timber");
         Press(Key.Tab);await Wait();

@@ -20,7 +20,36 @@ public partial class Flora : Node3D
     private readonly record struct Plant(Transform3D Pose, CollisionShape3D Hit, int Covers=0){
         public Transform3D Display=>Covers==0?Pose:new Transform3D(Basis.Identity,new Vector3(Pose.Origin.X,-23,Pose.Origin.Z));
     }
-    private readonly record struct Obstacle(float X, float Z, float Radius);
+    private readonly record struct Obstacle(float X, float Z, float Radius,int Tree);
+    readonly List<(Batch Batch,int Slot)> trunks=new();
+    readonly HashSet<int> felled=new();
+    internal Mesh TimberMesh(int variant)=>_library[(Form)(variant%5)];
+    internal int TreeCount=>trunks.Count;
+    internal Transform3D TreePose(int id){
+        var (batch,slot)=trunks[id];
+        return batch.Items[slot].Pose;
+    }
+    internal void SetFelled(int id,bool down,bool animate){
+        if(id<0||id>=trunks.Count||down==felled.Contains(id))return;
+        if(down)felled.Add(id);else felled.Remove(id);
+        var (batch,slot)=trunks[id];
+        var tree=batch.Items[slot] with {Covers=down?1:0};
+        batch.Items[slot]=tree;
+        tree.Hit.SetDeferred(CollisionShape3D.PropertyName.Disabled,down);
+        batch.Buffer.SetInstanceTransform(slot,tree.Display);
+        if(down&&animate)Fall(batch.Buffer.Mesh,tree.Pose);
+    }
+    internal void Fall(Mesh mesh,Transform3D pose){
+        var trunk=new MeshInstance3D{Mesh=mesh,Transform=pose};
+        AddChild(trunk);
+        var axis=pose.Basis.X.Normalized();
+        var tween=trunk.CreateTween();
+        tween.TweenMethod(Callable.From<float>(angle=>trunk.Basis=new Basis(axis,angle)*pose.Basis),
+            0f,Mathf.Pi*.49f,1.15).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        tween.TweenInterval(.85);
+        tween.TweenProperty(trunk,"transparency",1f,.45);
+        tween.TweenCallback(Callable.From(trunk.QueueFree));
+    }
     private sealed class Batch
     {
         public readonly List<Plant> Items = new();
@@ -50,6 +79,19 @@ public partial class Flora : Node3D
     private float Pick(float min, float max) => min + (max - min) * (float)_rng.NextDouble();
     private static Vector3 Radial(float angle) => new(Cos(angle), 0, Sin(angle));
 
+    // Each obstacle can overlap several bins. Only visit it in the bin
+    // containing its center so each nearby trunk is targeted once.
+    internal void NearbyTrees(Vector3 pos,float reach,List<int> result){
+        result.Clear();
+        for(int i=Bin(pos.X-reach);i<=Bin(pos.X+reach);i++)
+        for(int j=Bin(pos.Z-reach);j<=Bin(pos.Z+reach);j++){
+            if(!_obstacles.TryGetValue((i,j),out var bucket))continue;
+            foreach(var o in bucket)
+                if(o.Tree>=0&&Bin(o.X)==i&&Bin(o.Z)==j&&!felled.Contains(o.Tree))
+                    result.Add(o.Tree);
+        }
+    }
+
     public bool Blocked(float x, float z, float radius)
     {
         for (int i=Bin(x-radius); i<=Bin(x+radius); i++)
@@ -58,6 +100,7 @@ public partial class Flora : Node3D
             if (!_obstacles.TryGetValue((i,j),out var bucket)) continue;
             foreach (var o in bucket)
             {
+                if(o.Tree>=0&&felled.Contains(o.Tree))continue;
                 var dx = x - o.X;
                 var dz = z - o.Z;
                 var r = radius + o.Radius;
@@ -75,7 +118,7 @@ public partial class Flora : Node3D
             RemoveChild(child);
             child.QueueFree();
         }
-        _batches.Clear();
+        _batches.Clear();trunks.Clear();felled.Clear();
         _obstacles.Clear();
         _height = height;
         if (_library.Count == 0) CreateLibrary();
@@ -248,13 +291,14 @@ public partial class Flora : Node3D
                 Shape = new CylinderShape3D { Radius = radius * size, Height = h + .45f },
                 Position = point + Up * ((h - .45f) * .5f)
             };
-            Index(new Obstacle(x, z, size * radius));
+            Index(new Obstacle(x, z, size * radius,form<Form.Boulder?trunks.Count:-1));
             _solids.AddChild(hit);
         }
         int cx = (int)Floor(x / Cell), cz = (int)Floor(z / Cell);
         var key = (form, cx, cz);
         if (!_batches.TryGetValue(key, out Batch batch))
             _batches.Add(key, batch = new Batch());
+        if(form<Form.Boulder)trunks.Add((batch,batch.Items.Count));
         batch.Items.Add(new Plant(pose, hit));
     }
 
@@ -318,8 +362,8 @@ public partial class Flora : Node3D
                     var pose = item.Pose;
                     pose.Origin += shift;
                     item.Hit.Position += shift;
-                    batch.Items[i] = new Plant(pose, item.Hit);
-                    batch.Buffer.SetInstanceTransform(i, pose);
+                    batch.Items[i] = item with {Pose=pose};
+                    batch.Buffer.SetInstanceTransform(i, batch.Items[i].Display);
                 }
                 else
                 {

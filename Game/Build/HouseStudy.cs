@@ -26,7 +26,7 @@ public partial class Expedition {
         Stock.Toggle(Add(Piece.Door,-5,7));
         foreach(int x in new[]{-5,-3})foreach(int z in new[]{4,6})Add(Piece.Roof,x,z);
         var chest=Add(Piece.Chest,-3,8);
-        chest.Items=new(){{"reed",12},{"stone",5},{"wood",3},{"timber",16},{"poppy",8},{"knife",1}};
+        chest.Items=new(){{"reed",12},{"stone",5},{"wood",3},{"timber",16},{"poppy",8},{"spear",1}};
         me.Bag=new(){{"axe",1},{"bloom",6},{"reed",1},{"wood",1}};
         field=field with {Discoveries=CoastKit.Materials.Keys.ToArray()};
         Dino.Position=Surface(new(.85f,3.55f),.05f);Dino.Rotation=new(0,-2.94f,0);

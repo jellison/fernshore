@@ -217,6 +217,7 @@ public partial class Expedition {
         Triage(dt);
         if(!players.Values.Any(u=>u.Body.Position.DistanceSquaredTo(hunter.Position)<=WatchRadius*WatchRadius))return;
         var h=Hunt;
+        h.Health.Recover(Seconds);
         var here=Flat(hunter.Position);
         Vector2 motion=default;
         void Turn(Vector2 dir,float rate){
@@ -334,6 +335,7 @@ public partial class Expedition {
                 }
                 break;
             case "distracted":
+                if(h.Health.Hp==0 && h.Time>7)Go(Heading*10,5.5f);
                 if(h.Time<=0)State("patrol");
                 break;
         }
