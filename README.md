@@ -1,6 +1,6 @@
 # Fernshore · Wilderness
 
-**Desktop prototype 0.1.13**  |  Solo and private LAN co-op
+**Desktop prototype 0.1.14**  |  Solo and private LAN co-op
 
 Unpack the complete archive and launch **Fernshore.exe** on Windows or **Fernshore.app** on Apple silicon. Choose **New world**, give it a name, and press **Start game**. Use the suggested seed, roll another or type a signed 32-bit integer. A blank seed picks one for you. Try **11209** for a view over the valley. [PLAY.txt](PLAY.txt) lists the controls.
 
