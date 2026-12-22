@@ -12,6 +12,10 @@ Use the [Alderfall art direction](docs/ART-DIRECTION.md) for new work. Keep the 
 - Characters and saves belong to a world. Check existing saves and guest behavior when changing persistence, gear or simulation. [HOSTING.txt](HOSTING.txt) describes LAN play and recovery.
 - F2 toggles the FPS counter. Use the [1440p playtest](README.md#checking-performance) to check the 100 FPS goal on native Windows hardware.
 
+## Player wiki
+
+Update the [wiki](wiki/README.md) in the same change as every player-facing feature, rule, control or visual. Check the generated data, edit `wiki/entries.py` for behavior and refresh affected screenshots. Run `python3 -m wiki` with a display and review the relevant pages before release.
+
 ## Working on a new machine
 
 Use Godot 4.8 stable .NET and .NET SDK 10. The source lives under `Game/`. From that directory, with `GODOT` set to the editor executable, a clean check is

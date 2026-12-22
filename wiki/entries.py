@@ -1,0 +1,228 @@
+"""Player advice. [ids] link to entries, backticks mark keys. Numbers come from WikiCapture."""
+
+
+def items(f):
+    # Every inventory entry needs identification and interaction notes.
+    return {
+        "wood": ("Material", "Look for loose, crossed branches in the starting glade. Pick them up by hand. "
+                 "Chopping standing trees gives [timber], a separate building material."),
+        "stone": ("Material", "Look for angular blue-grey rocks on the ground. Search higher ground in mixed groves. "
+                  "Pair Flint with [wood] for a set of basic tools."),
+        "reed": ("Material", "Gather the blue reed heads. They often grow in dips. Save at least one Fiber in your own "
+                 "bag with a [bloom] for [rescue]. Quick stash can put your spare Fiber in a chest."),
+        "bloom": ("Material", "Look for clusters of bright yellow flowers near the clearing or a herd’s starting ground. "
+                  "Face a calm [parasaur] and press `E`, or equip a flower and left-click. Keep another in your bag "
+                  "with [reed] for [rescue]."),
+        "poppy": ("Material", "Pick the purple, bell-shaped flowers by hand. Each [dart] also needs [reed]. "
+                  "Bring a [pipe] and a [bloom] if you plan to tame a [parasaur]."),
+        "timber": ("Material", f"Equip a [axe] and hold left click on the trunk. Each hit pays out immediately. "
+                   f"Light trees around the start give {f.lightTimber} per hit. The fourth hit fells the tree. "
+                   f"Light supply trees grow back in {6*f.Regrow/60:g} minutes. Ordinary supply sites take "
+                   f"{f.Regrow} seconds. Other forest trees stay felled. See [hauling] to move a large load."),
+        "axe": ("Tool", f"Aim at a standing trunk within {f.Reach} m and hold left click. Each swing takes "
+                f"{f.ChopDuration} seconds. Keep the axe equipped through impact. Four hits fell a tree. "
+                "Collect [wood] separately from loose branches."),
+        "hammer": ("Tool", "Equip the hammer on foot and right-click. Select a piece from [building], rotate with "
+                   "`R` and left-click when the outline turns green. Choose Salvage to recover the timber. "
+                   "For a gate refit, face the gate and press `R` before selecting any piece. See [storehouse]."),
+        "hoe": ("Tool", f"On foot, aim at dry ground and hold left click. Drag from a level spot to carry its "
+                f"height across the slope. The brush radius is {f.BrushRadius} m. Prepare a patch before placing a "
+                "[Foundation] or [Floor]. Stow the hoe with `Q`."),
+        "spear": ("Weapon", f"Left-click to jab within {f.JabReach} m. Each thrust takes {f.JabDuration} seconds. "
+                  f"A hit deals {f.jabDamage} damage to a wild animal. Aim at the [utahraptor] to interrupt it, "
+                  "then get clear. A jab scatters wild Parasaurs. Sleeping animals and tames are safe from the spear."),
+        "pipe": ("Weapon", f"Equip the pipe with [dart] ammunition in your satchel. Hold right click to zoom. "
+                 f"On foot, aim at a wild [parasaur] from {f.ShotMin}–{f.ShotMax} m. When the reticle turns green, "
+                 "left-click to shoot. A miss spends a dart. The pipe cannot tame a [utahraptor]."),
+        "dart": ("Ammo", f"Keep darts in your bag. The [pipe] loads them automatically. Hit a wild [parasaur] "
+                 f"before feeding starts. Stay within {f.WatchDistance} m for {f.WatchSeconds} seconds on foot, "
+                 f"then use `E` to give one [bloom] before the {f.Rest}-second sleep ends."),
+        "harness": ("Gear", f"Fit to a tame [parasaur] for {f.harness} kg plus 1 kg per point of carrying power. "
+                    "Open the pack with `F` and double-click the harness. You can also equip it and left-click the "
+                    "animal. A harness occupies the same slot as a [saddle]. See [hauling]."),
+        "saddle": ("Gear", f"Open a tame [parasaur]’s pack with `F` and double-click the saddle, or equip it and "
+                   f"left-click the tame. Close the panel and press `E` to ride. The limit is {f.saddle} kg plus "
+                   "1 kg per point of carrying power, including your bag and the pack. Swap to a [harness] for [hauling]."),
+    }
+
+
+def buildings(f, pieces):
+    change = pieces["StockGate"]["cost"] - pieces["FootGate"]["cost"]
+    return {
+        "Foundation": "Level the ground with a [hoe] first. Stand off the tile, place the base, then aim at the "
+                      "same square to lay a [Floor]. Remove the boards first when salvaging.",
+        "Floor": "Lay boards on flat ground or on a [Foundation]. Stand outside the tile while placing it. "
+                 "Line up a [Wall] or [Door] with the edge.",
+        "Wall": "Use a row of walls as a palisade. Add a [Roof] to turn exposed stakes into solid siding. "
+                "Keep a [Door] or another wall under the roof before removing the last support.",
+        "Roof": "Aim at the floor inside a room. Each connected roof needs a supporting [Wall] or [Door] at an edge. "
+                "Keep high gate beams clear. Remove the roof before taking away its last support.",
+        "Door": "Leave one wall bay free for the frame. Use `E` to open and close it. Doors support a [Roof]. "
+                "For a [parasaur] enclosure use a [StockGate].",
+        "FootGate": f"Use `G` to choose the narrow preview. Open and close it with `E`. A [parasaur] cannot fit. "
+                    f"Face the gate with a [hammer] before choosing a piece and press `R` to widen it for {change} more timber.",
+        "StockGate": f"Use `G` to choose the wide preview, then place it. Use `E` to open it for a [parasaur]. "
+                     f"Leave room beyond the gate. Refitting it to a [FootGate] returns {change} timber.",
+        "Shelter": "Level a broad dry patch first and keep both entrances clear. Rest under cover to speed up "
+                   "healing once danger passes. Place a [Chest] close by to supply your next build.",
+        "Chest": f"On foot use `F` or `E`. A chest holds {f.chest}. Use Nearby chests in `Tab` to browse "
+                 f"storage within {f.StorageReach} m. Empty the chest before salvage. See [storage] and [hauling].",
+    }
+
+
+def creatures(f):
+    return {
+        "parasaur": {
+            "actor": "Bracken", "name": "Parasaur", "image": "coat1.webp", "scene": "grazer.jpg",
+            "use": "A wary grazer you can tame, ride and equip for hauling.",
+            "stats": {"Temperament": "Skittish", "Taming": "Feeding or sleep dart",
+                      "Riding": "[saddle]", "Freight": "[harness]"},
+            "sections": [
+                ("Finding the herd",
+                 f"Look for {len(f.Names)} wild Parasaurs in two woodland groups. Search clearings and listen for "
+                 "calls. A raised crest signals alarm. Stop running and give them room until their heads lower. "
+                 "They roam from wherever a chase ends. Match the crest and markings to find the same animal again."),
+                ("Gentle feeding · Contented",
+                 f"Bring three [bloom] flowers. Walk up on foot, stop {f.OfferMin}–{f.OfferMax} m away and press `E`. "
+                 "Stand still while the Parasaur approaches. A flower leaves your bag only when the animal eats it. "
+                 "Step back into range and repeat until it accepts three. Friends can take turns. "
+                 f"Contented restores {100*f.fastRest:g}% stamina per second at rest instead of {100*f.normalRest:g}%."),
+                ("Sleep dart · Resilient",
+                 f"Equip a [pipe] and shoot a [dart] from {f.ShotMin}–{f.ShotMax} m. You have {f.Rest} seconds. "
+                 f"Stand on foot within {f.WatchDistance} m in clear sight for {f.WatchSeconds} seconds and feed one "
+                 "[bloom] with `E`. If everyone steps away, watch progress pauses while the wake timer keeps running. "
+                 f"Resilient cuts exhaustion from {f.fatigue} to {f.resilient} seconds."),
+                ("Trust and quality",
+                 "To switch from feeding to darts, face the animal and press `G` to end feeding. This clears trust "
+                 "and leaves spent flowers and lost quality behind. Moving during an offer or letting a sleeper wake "
+                 "can cost quality. A hunter interrupting an offer preserves trust, quality and the unspent flower. "
+                 f"At full quality either method awards {f.bonus} bonus levels split randomly across vitality, stamina and carrying power."),
+                ("After taming",
+                 "Press `J` to lead your new companion home. Fit a [saddle] to ride or a [harness] for cargo. "
+                 "See [hauling] for group commands. Keep supplies for [rescue] in your own bag."),
+            ],
+        },
+        "utahraptor": {
+            "actor": "Hunter", "name": "Utahraptor", "image": "utahraptor.webp", "scene": "hunter.jpg",
+            "use": "A roaming hunter that can outrun you and bring down a loaded tame.",
+            "stats": {"Temperament": "Aggressive", "Taming": "Cannot be tamed",
+                      "Saddle": "None", "Chase speed": f"{f.ChaseSpeed} m/s"},
+            "sections": [
+                ("Spotting danger",
+                 "Watch for scattering Parasaurs and listen for a warning call. The hunter needs a clear view. "
+                 "Sprinting and carrying a heavy load make you easier to detect. It favors tames, especially loaded ones. "
+                 "A wild chase can move the hunter and herd far from their starting clearings."),
+                ("Surviving a lunge",
+                 f"A warning lasts {f.Warning} seconds. When its head drops you have a {f.Windup}-second windup before "
+                 f"a straight {f.Leap}-second leap. Hold `A` or `D` and tap `Ctrl` to dodge sideways. On a mount, steer "
+                 "clear. Each bite costs 55 of your 100 health. Two missed lunges give you a 12-second opening."),
+                ("Drawing it away",
+                 "On foot within 24 m, press `Z` to whistle before the hunter commits to a leap. Run away from camp, "
+                 "break sight behind solid cover and turn out of view. Wait at least three seconds before circling "
+                 "back for [rescue]. A diversion buys time, but the hunter can wander back."),
+                ("Driving it off",
+                 f"Jab with a [spear] at close range. Each hit takes {f.jabDamage} health and a surviving hunter turns "
+                 "on you. At zero health it retreats. Wild animals recover after ten seconds without another hit. "
+                 "They remain part of the world. Save your [dart] ammunition for a [parasaur]."),
+            ],
+        },
+    }
+
+
+def guides(f, pieces, items):
+    house = sum(pieces[k]["cost"] * count for k, count in
+                {"Foundation":1, "Floor":1, "Wall":3, "Door":1, "Roof":1, "Chest":1}.items())
+    tools = [items[key] for key in ("axe", "hammer")]
+    kit = " and ".join(f"{sum(tool['cost'][key] for tool in tools)} [{key}]" for key in ("wood", "stone"))
+    return {
+        "start": ("First steps", "trail.jpg", "Start empty-handed and build your first camp.", [
+            ("Choose a clearing", "Create a named woodland. Try seed 11209 for a valley view. Your starting "
+             "glade has loose supplies. The seed sets the landscape, but wildlife moves. Pick dry, level "
+             "ground with a clear view and keep a route to cover open."),
+            ("Gather and craft", f"Press `E` to gather {kit}. Open crafting with `C`. Double-click [axe] and "
+             "[hammer] to make both tools. A recipe appears when your group discovers all its ingredients. "
+             "Spare materials can go toward a [hoe] for leveling."),
+            ("Set your hotbar", "In Inventory drag a tool into a slot, or hover over it and press `1–8`. "
+             "Close with `Tab` and press the slot number to equip it on foot. The wheel cycles through filled "
+             "slots. Stow with `Q`. Right-click a slot in Inventory to clear just the binding."),
+            ("Build a base", f"Hold left click with the axe at a trunk. Save "
+             f"{pieces['Chest']['cost']+pieces['Shelter']['cost']} [timber] for a [Chest] and a [Shelter]. "
+             "Equip the hammer, right-click and pick a piece. Rotate with `R` and left-click to place it. "
+             "Gather [bloom] before you approach a [parasaur]."),
+        ]),
+        "storage": ("Crafting and storage", "storage.jpg", "Learn recipes, share supplies and transfer stacks.", [
+            ("Discover a plan", "Gather each ingredient at least once as a group. Press `C` to see known recipes. "
+             "Hover over one to check quantities. Double-click it or press its recipe number. To craft a second "
+             "copy of anything except [dart], move the first out of your bag."),
+            ("Use nearby supplies", f"Crafting spends your bag first and then chests within {f.StorageReach} m of "
+             "you, nearest first. Building spends nearby chest timber first. Packs stay separate. On foot, press "
+             "`Tab` and select Nearby chests, or face a single [Chest] and use `F`."),
+            ("Move items", "`T` moves a hovered stack and `Shift + T` moves one. Quick stash adds matching materials "
+             "to existing nearby stacks. It skips hotbar items, gear and materials without a match. Use `X` for "
+             "a dropped stack or `Shift + X` for one item. Anyone can pick up the pouch with `E`."),
+            ("Check your load", f"Above {f.satchel} you slow down. An empty chest holds {f.chest}. A hotbar binding "
+             "still counts toward carried weight and clears when you remove the last item. For heavier trips use [hauling]."),
+        ]),
+        "storehouse": ("Build a storehouse", "lodge.jpg", f"Put up a 2 m square room and chest for {house} timber.", [
+            ("Prepare the site", "Drag the [hoe] over dry ground. Stand outside the building tile. Equip a [hammer] "
+             "and right-click to choose each piece. Aim, rotate with `R` and left-click when the outline turns green."),
+            ("Lay the base", "Start with a [Foundation] and add a [Floor] on the same square. Lay the floor alone "
+             "if your ground is already level. Place three [Wall] pieces along the edges and a [Door] on the fourth side."),
+            ("Finish the roof", "Aim at the floor and place a [Roof]. Roof sections must connect to a wall or door. "
+             "Place a [Chest] just outside the entrance. Open the door with `E`. Build a [StockGate] for your herd."),
+            ("Change the layout", "Choose Salvage in the hammer menu and click a piece for its full timber cost. "
+             "Empty chests first. Remove the roof before its last support and boards before a foundation. "
+             "Refunds go to nearby storage and then your bag."),
+        ]),
+        "hauling": ("Riding and hauling", "load.jpg", "Lead the herd, fit gear and bring timber home.", [
+            ("Fit one piece of gear", f"Stand on foot within {f.PackReach} m of a tame [parasaur] and press `F`. "
+             "Drag a [saddle] or [harness] into the gear slot. Swapping returns the old gear to your bag. "
+             "Unload excess cargo before switching to gear with a smaller capacity."),
+            ("Ride", "With a saddle fitted, close the panel and press `E` near the animal. Hold `W` to trot, "
+             "`Alt` to walk or `Shift` to sprint. Release sprint to recover. Use `V` to look back and `E` to "
+             "dismount with room beside you. Your bag and the pack share the riding limit. Only the rider can move cargo."),
+            ("Lead on foot", f"Face a tame and press `J` to toggle follow or wait. With no followers, `Shift + J` "
+             f"calls waiting tames within {f.GroupRange} m, even around corners. It skips ridden, downed and other "
+             "players’ followers. Otherwise it stops your whole group, including stragglers. Open a [StockGate] for them."),
+            ("Load and unload", f"Face a tame with loose [timber] in your bag and press `T` to stow what fits. "
+             f"Back home, dismount and put away any loose timber. Face the tame and press `T` again. Both of you "
+             f"must be within {f.StorageReach} m of every receiving [Chest]. The entire delivery must fit across them."),
+        ]),
+        "rescue": ("Field rescue", "aid.jpg", "Stabilize a downed tame and recover lost gear.", [
+            ("Prepare before leaving", "Keep one [reed] and one [bloom] in your own satchel. Nearby chests and packs "
+             "cannot pay for treatment. Follow the marker as soon as your tame collapses."),
+            ("Make an opening", f"You have up to {f.BleedTime} seconds before the animal bleeds out. Each further bite "
+             "cuts 35 seconds off the timer. Use `Z` to lure the [utahraptor] at least 8 m away. Break sight and double "
+             "back or have a friend treat the animal."),
+            ("Stabilize", "On foot with a clear view within 3.5 m, press `E` once. Stay in reach for two seconds. "
+             "Keep the hunter away. Treatment spends your supplies only on success. Guard the animal for nine seconds "
+             "as it rises. For the next 45 seconds it can follow slowly with `J`, but cannot carry a rider."),
+            ("Recover gear", "Another bite during recovery is fatal. A dead tame is lost permanently. Its equipment and "
+             "cargo remain in a marked cache. You also leave a cache when you die and return to camp. Approach the "
+             "marker and press `E` to take the contents."),
+        ]),
+        "worlds": ("Worlds and co-op", "ranger.jpg", "Create a world, save progress and join friends on LAN.", [
+            ("Seeds and saves", "Each named world has its own character, bag, structures and tames. Reusing a seed "
+             "repeats the initial landscape. Continue opens your latest local save. Load world lists older saves, "
+             "including [classic] coasts. Press `F5` to save or choose Save game in the `Esc` menu."),
+            ("Host a session", "In a world open `Esc`, then World & co-op and Host this world. Friends choose Join LAN game "
+             "and enter your local address. Only use a trusted private network. TCP port 27417 has no authentication "
+             "or encryption. Keep it closed to the public internet."),
+            ("Playing together", "The host saves the world. Everyone shares discoveries, animals and chests. Players "
+             "keep separate bags. The guide pauses solo play, but time and bleeding continue while friends play. "
+             "Disconnect or stop hosting before switching worlds."),
+        ]),
+        "classic": ("Classic timber run", "coast.jpg", "Follow a bearing on an older Survival coast.", [
+            ("Check the map", "Only classic Survival saves have this route. New woodlands have no fixed beach, "
+             "northbound trail or delivery target. In classic solo play use `H` then `P` to practice a [rescue] "
+             "on a temporary island. Repeat to return."),
+            ("Set a bearing", "Build a [Chest] and fit a [harness] to a [parasaur]. Face a chest and press `N` "
+             "to select it or switch back to the run. The bearing is personal. Delivery or reloading clears it."),
+            ("Bring home a load", f"The optional goal is {f.Haul} [timber] from a single pack. Follow the trail north, "
+             "take an [axe] and watch for the [utahraptor]. Return with the pack and unload it as described in [hauling]."),
+        ]),
+        "controls": ("Controls", "cache.jpg", "Look up keyboard and mouse commands.", [
+            ("Context matters", "Close open panels with `Tab` and stow your tool with `Q`. Number keys equip "
+             "the hotbar while exploring, choose recipes during crafting and select pieces in the hammer menu."),
+        ]),
+    }

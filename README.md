@@ -4,7 +4,11 @@
 
 Unpack the complete archive and launch **Fernshore.exe** on Windows or **Fernshore.app** on Apple silicon. Choose **New world**, give it a name, and press **Start game**. Use the suggested seed, roll another or type a signed 32-bit integer. A blank seed picks one for you. Try **11209** for a view over the valley. [PLAY.txt](PLAY.txt) lists the controls.
 
-[Run from source](#run-from-source) · [Build a release](#build-a-release) · [Repository and releases](docs/REPOSITORY.md) · [Recovered milestones](docs/MILESTONES.md) · [Developer handoff](AGENTS.md)
+[Player wiki](https://jellison.github.io/fernshore/) · [Run from source](#run-from-source) · [Build a release](#build-a-release) · [Repository and releases](docs/REPOSITORY.md) · [Recovered milestones](docs/MILESTONES.md) · [Developer handoff](AGENTS.md)
+
+## Player wiki
+
+Look up items, recipes, creatures, building pieces and survival guides in the [Fernshore Wiki](https://jellison.github.io/fernshore/). Use the **player-wiki** artifact in Actions to review a development build or preview the site before the first deployment. See [Maintaining the wiki](wiki/README.md) for local generation, screenshots and the release checks.
 
 ## Alderfall art preview
 

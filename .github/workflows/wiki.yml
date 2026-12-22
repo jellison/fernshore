@@ -1,0 +1,38 @@
+name: Player wiki
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/godot
+      - name: Render the game and check the wiki
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          args=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then args=(--version "$GITHUB_REF_NAME"); fi
+          xvfb-run -a python3 -m wiki "${args[@]}"
+      - name: Check search, links and mobile layout in Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/wiki-test"
+          "$RUNNER_TEMP/wiki-test/bin/pip" install playwright==1.62.0
+          "$RUNNER_TEMP/wiki-test/bin/python" -m wiki.test_site
+      - uses: actions/upload-artifact@v6
+        with:
+          name: player-wiki
+          path: Builds/wiki/
+          retention-days: 7
+          if-no-files-found: error

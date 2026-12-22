@@ -59,6 +59,8 @@ The [Desktop release workflow](../.github/workflows/release.yml) runs `python3 r
 
 The workflow calls the same [build script](../README.md#build-a-release) as local releases. It runs the default headless checks and packages Windows x64 and Apple silicon builds. A separate job uses GitHub’s built-in token to publish generated notes, Windows x64 and Apple silicon ZIPs, and `SHA256SUMS.txt` to **Releases**. Each ZIP includes the instructions and notices. Release assets remain available after the Actions artifact expires. Download all three files together and run `shasum -a 256 -c SHA256SUMS.txt` to verify them.
 
+The [player wiki](../wiki/README.md) builds alongside the desktops. Review its **player-wiki** artifact before tagging. A failed wiki check blocks release publication. After a successful tag release, **Publish player wiki** deploys that run’s site to [GitHub Pages](https://jellison.github.io/fernshore/). Manual builds keep both artifacts and skip publishing.
+
 If a build fails, inspect the Actions log. Retry transient failures on the same tag. For code changes, test a new commit and use a fresh tag. The workflow does not overwrite an existing release.
 
 Back up player worlds, the private profile and signing credentials separately. Keep an independent copy of the project. A new `git bundle create ../Fernshore-backup.bundle --all` captures committed Git history. It omits uncommitted edits, ignored files, hosted release uploads and externally stored LFS objects.
