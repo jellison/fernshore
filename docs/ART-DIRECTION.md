@@ -1,0 +1,127 @@
+# Fernshore art direction
+
+**Alderfall** is the visual baseline for the woodland. The ranger is Wren with the Finch face. Use the lean Firecrest Utahraptor and the Reedcrest Parasaur from Willowbank. These names identify the designs. The player and individual animals keep their in-game names.
+
+![Finch in play, face study, Reedcrest and lean Firecrest in the valley](Alderfall.jpg)
+
+Seed **11209**, Windows export. The upper left is the ordinary third-person camera. The other three are posed views of the same assets. The older [concept sheet](Art-Direction.png) documents early exploration.
+
+## What to keep
+
+- **Read the silhouette first.** A low, narrow ribcage, swept mantle, sickle toe and level tail distinguish the hunter. The high arcing crest, tapered bill, deep flank and long tail distinguish a Parasaur. Keep dinosaur eyes small. Check from the rear as well as the side.
+- **Show weight in motion.** Join the shoulder and thigh to the trunk through continuous skin. Watch that transition in turns, lunges, grazing and the fastest gait. Use separate geometry where an edge belongs, such as the jaw, flight feathers and claws.
+- **Let the ranger be expressive.** Keep the large amber eyes, simple lids, freckles and small nose shadow. Keep the hood, scarf and gold leaf on the cape legible from the shoulder camera.
+- **Reserve dark lines for the actors.** Taper the contour across the face and limbs. Painted color blocks should describe the form at distance. Keep small marks near focal features. Distinguish the four persistent Parasaur patterns even after taming.
+- **Make sunlight selective.** Cool teal shade, moss greens, broken ochre soil and warm edges carry the scene. Layer tree roots, branches, canopy skirts, ferns and grass around usable space. Check the clarity of flint, harvestable wood and flowers in both shade and sun.
+
+## Asset handoff
+
+| Design | Blender source | Runtime GLB | Base triangles | Actions |
+| --- | --- | --- | ---: | ---: |
+| Wren · Finch | Models/Traveler.blend | Game/Art/Traveler.glb | 11,088 | 9 |
+| Rook · Lean Firecrest | Models/Hunter.blend | Game/Art/Hunter.glb | 12,668 | 8 |
+| Pip · Reedcrest | Models/Bracken.blend | Game/Art/Bracken.glb | 10,206 | 8 |
+
+Each file has one skinned surface, a packed paint atlas and a second UV layer for line width. Preserve the rig names, clip names, grips and seat. The base counts exclude engine LODs, additional passes and equipment. Use Blender 4.3.2 from the project root to reproduce the GLBs in the ignored staging folder.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P Tools/ExportActors.py
+```
+
+The exporter bakes the active sculpt, removes the preview outline, restores the atlas as albedo and samples actions at 60 Hz in memory. It leaves the Blender files untouched. Inspect the staged output under `Builds/Actors/`, then copy the revised GLB into `Game/Art/`. Keep the Blender file, GLB, Godot-extracted PNG and its import metadata together. After importing, check that the extracted texture matches the changed paint.
+
+`Game/Art/Inkwood.cs` binds the paint and outline shaders. `Paint.gdshader` applies the saved coat index on each grazer. `Ink.gdshader` scales the second pass using UV2. Judge the result in Godot with fog, motion and gear.
+
+`Game/World/Flora.cs` owns seeded placement and batching. Keep variations inside `FloraShape.cs` independent of the placement random stream. `Woodland.gdshaderinc` coordinates the light pattern across terrain, plants and stone. The woodland uses Heath while legacy coasts retain their ground material. Characters, vegetation and daylight are shared.
+
+## Building set
+
+![Alderfall lodge, layered shingles, narrow gate and porch chest](Lodge.jpg)
+
+Use warm cedar for structure and blue-green for weatherproof surfaces. Let brass pulls stand out on dark doors. The small gold leaf is borrowed from the cape. Save it for gables, gateposts and chests. Keep the bands on logs and the lighter edge on each roof course legible from the shoulder camera.
+
+- `Game/Build/Carpentry.cs` makes the shared grain atlas, clipped shingles and leaf inlay. `Carpentry.gdshader` uses the same canopy light as the surrounding trees. Use vertex color for variation within a piece and keep trim in its existing surface.
+- `Timber.cs` builds the palisade, gates and one-piece shelter. `Joinery.cs` builds the modular pieces and chest. Preserve the 2 m grid and door clearance. Check the wall as fencing, under a roof as siding and again after salvage. Keep the icons in `Game/UI/Build/` in sync with the meshes.
+- `Game/Art/HaulArt.cs` keeps this finish on the timber store. Check the two fallen log variants in the gathering set against it.
+
+The 42-piece test camp uses 66,887 base triangles for its structures, down from 108,558 with the earlier kit. Each modular roof rose from 1,432 to 1,926 triangles for overlapping shingles. Most of the savings came from simplifying the posts, gates and shelter. The count excludes the world, characters, shadows and other render passes.
+
+## Trail kit
+
+![Tools in hand and the fitted riding and hauling equipment in Fernshore](Trail-Kit.jpg)
+
+Warm ash handles, flaked blue-grey stone, jade binding and leather echo the building set. Keep bright edges near the cutting face and clasp. The repeated leaf joins the bags to Finch's cape. Read the timber rack against the sky on a pack animal. Keep saddle cargo behind the rider's legs.
+
+**Source and export.** `Models/Equipment.blend` contains the editable tools, gloves, pipe, tack and a reference copy of the current Reedcrest rig. The Harness, Full load, Light load, Saddle cargo and Saddle supplies collections are hidden on open. Toggle the corresponding collection to inspect a variant. The tools are laid out beside the animal. Edit mesh data in local coordinates to preserve the sockets. From the project root in Blender 4.3.2, choose one of the following.
+
+```sh
+# Export edits from Equipment.blend
+blender -b Models/Equipment.blend --python-exit-code 1 -P Tools/MakeTrailGear.py -- --export
+
+# Alternatively, rebuild from the procedural designs and current Bracken.glb
+blender -b --factory-startup --python-exit-code 1 -P Tools/MakeTrailGear.py
+```
+
+Both paths stage `FieldKit.glb`, `Reed.glb` and `TrailGear.glb` under `Builds/Equipment/`. The second also generates a new Blender source there. Review the staged files before copying the GLBs to `Game/Art/`. Keep the edited source in `Models/`. The equipment shader uses the Pigment corner colors. Each rigid part and the weighted mantle use one surface each.
+
+- `FieldKit.cs` shares meshes between first-person `HandGear` and the on-foot `WalkerVisual`. The grip anchors the tool at its origin. The pipe origin sits at the mouth and the hands lie 145 and 399 mm forward. The red bands indicate available sleep darts.
+- `MakeTrailGear.py` casts outward from the ribcage and transfers barycentric skin weights to the cloth. `BrackenTack.cs` keeps the rigid fittings and rider on one raised socket. Keep its 168 mm lift synchronized with the seat transform in Blender. When mounted, the neck tips forward to clear Finch’s hood. Review the crest through the full gait cycle if the rider or rig changes.
+- Check all three pack states on each rig. No timber hides the load, 1–12 shows a small load and 13 or more shows a larger one. The saddle, cloth and bags together use 6,890 base triangles before cargo, down from 22,116. The harness, cloth and bags use 5,432 before cargo. Run `StrideCheck.tscn` after reimporting to check the moving hand, reed, load variants, gait changes and rider.
+
+## Understory
+
+![Gathering sites, with Sunbloom, flint, blue reeds, Duskbell, loose sticks and fallen timber](Understory.jpg)
+
+Color and shape should agree with the satchel icon. Look for a tight copper center on Sunblooms, a folded violet skirt with yellow anthers on Duskbells and tall blue heads on reeds. Use cool fractured edges on flint. Loose pale sticks cross one another. The small windfall has two trunks, the heavy one three. The russet shelves on logs and broadleaf trees are decorative.
+
+`Models/Forage.blend` lays out the seven forms in rows. The first three columns are intact. Columns four through six are their matching remnants. Preserve the paired origins and stem positions. From the project root, use one of the following in Blender 4.3.2.
+
+```sh
+# Export a hand edit
+blender -b Models/Forage.blend --python-exit-code 1 -P Tools/MakeForage.py -- --export
+# Rebuild both files from the procedural designs
+blender -b --factory-startup --python-exit-code 1 -P Tools/MakeForage.py
+```
+
+Inspect the staged files under `Builds/Forage/`. Copy the GLB to `Game/World/` and keep the edited Blender source in `Models/`. The script uses the pigment and welding helpers in `MakeTrailGear.py`. Each instance uses a single surface. The seven fresh examples in the test glade total 6,492 base triangles against 8,714 in Trail Kit. This count covers only those seven meshes. Spent sites still render until regrowth, with 52 to 308 triangles each.
+
+`ForageArt.cs` swaps the mesh on an existing site. Gate prompts on `Gatherable` because depleted sites remain visible. The server keeps the original deadlines, yields and tool checks. A live edit can start a short burst within 24 m, up to eight at a time. Save restoration and join snapshots skip this effect. `Cuttings.cs` uses one MultiMesh per burst and at most 32 pieces. Recreate the six positional cues with `python3 Tools/gather_audio.py` using the Python standard library.
+
+## Review in the game
+
+After the [normal build and import](../README.md#run-from-source), run these commands from Game with a display for captures.
+
+```sh
+"$GODOT" --headless res://Art/StrideCheck.tscn
+export FERNSHORE_SHOTS="$PWD/../Builds/ArtCheck"
+"$GODOT" --resolution 1600x900 --fixed-fps 30 --disable-vsync --audio-driver Dummy -- --shoot --woodland-art
+```
+
+Use an empty output folder. Landing and Explorer use the spawn and normal controls. Finch, Reedcrest, Firecrest, Herd and Wood0–3 use review cameras. Add `--walk-in` for 180 frames of third-person play from spawn. To refresh the title, replace `--woodland-art` with `--landscapes --cover` at 1920×1080 and review Glade07 from seed 932.
+
+For the lodge, use a fresh output folder and a disposable save location. The following creates a normal named world with no player profile in `Sample/worlds/` under the capture folder.
+
+```sh
+export FERNSHORE_SHOTS="$PWD/../Builds/LodgeCheck"
+"$GODOT" --resolution 1920x1080 --fixed-fps 30 --disable-vsync --audio-driver Dummy -- --shoot --timber-yard --sample-world --save-dir="$FERNSHORE_SHOTS/Test"
+```
+
+Arrival and Courtyard show the first- and third-person views. The other views use review cameras and the last two stage a Parasaur near the shelter. The playable world keeps the wild herd at its ordinary starting positions. Replace `--sample-world` with `--lodge-walk` to record 180 frames of walking onto the porch, opening the door and stepping inside. The check fails if the player cannot enter.
+
+To play, use `"$GODOT" -- --save-dir="$FERNSHORE_SHOTS/Sample" --world=<id>` with the printed world ID in place of `<id>`. For the Windows preview, copy only the fresh world JSON into `Lodge/worlds/` beside the executable. The launcher runs `"%~dp0Fernshore.exe" %* -- "--save-dir=%~dp0Lodge" --world=<id>` from the game directory. Keep profiles, locks and other saves out of the archive.
+
+For the **outfitted camp**, add `--trail-kit` after `--timber-yard` in the command above. Use a new folder. It saves Tide and Ochre with their equipment before any camera staging or test items go into the bag. Package this separate sample under `Outfit/worlds/` and point `Ride-Out.cmd` at its folder and ID. The ordinary game starts with wild animals.
+
+Replace `--sample-world` with `--kit-ride` while keeping `--timber-yard --trail-kit` to capture 216 frames at 30 Hz. The first take cycles through the axe, hammer and pipe. The second stages the mount outside the gate, follows the loaded saddle with a side camera and switches to the normal chase camera for the sprint. Add `--sample-take` for a quick check. The stills after Shoulder use posed views.
+
+For **Understory**, run from `Game/` after importing. The test moves example sites and adds a tool chest only to its own world.
+
+```sh
+"$GODOT" --headless --fixed-fps 60 -- --verify --forage-only
+export FERNSHORE_SHOTS="$PWD/../Builds/UnderstoryCheck"
+"$GODOT" --resolution 1920x1080 --fixed-fps 30 --disable-vsync --audio-driver Dummy -- --shoot --forage --sample-world --save-dir="$FERNSHORE_SHOTS/Test"
+```
+
+Arrival uses the player camera. The close views and Wren holding the flower are staged after writing the world. Copy the unclaimed world into `Grove/worlds/` for the Windows launcher. Replace `--sample-world` with `--gather-walk` to record six short approaches in first person. Each take moves the player to a starting mark, walks to the patch, triggers normal input and checks the yield. Add `--sample-take` to draw four frames per approach.
+
+Test normal play at 1440p on Windows with a frame-time overlay. Compare a clear valley, a dense grove, the herd and a mounted sprint. The stretch goal of 100 fps allows 10 ms per frame. A fixed-step capture cannot measure this. Check for grass disappearing in the middle distance and the sun shadow cutoff, currently 52 m for detail batches and 57 m for directional shadows.

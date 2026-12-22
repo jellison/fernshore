@@ -31,12 +31,11 @@ internal sealed class TravelerRig
             Read("Air"),Read("Hold"),Read("Aim"),Read("Seat"),Read("SeatRun"));
         player.Stop();
         player.Active=false;
-        var cloth=new ShaderMaterial {Shader=GD.Load<Shader>("res://Art/Traveler.gdshader")};
         foreach(MeshInstance3D mesh in Model.FindChildren("*","MeshInstance3D",true,false))
         {
             mesh.Layers=3;
             mesh.ExtraCullMargin=1.6f;
-            mesh.MaterialOverride=cloth;
+            Inkwood.Apply(mesh,.022f);
         }
         Pelvis=Rig.FindBone("Pelvis");
         Spine=Rig.FindBone("Spine");

@@ -18,7 +18,8 @@ public partial class FieldCheck : Node
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (verify)
             {
-                if(OS.GetCmdlineUserArgs().Contains("--tools-only")){checkedCount+=await Game.CheckFieldTools();}
+                if(OS.GetCmdlineUserArgs().Contains("--forage-only")){checkedCount+=await Game.CheckForage();}
+                else if(OS.GetCmdlineUserArgs().Contains("--tools-only")){checkedCount+=await Game.CheckFieldTools();}
                 else if(OS.GetCmdlineUserArgs().Contains("--roaming-only")){checkedCount+=await Game.CheckRoaming();}
                 else if(OS.GetCmdlineUserArgs().Contains("--wild-only")){await Worlds();}
                 else if(OS.GetCmdlineUserArgs().Contains("--trail-only")){
@@ -182,6 +183,7 @@ public partial class FieldCheck : Node
         checkedCount+=await Game.CheckFieldTools();
     }
     async Task Worlds(){
+        checkedCount+=await Game.CheckForage();
         checkedCount+=await Game.CheckWilderness(OS.GetCmdlineUserArgs().Contains("--many-worlds")?42:6);
         checkedCount+=Game.CatalogTests();
     }
@@ -350,6 +352,9 @@ public partial class FieldCheck : Node
         folder = ProjectSettings.GlobalizePath(folder);
         System.IO.Directory.CreateDirectory(folder);
         Game.ShowHud = true;
+        if(OS.GetCmdlineUserArgs().Contains("--forage")){await Game.ForageStudy(folder);return;}
+        if(OS.GetCmdlineUserArgs().Contains("--timber-yard")){await Game.TimberYard(folder);return;}
+        if(OS.GetCmdlineUserArgs().Contains("--woodland-art")){await Game.WoodlandArt(folder);return;}
         if(OS.GetCmdlineUserArgs().Contains("--landscapes")){await Game.Landscapes(folder);return;}
         if(OS.GetCmdlineUserArgs().Contains("--behavior-only")){await Game.BehaviorStudy(folder);return;}
         if(OS.GetCmdlineUserArgs().Contains("--survival-only")){

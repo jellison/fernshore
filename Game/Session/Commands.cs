@@ -31,7 +31,6 @@ public partial class Expedition
             case "gate":audio.Gate();break;
             case "follow":case "lead":case "group":audio.Call();break;
             case "equip":case "unload":case "craft":audio.Place();break;
-            case "gather":audio.Level();break;
             case "drop":audio.Level();break;
         }
     }

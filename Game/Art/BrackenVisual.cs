@@ -20,6 +20,7 @@ public partial class BrackenVisual : Node3D
     string equipment="saddle";
     int bundles;
     Vector3 previous;
+    float ridingPose;
     float phase, time, moving, trot, running, fall, weak, speed, grade, bank, offset;
     string condition;
     internal bool Footfall { get; private set; }
@@ -51,14 +52,12 @@ public partial class BrackenVisual : Node3D
         nape=rig.FindBone("Nape");
         skull=rig.FindBone("Skull");
         feet=new ParasaurFeet(rig);
-        hide=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Bracken.gdshader")};
         neckRest=rig.GetBoneGlobalRest(neck).AffineInverse();
         foreach(MeshInstance3D mesh in model.FindChildren("*","MeshInstance3D",true,false))
         {
             mesh.Layers=3;
             mesh.ExtraCullMargin=1.5f;
-            if(mesh.GetActiveMaterial(0) is BaseMaterial3D {VertexColorUseAsAlbedo:true})
-                mesh.MaterialOverride=hide;
+            hide=Inkwood.Apply(mesh,.056f);
         }
         tack=new BrackenTack(frame,rig);
         tack.SetGear(equipment,bundles);
@@ -133,6 +132,18 @@ public partial class BrackenVisual : Node3D
         Attitude(dt,drive,settle);
         for(int j=0;j<rig.GetBoneCount();j++)
             rig.SetBonePose(j,Gait(j,drive,settle));
+        // Leave clearance between the long crest and the seated hood. Pitch
+        // about the neck in rig space so the authored head movement and
+        // gait still travel together. Ease out after the rider steps off.
+        ridingPose=mounted?1:Mathf.MoveToward(ridingPose,0,dt*3);
+        if(ridingPose>0){
+            int parent=rig.GetBoneParent(neck);
+            var basis=rig.GetBoneGlobalPose(parent).Basis.Orthonormalized();
+            var angle=new Basis(Vector3.Right,.26f*Mathf.SmoothStep(0,1,ridingPose));
+            var pose=rig.GetBonePose(neck);
+            pose.Basis=basis.Transposed()*angle*basis*pose.Basis;
+            rig.SetBonePose(neck,pose);
+        }
         feet.Conform(land,dt,!tracking,settle,SprintBlend);
         if(voice?.Playing==true)voice.Position=rig.GetBoneGlobalPose(skull).Origin;
         tack.Update(dt,SprintBlend,time);

@@ -7,7 +7,8 @@ using static CoastKit;
 
 public partial class Expedition {
     FieldData field;
-    readonly List<Node3D> patchArt=new();
+    readonly List<ForageArt> patchArt=new();
+    readonly List<Cuttings> clippings=new();
     readonly List<Beast> herd=new();
     sealed class Beast {
         public HerdPose State;
@@ -40,7 +41,7 @@ public partial class Expedition {
         throw new InvalidOperationException("No clearing on the headland");
     }
     void OpenMeadow(){
-        herd.Clear();patchArt.Clear();ClearSelection();field=null;
+        herd.Clear();patchArt.Clear();clippings.Clear();ClearSelection();field=null;
         var originals=new List<HerdPose>();
         SetField(Wilderness?OpenHabitat(originals):CoastalField(originals));
         foreach(var a in originals){
@@ -139,10 +140,10 @@ public partial class Expedition {
         if(!Dedicated && (patchArt.Count!=data.Spots.Length || field==null ||
                 data.Spots.Where((s,i)=>s.Kind!=field.Spots[i].Kind||s.Shore!=field.Spots[i].Shore).Any())){
             foreach(var n in patchArt)n.QueueFree();
-            patchArt.Clear();
+            patchArt.Clear();clippings.Clear();
             for(int i=0;i<data.Spots.Length;i++){
                 var s=data.Spots[i];
-                var obj=s.Kind=="timber"?HaulArt.Windfall(i%4,s.Shore):ForageArt.Create(s.Kind,i%5);
+                var obj=ForageArt.Create(s.Kind,i,s.Shore);
                 island.AddChild(obj);patchArt.Add(obj);
             }
         }
@@ -156,11 +157,28 @@ public partial class Expedition {
             n.Transform=new Transform3D(new Basis(new Quaternion(Vector3.Up,up))*new Basis(Vector3.Up,i*2.39f),Surface(Xz(s)));
         }
     }
-    bool Harvestable(Patch spot)=>spot.Ready<=Seconds && !Stock.Parts.Any(p=>p.Site.Near(Xz(spot),.75f));
+    bool Harvestable(Patch spot)=>spot.Ready<=Seconds && !Covered(spot);
+    bool Covered(Patch spot)=>Stock.Parts.Any(p=>p.Site.Near(Xz(spot),.75f));
     void RefreshVisibility(){
-        for(int i=0;i<patchArt.Count;i++)patchArt[i].Visible=Harvestable(field.Spots[i]);
+        for(int i=0;i<patchArt.Count;i++){
+            var patch=field.Spots[i];
+            patchArt[i].Display(patch.Ready>Seconds,Covered(patch));
+        }
+    }
+    void HarvestImpact(int i){
+        if(Dedicated || clippings.Count>=8 || i>=patchArt.Count)return;
+        var site=patchArt[i];
+        if(!site.Gatherable || site.Position.DistanceSquaredTo(Walker.Position)>24*24)return;
+        site.Striking=true;
+        clippings.Add(new Cuttings(site,field.Spots[i].Kind,i));
     }
     void ReceiveField(FieldData data){
+        // Only live edits play a cue. Joining or restoring a world goes
+        // directly through SetField and recreates the spent appearance.
+        for(int i=0;i<Math.Min(data.Spots.Length,field.Spots.Length);i++){
+            var was=field.Spots[i];var now=data.Spots[i];
+            if(was.Id==now.Id && now.Ready>was.Ready && now.Ready>Seconds)HarvestImpact(i);
+        }
         var prior=field.Discoveries;
         SetField(data);
         foreach(string k in data.Discoveries.Except(prior))Tell("Discovered   ·   "+Materials[k].Label);
@@ -204,6 +222,7 @@ public partial class Expedition {
             (unlocks.Length==1?"New plan   "+PlanFor(unlocks[0]).Label:unlocks.Length+" new recipes");
         else if(!Wilderness&&kind=="timber"&&!patch.Shore)note+=Survival?"    ·    Face a tame and press T":"    ·    F   Load a nearby pack";
         else if(first)note+="     ·     Discovered for everyone";
+        HarvestImpact(at);
         FieldChanged();return null;
     }
 }

@@ -8,26 +8,16 @@ public static class HaulArt
 {
     private static readonly Dictionary<string, ArrayMesh> Library = new();
 
-    private static ArrayMesh Shape(string id, Action<Carver> draw)
+    private static ArrayMesh Shape(string id, Action<Carver> draw, bool lumber=false)
     {
         if (Library.TryGetValue(id, out var mesh)) return mesh;
-        var art = new Carver();
+        var art = new Carver(lumber);
         draw(art);
         return Library[id] = art.Finish();
     }
 
-    public static Node3D Windfall(int variant, bool shore = false)
-    {
-        int shape = (int)((uint)variant % 3);
-        return new MeshInstance3D {
-            Name = "Windfall", Mesh = shore ? Shape("Shore" + shape, b => b.Beached(shape))
-                : Shape("Windfall" + shape, b => b.Trunks(shape)),
-            VisibilityRangeEnd = 95, VisibilityRangeEndMargin = 5
-        };
-    }
-
     public static Node3D Stockpile() => new MeshInstance3D {
-        Name = "TimberStore", Mesh = Shape("Store", b => b.Store())
+        Name = "TimberStore", Mesh = Shape("Store", b => b.Store(),true)
     };
 
     internal static ArrayMesh Panniers(bool harness, int bundles) =>
@@ -37,6 +27,11 @@ public static class HaulArt
     {
         private readonly List<Vector3> _points = new(), _normals = new();
         private readonly List<Color> _colors = new();
+        private readonly List<Vector2> _grain;
+        public Carver(bool lumber)
+        {
+            if(lumber)_grain=new();
+        }
         private static readonly Color Bark = new("66432e"), Cedar = new("986641"), Ochre = new("c48a46"),
             Leather = new("4a2d22"), Flax = new("cba977"), Teal = new("436765"), Brass = new("be9255");
         private static readonly int[] Both = { -1, 1 };
@@ -49,9 +44,10 @@ public static class HaulArt
             data[(int)Mesh.ArrayType.Vertex] = _points.ToArray();
             data[(int)Mesh.ArrayType.Normal] = _normals.ToArray();
             data[(int)Mesh.ArrayType.Color] = _colors.ToArray();
+            if(_grain!=null)data[(int)Mesh.ArrayType.TexUV]=_grain.ToArray();
             var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data);
-            mesh.SurfaceSetMaterial(0, new StandardMaterial3D {
+            mesh.SurfaceSetMaterial(0, _grain!=null ? Carpentry.Finish() : new StandardMaterial3D {
                 VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true,
                 Roughness = .87f, MetallicSpecular = .13f
             });
@@ -69,6 +65,8 @@ public static class HaulArt
             _points.Add(a); _points.Add(b); _points.Add(c);
             _normals.Add(normal); _normals.Add(normal); _normals.Add(normal);
             _colors.Add(col); _colors.Add(col); _colors.Add(col);
+            if(_grain!=null)
+                for(int k=0;k<3;k++)_grain.Add(Carpentry.Plain);
         }
 
         private void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col, Vector3 outwards)
@@ -132,6 +130,18 @@ public static class HaulArt
                 var n = (u + v).Normalized();
                 var shade = timber ? paint.Darkened(.08f * (1 + Sin(i * 5.04f + a.Z))) : paint;
                 Quad(a + u, a + v, b + v * taper, b + u * taper, shade, n);
+                if(timber && _grain!=null)
+                {
+                    // Follow each pole from cut to cut, independent of its tilt.
+                    int strip=1+i%(Carpentry.Strips-1);
+                    for(int k=_points.Count-6;k<_points.Count;k++)
+                    {
+                        var p=_points[k];
+                        bool nearEnd=p==a+u||p==a+v;
+                        bool left=p==a+u||p==b+u*taper;
+                        _grain[k]=new((strip+(left?.135f:.865f))/Carpentry.Strips,nearEnd?.01f:.99f);
+                    }
+                }
                 if (!timber)
                 {
                     Tri(a, a + u, a + v, paint, -axis);
@@ -163,37 +173,6 @@ public static class HaulArt
 
         // Two sun-bleached trunks, each worth two timber. The fork rises above
         // the grass so these read differently from loose sticks and small plants.
-        public void Beached(int variant)
-        {
-            float skew = .12f * (variant - 1);
-            Color ash = new("aa8d6e"), salt = new("c3a583");
-            Pole(new(-1.08f, .19f, -.12f), new(.92f, .17f, -.24f + skew), .21f, ash, true, .88f);
-            Pole(new(-.75f, .19f, .33f + skew), new(1.10f, .18f, .18f), .2f, Cedar, true, .94f);
-            Pole(new(-.40f, .21f, -.15f), new(-.12f, .67f, -.23f), .112f, ash, true, .74f);
-            Pole(new(-.22f, .51f, -.2f), new(-.44f, .75f, -.32f), .058f, salt, true, .55f);
-            Pole(new(.24f, .22f, .23f), new(.6f, .49f, .50f), .085f, Bark, true, .66f);
-            Pole(new(.11f, .022f, .55f), new(-.47f, .018f, .69f), .038f, salt, false, .58f);
-        }
-
-        public void Trunks(int variant)
-        {
-            float skew = .11f * (variant - 1);
-            Pole(new(-1.15f, .17f, -.15f), new(1.07f, .14f, -.27f + skew), .23f, Cedar, true, .87f);
-            Pole(new(-.91f, .11f, .26f), new(1.16f, .16f, .24f - skew), .198f, Bark, true, 1.09f);
-            Pole(new(-1.09f, .44f, .09f), new(.85f, .51f, -.04f), .18f, new("845939"), true, .89f);
-            // Split limb and broken-off side branches distinguish windfall from camp's stacked wood.
-            Pole(new(-.51f, .45f, .09f), new(-.29f, .83f, .26f), .082f, Bark, true, .62f);
-            Pole(new(-.39f, .65f, .18f), new(-.51f, .79f, .32f), .044f, Bark, false, .43f);
-            Pole(new(.28f, .46f, 0), new(.58f, .68f, -.21f), .069f, Cedar, true, .72f);
-            Pole(new(.12f, .14f, .21f), new(-.12f, .27f, .59f), .064f, Bark, true, .71f);
-            for (int i = 0; i < 5; i++)
-            {
-                float x = i * .28f - .67f;
-                Pole(new(x, .012f, .47f), new(x + .26f, .02f, .47f + .12f * Sin(i + variant)),
-                    .025f, Ochre, false, .22f);
-            }
-        }
-
         public void Store()
         {
             // An open crib of four rows of logs, flanked by a cedar tool chest.

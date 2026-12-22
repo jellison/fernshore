@@ -26,7 +26,7 @@ public partial class Expedition {
         SetPause(true);
         if(island!=null){
             SilenceHerd();RemoveChild(island);island.QueueFree();island=null;
-            players.Clear();herd.Clear();patchArt.Clear();sleeping.Clear();history.Clear();
+            players.Clear();herd.Clear();patchArt.Clear();clippings.Clear();sleeping.Clear();history.Clear();
             Stock=null;Land=null;Trees=null;Walker=Dino=null;Camera=null;me=null;
             ClearSelection();ClearCargo();ResetRoutes();
         }

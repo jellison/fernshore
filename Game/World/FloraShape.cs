@@ -11,8 +11,8 @@ internal sealed class FloraShape
     private readonly List<Color> _colors = new();
     private readonly System.Random _random;
     private static readonly Vector3 Up = Vector3.Up;
-    private static readonly Color Bark = new("574435");
-    private static readonly Color Wood = new("937454");
+    private static readonly Color Bark = new("67463b");
+    private static readonly Color Wood = new("a77a4c");
 
     public FloraShape(int seed) => _random = new System.Random(seed);
     private float Rand(float lo, float hi) => lo + (hi - lo) * (float)_random.NextDouble();
@@ -21,32 +21,50 @@ internal sealed class FloraShape
         new(Clamp01(c.R * f), Clamp01(c.G * f), Clamp01(c.B * f));
     private static float Clamp01(float f) => Math.Clamp(f, 0f, 1f);
 
-    public Mesh Create(Material material)
+    // All detail is local to the prototype. The placement RNG and the trunk
+    // footprint used by navigation remain independent of leaves and roots.
+    private readonly List<Vector3> _sprays = new();
+    private readonly List<Vector2> _sprayUvs = new();
+    private readonly List<Color> _sprayColors = new();
+
+    public Mesh Create(Material material, Material leaves)
     {
+        var mesh = new ArrayMesh();
         using var data = new Godot.Collections.Array();
         data.Resize((int)Mesh.ArrayType.Max);
         data[(int)Mesh.ArrayType.Vertex] = _vertices.ToArray();
         data[(int)Mesh.ArrayType.Normal] = _normals.ToArray();
-        if (material is StandardMaterial3D)
-        {
-            var uv = new Vector2[_vertices.Count];
-            // Use the dominant plane of each existing triangle to keep
-            // leaf and bark texture from smearing on sloped faces.
-            for (int i=0;i<uv.Length;i+=3){
-                var face=(_vertices[i+1]-_vertices[i]).Cross(_vertices[i+2]-_vertices[i]).Abs();
-                for(int j=i;j<i+3;j++){
-                    var p=_vertices[j];
-                    uv[j]=.38f*(face.Y>face.X && face.Y>face.Z ? new Vector2(p.X,p.Z)
-                        : face.X>face.Z ? new Vector2(p.Z,p.Y) : new Vector2(p.X,p.Y));
-                }
-            }
-            data[(int)Mesh.ArrayType.TexUV]=uv;
-        }
         data[(int)Mesh.ArrayType.Color] = _colors.ToArray();
-        var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data);
         mesh.SurfaceSetMaterial(0, material);
+        if (_sprays.Count > 0)
+        {
+            using var panels = new Godot.Collections.Array();
+            panels.Resize((int)Mesh.ArrayType.Max);
+            panels[(int)Mesh.ArrayType.Vertex] = _sprays.ToArray();
+            panels[(int)Mesh.ArrayType.TexUV] = _sprayUvs.ToArray();
+            panels[(int)Mesh.ArrayType.Color] = _sprayColors.ToArray();
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, panels);
+            mesh.SurfaceSetMaterial(1, leaves);
+        }
         return mesh;
+    }
+
+    private void Drape(Vector3 start, Vector3 radial, float width, float drop, Color dye)
+    {
+        var span=radial.Cross(Up)*width;
+        var end=start+radial*width*.56f-Up*drop;
+        void Corner(Vector3 p,float u,float v)
+        {
+            _sprays.Add(p);
+            _sprayUvs.Add(new(u,v));
+            _sprayColors.Add(dye);
+        }
+        var left=start-span;
+        var right=start+span;
+        var tip=end+span*.82f;
+        Corner(left,0,0); Corner(right,1,0); Corner(tip,1,1);
+        Corner(left,0,0); Corner(tip,1,1); Corner(end-span*.82f,0,1);
     }
 
     private void Tri(Vector3 a, Vector3 b, Vector3 c, Color ca, Color cb, Color cc, Vector3 outward)
@@ -71,6 +89,7 @@ internal sealed class FloraShape
 
     private void Branch(Vector3 a, Vector3 b, float bottom, float top, Color color, int sides = 6, bool capBase = false)
     {
+        int first=_colors.Count;
         var axis = (b - a).Normalized();
         var u = (Abs(axis.Y) < .9f ? axis.Cross(Up) : axis.Cross(Vector3.Right)).Normalized();
         var v = axis.Cross(u);
@@ -87,80 +106,100 @@ internal sealed class FloraShape
             Tri(b, b + d * top, b + e * top, end,end,end,axis);
             if (capBase) Tri(a, a + d * bottom, a + e * bottom, end,end,end,-axis);
         }
+        // Alpha is a per-face wood mask, independent of the underlying color.
+        for (int i=first; i<_colors.Count; ++i) _colors[i]=new Color(_colors[i],0f);
+    }
+
+    private void Trunk(float width, float height, Color bark)
+    {
+        Branch(-Up*.67f,Up*.97f,width*1.49f,width,bark.Darkened(.14f),9);
+        Branch(Up*.97f,Up*height,width,width*.41f,bark,9);
+        for(int i=0;i<6;i++)
+        {
+            var d=Dir(i*Tau/6+Rand(-.18f,.18f));
+            var knee=d*width*1.55f+Up*width*.45f;
+            Branch(Up*width*2.65f+d*width*.45f,knee,width*.49f,width*.40f,bark,4);
+            Branch(knee,d*width*Rand(2.1f,3.43f)-Up*.23f,width*.42f,.023f,bark,4);
+        }
+    }
+
+    // Low broad blades folded along the midrib. Roots grow in the same
+    // instance as the trunk, so clearing a tree also removes the undergrowth.
+    private void Understory()
+    {
+        var shade = new Color("142f32");
+        for (int i=0; i<3; i++)
+        {
+            var center=Dir(i*2.4f+Rand(-.42f,.42f))*Rand(.37f,.79f)-Up*.18f;
+            var tip=i==1 ? new Color("a5a347") : new Color("468c64");
+            for(int j=0;j<10;j++)
+            {
+                var d=Dir(j*2.4f+i);
+                var s=d.Cross(Up)*Rand(.048f,.096f);
+                var vein=center+d*Rand(.14f,.29f)+Up*Rand(.32f,.62f);
+                var point=vein+d*Rand(.14f,.32f)+Up*Rand(-.18f,.18f);
+                var c=Shade(tip,Rand(.65f,1.08f));
+                var mid=c.Darkened(.31f);
+                var a=vein-s-Up*.043f;
+                var b=vein+s-Up*.058f;
+                Tri(center,a,vein,shade,mid,c,Up);
+                Tri(vein,a,point,c,mid,c,Up);
+                Tri(center,vein,b,shade,mid,mid,Up);
+                Tri(vein,point,b,mid,c,mid,Up);
+            }
+        }
     }
 
     public void Pine(Color shaded, Color bright, float height, float width)
     {
-        Branch(Up * -.95f, Up * height * .91f, .26f, .047f, Bark, 8);
-        for (int i = 0; i < 5; ++i)
+        Trunk(.244f,height*.94f,Bark);
+        const int tiers=7;
+        for(int tier=0;tier<tiers;tier++)
         {
-            var root = Dir(i * Tau / 5) * Rand(.38f,.72f);
-            Branch(Up * .56f, root - Up * .16f, .13f,.07f, Bark, 4);
-        }
-        const int tiers = 8;
-        for (int tier = 0; tier < tiers; ++tier)
-        {
-            float f = tier / (tiers - 1f);
-            float rad = width * (1 - .79f * f) * Rand(.86f,1.04f);
-            float y = height * (.205f + f * .596f);
-            float h = height * (.257f - .056f * f);
-            var tip = Up * (y + h) + Dir(tier) * .08f;
-            var edge = shaded.Lerp(bright, .14f + f * .76f);
-            var crest = shaded.Lerp(bright, .38f + f * .62f);
-            var shadow = shaded.Darkened(.21f);
-            int sides = tier < 4 ? 18 : 12;
-            var foot = new Vector3[sides];
-            var rib = new Vector3[sides];
-            float twist = Rand(0,Tau);
-            for (int i = 0; i < sides; ++i)
+            float t=tier/(tiers-1f);
+            float r=width*(1.16f-.90f*t)*Rand(.91f,1.1f);
+            float y=height*(.29f+t*.574f);
+            float h=height*(.216f-.07f*t);
+            float turn=Rand(0,Tau);
+            var color=shaded.Lerp(bright,.11f+t*.79f);
+            var peak=Up*(y+h)+Dir(turn)*.18f;
+            var heart=Up*(y+.19f*h);
+            var core=shaded.Darkened(.32f);
+            int count=tier<4 ? 8 : 6;
+            for(int j=0;j<count;j++)
             {
-                bool spike = i%2==0;
-                Vector3 d = Dir(i * Tau / sides + twist);
-                float w = Rand(.88f,1.11f);
-                foot[i] = Up * (y + h * (spike ? Rand(-.13f,.025f) : Rand(.02f,.10f)))
-                        + d * rad * w * (spike ? .94f : .65f);
-                rib[i] = Up * (y + h * Rand(.33f,.48f)) + d * rad * (spike ? .63f : .50f);
-                if (tier == 0 && spike)
-                    Branch(Up * (y + h * .16f), foot[i] * .93f, .073f, .019f, Bark.Darkened(.24f), 4);
-            }
-            for (int i = 0; i < sides; ++i)
-            {
-                int j = (i+1)%sides;
-                var outDir = foot[i] + foot[j];
-                outDir.Y = 0;
-                var hem = Shade(edge, Rand(.89f,1.1f));
-                var mid = Shade(crest, Rand(.87f,1.11f));
-                var high = tier == tiers - 1 ? Shade(bright,1.08f) : shaded;
-                Tri(Up*y,foot[i],foot[j],shadow,shadow,shadow,-Up);
-                Tri(foot[i],rib[i],foot[j],hem,mid,hem,outDir);
-                Tri(foot[j],rib[i],rib[j],hem,mid,mid,outDir);
-                Tri(rib[i],rib[j],tip,mid,mid,high,outDir);
-                if (i%2==1) continue;
-                // A lifted ridge and split ends break the silhouette of each branch.
-                var radial = (foot[i] * new Vector3(1,0,1)).Normalized();
-                var tangent = radial.Cross(Up);
-                var root = rib[i] - radial * rad * .10f;
-                var knee = foot[i].Lerp(rib[i],.34f) + radial * (.17f*rad);
-                var end = foot[i]+radial*Rand(.08f,.22f)*rad + Up*Rand(.02f,.14f)*h;
-                var glint = Shade(hem,Rand(.97f,1.18f));
-                for(int sign=-1;sign<=1;sign+=2){
-                    var side=tangent*sign;
-                    var shoulder = knee+side*rad*.21f-radial*.13f*rad-Up*.12f*h;
-                    var prong = end+side*rad*Rand(.08f,.17f)-radial*.07f*rad+Up*Rand(-.04f,.08f)*h;
-                    Tri(root,knee,shoulder,shaded,mid,hem,radial+Up);
-                    Tri(shoulder,knee,prong,shaded,mid,glint,radial+Up);
-                    Tri(knee,prong,end,mid,hem,glint,radial+Up);
-                    Tri(shoulder,prong,end,shadow,hem,shadow,-Up);
+                var d=Dir(turn+Tau*j/count);
+                var span=d.Cross(Up)*r*Rand(.32f,.52f);
+                var point=Up*(y+Rand(-.19f,.12f)*h)+d*Rand(.79f,1.14f)*r;
+                var fork=point.Lerp(peak,.25f);
+                var l=fork-span-Up*h*.13f;
+                var b=fork+span-Up*h*.18f;
+                var sun=Shade(color,Rand(.94f,1.34f));
+                Tri(peak,l,point,shaded,sun,color,d+Up);
+                Tri(peak,point,b,shaded,color,sun,d+Up);
+                Tri(heart,l,point,core,shaded,color,d-Up);
+                Tri(heart,point,b,core,color,shaded,d-Up);
+                if(tier<2)
+                {
+                    Branch(heart,point.Lerp(heart,.16f),.072f,.018f,Bark,4);
+                    Drape(fork,d,r*.43f,h*.66f,sun);
+                }
+                if(tier<5)
+                {
+                    var spur=point+span*.38f+d*r*.17f;
+                    Tri(fork,point,spur,shaded,color,sun,d+Up);
+                    Tri(fork,spur,b,shaded,sun,color,d+Up);
                 }
             }
         }
+        Understory();
     }
 
     // Irregular volumes with broad bevels. Rocks are squat with a sloping top.
     public void Blob(Vector3 center, Vector3 radius, Color dark, Color light, bool stone = false)
     {
         int start=_vertices.Count;
-        int n = stone ? 9 : 11;
+        int n = stone ? 9 : 7;
         float yaw = Rand(0,Tau);
         var lo = new Vector3[n];
         var belt = new Vector3[n];
@@ -191,7 +230,7 @@ internal sealed class FloraShape
             Tri(belt[i],belt[j],hi[i],m,m,l,dir);
             Tri(hi[i],belt[j],hi[j],l,m,l,dir);
             Tri(hi[i],hi[j],peak,l,l,light,Up);
-            if(stone) continue;
+            if(stone || (i&1)!=0) continue;
             // Terminal leaf fans catch small patches of light at the canopy edge.
             var outwards=(belt[i]-center).Normalized();
             var across=outwards.Cross(Up).Normalized();
@@ -215,29 +254,61 @@ internal sealed class FloraShape
 
     public void Broadleaf(Color shadow, Color light)
     {
-        var trunk = Bark.Lightened(.08f);
-        Branch(Up * -.75f, new(.11f,3.92f,-.1f),.36f,.17f,trunk,7);
+        var trunk = Bark.Lightened(.066f);
+        Trunk(.337f,6.78f,trunk);
         for (int i=0; i<6; ++i)
         {
-            var d = Dir(i * Tau / 6);
-            var start = Up * Rand(1.7f, 2.8f);
-            var elbow = start + Up + d * .82f;
-            var target = d * Rand(1.18f,1.68f) + Up * Rand(4.1f,5f);
-            Branch(start, elbow,.17f,.12f,trunk);
-            Branch(elbow, target,.12f,.07f,trunk,5);
-            Blob(target, new Vector3(1.45f,1.24f,1.55f)*Rand(.80f,1.1f), shadow,
-                Shade(light,Rand(.81f,1.1f)));
-            if ((i&1)==0)
-                Blob(target * 1.18f - Up * .77f, new(.97f,.83f,1f),shadow,light);
+            var d=Dir(i*2.4f);
+            var start=Up*(2.52f+i*.59f);
+            var elbow=start+Up*Rand(.72f,1.23f)+d*1.16f;
+            var target=elbow+Dir(i*2.4f+.34f)*Rand(.9f,1.62f)+Up*Rand(.51f,1.2f);
+            Branch(start,elbow,.15f,.105f,trunk,5);
+            Branch(elbow,target,.117f,.057f,trunk,4);
+            var tone=Shade(light,Rand(.72f,1.14f));
+            var size=Rand(1.58f,2.21f);
+            Blob(target,new Vector3(1,.74f,.96f)*size,shadow,tone);
+            var fork=elbow+d.Cross(Up)*.83f+Up*1.28f;
+            Branch(elbow,fork,.079f,.025f,trunk,4);
+            Blob(fork,new(1.11f,1.04f,1.26f),shadow,light);
+            for(int j=0;j<7;j++)
+            {
+                var dir=Dir(j*Tau/7f+i);
+                var root=target+dir*size*.74f;
+                Drape(root,dir,size*.53f,size*Rand(.83f,1.36f),tone);
+            }
         }
-        Blob(new(.2f,5.57f,-.04f),new(1.81f,1.63f,1.75f),shadow,light);
+        Blob(Up*8.28f,new(2.15f,1.95f,2.09f),shadow,light);
+        Understory();
+        // Small shelves grow through the bark on one side of broadleaf trees.
+        // Reuse the trunk batch, its cover mask and the same collision footprint.
+        float face=Rand(0,Tau);
+        for(int k=0;k<4;k++)
+        {
+            var d=Dir(face+.39f*Sin(4*k));
+            var heart=d*.363f+Up*(.47f+.125f*k);
+            var r=k==1?.226f:Rand(.112f,.181f);
+            Color lip=new("e9bf7d"), cap=new("b65a28"), underside=new("603425");
+            Vector3 Rim(int i)=>heart+Dir(face+(i-3)*.55f)*r+Up*(r*.087f*Cos(4*i+k));
+            for(int i=0;i<6;i++)
+            {
+                var a=Rim(i);
+                var b=Rim(i+1);
+                var c=heart+Up*.067f;
+                var e=a.Lerp(c,.26f);
+                var f=b.Lerp(c,.26f);
+                Tri(heart-Up*.04f,b,a,underside,cap,cap,-Up);
+                Tri(a,b,e,lip,lip,cap,Up);
+                Tri(b,f,e,lip,cap,cap,Up);
+                Tri(e,f,c,cap,cap,underside,Up);
+            }
+        }
     }
 
     public void Shrub()
     {
         for (int i=0; i<4; ++i)
             Blob(Dir(i * 2.4f) * .27f + Up*.23f, new Vector3(.39f,.48f,.39f)*Rand(.72f,1.24f),
-                new("354e3c"),i%2==0 ? new Color("738254") : new Color("677949"));
+                new("173a39"),i%2==0 ? new Color("46734c") : new Color("568359"));
     }
 
     public void Pebbles()
@@ -257,14 +328,14 @@ internal sealed class FloraShape
 
     public void Grass(Color shade, Color light, float length)
     {
-        for (int i = 0; i < 20; ++i)
+        for (int i = 0; i < 12; ++i)
         {
             var d = Dir(i * 2.4f + Rand(-.36f,.36f));
             var p = d * Rand(.015f,.36f);
-            var w = d.Cross(Up) * Rand(.009f,.024f);
+            var w = d.Cross(Up) * Rand(.017f,.036f);
             var h = Up * (length * Rand(.49f,1.25f));
             var elbow = p + h * .58f + d * .039f;
-            var tip = p + h + d * Rand(.043f,.25f) + new Vector3(.056f,0,.013f);
+            var tip = p + h + d * Rand(.081f,.28f) + new Vector3(.056f,0,.013f);
             var mid = shade.Lerp(light, Rand(.16f,.54f));
             var baseCol = shade.Darkened(.41f);
             var high = Shade(light,Rand(.91f,1.05f));
@@ -273,11 +344,24 @@ internal sealed class FloraShape
             Tri(low + w,elbow + w * .69f,elbow - w * .69f,baseCol,mid,mid,d);
             Tri(elbow - w * .69f,elbow + w * .69f,tip,mid,mid,high,d);
         }
+        // A few dry leaves below the blades share their batch and culling.
+        for(int i=0;i<3;i++)
+        {
+            var d=Dir(Rand(0,Tau));
+            var p=d*Rand(.02f,.25f)+Up*.023f;
+            var v=Dir(Rand(0,Tau))*Rand(.11f,.21f);
+            var side=v.Cross(Up)*.195f;
+            var mid=p+v*.5f+Up*.014f;
+            var c=i==0 ? new Color("c98a43") : new Color("a05938");
+            var edge=c.Darkened(.38f);
+            Tri(p,mid-side,p+v,edge,c,c,Up);
+            Tri(p,p+v,mid+side,edge,c,edge,Up);
+        }
     }
 
     public void Fern()
     {
-        Color stem = new("3e4e30"), leaf = new("577447"), light = new("859652");
+        Color stem = new("264540"), leaf = new("478864"), light = new("98ab52");
         for (int i=0; i<9; ++i)
         {
             var d=Dir(i*2.4f);
@@ -294,7 +378,7 @@ internal sealed class FloraShape
                 Tri(p+w,q-w,q+w,stem,leaf,leaf,Up);
                 if (n > 0)
                 {
-                    float width = .035f+.056f*Sin(t*Pi);
+                    float width = .041f+.093f*Sin(t*Pi);
                     for (int sign=-1;sign<=1;sign+=2)
                     {
                         var tip = p + d * .112f + side * sign * width + Up*.016f;

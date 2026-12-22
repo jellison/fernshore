@@ -48,6 +48,7 @@ public partial class FieldGuide {
     }
     int Amount(string key,bool pack)=>pack?Game.PackCount(key):Game.Have(key);
     void LoadItemArt(){
+        LoadBuildArt();
         foreach(var key in inventoryOrder)artItems[key]=GD.Load<Texture2D>("res://UI/Items/"+key+".svg");
     }
     void Arrange(string[] slots,bool pack){

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#bf6232" stroke="#1c1922" stroke-width="5" d="M17 104V45L64 51 111 45V104Z"/>
+<path fill="none" stroke="#4b2426" stroke-width="10" d="M24 96L60 57"/>
+<path fill="none" stroke="#f99444" stroke-width="4" d="M24 96L60 57"/>
+<g transform="translate(128 0) scale(-1 1)">
+<path fill="none" stroke="#4b2426" stroke-width="10" d="M24 96L60 57"/>
+<path fill="none" stroke="#f99444" stroke-width="4" d="M24 96L60 57"/>
+</g>
+<path fill="none" stroke="#4b2426" stroke-width="8" d="M18 52H110M18 96H110"/>
+<path fill="none" stroke="#193f47" stroke-width="12" d="M64 50V102"/>
+<path fill="none" stroke="#1c1922" stroke-width="3" d="M64 51V104"/>
+<circle cx="59" cy="76" r="3" fill="#ffe09a"/>
+<g transform="translate(128 0) scale(-1 1)">
+<circle cx="59" cy="76" r="3" fill="#ffe09a"/>
+</g>
+<g transform="translate(0 0)">
+<path fill="#874128" stroke="#1c1922" stroke-width="5" d="M9 108V31H25V108Z"/>
+<path fill="#32817b" stroke="#1c1922" stroke-width="5" d="M5 32L17 11 30 32Z"/>
+<path fill="none" stroke="#ffbf5b" stroke-width="6" d="M7 33H28"/>
+<path fill="#193f47" stroke="#1c1922" stroke-width="3" d="M8 39H26V71L17 63 8 71Z"/>
+<path fill="#ffe09a" d="M11 49L17 42 23 49 17 57Z"/>
+<path fill="none" stroke="#ffbf5b" stroke-width="4" d="M9 86H25"/>
+</g>
+<g transform="translate(128 0) scale(-1 1)">
+<g transform="translate(0 0)">
+<path fill="#874128" stroke="#1c1922" stroke-width="5" d="M9 108V31H25V108Z"/>
+<path fill="#32817b" stroke="#1c1922" stroke-width="5" d="M5 32L17 11 30 32Z"/>
+<path fill="none" stroke="#ffbf5b" stroke-width="6" d="M7 33H28"/>
+<path fill="#193f47" stroke="#1c1922" stroke-width="3" d="M8 39H26V71L17 63 8 71Z"/>
+<path fill="#ffe09a" d="M11 49L17 42 23 49 17 57Z"/>
+<path fill="none" stroke="#ffbf5b" stroke-width="4" d="M9 86H25"/>
+</g>
+</g>
+</svg>

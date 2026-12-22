@@ -80,6 +80,10 @@ public partial class Expedition {
     public bool Aiming=>aimHeld&&!Hud.SatchelOpen&&!IsPaused&&HeldItem=="pipe";
     public bool ShotReady{get;private set;}
     float Recoil(Member u)=>Math.Clamp(1-(float)(Seconds-u.LastShot)/.3f,0,1);
+    float ToolStroke(){
+        float swing=(float)((Seconds-lastSwing)/.34);
+        return swing is >=0 and <=1 ? Mathf.Sin(Mathf.Pi*swing) : 0;
+    }
     void ShowGear(float dt){
 
         if(HeldItem!="pipe")aimHeld=false;
@@ -87,8 +91,7 @@ public partial class Expedition {
         if(handGear==null)return;
         handGear.Visible=!shoulder&&HeldItem!=null;
         float speed=IsGuest?latest?.Users.FirstOrDefault(v=>v.Id==PlayerId)?.Speed??0:Flat(Walker.GetRealVelocity()).Length();
-        float swing=(float)((Seconds-lastSwing)/.34);
-        float kick=HeldItem=="pipe"?Recoil(me):swing is >=0 and <=1?Mathf.Sin(Mathf.Pi*swing):0;
+        float kick=HeldItem=="pipe"?Recoil(me):ToolStroke();
         handGear.Present(shoulder?null:HeldItem,Aiming,kick,speed,dt,Have("dart")>0);
     }
     void HandHint(){

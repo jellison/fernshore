@@ -112,7 +112,7 @@ public partial class Expedition {
             return t>0 && t<reach+radius+.32f && miss<radius && score<best;
         }
         for(int i=0;!whistle&&i<patchArt.Count;i++){
-            var obj=patchArt[i];if(!obj.Visible)continue;
+            var obj=patchArt[i];if(!obj.Gatherable)continue;
             var patch=field.Spots[i];
             var low=patch.Kind is "wood" or "stone" or "timber";
             var target=obj.Position+Vector3.Up*(low?.23f:.57f);

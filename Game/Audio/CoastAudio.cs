@@ -112,6 +112,9 @@ public partial class CoastAudio : Node
         Cue("hurt", -3f, 28f);
         Cue("lure", -6f, 56f);
         Cue("pipe", -2f, 23f);
+        foreach(string kind in CoastKit.Materials.Keys)
+            _cues[kind]=(GD.Load<AudioStreamWav>($"res://Audio/Gather/{kind}.wav"),
+                kind=="timber"?-3.5f:-6f,kind=="timber"?24:13);
         for (int i = 0; i < _spatial.Length; ++i)
         {
             _spatial[i] = new AudioStreamPlayer3D
@@ -124,7 +127,10 @@ public partial class CoastAudio : Node
         }
     }
 
-    public void Danger(string cue, Vector3 at)
+    public void Danger(string cue, Vector3 at)=>Spatial(cue,at);
+    public void Gather(string kind, Vector3 at)=>Spatial(kind,at);
+
+    private void Spatial(string cue, Vector3 at)
     {
         if (_muted || !IsNodeReady() || !_cues.TryGetValue(cue, out var sound)) return;
         // Independent voices avoid moving an earlier cry to a second animal.

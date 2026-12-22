@@ -6,6 +6,18 @@ Unpack the complete archive and launch **Fernshore.exe** on Windows or **Fernsho
 
 [Run from source](#run-from-source) · [Repository and releases](docs/REPOSITORY.md) · [Recovered milestones](docs/MILESTONES.md) · [Developer handoff](AGENTS.md)
 
+## Alderfall art preview
+
+This working build brings the [approved art direction](docs/ART-DIRECTION.md) into the main game on the P4.12 gameplay baseline. In a woodland, press **V** on foot to see Wren with the Finch face. Watch the Reedcrest herd near the start of seed **11209**. The lean Firecrest Utahraptor still roams and hunts.
+
+![The updated woodland, ranger and dinosaurs](docs/Alderfall.jpg)
+
+The [Alderfall building set](docs/ART-DIRECTION.md#building-set) applies to existing structures as well as new ones. In the Windows lodge preview, extract the complete ZIP and run **Visit-Lodge.cmd** for a 42-piece camp with separate saves. Press **F** at the porch chest and use **T** on the hammer. The 36 timber can stay in the chest while you build nearby. Launch **Fernshore.exe** for your usual worlds.
+
+In the Windows [Trail Kit preview](docs/ART-DIRECTION.md#trail-kit), launch **Ride-Out.cmd** to visit the same lodge with two tamed Parasaurs. Tide wears a riding saddle and Ochre carries 24 timber on a pack harness. The porch chest holds the tools, a reed pipe, darts and flowers. Try **V** with an axe in hand. Open the wide gate before riding out. The outfitted camp saves in its own `Outfit` folder.
+
+The [Understory preview](docs/ART-DIRECTION.md#understory) adds **Gather.cmd**. It opens a separate copy of seed **11209** with a short foraging trail. Open the chest on your right with **F**. Take the knife and axe with **T**. Use **E** to gather all six resources, or equip the corresponding tool and left-click on Duskbells and logs. Sample progress stays in the `Grove` folder. The new art and harvest effects also appear in existing worlds.
+
 ## Roaming wildlife
 
 Wild animals keep their identities as they travel. A chase can move the Utahraptor and a wild Parasaur into another clearing. When the chase ends each animal chooses its next walk from where it stopped. A whistle can draw the hunter away from camp. It can still wander back.
@@ -206,6 +218,7 @@ To check a P4.9 upgrade set `FERN_P49` to its standalone executable and run `pyt
 Run from `Game` after building. The first command checks the tools and hotbar. The second runs the full suite, including dodge timing, rescue and shelter. The third captures staged in-game views and requires a graphics display. Use normal play without a fixed timestep to evaluate performance.
 
 ```sh
+"$GODOT" --headless --fixed-fps 60 -- --verify --forage-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --tools-only
 "$GODOT" --headless --fixed-fps 60 -- --verify
 FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1600x900 --fixed-fps 15 -- --shoot --build-only
@@ -342,12 +355,16 @@ The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are
 | Game/Session/Hunt.cs, Rescue.cs and DangerState.cs | Roaming, pursuit, committed lunges, aid, injury deadlines and gear caches |
 | Game/Session/Drill.cs and Game/UI/DangerHud.cs | Practice island, threat cues and casualty markers |
 | Game/Art/RaptorVisual.cs and Game/Audio/CoastAudio.cs | Hunter animation and positional sound |
-| Game/Art/HaulArt.cs | Windfalls and the stockpile |
+| Game/World/ForageArt.cs and Cuttings.cs | Gatherable plants, stone and timber, clipped sites and material effects |
+| Models/Forage.blend and Tools/MakeForage.py | Three paired variants per resource form and GLB export |
+| Game/Art/HaulArt.cs | Stockpile and cargo |
 | Game/UI/CargoPanel.cs and Satchel.cs | Inventory grids, item transfers, equipment, stockpile and crafting controls |
 | Game/UI/Items, ItemDetails.cs and FieldNotes.cs | Item icons, hover details and journal instructions |
 | Game/World | Shared terrain samples and collision, seeded coast, rocks, forest, water, lighting and brush marker |
 | Game/Build | Placement, snap lattice, support checks, refunds, gate collision and procedural timber meshes |
 | Models/Bracken.blend, Hunter.blend, Traveler.blend | Editable Blender 4.3.2 models, rigs and actions |
+| Tools/ExportActors.py | Export the three Blender models into Builds/Actors for review |
+| Game/Art/Inkwood.cs, Paint.gdshader and Ink.gdshader | Atlas paint, persistent coat colors and tapered actor outlines |
 | Game/Art/MotionClip.cs | Shared 60 Hz action sampling for looping motion and timed strikes |
 | Game/Art/BrackenVisual.cs, ParasaurVisual.cs, ParasaurFeet.cs | Gait blending, feeding, alert, recovery, calls and contact with the ground |
 | Game/Art/BrackenTack.cs and Tools/MakeTrailGear.py | Fitted saddle, fabric, pack harness and cargo |

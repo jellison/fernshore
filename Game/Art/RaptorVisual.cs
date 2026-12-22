@@ -42,13 +42,10 @@ public partial class RaptorVisual : Node3D
             Read("Warning",false),Read("Windup",false),Read("Lunge",false),Read("Recover",false));
         player.Stop();
         player.Active=false;
-        var mantle=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/RaptorPlumage.gdshader")};
         foreach(MeshInstance3D mesh in model.FindChildren("*","MeshInstance3D",true,false)){
             mesh.Layers=3;
             mesh.ExtraCullMargin=1.5f;
-            if((mesh.Name=="Mantle" || mesh.Name=="Flight") &&
-               mesh.GetActiveMaterial(0) is BaseMaterial3D {VertexColorUseAsAlbedo:true})
-                mesh.MaterialOverride=mantle;
+            Inkwood.Apply(mesh,.042f);
         }
         Basis Parent(int bone)=>rig.GetBoneGlobalRest(rig.GetBoneParent(bone)).Basis.Orthonormalized();
         neck=rig.FindBone("Neck"); skull=rig.FindBone("Skull");

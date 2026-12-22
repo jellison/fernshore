@@ -102,7 +102,7 @@ public partial class Expedition {
             Check(Xz(Closest("wood")).DistanceTo(here)<CoastKit.Reach && Xz(Closest("stone")).DistanceTo(here)<CoastKit.Reach &&
                 Xz(Closest("timber")).DistanceTo(here)<12 && CoastKit.Materials.Keys.All(k=>Spare(k)>=0) &&
                 Spare("bloom")>=4 && Spare("timber")>=baseCost+Cargo.Haul &&
-                field.Spots.All(p=>Dry(Xz(p))&&Harvestable(p)) && patchArt.All(p=>p.Visible),
+                field.Spots.All(p=>Dry(Xz(p))&&Harvestable(p)) && patchArt.All(p=>p.Gatherable),
                 "Available materials cover tools, taming, shelter, storage, saddle and a full delivery");
             await Step(6);
             Check(Walker.IsOnFloor() && Health==100 && Hunt.Target!=PlayerId && !Mounted && TameCount==0 &&

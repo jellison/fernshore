@@ -111,9 +111,10 @@ public partial class Coast : Node3D
         Array.Copy(_surface,_generated,_surface.Length);
         _edits.Clear();
 
+        _ground = wilderness ? Woodland.Material("Heath")
+            : new ShaderMaterial { Shader=GD.Load<Shader>("res://World/CoastGround.gdshader") };
         if (!_built)
         {
-            _ground = new ShaderMaterial { Shader=GD.Load<Shader>("res://World/CoastGround.gdshader") };
             int n = 0;
             for (int z=0; z<Tile; z++)
             for (int x=0; x<Tile; x++)
@@ -211,7 +212,7 @@ public partial class Coast : Node3D
         }
         if (!_built)
         {
-            var node=new MeshInstance3D { Name=$"Ground_{tx}_{tz}", MaterialOverride=_ground };
+            var node=new MeshInstance3D { Name=$"Ground_{tx}_{tz}" };
             var body=new StaticBody3D { CollisionLayer=1, CollisionMask=0 };
             var shape=new CollisionShape3D();
             AddChild(node);
@@ -221,6 +222,7 @@ public partial class Coast : Node3D
             _floor[tx,tz]=shape;
         }
 
+        _draw[tx,tz].MaterialOverride=_ground;
         _draw[tx,tz].Mesh=MeshOf(pos,normals,colors,_faces);
         var collider=new ConcavePolygonShape3D();
         var faces=new Vector3[_faces.Length];

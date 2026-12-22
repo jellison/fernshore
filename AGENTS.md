@@ -2,6 +2,8 @@
 
 The latest imported build is **P4.12**. The playable game already exists. Check the current branch, local changes and [README](README.md) before starting. The [original design](docs/Dinosaur-Survival-Design.md) explains the intent and long-term ideas. The [initial brief](docs/START-HERE.md) predates the prototype. Resolve differences against the current code and the current request.
 
+Use the [Alderfall art direction](docs/ART-DIRECTION.md) for new work. Keep the Finch ranger, lean Firecrest Utahraptor and Reedcrest Parasaur. Review changes in motion on woodland seed 11209.
+
 ## What matters in play
 
 - Prioritize the core survival loop, solo and cooperative PvE. Dinosaurs do the heavy work. Avoid adding unrelated features while refining movement, taming, building and transport.

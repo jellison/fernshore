@@ -27,12 +27,12 @@ Once that succeeds, use the hosted repository on both machines. Commit changes o
 | Location | Purpose |
 | --- | --- |
 | `Game/` | C#, shaders, scenes, fonts, sound, runtime assets, import settings, resource identifiers and export presets. Keep `Game/Build/` as source. |
-| `Models/` | Editable Blender files for Bracken, Hunter and Traveler. Change the rig and export the corresponding `Game/Art/*.glb` in the same commit. |
+| `Models/` | Editable Blender files for Bracken, Hunter, Traveler, equipment and gathering sites. Pair changes with the corresponding `Game/Art/*.glb` or `Game/World/Forage.glb` in the same commit. |
 | `Tools/` | Python checks and asset generation scripts. The optional gear and audio helpers have separate dependencies. |
 | `docs/`, `Notices/` | Design, handoff notes, visual direction and third-party notices. |
 | `Builds/`, `Results/` | Local deliverables, media and raw test output. These directories are ignored. |
 
-The recovered models use Blender 4.3.2. Export all actions at 60 fps. Keep the five GLBs so running the game does not require Blender. The reed pipe has only a runtime GLB in this collection. Trail gear also has a generator in `Tools/MakeTrailGear.py`. Keep both the authoring file and runtime export for future assets. All current binaries are stored directly in Git. If the team starts revising large binary files frequently, review Git LFS before importing the next batch. With LFS, back up the separate objects as well as Git.
+The [Alderfall art guide](ART-DIRECTION.md) covers the current Blender 4.3.2 sources, staged export with all actions at 60 fps and repeatable in-game review. Keep the seven GLBs so running the game does not require Blender. `Tools/MakeTrailGear.py` builds or exports the three equipment GLBs from Blender. `Tools/MakeForage.py` exports the resources as one GLB. Keep both the authoring file and runtime export for future assets. All current binaries are stored directly in Git. If the team starts revising large binary files frequently, review Git LFS before importing the next batch. With LFS, back up the separate objects as well as Git.
 
 ## Proposed release routine
 

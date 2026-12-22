@@ -78,7 +78,7 @@ public partial class Expedition {
         int n=Have(spot.Kind);
         if(viaAxe)Click();else Tap(Key.E);
         await Step(3);
-        Expect(Known(spot.Kind)&&Have(spot.Kind)==n+(spot.Shore?4:Materials[spot.Kind].Yield) && !patchArt[index].Visible,
+        Expect(Known(spot.Kind)&&Have(spot.Kind)==n+(spot.Shore?4:Materials[spot.Kind].Yield) && !patchArt[index].Gatherable,
             "Gathered "+spot.Kind+" once and learned the material");
     }
     async void ProbeField(string mode){

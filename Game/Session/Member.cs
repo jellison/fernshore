@@ -230,6 +230,7 @@ public partial class Expedition
         if(Dedicated)return;
         u.Skin.Rotation=new Vector3(0,Mathf.LerpAngle(u.Skin.Rotation.Y,head,1-Exp(-16*dt)),0);
         u.Skin.HoldPipe(u.Held=="pipe",u.Focus,Recoil(u),u.Look);
+        u.Skin.Carry(u.Held, u==me ? ToolStroke() : 0);
         bool airborne=IsGuest ? u.Body.Position.Y-Land.Height(u.Body.Position.X,u.Body.Position.Z)>.16f : !u.Body.IsOnFloor();
         u.Skin.Animate(dt,speed,airborne,dodging);
     }

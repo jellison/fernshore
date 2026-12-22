@@ -19,7 +19,7 @@ public partial class Expedition {
         var here=Flat(Walker.Position);
         for(int i=0;i<patchArt.Count;i++){
             var p=field.Spots[i];
-            if(p.Kind!=kind || shore.HasValue && p.Shore!=shore || !patchArt[i].Visible || p.Ready>Seconds)continue;
+            if(p.Kind!=kind || shore.HasValue && p.Shore!=shore || !patchArt[i].Gatherable || p.Ready>Seconds)continue;
             float d=Xz(p).DistanceSquaredTo(here);
             if(d>=best)continue;
             closest=p;best=d;

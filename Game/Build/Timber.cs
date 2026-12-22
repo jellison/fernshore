@@ -67,86 +67,18 @@ public static class Timber
 
         private static readonly Color[] Cedar =
         {
-            new("7b5c44"), new("866c51"), new("745540"), new("997b59"),
-            new("875f42"), new("70513d"), new("806047"), new("69523c")
+            new("a95c3c"), new("b47143"), new("914732"), new("d3884c"),
+            new("bd7043"), new("9c4c2e"), new("b55b34"), new("915138")
         };
-        private static readonly Color Sapwood = new("ab8863"), Rail = new("70432f");
-        private static readonly Color Leather = new("4b342b"), Iron = new("38454a");
-        private static readonly Color Teal = new("375955"), Flax = new("af9a70");
-        private static readonly Color Saffron = new("b18243"), Brass = new("af8855");
+        private static readonly Color Sapwood = new("f5b967"), Rail = new("633732");
+        private static readonly Color Leather = new("3c2430"), Iron = new("26303b");
+        private static readonly Color Teal = new("186060"), Flax = new("e0aa61");
+        private static readonly Color Brass = Carpentry.Brass;
         private static readonly int[] Sides = { -1, 1 };
 
-        // Make one mipmapped strip atlas, shared by every piece. Strip zero stays
-        // white for untextured fittings. The other strips carry long fibres that
-        // bend and bunch up around the cut ends of small branches.
-        internal const int Strips=9;
-        static Texture2D _wood;
-        readonly List<Vector2> _uv = new();
-        int variety;
-
-        internal static Texture2D WoodAtlas()
-        {
-            if (_wood != null) return _wood;
-            const int band=80, height=704, width=Strips*band;
-            var pixels=new byte[width*height*3];
-            Array.Fill(pixels,(byte)255);
-            var random=new Random(417);
-            static byte Gray(float tone) => (byte)Math.Clamp(tone*255f,0,255);
-            for(int s=1; s<Strips; s++)
-            {
-                float knotX=.28f+.44f*random.NextSingle(), knotY=.26f+.57f*random.NextSingle();
-                float ringScale=1.12f+.64f*random.NextSingle();
-                for(int y=0; y<height; y++)
-                {
-                    float v=(float)y/height;
-                    float wave=.018f*MathF.Sin(v*12+s)+.006f*MathF.Sin(v*36+3*s);
-                    float dy=(v-knotY)*4.35f;
-                    for(int x=0; x<band; x++)
-                    {
-                        float u=(x+.5f)/band, dx=u-knotX+wave+.19f*dy;
-                        float r=MathF.Sqrt(dx*dx+dy*dy)*ringScale;
-                        r*=1f+.036f*MathF.Sin(dy*46+dx*14);
-                        float warp=dx*.67f*MathF.Exp(-13*r*r);
-                        float line=u+wave+.013f*MathF.Sin(9*u+16*v+s)+warp;
-                        float phase=5.7f*line+.24f*MathF.Sin(line*15+v*7)+s;
-                        float ridge=MathF.Sin(phase*Mathf.Tau);
-                        float tone=.929f+.045f*ridge+.041f*MathF.Sin(line*82+v*3)
-                                      +.022f*MathF.Sin(phase*35)+.042f*(random.NextSingle()-.5f);
-                        tone-=.095f*MathF.Max(0,-ridge-.73f)*3f;
-                        if(r<.285f && (s==1 || s==3 || s==6))
-                        {
-                            float knot=r<.085f?.46f+r*3.4f:.81f+.135f*MathF.Sin(100*r);
-                            tone=Mathf.Lerp(knot,tone,Mathf.SmoothStep(.135f,.285f,r));
-                        }
-                        // Narrow dark trough under each rounded board seam.
-                        tone-=.19f*MathF.Max(0,1-MathF.Min(u,1-u)*10);
-                        int p=3*(y*width+s*band+x);
-                        pixels[p]=Gray(tone+.01f);
-                        pixels[p+1]=Gray(tone);
-                        pixels[p+2]=Gray(tone-.018f);
-                    }
-                }
-            }
-            using var texture=Image.CreateFromData(width,height,false,Image.Format.Rgb8,pixels);
-            texture.GenerateMipmaps();
-            _wood=ImageTexture.CreateFromImage(texture);
-            return _wood;
-        }
-
-        // Each corner is turned through three cuts. Blend the normals along
-        // the rounds but keep the plane of each broad hand-hewn face.
-        static Vector3[] Hewn(Vector3 c,Vector3 u,Vector3 v,float radius)
-        {
-            var points = new Vector3[16];
-            for (int i=0;i<points.Length;i++)
-            {
-                float angle=(i/4)*Mathf.Pi*.5f+i%4*Mathf.Pi/6;
-                float x=(i/4==0 || i/4==3 ? 1f:-1f)*(1-radius)+MathF.Cos(angle)*radius;
-                float z=(i/4<2 ? 1f:-1f)*(1-radius)+MathF.Sin(angle)*radius;
-                points[i]=c+u*x+v*z;
-            }
-            return points;
-        }
+        private const int Strips=Carpentry.Strips;
+        private readonly List<Vector2> _uv = new();
+        private int variety;
 
         void HewnSides(Vector3[] a, Vector3[] b, Vector3 start,Vector3 end, Color paint, bool round=true)
         {
@@ -155,7 +87,7 @@ public static class Timber
             Vector3 axis=(end-start).Normalized();
             var u=new Vector3(axis.Y,-axis.X,0);
             float radius=MathF.Abs((a[0]-start).Dot(u));
-            float depth=MathF.Abs(a[3].Z-start.Z);
+            float depth=MathF.Abs(a[1].Z-start.Z);
             float length=start.DistanceTo(end);
             bool upright=MathF.Abs(axis.Y)>.99f;
             float firstV=length>1.5f?.008f:.04f;
@@ -173,7 +105,7 @@ public static class Timber
                 Vector3 n=normals[i];
                 bool side=MathF.Abs(n.Z)<.65f;
                 int first=_points.Count;
-                Face(n,paint.Lightened(.072f),a[i],a[j],b[j],b[i]);
+                Face(n,(i&1)==0 ? paint.Lightened(.125f):paint,a[i],a[j],b[j],b[i]);
                 for(int k=0;k<4;k++)
                 {
                     int ix=first+k;
@@ -185,7 +117,7 @@ public static class Timber
                     if (round)
                     {
                         Vector3 other=normals[(k==0 || k==3)?(i+a.Length-1)%a.Length:j];
-                        _normals[ix]=(n*.58f+other*.42f).Normalized();
+                        _normals[ix]=(n*.86f+other*.14f).Normalized();
                     }
                     if(upright && point.Y<.05f)_colors[ix]=_colors[ix].Darkened(.19f);
                 }
@@ -203,12 +135,7 @@ public static class Timber
             arrays[(int)Mesh.ArrayType.Index] = _indices.ToArray();
             var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            mesh.SurfaceSetMaterial(0, new StandardMaterial3D
-            {
-                VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true,
-                AlbedoTexture=WoodAtlas(),
-                Roughness = .86f, MetallicSpecular = .22f
-            });
+            mesh.SurfaceSetMaterial(0, Carpentry.Finish());
             return mesh;
         }
 
@@ -222,7 +149,7 @@ public static class Timber
             foreach (var p in ring)
             {
                 _points.Add(p);
-                _uv.Add(new Vector2(.5f/Strips,.5f));
+                _uv.Add(Carpentry.Plain);
                 _normals.Add(n);
                 _colors.Add(paint);
             }
@@ -254,10 +181,21 @@ public static class Timber
             var axis = (end - start).Normalized();
             var u = new Vector3(axis.Y, -axis.X, 0) * (width * .5f);
             var v = Vector3.Back * (depth * .5f);
+            // A flat strap or cord needs four planes, not a full log profile.
+            if (width<=.074f || depth<=.038f)
+            {
+                Vector3[] Flat(Vector3 p)=>new[]{p-u-v,p+u-v,p+u+v,p-u+v};
+                var lower=Flat(start);
+                var upper=Flat(end);
+                SidesOf(lower,upper,(start+end)*.5f,paint);
+                Face(-axis,paint,lower);
+                Face(axis,paint,upper);
+                return;
+            }
             if (paint==Rail || Array.IndexOf(Cedar,paint)>=0)
             {
-                var near = Hewn(start,u,v,.38f);
-                var far = Hewn(end,u,v,.38f);
+                var near = Ring(start,u,v,.38f);
+                var far = Ring(end,u,v,.38f);
                 HewnSides(near,far,start,end,paint);
                 Face(-axis,paint,near);
                 Face(axis,paint.Lightened(.095f),far);
@@ -279,10 +217,8 @@ public static class Timber
             var c=new Vector3(x,y,z);
             var outward=Vector3.Back*MathF.Sign(z);
             var foot=Ring(c,Vector3.Right*radius,Vector3.Up*radius,.58f);
-            var shoulder=Ring(c+outward*radius*.15f,Vector3.Right*radius*.82f,Vector3.Up*radius*.82f,.58f);
-            var crown=Ring(c+outward*radius*.42f,Vector3.Right*radius*.53f,Vector3.Up*radius*.53f,.58f);
-            SidesOf(foot,shoulder,c,paint.Darkened(.46f));
-            SidesOf(shoulder,crown,c+outward*radius*.25f,paint);
+            var crown=Ring(c+outward*radius*.42f,Vector3.Right*radius*.60f,Vector3.Up*radius*.60f,.58f);
+            SidesOf(foot,crown,c,paint.Darkened(.38f));
             Face(outward,paint.Lightened(.09f),crown);
         }
 
@@ -294,20 +230,21 @@ public static class Timber
 
             // A drop ring in front of the inset plate, hinged from the upper stud.
             var center=new Vector3(x,1.187f,.167f*side);
-            const int segments=16;
+            const int segments=10;
             Vector3[] Section(int i)
             {
                 float angle=i*Mathf.Tau/segments;
                 var radial=new Vector3(MathF.Cos(angle),MathF.Sin(angle),0);
                 var at=center+radial*new Vector3(.049f,.077f,0);
-                return Ring(at,radial*.009f,Vector3.Back*.010f,.57f);
+                var wire=radial*.012f;
+                return new[]{at+wire,at+Vector3.Back*.012f,at-wire,at-Vector3.Back*.012f};
             }
             var previous=Section(0);
             for(int i=1;i<=segments;i++)
             {
                 var current=Section(i);
                 // Surface normals point away from the local wire centreline.
-                var midpoint=(previous[0]+previous[4]+current[0]+current[4])*.25f;
+                var midpoint=(previous[0]+previous[2]+current[0]+current[2])*.25f;
                 SidesOf(previous,current,midpoint,Brass);
                 previous=current;
             }
@@ -339,16 +276,16 @@ public static class Timber
             {
                 float x = (i+.5f)*spacing - half;
                 float depth = .084f + rand.NextSingle()*.009f;
-                float y = 1.83f + rand.NextSingle()*.07f;
+                float y = 1.755f + rand.NextSingle()*.16f;
                 if (i == 2) y = 1.9f;
                 var c = new Vector3(x, 0, 0);
                 var radius = Vector3.Right*(spacing*.5f-.001f);
                 var front = Vector3.Back * depth;
-                var baseRing = Hewn(c-Vector3.Up*.42f,radius,front,.54f);
-                var topRing = Hewn(c+Vector3.Up*y,radius,front,.54f);
-                var tip = c+new Vector3(rand.NextSingle()*.046f-.023f,y+.16f+rand.NextSingle()*.09f,0);
+                var baseRing = Ring(c-Vector3.Up*.42f,radius,front,.54f);
+                var topRing = Ring(c+Vector3.Up*y,radius,front,.54f);
+                var tip = c+new Vector3(rand.NextSingle()*.046f-.023f,y+.155f+rand.NextSingle()*.105f,0);
                 if (i == 2) tip.Y = 2.15f;
-                var cap = Hewn(tip,radius*.27f,front*.24f,.56f);
+                var cap = Ring(tip,radius*.27f,front*.24f,.56f);
                 Color paint = Cedar[i%Cedar.Length];
                 HewnSides(baseRing,topRing,c-Vector3.Up*.42f,c+Vector3.Up*y,paint);
                 HewnSides(topRing,cap,c+Vector3.Up*y,tip,Sapwood.Lerp(paint,.27f),false);
@@ -359,7 +296,9 @@ public static class Timber
             foreach (float h in new[]{.46f,1.51f})
             {
                 float z = side*.113f;
-                Beam(new(-half,h,z),new(half,h,z),.14f,.06f,Rail);
+                Beam(new(-half,h,z),new(half,h,z),.158f,.06f,Rail);
+                Beam(new(-half,h+.046f,side*.144f),new(half,h+.046f,side*.144f),.019f,.008f,
+                    h>1?Teal:Leather);
                 foreach (int edge in Sides)
                 {
                     float x = edge*(half-spacing*.53f);
@@ -387,22 +326,28 @@ public static class Timber
 
         private void Pennant(float x, int side)
         {
-            // A sun-colored hanging swallowtail with a turquoise lozenge.
-            Vector3 front = Vector3.Back*side;
-            Vector3 At(float dx, float y, float depth) => new(x+dx,y,depth*side);
-            Face(front,Saffron,At(-.106f,3.19f,.144f),At(.106f,3.19f,.144f),
-                At(.106f,2.71f,.156f),At(-.106f,2.71f,.156f));
-            Face(front,Saffron,At(-.106f,2.71f,.156f),At(0,2.71f,.156f),At(-.106f,2.5f,.161f));
-            Face(front,Saffron,At(.106f,2.71f,.156f),At(0,2.71f,.156f),At(.106f,2.5f,.161f));
-            Face(front,Teal,At(-.082f,2.94f,.157f),At(0,3.09f,.157f),
-                At(.082f,2.94f,.157f),At(0,2.79f,.157f));
-            Face(front,Flax,At(-.039f,2.94f,.159f),At(0,3.016f,.159f),
-                At(.039f,2.94f,.159f),At(0,2.864f,.159f));
+            var n=Vector3.Back*side;
+            Vector3 P(float dx,float y,float z)=>new(x+dx,y,z*side);
+            void Cloth(float w,float h,float z,Color c)
+            {
+                Face(n,c,P(-w,3.234f,z),P(w,3.234f,z),P(w,h,z),P(-w,h,z));
+                foreach(int s in Sides)
+                    Face(n,c,P(0,h,z),P(s*w,h,z),P(s*w,h-.163f,z));
+            }
+            Cloth(.132f,2.656f,.162f,Carpentry.Brass);
+            Cloth(.112f,2.71f,.164f,Carpentry.Pine);
+            Carpentry.Sprig(Face,P(0,2.965f,.167f),side,.181f,.436f);
+            Beam(P(-.169f,3.203f,.165f),P(.169f,3.203f,.165f),.046f,.06f,Brass);
         }
 
         private void Gatepost(float x)
         {
             Post(x,-.42f,3.45f,.25f,.25f,Rail);
+            Post(x,3.39f,3.488f,.35f,.35f,Leather);
+            Post(x,3.48f,3.517f,.37f,.37f,Brass);
+            var cap=Ring(new(x,3.517f,0),Vector3.Right*.177f,Vector3.Back*.177f,.22f);
+            for(int i=0;i<cap.Length;i++)
+                Face(Vector3.Up,i%2==0?Carpentry.Jade:Teal,cap[i],cap[(i+1)%8],new(x,3.741f,0));
             Post(x,-.42f,.28f,.264f,.27f,Leather);
             Post(x,.25f,.32f,.27f,.285f,Iron);
             Post(x,3.15f,3.38f,.27f,.309f,Teal);
@@ -476,26 +421,53 @@ public static class Timber
                 }
                 TurnSection(start,f==1?0:Mathf.Pi,new(0,0,edge*f));
             }
-            // Unequal hand-split roof shakes. Each upper course overlaps the
-            // next one so the irregular lower edges cast a narrow shadow.
+            // Long planks form the underside. Each cedar shake is just the
+            // upper plane, a bevel and the exposed sides.
             var random=new Random(710);
-            foreach(int side in Sides){
-                for(int tier=0;tier<4;tier++){
-                    float top=.534f*tier;
-                    int strips=tier%2==0?16:17;
-                    float pitch=4.28f/strips;
-                    for(int i=0;i<strips;i++){
-                        float z=-2.14f+(i+.5f)*pitch;
-                        float end=top+.61f+.052f*random.NextSingle();
-                        float y=ridge+.059f*(3-tier);
-                        Beam(new(side*top,y-top*.56f,z),new(side*end,y-end*.56f,z),
-                            .082f,pitch+.002f,Cedar[random.Next(8)]);
+            foreach(int side in Sides)
+            {
+                Vector3 At(float x,float z)=>new(side*x,ridge-x*.56f,z);
+                for(int i=0;i<12;i++)
+                {
+                    float z=-2.14f+(i+.5f)*4.28f/12;
+                    Beam(At(0,z),At(2.16f,z),.087f,.357f,Cedar[i%8]);
+                }
+                for(int tier=0;tier<6;tier++)
+                {
+                    float top=.343f*tier;
+                    float y=ridge+.061f+.034f*(5-tier);
+                    int count=14+tier%2;
+                    float z0=-2.14f;
+                    for(int i=0;i<count;i++)
+                    {
+                        float z1=i==count-1?2.14f:-2.14f+(i+1-tier%2*.5f)*4.28f/14+(random.NextSingle()-.5f)*.054f;
+                        float end=top+.438f+random.NextSingle()*.064f;
+                        var tint=Carpentry.Shingles[random.Next(8)];
+                        void Top(Vector3 a,Vector3 b,Vector3 c,Vector3 d){
+                            int strip=1+variety++%8;
+                            int first=_points.Count;
+                            Face(Vector3.Up,tint,a,b,c,d);
+                            float left=(strip+.044f)/Strips,right=(strip+.956f)/Strips;
+                            _uv[first]=new(left,.008f); _uv[first+1]=new(right,.008f);
+                            _uv[first+2]=new(right,.48f); _uv[first+3]=new(left,.48f);
+                        }
+                        float thickness=i==0||i==count-1?y-ridge:.05f;
+                        Carpentry.Shake(Face,Top,side,.56f,top,end,y,z0,z1-.002f,thickness,tint);
+                        z0=z1;
                     }
+                }
+                foreach(int end in Sides)
+                {
+                    float z=end*2.147f;
+                    Beam(new(0,ridge+.114f,z),new(2.19f*side,2.609f,z),.207f,.106f,Rail);
+                    Beam(new(0,ridge+.129f,z+.055f*end),new(2.19f*side,2.624f,z+.055f*end),.038f,.017f,Flax);
                 }
             }
             int frame=_points.Count;
-            Beam(new(-2.2f,ridge+.162f,0),new(2.2f,ridge+.162f,0),.14f,.22f,Rail);
+            Beam(new(-2.2f,ridge+.197f,0),new(2.2f,ridge+.197f,0),.19f,.24f,Rail);
             foreach(int s in Sides){
+                Beam(new(1.88f*s,4.066f,0),new(2.42f*s,4.255f,0),.187f,.216f,Teal);
+                Beam(new(2.29f*s,4.209f,0),new(2.39f*s,4.247f,0),.202f,.229f,Brass);
                 Beam(new(-2.105f,2.72f,s*edge),new(2.105f,2.72f,s*edge),.162f,.21f,Rail);
                 Beam(new(-2.105f,2.603f,s*edge),new(2.105f,2.603f,s*edge),.072f,.23f,Teal);
             }

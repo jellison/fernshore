@@ -114,7 +114,7 @@ public partial class Expedition {
                 Expect(plant?.Id==field.Spots[first].Id&&Known("axe")&&!Known("saddle"),
                     "Local driftwood, flint and fiber leave the saddle undiscovered");
                 Tap(Key.E);await Step(3);
-                Expect(Have("timber")==0&&patchArt[first].Visible,"Bare hands cannot harvest a windfall");
+                Expect(Have("timber")==0&&patchArt[first].Gatherable,"Bare hands cannot harvest a windfall");
                 Tap(Key.C);Tap(Key.Key6);Tap(Key.Key1);Tap(Key.Tab);await Step(3);
                 Expect(Have("axe")==1&&Have("knife")==1&&Have("stone")==0&&Have("wood")==2,
                     "Crafted both flint tools from foraged supplies");
