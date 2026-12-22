@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 #include "res://World/Woodland.gdshaderinc"
+uniform bool coastal=false;
 varying vec3 place;
 void vertex(){
     place=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
@@ -26,5 +27,14 @@ void fragment(){
     c+=vec3(.155,.14,.078)*smoothstep(.68,.73,flake.g)*soil;
     c=mix(c*vec3(.55,.673,.769)+vec3(0.,.023,.047),c*vec3(1.183,1.045,.92),sun);
     c*=1.15;
+    if(coastal){
+        // Use the same sand, wet edge and fractured pigment as the classic coast.
+        float dune=1.-smoothstep(.83,1.63,place.y+.45*(fleck.r-.5));
+        float wet=1.-smoothstep(.03,.33,place.y+.17*(flake.g-.5));
+        vec3 sand=vec3(.78,.55,.32)+vec3(.16,.18,.15)*fleck.r;
+        sand=leaf_light(mix(sand,COLOR.rgb,.25)+.18*(flake.b-.5),mix(sun,.74,.7));
+        c=mix(c,sand,dune);
+        c=mix(c,c*vec3(.49,.64,.71)+vec3(.023,.06,.08),wet);
+    }
     ALBEDO=OUTPUT_IS_SRGB?c:pow(c,vec3(2.2));
 }

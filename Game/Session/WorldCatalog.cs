@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 
 public sealed record WorldEntry(string Id, string Name, int Seed, bool Wilderness,
-    DateTime SavedUtc, double Seconds, int Tames, int Pieces);
+    DateTime SavedUtc, double Seconds, int Tames, int Pieces,bool Continental);
 
 public sealed partial class WorldStore
 {
@@ -50,7 +50,7 @@ public sealed partial class WorldStore
         int tames=s.Frame.Herd?.Count(a=>a.Trait!=null && alive(a.Id))??0;
         if (s.Frame.Dino is {} starter && alive(starter.Id)) tames++;
         return new WorldEntry(s.World,s.WorldName??$"Survival · {s.Seed}",s.Seed,
-            s.WorldName!=null,save.SavedUtc,s.Frame.Seconds,tames,s.Camp.Parts.Length);
+            s.WorldName!=null,save.SavedUtc,s.Frame.Seconds,tames,s.Camp.Parts.Length,RecordFormat.IsContinental(s.Version));
     }
 
     // Read only primary save files. Opening a menu never migrates legacy saves,

@@ -63,7 +63,7 @@ public partial class Expedition {
             await Draw(2);
             Check(menu.SeedEntry.Text=="11209","Typing a seed replaces the selected text");
             await Snap("Create");await Hit("create",true);
-            Check(!AtTitle&&!InMenu&&Wilderness&&Survival&&WorldName=="Aspen Vale"&&Seed==11209&&Hud.Visible&&store.ListWorlds().Count==1,"Create named playable woodland and save immediately");
+            Check(!AtTitle&&!InMenu&&Land.Continental&&Survival&&WorldName=="Aspen Vale"&&Seed==11209&&Hud.Visible&&store.ListWorlds() is [{Continental:true}],"Create a named continent and save immediately");
             string id=WorldId;var spot=Land.Landing;
             if(!prior)Tap(Key.F2);
             Tap(Key.F1);
@@ -74,7 +74,35 @@ public partial class Expedition {
             Check(frameCounter.HasSample,"FPS counter measured rendered frames");
             await Snap("FrameRate");
             if(!prior)Tap(Key.F2);
-            await Snap("Woodland");Input.ActionPress("walk_w");await Draw(7);Input.ActionRelease("walk_w");await Draw(2);
+            await Snap("Woodland");
+            if(FlightEnabled){
+                Tap(Key.H);await Draw();await Snap("FlightGuide");Tap(Key.H);
+                var original=GetViewport().GetCamera3D();
+                var start=Walker.Position;
+                var now=Seconds;
+                Tap(Key.F3);
+                Check(Flying && original.Current,"Player takes off in solo play");
+                Input.ActionPress("flight_up");Input.ActionPress("run");Input.ActionPress("walk_s");
+                await Step(15);Input.ActionRelease("walk_s");await Step(17);
+                Input.ActionRelease("flight_up");Input.ActionRelease("run");
+                using var turn=new InputEventMouseMotion{ScreenRelative=new Vector2(-730,187)};
+                Input.ParseInputEvent(turn);Input.FlushBufferedEvents();
+                await Draw(2);await Snap("Flight");
+                Check(Walker.Position.Y>start.Y+35 && Camera.Rotation.X<-.4f && Seconds>now,
+                    "The player climbs and looks down while the world runs");
+                Tap(Key.F1);await Draw();await Snap("FlightClean");Tap(Key.F1);
+                Tap(Key.F5);
+                var airborne=store.ReadNamed(id).State.Frame;
+                var destination=Flat(Walker.Position);
+                Check(airborne.Seconds>now && Flat(airborne.Users[0].Pos.Vec()).DistanceTo(destination)<3.5f,
+                    "Mid-flight save records ground near the new location");
+                Tap(Key.F3);
+                await Step(6);
+                Check(!Flying && original.Current && Walker.IsOnFloor() && Flat(Walker.Position).DistanceTo(destination)<3.5f
+                    && Flat(start).DistanceTo(destination)>12,"Player lands at the flight destination");
+                await Snap("Landed");
+            }
+            Input.ActionPress("walk_w");await Draw(7);Input.ActionRelease("walk_w");await Draw(2);
             var saved=Walker.Position;
             Tap(Key.Escape);await Draw(2);
             Check(InMenu&&IsPaused&&!Hud.Visible,"Escape opens the pause menu");
@@ -85,7 +113,7 @@ public partial class Expedition {
             Check(AtTitle&&InMenu&&Walker==null&&store.ListWorlds().Count==1,"Return to title releases the world");
             await Snap("Title");
             await Hit("continue",true);
-            Check(!InMenu&&Wilderness&&WorldId==id&&Land.Landing==spot&&Walker.Position.DistanceTo(saved)<.2f,"Continue restores world, terrain and player position");
+            Check(!InMenu&&Land.Continental&&WorldId==id&&Land.Landing==spot&&Walker.Position.DistanceTo(saved)<.2f,"Continue restores world, terrain and player position");
             Tap(Key.Escape);await Draw();await Hit("new");
             menu.NameEntry.Text="Aspen Vale";menu.SeedEntry.Text="11209";await Hit("create");
             Check(InMenu&&menu.NameEntry.Visible&&store.ListWorlds().Count==1,"Same name cannot overwrite an existing world");

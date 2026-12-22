@@ -146,7 +146,15 @@ export FERNSHORE_SHOTS="$PWD/../Builds/ArtCheck"
 "$GODOT" --resolution 1600x900 --fixed-fps 30 --disable-vsync --audio-driver Dummy -- --shoot --woodland-art
 ```
 
-Use an empty output folder. Landing and Explorer use the spawn and normal controls. Finch, Reedcrest, Firecrest, Herd and Wood0–3 use review cameras. Add `--walk-in` for 180 frames of third-person play from spawn. To refresh the title, replace `--woodland-art` with `--landscapes --cover --plate=7` at 1920×1080 and review Glade07 from seed 932.
+Use an empty output folder. Landing and Explorer use the spawn and normal controls. Finch, Reedcrest, Firecrest, Herd and Wood0–3 use review cameras. Add `--walk-in` for 180 frames of third-person play from spawn.
+
+The game menu and the wiki share a static render in `Game/UI/Glade.jpg`. After changing Reedcrest's model, markings or shader, refresh this image from the imported assets. The cover capture uses the original woodland clearing on seed 932 to keep the animal clear of the menu.
+
+```sh
+"$GODOT" --resolution 1920x1080 --fixed-fps 30 --disable-vsync --audio-driver Dummy -- --shoot --landscapes --cover --plate=7
+```
+
+Review `$FERNSHORE_SHOTS/Glade07.jpg` at full size, especially the transition from the cheek to the neck. Copy the approved render to `UI/Glade.jpg` from the Game directory, reimport, then check the exported title screen and the generated wiki homepage.
 
 For the lodge, use a fresh output folder and a disposable save location. The following creates a normal named world with no player profile in `Sample/worlds/` under the capture folder.
 

@@ -19,9 +19,12 @@ Use the same build on every machine. Back up the save folder before upgrading.
 Existing gear and hotbar assignments carry over. Earlier versions
 cannot read saves containing hammers or hoes.
 
-New woodland games use format 8 in worlds/<id>.json. The 32-character
+New continents use format 10 in worlds/<id>.json. The 32-character
 ID distinguishes different saves with the same seed. Your name for
 the world appears in the Load world list. The latest save comes first.
+Format 9 continents keep their inland starting locations.
+Format 8 woodlands keep their bounded terrain.
+Older clients cannot join a format 10 world. Terrain loads around each player.
 Classic Survival uses format 7 and survival-<seed>.json. Launch with
 --seed=417 after the -- separator to open that coast. The last classic
 seed is recorded in last-survival-seed.txt. Retired coast-*.json files

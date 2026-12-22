@@ -40,10 +40,12 @@ public partial class Expedition {
         }
         throw new InvalidOperationException("No clearing on the headland");
     }
-    void OpenMeadow(){
+    void OpenMeadow(HerdPose[] restored=null){
         herd.Clear();patchArt.Clear();clippings.Clear();ClearSelection();field=null;
-        var originals=new List<HerdPose>();
-        SetField(Wilderness?OpenHabitat(originals):CoastalField(originals));
+        // On a continent reload only the saved bodies are needed here.
+        // RestoreLand will supply the field and per-player stream origins.
+        var originals=restored?.OrderBy(a=>a.Pattern).ToList()??new List<HerdPose>();
+        if(restored==null)SetField(Wilderness?OpenHabitat(originals):CoastalField(originals));
         foreach(var a in originals){
             var actor=Person(Names[a.Pattern],DinoRadius,2.38f,16,31,Flat(a.Pos.Vec()));
             BrackenVisual skin=null;
@@ -158,28 +160,34 @@ public partial class Expedition {
         }
         field=data;SeatPatches();RefreshVisibility();
     }
-    void SeatPatches(){
-        for(int i=0;i<patchArt.Count;i++){
-            var s=field.Spots[i];var n=patchArt[i];
-            var up=new Vector3(Land.Height(s.X-.45f,s.Z)-Land.Height(s.X+.45f,s.Z),.9f,
-                Land.Height(s.X,s.Z-.45f)-Land.Height(s.X,s.Z+.45f)).Normalized();
-            if(s.Kind=="timber")up=Vector3.Up;
-            n.Transform=new Transform3D(new Basis(new Quaternion(Vector3.Up,up))*new Basis(Vector3.Up,i*2.39f),Surface(Xz(s)));
-        }
+    void SeatPatch(Patch s,Node3D n,int index){
+        var up=new Vector3(Land.Height(s.X-.45f,s.Z)-Land.Height(s.X+.45f,s.Z),.9f,
+            Land.Height(s.X,s.Z-.45f)-Land.Height(s.X,s.Z+.45f)).Normalized();
+        if(s.Kind=="timber")up=Vector3.Up;
+        n.Transform=new Transform3D(new Basis(new Quaternion(Vector3.Up,up))*new Basis(Vector3.Up,index*2.39f),Surface(Xz(s)));
     }
-    bool Harvestable(Patch spot)=>spot.Ready<=Seconds && !Covered(spot);
+    void SeatPatches(){
+        for(int i=0;i<patchArt.Count;i++)SeatPatch(field.Spots[i],patchArt[i],i);
+        if(!Dedicated)foreach(var sites in _forage.Values)
+            for(int i=0;i<sites.Count;i++)SeatPatch(sites[i].Spot,sites[i].Art,i);
+    }
+    bool Spent(Patch spot)=>spot.Ready>Seconds || (field?.Regrowth?.GetValueOrDefault(spot.Id)??0)>Seconds;
+    bool Harvestable(Patch spot)=>!Spent(spot) && !Covered(spot);
     bool Covered(Patch spot)=>Stock.Parts.Any(p=>p.Site.Near(Xz(spot),.75f));
     void RefreshVisibility(){
         for(int i=0;i<patchArt.Count;i++){
             var patch=field.Spots[i];
-            patchArt[i].Display(patch.Ready>Seconds,Covered(patch));
+            patchArt[i].Display(Spent(patch),Covered(patch));
+        }
+        if(!Dedicated)foreach(var sites in _forage.Values){
+            foreach(var (spot,art) in sites)art.Display(Spent(spot),Covered(spot));
         }
     }
-    void HarvestImpact(int at,int tree=-1){
+    void HarvestImpact(int at,long tree=-1){
         if(Dedicated||clippings.Count>=8)return;
         var pose=tree>=0?Trees.TreePose(tree):patchArt[at].Transform;
         if(pose.Origin.DistanceSquaredTo(Walker.Position)>24*24)return;
-        clippings.Add(new Cuttings(island,pose,tree>=0?"timber":field.Spots[at].Kind,tree>=0?tree:at));
+        clippings.Add(new Cuttings(island,pose,tree>=0?"timber":field.Spots[at].Kind,tree>=0?(int)(tree&0x7fffffff):at));
     }
     void ReceiveField(FieldData data){
         // Only live edits play a cue. Joining or restoring a world goes
@@ -189,7 +197,13 @@ public partial class Expedition {
             if(was.Id==now.Id && (now.Cuts>was.Cuts || now.Ready>was.Ready && now.Ready>Seconds))HarvestImpact(i);
         }
         foreach(var (id,hits) in data.Cuts)
-            if(id>=0&&id<Trees.TreeCount&&hits>field.Cuts.GetValueOrDefault(id))HarvestImpact(-1,id);
+            if(Trees.HasTree(id)&&hits>field.Cuts.GetValueOrDefault(id))HarvestImpact(-1,id);
+        if(!Dedicated)foreach(var sites in _forage.Values)
+            foreach(var (spot,art) in sites){
+                bool depleted=(data.Regrowth?.GetValueOrDefault(spot.Id)??0)>Seconds && !Spent(spot);
+                if(depleted || data.SiteCuts.GetValueOrDefault(spot.Id)>field.SiteCuts.GetValueOrDefault(spot.Id))
+                    SupplyImpact(spot,art,depleted);
+            }
         var prior=field.Discoveries;
         SetField(data,true);
         foreach(string k in data.Discoveries.Except(prior))Tell("Discovered   ·   "+Materials[k].Label);
@@ -202,7 +216,7 @@ public partial class Expedition {
     void FellPatch(int i){
         if(!Dedicated&&patchArt[i] is MeshInstance3D tree)Trees.Fall(tree.Mesh,tree.Transform);
     }
-    Patch ForestTree(int id){
+    Patch ForestTree(long id){
         var pos=Trees.TreePose(id).Origin;
         return new Patch("tree"+id,"timber",pos.X,pos.Z,Cuts:field.Cuts.GetValueOrDefault(id));
     }
@@ -253,11 +267,14 @@ public partial class Expedition {
             return CraftFrom(u,plan,out note);
         }
         int at=Array.FindIndex(field.Spots,s=>s.Id==op.Id);
-        int tree=-1;
-        if(at<0&&(!op.Id.StartsWith("tree")||!int.TryParse(op.Id.AsSpan(4),out tree)||tree<0||tree>=Trees.TreeCount))
-            return "Choose a resource";
-        var patch=at<0?ForestTree(tree):field.Spots[at];
-        if(patch.Cuts>=4||!Harvestable(patch))return "Already gathered";
+        long tree=-1;
+        Patch patch;
+        if(at>=0)patch=field.Spots[at];
+        else if(op.Id.StartsWith("tree",StringComparison.Ordinal)){
+            if(!long.TryParse(op.Id.AsSpan(4),out tree)||!Trees.HasTree(tree))return "Choose a resource";
+            patch=ForestTree(tree);
+        }else patch=NearbySupply(u,op.Id);
+        if(patch==null || patch.Cuts>=4 || !Harvestable(patch))return "Already gathered";
         string kind=patch.Kind;
         var root=Surface(Xz(patch),.35f);
         if(root.DistanceTo(u.Body.Position)>Reach||!(tree>=0?TreeSight(u,Trees.TreePose(tree).Origin):Sight(u,root)))return "Move closer to gather";
@@ -271,6 +288,8 @@ public partial class Expedition {
         if(tree>=0){
             field.Cuts[tree]=patch.Cuts+1;
             if(patch.Cuts==3)Trees.SetFelled(tree,true,!Dedicated);
+        }else if(at<0){
+            HarvestSupply(patch);
         }else if(kind=="timber"&&patch.Cuts<3){
             field.Spots[at]=patch with {Cuts=patch.Cuts+1};
         }else{
@@ -285,7 +304,7 @@ public partial class Expedition {
             (unlocks.Length==1?"New plan   "+PlanFor(unlocks[0]).Label:unlocks.Length+" new recipes");
         else if(!Wilderness&&kind=="timber"&&!patch.Shore)note+=Survival?"    ·    Face a tame and press T":"    ·    F   Load a nearby pack";
         else if(first)note+="     ·     Discovered for everyone";
-        HarvestImpact(at,tree);
+        if(at>=0||tree>=0)HarvestImpact(at,tree);
         FieldChanged();return null;
     }
 }

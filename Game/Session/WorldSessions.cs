@@ -22,11 +22,13 @@ public partial class Expedition {
     // The title has no playable session. Opening, browsing and closing it never
     // construct a hidden coast and cannot autosave over the selected world.
     void TitleScreen(string message=null){
+        StopFlight();
         AtTitle=true;
         SetPause(true);
         if(island!=null){
             SilenceHerd();RemoveChild(island);island.QueueFree();island=null;
             players.Clear();herd.Clear();patchArt.Clear();clippings.Clear();sleeping.Clear();history.Clear();
+            _forage.Clear();
             Stock=null;Land=null;Trees=null;Walker=Dino=null;Camera=null;me=null;
             ClearSelection();ClearCargo();ResetRoutes();
         }
@@ -61,7 +63,7 @@ public partial class Expedition {
         var prior=AtTitle?null:DiskImage();
         var state=saved?.State;
         try{
-            Rebuild(state?.Seed??seed,true,state?.WorldName??name);
+            if(state!=null)Rebuild(state);else Rebuild(seed,true,name);
             if(saved!=null)LoadDisk(saved);
             AtTitle=false;
             if(saved==null){
@@ -74,7 +76,7 @@ public partial class Expedition {
             SaveError(e);
             string message=SaveStatus;
             if(prior!=null){
-                Rebuild(prior.State.Seed,prior.State.Camp.Survival,prior.State.WorldName);
+                Rebuild(prior.State);
                 LoadDisk(prior);PauseMenu();
             }else TitleScreen(message);
             return message;

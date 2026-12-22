@@ -72,7 +72,7 @@ def generate(folder, out, tag, development=False):
     assets = out/"assets"
     assets.mkdir(parents=True)
     ui = GAME/"UI"
-    for source in [*ui.glob("*.ttf"), *ui.glob("OFL-*.txt"), ui/"Crest.svg", ui/"Glade.jpg",
+    for source in [*ui.glob("*.ttf"), *ui.glob("OFL-*.txt"), ui/"Crest.svg", ui/"Glade.jpg", ROOT/"docs/CoastalStart.png",
                    WIKI/"static/wiki.css", WIKI/"static/wiki.js",
                    *folder.glob("*.webp"), *folder.glob("*.jpg")]:
         shutil.copy(source, assets)

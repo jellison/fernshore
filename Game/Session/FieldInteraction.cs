@@ -7,7 +7,7 @@ using static CoastKit;
 
 public partial class Expedition {
     Patch plant;
-    readonly System.Collections.Generic.List<int> nearbyTrees=new();
+    readonly System.Collections.Generic.List<long> nearbyTrees=new();
     Beast subject;
     public HerdPose Inspected=>subject?.State;
     public int TameCount=>herd.Count(b=>b.State.Trait!=null&&!Dead(b.State.Id));
@@ -114,7 +114,7 @@ public partial class Expedition {
             return t>0 && t<reach+radius+.32f && miss<radius && score<best;
         }
         if(!whistle)Trees.NearbyTrees(Walker.Position,Reach,nearbyTrees);
-        if(!whistle)foreach(int i in nearbyTrees){
+        if(!whistle)foreach(long i in nearbyTrees){
             var pos=Trees.TreePose(i).Origin;
             if(pos.DistanceSquaredTo(Walker.Position)>Reach*Reach)continue;
             if(!Hits(pos+Vector3.Up,shoulder?1.08f:.85f,out float score)||!TreeSight(me,pos))continue;
@@ -122,15 +122,17 @@ public partial class Expedition {
             if(!Harvestable(trunk))continue;
             plant=trunk;best=score;
         }
-        for(int i=0;!whistle&&i<patchArt.Count;i++){
-            var obj=patchArt[i];if(!obj.Gatherable)continue;
-            var patch=field.Spots[i];
-            if(!Harvestable(patch))continue;
+        void Consider(Patch patch,ForageArt obj){
+            if(!obj.Gatherable || obj.Position.DistanceTo(Walker.Position)>Reach)return;
             var low=patch.Kind is "wood" or "stone" or "timber";
             var target=obj.Position+Vector3.Up*(patch.Kind=="timber"?.85f:low?.23f:.57f);
-            if(obj.Position.DistanceTo(Walker.Position)>Reach || !Hits(target,patch.Kind=="timber"?1.19f:low?.74f:.89f,out float score))continue;
-            if(!Sight(me,target))continue;
+            if(!Hits(target,patch.Kind=="timber"?1.19f:low?.74f:.89f,out float score)||!Sight(me,target))return;
             plant=patch;best=score;
+        }
+        if(!whistle){
+            for(int i=0;i<patchArt.Count;i++)Consider(field.Spots[i],patchArt[i]);
+            foreach(var sites in _forage.Values)
+                foreach(var (spot,art) in sites)Consider(SupplyState(spot),art);
         }
         foreach(var b in herd){
             var a=b.State;

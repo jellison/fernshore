@@ -15,9 +15,9 @@ public partial class Expedition {
         int open=0;
         for(int z=0;z<side;z++)for(int x=0;x<side;x++){
             var h=height[x,z]=Land.Height(x-edge,z-edge);
-            if(!float.IsFinite(h)||h<=1 || h>=95)
+            if(!float.IsFinite(h) || h < -9 || h>=95)
                 throw new InvalidOperationException($"Unplayable height on {Seed} at {x-edge}, {z-edge}: {h}");
-            closed[x,z]=Trees.Blocked(x-edge,z-edge,DinoRadius+.13f);
+            closed[x,z]=h<=0 || Trees.Blocked(x-edge,z-edge,DinoRadius+.13f);
             if(!closed[x,z])open++;
         }
         var queue=new Queue<(int X,int Z)>();
@@ -87,8 +87,21 @@ public partial class Expedition {
             var fresh=Snapshot(true);
             Check(Wilderness && Survival && Land.Wilderness && Flat(Walker.Position).DistanceTo(here)<.05f &&
                 Dry(here) && !Trees.Blocked(here.X,here.Y,1f) && me.Bag.Count==0 && Stock.Parts.Count==0 &&
-                fresh.Seed==seed && fresh.WorldName=="Willow" && fresh.Version==RecordFormat.WildernessVersion &&
+                fresh.Seed==seed && fresh.WorldName=="Willow" && fresh.Version==RecordFormat.ShoreVersion &&
                 RecordFormat.Valid(fresh),"Fresh dry landing, empty gear, valid named world with its original seed");
+            var forward=Flat(Facing);
+            float Ahead(int meters){
+                var p=here+forward*meters;
+                return Land.Height(p.X,p.Y);
+            }
+            int beach=Enumerable.Range(1,40).FirstOrDefault(i=>Ahead(i)<=0);
+            bool level=Enumerable.Range(0,32).All(i=>{
+                var edge=here+Vector2.FromAngle(i*Mathf.Tau/32)*9;
+                return Math.Abs(Land.Height(edge.X,edge.Y)-Ahead(0))<.1f && !Trees.Blocked(edge.X,edge.Y,1f);
+            });
+            Check(level && beach is >=27 and <=34 && ClearStride(here,here+forward*beach,null,.55f)
+                && Enumerable.Range(40,15).All(i=>Ahead(i)<-.5f),
+                $"Level camp faces a clear walk of {beach} m to the shoreline");
             bool connected=WildernessReach(out int loads,out int grazers);
             Check(heights.Max()-heights.Min()>2 && connected,
                 $"Pack-width paths lead to {grazers} grazers and {loads} heavy loads from the landing");

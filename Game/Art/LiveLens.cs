@@ -31,7 +31,7 @@ internal sealed partial class LiveLens : Camera3D
         var (actor,eye,view)=game.CameraAnchor();
         var arm=query.Basis.Transposed()*(query.Position-eye);
         bool snap = !sampled || follow!=actor || view!=lastView ||
-            nextEye.DistanceSquaredTo(eye)>.36f || nextArm.DistanceSquaredTo(arm)>.36f;
+            nextEye.DistanceSquaredTo(eye)>(game.Flying?4f:.36f) || nextArm.DistanceSquaredTo(arm)>.36f;
         lastEye=snap?eye:nextEye;
         lastArm=snap || arm.LengthSquared()<nextArm.LengthSquared()?arm:nextArm;
         lastFov=snap?query.Fov:nextFov;

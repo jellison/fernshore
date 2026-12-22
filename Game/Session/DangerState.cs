@@ -23,10 +23,10 @@ public sealed class HunterState {
     public int Misses {get;set;}
     public WildHealth Health {get;set;}=new();
     public bool Struck {get;set;}
-    public bool Valid()=>Health?.Valid()==true&&RecordFormat.IsId(Id)&&Pos.Valid()&&float.IsFinite(Angle)
+    public bool Valid(bool continental=false)=>Health?.Valid()==true&&RecordFormat.IsId(Id)&&Pos.Valid(continental)&&float.IsFinite(Angle)
         &&Mode is "patrol" or "warning" or "chase" or "windup" or "lunge" or "recover" or "return" or "distracted"
         &&Time is >=-1 and <=90 && Speed is >=0 and <100 && (Waypoint is null or >=0 and <4)
-        &&(RoamGoal?.Valid()??true) && RoamStep>=0
+        &&(RoamGoal?.Valid(continental)??true) && RoamStep>=0
         &&PreyRest is >=0 and <=60 && Lost is >=0 and <100
         &&Pursuit is >=0 and <100 && Blocked is >=0 and <100 && Misses is >=0 and <10
         &&(Target==null||RecordFormat.IsId(Target));
@@ -52,8 +52,8 @@ public sealed class DangerState {
     public List<Treatment> Aid {get;set;}=new();
     public List<SoundCue> Sounds {get;set;}=new();
     public int Serial {get;set;}
-    public bool Valid(SceneFrame f){
-        if(Hunter?.Valid()!=true||Wounds==null||Caches==null||Aid==null||Sounds==null||Sounds.Count>16||Aid.Count>10)return false;
+    public bool Valid(SceneFrame f,bool continental=false){
+        if(Hunter?.Valid(continental)!=true||Wounds==null||Caches==null||Aid==null||Sounds==null||Sounds.Count>16||Aid.Count>10)return false;
         foreach(var (id,w) in Wounds){
             if(w?.Valid()!=true)return false;
             var a=f.Herd.FirstOrDefault(b=>b.Id==id&&b.Trait!=null);
@@ -66,11 +66,11 @@ public sealed class DangerState {
         var ids=new HashSet<string>();
         foreach(var c in Caches)
             if(c==null||!RecordFormat.IsId(c.Id)||!ids.Add(c.Id)||!RecordFormat.IsId(c.Owner)||
-               !c.Pos.Valid()||!CoastKit.ValidBag(c.Items)||!c.Items.Any(i=>i.Value>0)||
+               !c.Pos.Valid(continental)||!CoastKit.ValidBag(c.Items)||!c.Items.Any(i=>i.Value>0)||
                c.Loose&&c.Items.Count!=1)return false;
         ids.Clear();
         return Aid.All(a=>a!=null&&RecordFormat.IsId(a.Player)&&ids.Add(a.Player)&&double.IsFinite(a.Until)
             &&RecordFormat.IsId(a.Animal)&&Wounds.GetValueOrDefault(a.Animal)?.Stage=="critical") &&
-            Sounds.All(s=>s!=null && s.Kind!=null && s.At.Valid()&&double.IsFinite(s.AtTime));
+            Sounds.All(s=>s!=null && s.Kind!=null && s.At.Valid(continental)&&double.IsFinite(s.AtTime));
     }
 }

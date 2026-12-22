@@ -17,7 +17,10 @@ public partial class Expedition {
         foreach(int seed in new[]{417,932,17431,8017}){
             if(which>=0 && num/4!=which/4){num+=4;continue;}
             RenderingServer.RenderLoopEnabled=false;
-            Rebuild(seed,true,"High wood");
+            // Keep the title's original glade and framing when new worlds
+            // change. The grazer still uses the current Bracken model.
+            if(cover)Rebuild(seed,true,"High wood",RecordFormat.WildernessVersion);
+            else Rebuild(seed,true,"High wood");
             SetPause(false);await Step(4);SetPause(true);
             var view=new Camera3D{Fov=46,Near=.06f,Far=550};
             island.AddChild(view);view.MakeCurrent();
@@ -154,5 +157,38 @@ public partial class Expedition {
             await Look("Wood"+i,center-bearing*7,1.74f,center,1.29f);
         }
         RenderingServer.RenderLoopEnabled=true;
+    }
+
+    async Task ContinentPictures(Vector2 shore,Vector2 outward)
+    {
+        string dir=OS.GetEnvironment("FERNSHORE_CONTINENT_SHOTS");
+        if(string.IsNullOrEmpty(dir))return;
+        Directory.CreateDirectory(dir);
+        // Debug overview at 12 m per pixel. The gold marker is the landing.
+        using var map=Image.CreateEmpty(1200,900,false,Image.Format.Rgb8);
+        var deep=new Color("174059");var shoal=new Color("4f9b99");
+        var green=new Color("265345");var ridge=new Color("b7be83");
+        for(int z=0;z<900;z++)
+        for(int x=0;x<1200;x++){
+            int dx=x-600,dz=z-450;
+            float h=Land.Height(Land.Landing.X+dx*12,Land.Landing.Y+dz*12);
+            var color=h<=0?shoal.Lerp(deep,-h/9):h<1.2f?new Color("e3d9b1"):green.Lerp(ridge,h/28);
+            map.SetPixel(x,z,(dx*dx+dz*dz) switch {<20=>new Color("ffce50"),<40=>new Color("142129"),_=>color});
+        }
+        map.SavePng(Path.Combine(dir,"Continents.png"));
+        if(DisplayServer.GetName()=="headless")return;
+        SetPause(true);Hud.Visible=false;
+        RenderingServer.RenderLoopEnabled=true;
+        async Task Capture(string name,float side,float back,float height){
+            Camera.Position=Surface(shore-outward*back,height);
+            Camera.LookAt(Surface(shore+outward.Orthogonal()*side));
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            using var picture=GetViewport().GetTexture().GetImage();
+            picture.SavePng(Path.Combine(dir,name+".png"));
+        }
+        await Capture("Shore",33,13,5);
+        await Capture("Tide",-26,10,1.65f);
+        RenderingServer.RenderLoopEnabled=false;
+        Hud.Visible=true;SetPause(false);
     }
 }

@@ -8,7 +8,7 @@ public static class WorldCatalogChecks
 {
     public static int Run(DiskWorld sample)
     {
-        if (sample.State.Version!=RecordFormat.WildernessVersion || !RecordFormat.Valid(sample.State))
+        if (sample.State.Version!=RecordFormat.ShoreVersion || !RecordFormat.Valid(sample.State))
             throw new ArgumentException("Expected a generated survival save.");
         int n=0;
         void Check(bool ok,string label)

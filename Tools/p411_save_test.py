@@ -16,18 +16,18 @@ from p410_save_test import kit, add_hammer
 def run(root):
     profile = uuid.uuid4().hex
     with patch.dict(os.environ, FERN_EXE=os.environ["FERN_P411"]):
-        old = visit(root, profile, "--new-world=Juniper", "--seed=11209", interact=kit)
+        old = visit(root, profile, "--new-world=Juniper", "--seed=11209", interact=kit, version=8)
     option = "--world=" + old["World"]
     path = root / "world" / "worlds" / (old["World"] + ".json")
     prior = json.loads(path.read_bytes())
     assert "Waypoint" in prior["State"]["Frame"]["Danger"]["Hunter"]
-    current = visit(root, profile, option, interact=add_hammer)
+    current = visit(root, profile, option, interact=add_hammer, version=8)
     assert identities(current) == identities(old)
     assert current["Field"] == prior["State"]["Field"]
     assert current["Camp"] == prior["State"]["Camp"]
     assert layout(old)[1:3] == layout(current)[1:3]
     print("PASS  Unmodified P4.11 save kept the seeded habitat, structures, character, animals and equipped axe.")
-    final = visit(root, profile, option)
+    final = visit(root, profile, option, version=8)
     u = final["Frame"]["Users"][0]
     assert identities(final) == identities(old)
     assert u["Selected"] == 0 and u["Belt"] == ["hammer", None, "axe", None, None, None, None, None]
@@ -41,7 +41,7 @@ def run(root):
     animal = frame["Herd"][0]
     animal.update(Mood="roam", Destination=animal["Home"], Timer=7)
     path.write_text(json.dumps(prior))
-    new = visit(root, profile, option)
+    new = visit(root, profile, option, version=8)
     h = new["Frame"]["Danger"]["Hunter"]
     assert identities(old) == identities(new)
     assert "Waypoint" not in h and h["Mode"] == "patrol" and h["Pos"] == hunter["Pos"]

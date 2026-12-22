@@ -132,7 +132,8 @@ public sealed class Camp {
 
     // Check the entire message before changing either bodies or timber. All legal
     // sites have both endpoints on the 2 m lattice and inside the playable coast.
-    public static bool Valid(CampData data) {
+    public static bool Valid(CampData data,bool continental=false) {
+        int limit=continental?Coast.CoordinateLimit:110;
         if (data?.Parts==null || data.Parts.Length>2048) return false;
         int start=data.Survival?0:InitialTimber;
         if (data.Delivered < -start || data.Delivered>Cargo.MaxStack-start ||
@@ -155,19 +156,19 @@ public sealed class Camp {
             var site=SiteOf(part);
             if (!site.Xz.IsFinite() || !Inside(site.End(-1)) || !Inside(site.End(1)) ||
                 site!=Grid(site.Xz,site.Turned,site.Kind) ||
-                (site.Kind==Piece.Shelter||site.IsTile) && (site.Xz.Abs().X>110-site.HalfDepth || site.Xz.Abs().Y>110-site.HalfDepth || !data.Survival && site.Near(Depot,.88f))) return false;
+                (site.Kind==Piece.Shelter||site.IsTile) && (site.Xz.Abs().X>limit-site.HalfDepth || site.Xz.Abs().Y>limit-site.HalfDepth || !data.Survival && site.Near(Depot,.88f))) return false;
             for (int j=0; j<i; j++) if (site.Intersects(SiteOf(data.Parts[j]))) return false;
             total+=site.Cost;
         }
         return total==start+data.Delivered && Supported(data.Parts.Select(p=>(SiteOf(p),p.Y)));
 
-        static bool Inside(Vector2 p) => MathF.Abs(p.X)<=110f && MathF.Abs(p.Y)<=110f;
+        bool Inside(Vector2 p) => MathF.Abs(p.X)<=limit && MathF.Abs(p.Y)<=limit;
     }
 
     // Reconcile by stable ID, without replaying construction costs or testing
     // occupancy. A rider may already be passing through a saved open doorway.
     public void Restore(CampData data) {
-        if (!Valid(data) || data.Survival!=Survival) throw new ArgumentException("Invalid camp snapshot.",nameof(data));
+        if (!Valid(data,ground.Continental) || data.Survival!=Survival) throw new ArgumentException("Invalid camp snapshot.",nameof(data));
         LayoutVersion++;
         var remaining=new Dictionary<string,Segment>(Parts.Count,StringComparer.Ordinal);
         foreach (var part in Parts) remaining.Add(part.Id,part);

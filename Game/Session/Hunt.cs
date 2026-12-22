@@ -33,14 +33,16 @@ public partial class Expedition {
     bool HunterOccupies(Vector2 at,float radius)=>hunter!=null&&IsInstanceValid(hunter)&&hunter.IsInsideTree()&&Flat(hunter.Position).DistanceTo(at)<radius+.56f;
     bool Threatened(Member u)=>Hunt.Mode is "warning" or "chase" or "lunge" or "windup" or "recover" &&
         hunter.Position.DistanceTo(u.Body.Position)<30;
-    void SpawnDanger(){
+    void SpawnDanger(HunterState restored=null){
         heard=0;lastPrey=null;Danger=new();bundles.Clear();raptor=null;
         baselineRun=Baseline;
         // The other woodland samples only space resources and animals during generation.
         if(!Wilderness)spawnSamples[0]=MeadowSite(new Vector2(Land.Trail(-49)+3.2f,-49),.62f,
             v=>v.Y< -40 && v.X>Land.Trail(v.Y)+1);
-        hunter=Person("Utahraptor",.53f,1.94f,32,7,spawnSamples[0]);
-        Hunt.Pos=new Point(hunter.Position);Hunt.Angle=Wilderness?Face(spawnSamples[1]-spawnSamples[0]):2.7f;
+        var at=restored==null?spawnSamples[0]:Flat(restored.Pos.Vec());
+        hunter=Person("Utahraptor",.53f,1.94f,32,7,at);
+        Hunt.Pos=new Point(hunter.Position);
+        Hunt.Angle=restored?.Angle??(Wilderness?Face(spawnSamples[1]-spawnSamples[0]):2.7f);
         hunter.Rotation=new(0,Hunt.Angle,0);
         if(!Dedicated)hunter.AddChild(raptor=new RaptorVisual{Ground=Land.Height});
     }

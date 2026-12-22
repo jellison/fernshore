@@ -24,6 +24,7 @@ public partial class Expedition
     InputState lastInput=new();
 
     public void StartHosting(){
+        if(Flying){NetStatus="Land before starting co-op";return;}
         if(AtTitle||Training||link!=null || !SaveWorld())return;
         try {
             link=new Lan();
@@ -40,6 +41,7 @@ public partial class Expedition
         }
     }
     public void JoinHost(string address){
+        if(Flying){NetStatus="Land before starting co-op";return;}
         if(Training||link!=null||Dedicated||!SaveWorld())return;
         localBackup=AtTitle?null:DiskImage();
         visitingFromTitle=AtTitle;
@@ -63,7 +65,7 @@ public partial class Expedition
         bool restore=IsGuest;
         Connecting=IsGuest=false;latest=null;
         if(restore&&localBackup!=null){
-            Rebuild(localBackup.State.Seed,localBackup.State.Camp.Survival,localBackup.State.WorldName);
+            Rebuild(localBackup.State);
             LoadDisk(localBackup);
         }
         if(visitingFromTitle){
@@ -100,7 +102,7 @@ public partial class Expedition
     }
     void ProcessClient(int peer,Packet p){
         if(!peerUsers.TryGetValue(peer,out var id)){
-            if(p.Type!="hello"||(p.Seq!=RecordFormat.WildernessVersion && (Wilderness || p.Seq!=RecordFormat.Version))||!RecordFormat.IsId(p.Profile)){
+            if(p.Type!="hello"||(p.Seq<WorldVersion || p.Seq>RecordFormat.ShoreVersion)||!RecordFormat.IsId(p.Profile)){
                 Reject(peer,"Use the same version of Fernshore");return;
             }
             id=UserKey(p.Profile.ToLowerInvariant());
@@ -136,15 +138,16 @@ public partial class Expedition
             link.Drop(0);return;
         }
         if(Connecting){
-            if(p.Type!="welcome"||p.State?.Version is not (RecordFormat.Version or RecordFormat.WildernessVersion)||!RecordFormat.Valid(p.State)||(!p.State.Camp.Survival&&!starterFixture)||!RecordFormat.IsId(p.Player)||
+            if(p.Type!="welcome"||!RecordFormat.Valid(p.State)||p.State.Version<RecordFormat.Version||(!p.State.Camp.Survival&&!starterFixture)||!RecordFormat.IsId(p.Player)||
                !p.State.Frame.Users.Any(a=>a.Id==p.Player)||p.Seq<0)throw new InvalidDataException();
             IsGuest=true;Connecting=false;
-            Rebuild(p.State.Seed,p.State.Camp.Survival,p.State.WorldName);
+            Rebuild(p.State);
             RestoreLand(p.State);
             PlayerId=p.Player;localSeq=p.Seq;
             me=new Member(PlayerId,Walker,traveler);
             players.Clear();players[PlayerId]=me;
             ReceiveFrame(p.State.Frame,true);
+            if(Land.Continental)StreamWorld(true);
             lastInput=new();inputTime=.2f;
             SetView(false);UpdateObjective();AtTitle=false;ResumeSession();
             NetStatus="Connected to "+HostAddress;Tell("Joined "+DisplayName);
@@ -165,7 +168,7 @@ public partial class Expedition
             case "frame":ReceiveFrame(p.Frame,false);break;
             case "edit" when p.Change is {} change:
                 if(change.Revision!=Revision+1)throw new InvalidDataException("Out-of-sequence edit");
-                if(change.Field!=null && CoastKit.ValidField(change.Field)) ReceiveField(change.Field);
+                if(change.Field!=null && CoastKit.ValidField(change.Field,Land.Continental)) ReceiveField(change.Field);
                 else if(change.Camp!=null && change.Camp.Survival==Survival && change.Camp.StackId==Stock.StackId)RestoreCamp(change.Camp);
                 else if(change.Brush is {} b && Land.OnMap(b.X,b.Z)&&b.Height is >=.5f and <=64)ShapeLand(b);
                 else throw new InvalidDataException();
@@ -177,7 +180,7 @@ public partial class Expedition
     }
     void PollNetwork(){
         link?.Poll(
-            peer=>{if(Connecting)Send(0,new Packet("hello",Profile:profile,Seq:RecordFormat.WildernessVersion));},
+            peer=>{if(Connecting)Send(0,new Packet("hello",Profile:profile,Seq:RecordFormat.ShoreVersion));},
             (peer,text)=>{
                 try{
                     if(Hosting && text.Length>2048)throw new InvalidDataException();
@@ -193,7 +196,7 @@ public partial class Expedition
             });
     }
     void ReceiveFrame(SceneFrame f,bool first){
-        if(!RecordFormat.Valid(f,survival:Survival)||f.Users.Length>10||f.Dino?.Id!=DinoId||!f.Users.Any(u=>u.Id==PlayerId))
+        if(!RecordFormat.Valid(f,WorldVersion,Survival)||f.Users.Length>10||f.Dino?.Id!=DinoId||!f.Users.Any(u=>u.Id==PlayerId))
             throw new InvalidDataException("Bad frame");
         latest=f;interpolation=.05f;Seconds=f.Seconds;
         foreach(string id in players.Keys.Where(k=>!f.Users.Any(u=>u.Id==k)).ToArray()){

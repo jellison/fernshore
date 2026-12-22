@@ -8,7 +8,8 @@ using System;
 /// </summary>
 public partial class Coast : Node3D
 {
-    private const int Half = 128, Span = Half * 2, Side = Span + 1, Tile = 32;
+    private const int Half = 128, Span = Half * 2, Side = Span + 1;
+    internal const int Tile = 32;
     private const int TileCount = Span / Tile;
     private readonly float[] _surface = new float[Side * Side];
     private readonly MeshInstance3D[,] _draw = new MeshInstance3D[TileCount, TileCount];
@@ -17,7 +18,7 @@ public partial class Coast : Node3D
     private int _seed;
     private float _phase;
     private ImageTexture _bed;
-    private Material _ground;
+    private ShaderMaterial _ground;
     private bool _built;
 
     private static float Ease(float a, float b, float x)
@@ -49,7 +50,9 @@ public partial class Coast : Node3D
         return Mix(Mix(Hash(i,j), Hash(i+1,j), u), Mix(Hash(i,j+1), Hash(i+1,j+1), u), v);
     }
 
-    public bool OnMap(float x, float z) => MathF.Abs(x) <= 110 && MathF.Abs(z) <= 110;
+    public bool OnMap(float x, float z) => Continental
+        ? MathF.Abs(x)<CoordinateLimit && MathF.Abs(z)<CoordinateLimit
+        : MathF.Abs(x)<=110 && MathF.Abs(z)<=110;
 
     // The path begins by the water, curves past camp and winds up the inland slope.
     public float Trail(float z) =>
@@ -61,7 +64,7 @@ public partial class Coast : Node3D
     public Vector2 Landing { get; private set; } = new(0,8.3f);
     public float TrailDistance(float x, float z) => Wilderness ? float.MaxValue : MathF.Abs(x - Trail(z));
 
-    public bool Clear(float x,float z) => Wilderness ? Glade(x,z) :
+    public bool Clear(float x,float z) => Wilderness ? Glade(x,z) || ShoreStart && BeachApproach(x,z) :
         x*x + z*z < 13f*13f || TrailDistance(x,z) < 3.3f ||
         (x < -2 && z < -8 && z > -22 && x < -2 + (z + 8) * .14f);
 
@@ -94,12 +97,16 @@ public partial class Coast : Node3D
         return h;
     }
 
-    public void Generate(int seed, bool wilderness=false)
+    public void Generate(int seed, int version=RecordFormat.Version)
     {
         _seed = seed;
         _phase = Hash(428,719) * MathF.PI;
-        Wilderness=wilderness;
-        if (Wilderness) GenerateValleys();
+        Wilderness=RecordFormat.IsNamed(version);
+        Continental=RecordFormat.IsContinental(version);
+        ShoreStart=version==RecordFormat.ShoreVersion;
+        if (ShoreStart) StartBySea();
+        else if (Continental) StartContinent();
+        else if (Wilderness) GenerateValleys();
         else
         {
             Landing=new(0,8.3f);
@@ -111,7 +118,8 @@ public partial class Coast : Node3D
         Array.Copy(_surface,_generated,_surface.Length);
         _edits.Clear();
 
-        _ground = Woodland.Material(wilderness ? "Heath" : "CoastGround");
+        _ground = Woodland.Material(Wilderness ? "Heath" : "CoastGround");
+        if(Continental)_ground.SetShaderParameter("coastal",true);
         if (!_built)
         {
             int n = 0;
@@ -124,6 +132,7 @@ public partial class Coast : Node3D
             }
         }
 
+        if (Continental) { _built=true; return; }
         for (int tz=0; tz<TileCount; tz++)
         for (int tx=0; tx<TileCount; tx++)
             BuildTile(tx,tz);
@@ -136,6 +145,7 @@ public partial class Coast : Node3D
     /// <summary>Interpolate the triangle hit by a vertical ray, including the tilt within each cell.</summary>
     public float Height(float x,float z)
     {
+        if (Continental) return WorldHeight(x,z);
         float gx=Math.Clamp(x+Half,0f,Span), gz=Math.Clamp(z+Half,0f,Span);
         int ix=Math.Min((int)gx,Span-1), iz=Math.Min((int)gz,Span-1);
         float u=gx-ix, v=gz-iz;
@@ -150,6 +160,7 @@ public partial class Coast : Node3D
     {
         GroundVersion++;
         if (!OnMap(xz.X,xz.Y) || radius<=0 || !float.IsFinite(radius) || !ValidHeight(target)) return;
+        if (Continental) { LevelWorld(xz,radius,target); return; }
         int x0=Math.Max(-Half,(int)MathF.Floor(xz.X-radius));
         int z0=Math.Max(-Half,(int)MathF.Floor(xz.Y-radius));
         int x1=Math.Min(Half,(int)MathF.Ceiling(xz.X+radius));
@@ -182,7 +193,12 @@ public partial class Coast : Node3D
         float slope = 1f-normal.Y;
         Color meadow = Moss.Lerp(Clover,Ease(-.55f,-.08f,mottling))
                            .Lerp(Straw,Ease(-.1f,.48f,mottling));
-        if(Wilderness) return Heath(x,z,h,slope,meadow,mottling);
+        if(Wilderness)
+        {
+            var grass=Heath(x,z,h,slope,meadow,mottling);
+            if(!Continental)return grass;
+            return WetSand.Lerp(Sand,Ease(.04f,.66f,h)).Lerp(grass,Ease(.9f,1.9f,h+.32f*mottling));
+        }
         float rut=TrailDistance(x,z)+.25f*Noise(x*.5f,z*.75f);
         float width=1.2f+.25f*MathF.Sin(z*.43f+_phase);
         meadow = meadow.Lerp(Ochre.Lerp(Sand,.2f + .29f*mottling),1f-Ease(width-.52f,width+.7f,rut));
@@ -196,20 +212,27 @@ public partial class Coast : Node3D
     {
         const int count=(Tile+1)*(Tile+1);
         var pos=new Vector3[count];
-        var normals=new Vector3[count];
-        var colors=new Color[count];
+        var chunk=Continental?_chunks[new(tx,tz)]:null;
+        bool visible=chunk?.Visible??true;
+        var normals=visible?new Vector3[count]:null;
+        var colors=visible?new Color[count]:null;
+        int left=tx*Tile-(Continental?0:Half), top=tz*Tile-(Continental?0:Half);
         int n=0;
         for (int j=0; j<=Tile; j++)
         for (int i=0; i<=Tile; i++)
         {
-            int x=tx*Tile+i-Half, z=tz*Tile+j-Half;
+            int x=left+i, z=top+j;
             float h=Height(x,z);
-            Vector3 normal=new Vector3(Height(x-1,z)-Height(x+1,z),2,Height(x,z-1)-Height(x,z+1)).Normalized();
             pos[n]=new Vector3(x,h,z);
-            normals[n]=normal;
-            colors[n++]=Pigment(x,z,h,normal);
+            if(visible)
+            {
+                var normal=new Vector3(Height(x-1,z)-Height(x+1,z),2,Height(x,z-1)-Height(x,z+1)).Normalized();
+                normals[n]=normal;
+                colors[n]=Pigment(x,z,h,normal);
+            }
+            n++;
         }
-        if (!_built)
+        if (Continental ? chunk.Draw==null : !_built)
         {
             var node=new MeshInstance3D { Name=$"Ground_{tx}_{tz}" };
             var body=new StaticBody3D { CollisionLayer=1, CollisionMask=0 };
@@ -217,17 +240,18 @@ public partial class Coast : Node3D
             AddChild(node);
             node.AddChild(body);
             body.AddChild(shape);
-            _draw[tx,tz]=node;
-            _floor[tx,tz]=shape;
+            if(Continental){chunk.Draw=node;chunk.Floor=shape;}
+            else {_draw[tx,tz]=node; _floor[tx,tz]=shape;}
         }
-
-        _draw[tx,tz].MaterialOverride=_ground;
-        _draw[tx,tz].Mesh=MeshOf(pos,normals,colors,_faces);
+        var draw=chunk?.Draw??_draw[tx,tz];
+        var floor=chunk?.Floor??_floor[tx,tz];
+        if(visible){draw.MaterialOverride=_ground;draw.Mesh=MeshOf(pos,normals,colors,_faces);}
         var collider=new ConcavePolygonShape3D();
         var faces=new Vector3[_faces.Length];
         for (int i=0; i<_faces.Length;i++) faces[i]=pos[_faces[i]];
         collider.SetFaces(faces);
-        _floor[tx,tz].Shape=collider;
+        floor.Shape=collider;
+        if(Continental && visible)chunk.UpdateWater(left,top,pos);
     }
 
     private static ArrayMesh MeshOf(Vector3[] vertices,Vector3[] normals,Color[] colors,int[] indices=null)

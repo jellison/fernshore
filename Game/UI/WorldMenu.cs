@@ -248,7 +248,7 @@ public partial class WorldMenu : Control {
     }
     void NewPage(){
         Heading("New world");
-        Label("Woodland    /    Survival",0,178,20,sage);
+        Label("Woodland continents    /    Survival",0,178,20,sage);
         Label("World name",0,255,18,paper,bold); Edit(NameEntry,270,470);
         Label("Seed",0,371,18,paper,bold);Edit(SeedEntry,386,323);
         Button("random","Random",386,()=>{SeedEntry.Text=Expedition.RollSeed().ToString();Feedback(null);},width:135,left:335,small:true);
@@ -276,7 +276,7 @@ public partial class WorldMenu : Control {
         }
         for(int i=first;i<Math.Min(first+PerPage,worlds.Count);i++){
             var w=worlds[i];
-            string kind=w.Wilderness?"Woodland":"Classic coast";
+            string kind=w.Continental?"Continent":w.Wilderness?"Woodland":"Classic coast";
             string details=$"{kind}   ·   Seed {w.Seed}   ·   {w.Tames} tame{(w.Tames==1?"":"s")}   ·   {w.Pieces} piece{(w.Pieces==1?"":"s")}";
             Button("slot"+(i-first),w.Name,211+(i-first)*86,()=>Load(w),false,details,567,
                 hint:w.SavedUtc.ToLocalTime().ToString("MMM d, HH:mm"));
@@ -296,6 +296,6 @@ public partial class WorldMenu : Control {
             case Page.Load:LoadPage();break;
         }
         if(work!=null||notice!=null)Label(work??notice,0,page==Page.Home?696:721,17,error?new Color("ffb597"):gold,bold,580);
-        if(page==Page.Home)Label(Expedition.GameVersion,0,Size.Y-y-36,16,sage,bold);
+        if(page==Page.Home)Label(Expedition.GameVersion+"   ·   Continents playtest"+(Game.FlightEnabled?"   ·   F3 Player flight":""),0,Size.Y-y-36,16,sage,bold);
     }
 }
