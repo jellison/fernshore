@@ -25,6 +25,7 @@ ICONS = {
 }
 EXTRA_KEYS = [
     ("Tab / C", "Inventory / crafting"), ("F", "Open a chest or tame pack"),
+    ("Mouse wheel", "Cycle through filled hotbar slots on foot"),
     ("T / Shift + T", "Move stack / move one"), ("T in Explore", "Load or unload timber"),
     ("H / H then J", "Controls / field notes"), ("Esc / F5", "Menu / save"),
     ("H then Tab", "World and co-op"), ("F2", "Performance overlay"),
@@ -60,6 +61,7 @@ class Wiki:
         self.label = ("Dev · " if development else "") + self.tag
         self.f = f = SimpleNamespace(**data["facts"])
         self.controls = data["controls"] + EXTRA_KEYS
+        self.controls.append((f.flightKey, "Solo debug flight · Take off on foot or land on clear ground"))
         self.items, self.pieces = data["items"], data["pieces"]
         self.notes = entries.items(f)
         self.build_notes = entries.buildings(f, self.pieces)

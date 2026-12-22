@@ -14,9 +14,11 @@ Use the [Alderfall art direction](docs/ART-DIRECTION.md) for new work. Keep the 
 - F3 toggles live solo player flight and lands at the destination in the editor and exports with the `debug_flight` feature. Check it with `--verify --flight-only`.
 - F2 toggles the FPS counter. Use the [1440p playtest](README.md#checking-performance) to check the 100 FPS goal on native Windows hardware.
 
-## Player wiki
+## Before handoff or merge
 
-Update the [wiki](wiki/README.md) in the same change as every player-facing feature, rule, control or visual. Check the generated data, edit `wiki/entries.py` for behavior and refresh affected screenshots. Run `python3 -m wiki` with a display and review the relevant pages before release.
+Start from the player's goal. Identify what should change, what should stay true and how to verify both. Follow the effects across the project, including places the request did not name. Update the [player wiki](wiki/README.md#update-in-the-same-change-as-the-game) in the same change whenever players would see, do or learn something different.
+
+Do a separate review from the original request and the full diff. Look for missing work, especially in places the diff left untouched. Exercise the result as a player would, check it against the guidance a player would find, and fix discrepancies before reporting completion. Say what you verified, on which build, and what remains uncertain.
 
 ## Working on a new machine
 

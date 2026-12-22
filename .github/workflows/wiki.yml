@@ -16,6 +16,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          # A pull request checkout is a merge commit. Include both parents.
+          fetch-depth: 2
           persist-credentials: false
       - uses: ./.github/actions/godot
       - name: Render the game and check the wiki
@@ -34,5 +36,21 @@ jobs:
         with:
           name: player-wiki
           path: Builds/wiki/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Compare the proposed wiki with the pull request base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/wiki-base" "$BASE_SHA"
+          (cd "$RUNNER_TEMP/wiki-base" && xvfb-run -a python3 -m wiki)
+          "$RUNNER_TEMP/wiki-test/bin/python" -m wiki.review "$RUNNER_TEMP/wiki-base/Builds/wiki" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: github.event_name == 'pull_request'
+        with:
+          name: wiki-review
+          path: Builds/wiki-review/
           retention-days: 7
           if-no-files-found: error

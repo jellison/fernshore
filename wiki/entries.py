@@ -79,8 +79,10 @@ def creatures(f):
                       "Riding": "[saddle]", "Freight": "[harness]"},
             "sections": [
                 ("Finding the herd",
-                 f"Look for {len(f.Names)} wild Parasaurs in two woodland groups. Search clearings and listen for "
-                 "calls. A raised crest signals alarm. Stop running and give them room until their heads lower. "
+                 f"A new woodland world starts with {len(f.Names)} wild Parasaurs in total, split between two groups "
+                 "near your starting area. Exploring farther reveals new terrain and supplies without adding more "
+                 "herds. Search clearings and listen for calls. A raised crest signals alarm. Stop running and "
+                 "give them room until their heads lower. "
                  "They roam from wherever a chase ends. Match the crest and markings to find the same animal again."),
                 ("Gentle feeding · Contented",
                  f"Bring three [bloom] flowers. Walk up on foot, stop {f.OfferMin}–{f.OfferMax} m away and press `E`. "
@@ -202,17 +204,18 @@ def guides(f, pieces, items):
              "marker and press `E` to take the contents."),
         ]),
         "worlds": ("Worlds and co-op", "ranger.jpg", "Create a world, save progress and join friends on LAN.", [
-            ("Exploring a continent", "Woodland, trees and supplies load as you travel. Walk along the shore "
+            ("Exploring a continent", "Each seed creates woodland continents surrounded by ocean. Terrain, trees "
+             "and supplies load as you travel. Walk along the shore "
              "or head inland. You can wade in the shallows, but deeper water stops you and your mount. "
              "Your buildings, leveled ground and felled forest trees persist when you return."),
-            ("Solo debug flight", "If the title screen shows F3 Player flight, press `F3` on foot in solo play "
-             "to take off. The world keeps running. Move with `WASD`, look with the mouse, climb with `Space` and "
-             "descend with `Ctrl`. Hold `Shift` for speed or `Alt` for a closer look. Press `F3` over clear ground "
-             "to land and keep walking. Saves made in flight resume on foot on the last clear ground you flew over."),
+            ("Solo debug flight", f"If the title screen shows {f.flightKey} Player flight, press `{f.flightKey}` on foot "
+             "in solo play to explore the coast or cross the ocean. The world keeps running. See [controls] for "
+             "movement and landing. Saves made in flight resume on foot on the last clear ground you flew over. "
+             "Land before hosting or joining a game."),
             ("Seeds and saves", "Each named world has its own character, bag, structures and tames. Reusing a seed "
              "in the same version repeats the landscape. Continue resumes your latest local save. "
-             "Load world lists continents and earlier landscapes, "
-             "including [classic] coasts. Press `F5` to save or choose Save game in the `Esc` menu."),
+             "Load world keeps your earlier landscapes, including [classic] coasts. Choose New world for a coastal "
+             "start. Press `F5` to save or choose Save game in the `Esc` menu."),
             ("Host a session", "In a world open `Esc`, then World & co-op and Host this world. Friends choose Join LAN game "
              "and enter your local address. Only use a trusted private network. TCP port 27417 has no authentication "
              "or encryption. Keep it closed to the public internet."),
@@ -229,8 +232,13 @@ def guides(f, pieces, items):
             ("Bring home a load", f"The optional goal is {f.Haul} [timber] from a single pack. Follow the trail north, "
              "take an [axe] and watch for the [utahraptor]. Return with the pack and unload it as described in [hauling]."),
         ]),
-        "controls": ("Controls", "cache.jpg", "Look up keyboard and mouse commands.", [
+        "controls": ("Controls", "cache.jpg", f"Keyboard and mouse commands, including optional {f.flightKey} flight.", [
             ("Context matters", "Close open panels with `Tab` and stow your tool with `Q`. Number keys equip "
              "the hotbar while exploring, choose recipes during crafting and select pieces in the hammer menu."),
+            ("Solo debug flight", f"Look for {f.flightKey} Player flight on the title screen. In solo play, close your "
+             f"panels and press `{f.flightKey}` on foot to take off. Move with `WASD` and look with the mouse. "
+             "Use `Space` to climb and `Ctrl` to descend. Hold `Shift` to speed up or `Alt` to slow down. "
+             f"Toggle the overlay with `F1`. Press `{f.flightKey}` again to land and keep walking. Over water or "
+             "blocked ground, fly to a clear spot and try again. Flight is disabled in co-op and practice."),
         ]),
     }

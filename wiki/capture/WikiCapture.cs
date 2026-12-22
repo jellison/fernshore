@@ -34,6 +34,7 @@ public partial class Expedition
             return new {
                 version = GameVersion, items, pieces, controls = FieldGuide.WikiControls(),
                 facts = new {
+                    flightKey = FlightKey.ToString(),
                     Names, OfferMin, OfferMax, WatchSeconds, WatchDistance, Rest, ShotMin, ShotMax,
                     Regrow, Reach, GroupRange, PackReach, StorageReach, BrushRadius, Warning, Windup,
                     ChaseSpeed, Leap, BleedTime, JabReach, JabDuration, ChopDuration,
@@ -123,35 +124,9 @@ public partial class WikiCapture : Node3D
             AddChild(hunter);
             for (int i = 0; i < 30; i++) hunter.Pose(1f/60,0,"warning",.65f);
             await Capture("utahraptor", hunter, new(0,1.15f,.38f), new(-1,.16f,-.47f), 4.7f);
-            Screenshots();
             GetTree().Quit();
         }
         catch (Exception error) { GD.PrintErr(error); GetTree().Quit(1); }
-    }
-
-    // The reviewed screenshots in docs are contact sheets. Use individual
-    // panels with a small inset to leave out the gutters between frames.
-    void Screenshots()
-    {
-        void Panel(string file, int x, int y, string id, int rows = 2)
-        {
-            string docs = OS.GetEnvironment("WIKI_DOCS");
-            using var sheet = Image.LoadFromFile(Path.Combine(docs,file+".jpg"));
-            int w = sheet.GetWidth()/2, h = sheet.GetHeight()/rows;
-            using var frame = sheet.GetRegion(new Rect2I(x*w+6,y*h+6,w-12,h-12));
-            if (frame.SaveJpg(Path.Combine(output,id+".jpg"),.94f) != Error.Ok)
-                throw new IOException(id);
-        }
-        Panel("Alderfall",1,1,"hunter");
-        Panel("Alderfall",1,0,"ranger");
-        Panel("Alderfall",0,1,"grazer");
-        Panel("Lodge",0,0,"lodge");
-        Panel("Lodge",1,1,"storage");
-        Panel("Trail-Kit",1,1,"load");
-        Panel("Canopy",0,1,"trail");
-        Panel("Canopy",1,1,"coast");
-        Panel("Recovery",1,0,"aid",1);
-        Panel("Recovery",0,0,"cache",1);
     }
 
     async Task Parasaur(int pattern, string gear)

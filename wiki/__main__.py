@@ -17,6 +17,15 @@ WIKI = ROOT / "wiki"
 GAME = ROOT / "Game"
 BUILDS = ROOT / "Builds"
 
+# Each study runs in the same fresh import as the model portraits. Keep the
+# public filenames stable, even when the art team renames a camera.
+STUDIES = [
+    (["--woodland-art"], {"Reedcrest": "grazer", "Finch": "ranger", "Firecrest": "hunter"}),
+    (["--timber-yard"], {"Lodge": "lodge", "Chest": "storage"}),
+    (["--timber-yard", "--trail-kit"], {"Freight": "load"}),
+    (["--forage", "--alderfall"], {"stable": "aid", "Recovery": "cache", "Sound": "coast"}),
+]
+
 
 def capture(folder):
     godot = shutil.which(os.environ.get("GODOT", "godot"))
@@ -28,12 +37,32 @@ def capture(folder):
         ".godot", ".mono", "bin", "obj", "coasts", "saves", "server", "export_credentials.cfg"))
     for source in (WIKI / "capture").iterdir():
         shutil.copy(source, project)
-    env = dict(os.environ, WIKI_CAPTURE=str(folder), WIKI_DOCS=str(ROOT / "docs"))
+    shots = folder / "shots"
+    env = dict(os.environ, WIKI_CAPTURE=str(folder), FERNSHORE_SHOTS=str(shots),
+               FERNSHORE_CONTINENT_SHOTS=str(shots))
     for command in (["dotnet", "build", "Fernshore.sln"],
                     [godot, "--headless", "--import"],
                     [godot, "--resolution", "1200x840", "--audio-driver", "Dummy", "--fixed-fps", "60",
                      "res://WikiCapture.tscn"]):
         subprocess.run(command, cwd=project, env=env, check=True, timeout=300)
+
+    def scene(resolution, fps, *args):
+        command = [godot, "--resolution", resolution, "--fixed-fps", str(fps), "--disable-vsync",
+                   "--audio-driver", "Dummy", "--", *args]
+        subprocess.run(command, cwd=project, env=env, check=True, timeout=300)
+
+    for args, frames in STUDIES:
+        scene("1024x576", 30, "--shoot", *args, "--photos=" + ",".join(frames))
+        for frame, name in frames.items():
+            (shots / f"{frame}.jpg").rename(folder / f"{name}.jpg")
+
+    # Same camera as the game menu, captured from this revision's model.
+    scene("1920x1080", 30, "--shoot", "--landscapes", "--cover", "--plate=7")
+    (shots / "Glade07.jpg").rename(folder / "Glade.jpg")
+
+    # The First steps beach uses the actual new-world start and roaming herd.
+    scene("1280x720", 60, "--verify", "--continents-only")
+    (shots / "Tide.png").rename(folder / "CoastalStart.png")
 
 
 class Links(HTMLParser):
@@ -72,7 +101,7 @@ def generate(folder, out, tag, development=False):
     assets = out/"assets"
     assets.mkdir(parents=True)
     ui = GAME/"UI"
-    for source in [*ui.glob("*.ttf"), *ui.glob("OFL-*.txt"), ui/"Crest.svg", ui/"Glade.jpg", ROOT/"docs/CoastalStart.png",
+    for source in [*ui.glob("*.ttf"), *ui.glob("OFL-*.txt"), ui/"Crest.svg", folder/"CoastalStart.png",
                    WIKI/"static/wiki.css", WIKI/"static/wiki.js",
                    *folder.glob("*.webp"), *folder.glob("*.jpg")]:
         shutil.copy(source, assets)

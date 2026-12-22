@@ -3,6 +3,7 @@ using System;
 
 public partial class Expedition
 {
+    internal const Key FlightKey=Key.F3;
     internal bool FlightEnabled {get;private set;}
     internal bool Flying {get;private set;}
     internal float FlightSpeed=>Input.IsActionPressed("run")?96:Input.IsActionPressed("bridle")?5:24;
@@ -86,7 +87,7 @@ public partial class Expedition
             Tell("Landed");
             return;
         }
-        Tell("No clear ground below   ·   Fly over land and press F3");
+        Tell($"No clear ground below   ·   Fly over land and press {FlightKey}");
     }
 
     bool FlightInput(InputEvent input)
@@ -95,7 +96,7 @@ public partial class Expedition
         if(input is InputEventKey {Pressed:true,Echo:false} k)
         {
             var key=k.PhysicalKeycode==Key.None?k.Keycode:k.PhysicalKeycode;
-            if(key==Key.F3 && FlightEnabled && !Hud.BuildOpen && !Hud.SatchelOpen)
+            if(key==FlightKey && FlightEnabled && !Hud.BuildOpen && !Hud.SatchelOpen)
             {
                 if(Flying)LandFlight();else StartFlight();
                 return true;

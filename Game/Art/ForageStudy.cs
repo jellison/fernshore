@@ -14,7 +14,8 @@ public partial class Expedition
         try
         {
             var args=OS.GetCmdlineUserArgs();
-            Rebuild(11209,true,"Alderfall Grove");
+            // The chest and demonstration patches are laid out for the original clearing.
+            Rebuild(11209,true,"Alderfall Grove",RecordFormat.WildernessVersion);
             var origin=Land.Landing;
             var spots=field.Spots.ToArray();
             int Place(string kind,float x,float z,bool shore=false)
@@ -53,6 +54,7 @@ public partial class Expedition
             await Step(12);
             async Task Photo(string name)
             {
+                if(!WantsPhoto(name))return;
                 RenderingServer.RenderLoopEnabled=true;
                 await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
                 using var frame=GetViewport().GetTexture().GetImage();
