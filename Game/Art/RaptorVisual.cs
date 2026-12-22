@@ -7,7 +7,7 @@ using static Godot.Mathf;
 /// </summary>
 public partial class RaptorVisual : Node3D
 {
-    const float WalkStride=1.85f, TrotStride=2.72f, RunStride=4f;
+    const float WalkStride=1.85f, TrotStride=2.72f, RunStride=4.4f;
     sealed record Actions(MotionClip Idle, MotionClip Walk, MotionClip Trot, MotionClip Run,
                           MotionClip Warning, MotionClip Windup, MotionClip Lunge, MotionClip Recover);
     static Actions clips;

@@ -105,7 +105,7 @@ public partial class Expedition {
             Check(RecordFormat.Valid(CaptureFrame()),"Disconnecting a rider leaves a valid frame");
 
             me.Bag.Clear();
-            me.Bag["timber"]=7;me.Bag["wood"]=3;me.Bag["reed"]=2;
+            me.Bag["timber"]=70;me.Bag["wood"]=3;me.Bag["reed"]=2;
             Check(BagWeight==Cargo.Limit && !Overloaded(me),"A mixed load at exactly 30 kg permits full movement");
             me.Bag["reed"]++;
             Check(Overloaded(me),"One additional fiber makes the player overburdened");

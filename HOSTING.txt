@@ -1,4 +1,4 @@
-FERNSHORE    /    PRIVATE CO-OP                            P4.12   0.5.12
+FERNSHORE    /    PRIVATE CO-OP                            0.1.13
 
 Open or create a world. Press Esc and choose World & co-op, then
 Host this world. Guests choose Join LAN game on the title screen and
@@ -15,46 +15,24 @@ including the playing host. Capacity and frame rate at ten are unmeasured.
 
 SAVES AND COMPANIONS
 
-Use P4.12 on every machine. Back up the save folder before upgrading.
+Use the same build on every machine. Back up the save folder before upgrading.
 Existing gear and hotbar assignments carry over. Earlier versions
 cannot read saves containing hammers or hoes.
 
 New woodland games use format 8 in worlds/<id>.json. The 32-character
 ID distinguishes different saves with the same seed. Your name for
 the world appears in the Load world list. The latest save comes first.
-Older games use their original terrain and separate format 7 files.
-
-  Mode       World on seed 417   Last seed
-  Survival   survival-417.json   last-survival-seed.txt
-  Sandbox    coast-417.json      last-seed.txt
-
-A normal launch opens the menu. The options below select classic maps.
-Each mode remembers its last seed, starting at 417. On a desktop launch
-or dedicated server, you can choose --survival or --sandbox and pass
---seed=417 after the -- separator. This opens Sandbox on Windows.
-
-  .\Fernshore.exe -- --sandbox --seed=417
-
-All pre-P4.7 worlds remain in Sandbox. Playing Survival leaves them
-intact. The first save of a P4.6 world preserves the original once as
-coast-417.json.p6 for seed 417. P4.1–P4.5 get .p5, P4 gets .p4, P3 and
-P3.1 get .p3, and earlier coasts get .p1 or .p2. Each original remains
-separate from the rotating .bak backup. P4.7 worlds already use format
-7 and keep the usual rotating backup.
+Classic Survival uses format 7 and survival-<seed>.json. Launch with
+--seed=417 after the -- separator to open that coast. The last classic
+seed is recorded in last-survival-seed.txt. Retired coast-*.json files
+are ignored and left on disk.
 
 Chests and structures belong to everyone on this coast. The host
 validates the selected chest, player reach, capacity, stack counts and
 available ingredients before committing each transfer or craft. A friend
 can spend shared supplies while you have the chest open.
 
-To return to a pre-P4.7 build, shut down the game. Copy the matching
-original backup and your profile.txt to a separate directory. Rename
-the copied backup to its earlier name, e.g. coast-417.json. Launch
-that build with the separate save directory and the same seed.
-
-P2 tames and satchels carry over. Bracken retains his original saddle.
-If a P2 rider had more weight than their saddle allows, they resume
-on foot with all their supplies. Mounts can carry one person each.
+Each mount can carry one person.
 Guests can ride different animals at the same time. A departing guest
 releases their saddle and followers. Materials stored on animals remain
 in the host's world along with the equipment on each tame.
@@ -85,9 +63,9 @@ transfer items between their satchel and their mount. Other players must
 wait for the rider to dismount. Change gear or unload on foot.
 
 In Survival, bring a loaded tame to storage. Open its pack with F and
-click Unload. Both player and tame must be within 12 m of each receiving
+click Unload. Both player and tame must be within 16 m of each receiving
 chest. The entire timber load must fit. The nearest chests to the tame
-fill first. In Sandbox, unload at the starter stockpile.
+fill first.
 
 The host stores the hunter, animals, injuries, gear bags, equipment,
 satchels, hotbar bindings, discoveries and harvested patches. What you
@@ -125,9 +103,8 @@ using the actual ID without brackets. You can also get the ID from
 the filename under worlds/. Each --new-world invocation creates a
 new, independent save, even when reusing a name on the command line.
 
-The examples below open classic Survival on seed
-417, creating that coast if needed. To host a Sandbox save, substitute
---sandbox for --survival and select its seed. Run these commands beside
+The examples below open classic Survival on seed 417, creating that
+coast if needed. Run these commands beside
 the extracted executable or .app. Remove any old stop file first.
 
 Windows PowerShell
@@ -157,16 +134,16 @@ a normal launch. If you are already passing game arguments, use just one
 -- separator. Godot's default player folder is user://coasts and the
 default for a dedicated host is user://server. In the editor, use the
 project's user data folder. The folder contains each saved coast, the
-mode and seed selections, profile.txt for local identity and a writer lock.
+last classic seed, profile.txt for local identity and a writer lock.
 
 1. Save the game and shut down the old host and destination game.
 2. For woodland copy worlds/<id>.json into worlds/ in the new directory.
-   For classic copy survival-417.json or coast-417.json, substituting
+   For classic copy survival-417.json, substituting
    your seed, to an empty directory on the new host. Keep the filename.
    Keep profile.txt on the original machine. The coast file includes
    player records for that world.
 3. Open the destination directory using --save-dir and select Load world.
-   On a server pass --world=<id> or the classic mode and seed.
+   On a server pass --world=<id> or --seed=<seed>.
    Returning players should use their original profiles.
    A new profile receives a new character. Worlds cannot be merged.
 4. To roll back, close the game and back up both files. Copy the .json.bak

@@ -66,9 +66,13 @@ def exercise(root):
         _, denial = action(s, a, "gather", False, Id=wood["Id"])
         require("axe" in denial["Note"].lower(), f"Unexpected harvest denial: {denial}")
         action(s, a, "craft", Id="axe")
-        s.changed(a, "gather", Id=wood["Id"])
+        action(s, a, "chop", False, Id=wood["Id"])
+        s.equip_tool(a, "axe", slot=7)
         action(s, a, "gather", False, Id=wood["Id"])
+        s.changed(a, "chop", Id=wood["Id"])
+        action(s, a, "select", Item="hammer", Slot=0)
         field = b.edits[-1]["Field"]
+        require(next(p for p in field["Spots"] if p["Id"] == wood["Id"])["Cuts"] == 1, "Missing first axe hit")
         require(set(field["Discoveries"]) == {"wood", "stone", "timber"},
                 "Second guest missed a discovery")
         s.walk(a, "Z", 8.3)
@@ -82,12 +86,12 @@ def exercise(root):
         for item in ("wood", "stone"):
             s.changed(b, "transfer", **transfer(chest, item, 1, 1, 0, True))
         s.changed(a, "transfer", **transfer(chest, "axe", 1, 1, 0, True))
-        s.changed(b, "craft", Id="knife")
+        s.changed(b, "craft", Id="hoe")
         denied = [action(s, a, "place", False, X=1, Z=6, Kind=CHEST),
                   action(s, b, "remove", False, Id=chest, Kind=CHEST)]
-        check(s, users, 0, {"axe": 1}, [{}, {"knife": 1}])
+        check(s, users, 0, {"axe": 1}, [{}, {"hoe": 1}])
         saved = a.camp
-        print("PASS  Partner crafted a knife using shared discoveries and stored materials", flush=True)
+        print("PASS  Partner crafted a hoe using shared discoveries and stored materials", flush=True)
 
     require((root / "world" / "survival-417.json").is_file(), "Missing survival save")
     with server(root, "dedicated", survival=True) as s:
@@ -97,13 +101,13 @@ def exercise(root):
         replay(s, users, denied)
         require(all(c.camp == saved and c.state["Field"] == field for c in users),
                 "Restart changed the chest, discoveries or harvest deadlines")
-        check(s, users, 0, {"axe": 1}, [{}, {"knife": 1}])
-        print("PASS  Restart kept identities, satchels, chest, discoveries and depleted timber", flush=True)
+        check(s, users, 0, {"axe": 1}, [{}, {"hoe": 1}])
+        print("PASS  Restart kept identities, satchels, chest, discoveries and a partially cut tree", flush=True)
 
         take = transfer(chest, "axe", 1, 0, 1, False)
         owner, _ = contest(s, users, [c.make("transfer", **take) for c in users])
         builder, _ = contest(s, users, [c.make("remove", Id=chest, Kind=CHEST) for c in users])
-        bags = [{"hammer": 1}, {"hammer": 1, "knife": 1}]
+        bags = [{"hammer": 1}, {"hammer": 1, "hoe": 1}]
         bags[owner]["axe"] = 1
         bags[builder]["timber"] = 4
         expected = {c.player: bag for c, bag in zip(users, bags)}
@@ -113,6 +117,17 @@ def exercise(root):
         replay(s, users, denied)
         require(a.camp == b.camp == empty, "Replay restored stock or duplicated timber")
         print("PASS  Contested withdrawal and salvage returned one axe and four timber", flush=True)
+        cutter = users[owner]
+        s.walk(cutter, "X", wood["X"])
+        s.walk(cutter, "Z", wood["Z"])
+        s.equip_tool(cutter, "axe", slot=7)
+        for _ in range(3):
+            s.changed(cutter, "chop", Id=wood["Id"])
+            start = cutter.frame["Seconds"]
+            s.until(lambda: cutter.frame["Seconds"] > start + .4, "axe recovery")
+        action(s, cutter, "gather", False, Id=wood["Id"])
+        s.until(lambda: cutter.pose()["Bag"].get("timber") == 12 + 4 * (owner == builder), "three remaining axe hits")
+        print("PASS  A guest finished the tree after restart and a fifth hit paid nothing", flush=True)
 
     require(sandbox.read_bytes() == original, "Survival overwrote the same-seed sandbox")
     print("PASS  Same-seed sandbox stayed byte-for-byte unchanged", flush=True)

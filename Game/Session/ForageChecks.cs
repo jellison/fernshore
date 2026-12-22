@@ -22,8 +22,8 @@ public partial class Expedition
         var site=patchArt[i];
         var whole=site.Mesh;
         var start=field with { Spots=field.Spots.ToArray() };
-        Check(patchArt.All(a=>a.Gatherable && a.Mesh.GetSurfaceCount()==1),
-            "One surface on each fresh gathering site");
+        Check(patchArt.All(a=>a.Gatherable) && patchArt.Where((a,n)=>field.Spots[n].Kind!="timber").All(a=>a.Mesh.GetSurfaceCount()==1),
+            "Fresh gathering sites and single-surface ground cover");
         me.Bag["wood"]=Cargo.MaxStack;
         Issue(new Operation("gather",patch.Id));
         Check(site.Gatherable && Have("wood")==Cargo.MaxStack && clippings.Count==0,
@@ -61,6 +61,23 @@ public partial class Expedition
         RefreshVisibility();
         Check(box!=null && !site.Visible && !site.Gatherable && clippings.Count==0,
             "Construction hides the site without triggering a harvest");
+        int wood=Array.FindIndex(field.Spots,p=>p.Kind=="timber");
+        var tree=field.Spots[wood];
+        Walker.Position=Surface(Xz(tree)+Vector2.Down*1.5f,.04f);
+        var partial=field with { Spots=field.Spots.ToArray() };
+        partial.Spots[wood]=tree with {Cuts=3};
+        SetField(partial);
+        Check(patchArt[wood].Gatherable && clippings.Count==0,"Restored cuts leave a standing tree without a new impact");
+        var felled=partial with { Spots=partial.Spots.ToArray() };
+        felled.Spots[wood]=tree with {Ready=Seconds+CoastKit.Regrow};
+        ReceiveField(felled);
+        ReceiveField(felled);
+        Check(!patchArt[wood].Visible && !patchArt[wood].Gatherable && clippings.Count==1,
+            "A replicated fourth chop hides the trunk and sheds chips once");
+        await Step(76);
+        Seconds=felled.Spots[wood].Ready;
+        RefreshVisibility();
+        Check(patchArt[wood].Gatherable && clippings.Count==0,"Timber regrows and releases the last impact");
         return count;
     }
 }

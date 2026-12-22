@@ -89,7 +89,7 @@ internal sealed class TravelerRig
 
         internal Transform3D Contact => figure.World[end];
 
-        internal void Reach(Transform3D target)
+        internal void Reach(Transform3D target,Vector3? pole=null)
         {
             var world=figure.World;
             var pose=figure.Pose;
@@ -100,7 +100,7 @@ internal sealed class TravelerRig
             float a=upper.Length(),b=lower.Length();
             float length=Clamp(move.Length(),Abs(a-b)+.0001f,a+b-.0001f);
             var axis=move.Normalized();
-            var bend=upper.Slide((upper+lower).Normalized()).Slide(axis);
+            var bend=(pole??upper.Slide((upper+lower).Normalized())).Slide(axis);
             if(bend.LengthSquared()<.00000001f)return;
             float along=(a*a-b*b+length*length)/(2*length);
             var elbow=axis*along+bend.Normalized()*Sqrt(Max(0,a*a-along*along));

@@ -3,14 +3,15 @@ using System;
 
 public partial class FieldGuide {
     static readonly Color pine=new("102825f7"), jade=new("345850"), coral=new("ffa581");
-    static readonly string[] fittings={"harness","saddle",null};
     Rect2 TabBox(bool craft)=>Local(false,craft?180:Pad,6,craft?150:157,48);
     Rect2 CloseBox(bool pack)=>Local(pack,PanelWidth-50,9,36,36);
     Rect2 StoreBox(bool put)=>Local(false,put?228:326,284+ExtraGridHeight(false),92,34);
-    public Rect2 GearBox(string gear)=>gear switch {
-        "harness"=>Local(true,Pad,246+ExtraGridHeight(true),150,38),"saddle"=>Local(true,174,246+ExtraGridHeight(true),143,38),
-        _=>Local(true,325,246+ExtraGridHeight(true),93,38)
-    };
+    public Rect2 SaddleSlot=>Local(true,Pad,246+ExtraGridHeight(true),294,38);
+    Rect2 RemoveGear=>Local(true,318,246+ExtraGridHeight(true),100,38);
+    bool ShowNearby=>!Crafting&&!Game.Mounted&&Game.NearbyChestCount>0;
+    int NearbyY=>(Game.AtStockpile?325:268)+ExtraGridHeight(false);
+    public Rect2 NearbyBox=>Local(false,Pad,NearbyY,202,35);
+    public Rect2 StashBox=>Local(false,226,NearbyY,192,35);
     public Rect2 UnloadBox=>Local(true,Pad,325+ExtraGridHeight(true),402,36);
     void Fit(string gear){
         var why=Game.GearIssue(gear);
@@ -27,10 +28,25 @@ public partial class FieldGuide {
                 return true;
             }
         }
+        if(ShowNearby){
+            if(StashBox.HasPoint(cursor)){Game.QuickStash();RefreshContents();return true;}
+            if(NearbyBox.HasPoint(cursor)){
+                if(Game.NearbyOpen)DropPack();
+                else if(Game.OpenNearby()){
+                    PackOpen=ChestOpen=true;aboard=false;
+                    Array.Clear(freight);CancelPointer();RefreshContents();
+                }
+                return true;
+            }
+        }
         if(!PackOpen)return false;
         if(CloseBox(true).HasPoint(cursor)){DropPack();return true;}
         if(ChestOpen)return false;
-        foreach(string next in fittings)if(GearBox(next).HasPoint(cursor)){Fit(next);return true;}
+        if(RemoveGear.HasPoint(cursor)){Fit(null);return true;}
+        if(SaddleSlot.HasPoint(cursor)){
+            Game.Tell("Drag a harness or saddle here, or double-click it in your bag");
+            return true;
+        }
         if(Game.UnloadReady && UnloadBox.HasPoint(cursor)){Game.Unload();return true;}
         return false;
     }
@@ -64,7 +80,7 @@ public partial class FieldGuide {
         int extra=ExtraGridHeight(pack);
         if(pack)return extra+(ChestOpen?299:ShowUnload?377:325);
         if(Crafting)return extra+(PackOpen?253:209)+(Game.NearbyChestCount>0?27:0);
-        return extra+(Game.AtStockpile?377:320);
+        return extra+(Game.AtStockpile?377:320)+(ShowNearby?43:0);
     }
     void ChestGlyph(float x,float y,Color accent){
         // Raised lid, twin bindings, brass catch.
@@ -185,6 +201,12 @@ public partial class FieldGuide {
             PackOpen?"Drag or T to transfer    ·    Shift + T for one":
             Game.BagWeight==0?"Gather supplies with E to fill your inventory.":
             "Drag gear to the hotbar    ·    F   Chest or tame";
+        if(ShowNearby){
+            ActionChip(NearbyBox,"Nearby chests  ·  "+Game.NearbyChestCount,true,Game.NearbyOpen);
+            ActionChip(StashBox,"Quick stash",true);
+            if(StashBox.HasPoint(cursor))tip="Matching materials only   ·   Keeps hotbar items";
+            if(NearbyBox.HasPoint(cursor))tip="Browse shared chests within "+Game.StorageReach+" m of you";
+        }
         Ink(tip,body,16,x,y+259,parchment,false,false);
         if(!camp)return;
         Stroke(new(x,y+270),new(x+402,y+270),rule,1);
@@ -200,9 +222,9 @@ public partial class FieldGuide {
         int y=Margin+ExtraGridHeight(true);
         if(ChestOpen){
             float x=Start(true)+Pad;
-            Ink("Crafting and building",bold,16,x,y+258,mint,false,false);
+            Ink(Game.NearbyOpen?"Shared storage":"Crafting and building",bold,16,x,y+258,mint,false,false);
             RightText("Within "+Game.StorageReach+" m",bold,15,x+402,y+258,mint);
-            Ink(Game.PackWeight>0?"Empty this chest before dismantling it.":"Drag supplies here or press T over a stack.",
+            Ink(Game.NearbyOpen?"T moves a stack   ·   Shift + T moves one item":Game.PackWeight>0?"Empty this chest before dismantling it.":"Drag supplies here or press T over a stack.",
                 body,15,x,y+282,parchment,false,false);
             return;
         }
@@ -213,17 +235,12 @@ public partial class FieldGuide {
             gear==null?"Fit a harness for cargo or a saddle to ride.":
             gear=="harness"?"Harness fitted    ·    Lead with J":
             "Riding load with gear    "+Cargo.Kg(mass)+" / "+Cargo.Kg(limit);
-        foreach(var next in fittings){
-            bool active=next!=null&&next==gear;
-            var r=GearBox(next);
-            string issue=Game.GearIssue(next);
-            string label=next==null?"Remove":next=="saddle"?"Saddle":"Harness";
-            ActionChip(r,label,issue==null,active,next);
-            if(r.HasPoint(cursor)){
-                var preview=next==null?"Return gear to inventory":label+" capacity    "+Cargo.Kg(Game.PackCapacity(next));
-                tip=active?preview:Game.PackBusy?tip:issue??preview;
-            }
-        }
+        string label=gear==null?"Saddle slot   ·   Empty":"Saddle slot   ·   "+Cargo.Label(gear);
+        ActionChip(SaddleSlot,label,true,gear!=null,gear);
+        ActionChip(RemoveGear,"Remove",Game.GearIssue(null)==null);
+        if(SaddleSlot.HasPoint(cursor)||Dragging||gear==null)
+            tip="Drag gear here or double-click it in your bag.";
+        if(RemoveGear.HasPoint(cursor))tip=Game.GearIssue(null)??"Return gear to inventory";
         Ink(tip,body,16,Start(true)+Pad,y+309,!Game.Mounted&&gear=="saddle"&&mass>limit?coral:parchment,false,false);
         if(ShowUnload){
             string problem=Game.UnloadHint;

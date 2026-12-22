@@ -8,7 +8,7 @@ public partial class Expedition
     // Shared chests use the camp's existing edit stream. Item dictionaries are
     // outside the timber ledger until material is actually used on a structure.
     public const int ChestCapacity=3000;  // tenths of a kilogram
-    public float StorageReach=>12f;
+    public float StorageReach=>16f;
     public bool ChestOpen {get;private set;}
     public static bool ValidChest(Dictionary<string,int> items)=>
         CoastKit.ValidBag(items) && items.Values.All(n=>n>0) && Cargo.Weight(items)<=ChestCapacity;
@@ -70,8 +70,62 @@ public partial class Expedition
         return null;
     }
 
-    // Reach is measured in plan view. The crafting center follows the player.
-    // Construction uses the proposed site, so a preview and a host commit agree.
+    // Proximity is horizontal and follows the player, including while aiming a build.
+    // The combined view never selects a tame or the Sandbox stockpile.
+    public bool NearbyOpen {get;private set;}
+    public bool OpenNearby(){
+        if(Mounted||NearbyChestCount==0)return false;
+        ClearCargo();
+        NearbyOpen=ChestOpen=true;
+        return true;
+    }
+    static int NearbyLimit(Member u,IEnumerable<Segment> chests,string key,bool storing){
+        int limit=storing?u.Bag.GetValueOrDefault(key):Cargo.MaxStack-u.Bag.GetValueOrDefault(key);
+        return Math.Min(limit,chests.Sum(c=>ChestLimit(u,c,key,storing)));
+    }
+    static string NearbyStamp(Member u,IEnumerable<Segment> chests,string key)=>
+        FormattableString.Invariant($"{u.Bag.GetValueOrDefault(key)}|{chests.Sum(c=>c.Items.GetValueOrDefault(key))}");
+    public void QuickStash()=>Issue(new Operation("stash"));
+
+    // Explicit transfers may start a stack. Quick stash only tops up matching
+    // material stacks and leaves equipped supplies and crafted gear alone.
+    static int MoveNearby(Member u,Segment[] chests,string key,int count,bool storing,bool matching){
+        int left=count;
+        foreach(var chest in chests){
+            if(matching&&!chest.Items.ContainsKey(key))continue;
+            int n=Math.Min(left,ChestLimit(u,chest,key,storing));
+            if(n==0)continue;
+            Cargo.Add(chest.Items,key,storing?n:-n);
+            Cargo.Add(u.Bag,key,storing?-n:n);
+            left-=n;
+            if(left==0)break;
+        }
+        return count-left;
+    }
+    string NearbyAction(Member u,Operation op,out string note){
+        note=null;
+        var chests=Sources(Flat(u.Body.Position));
+        if(chests.Length==0)return "No chests within "+StorageReach+" m";
+        if(op.Op=="stash"){
+            int moved=0;
+            foreach(var key in CoastKit.Materials.Keys)
+                if(!u.Belt.Contains(key)&&u.Bag.TryGetValue(key,out int count))
+                    moved+=MoveNearby(u,chests,key,count,true,true);
+            if(moved==0)return "No matching stacks with room nearby";
+            note="Stashed "+moved+" in nearby chests";
+        }else{
+            string key=op.Item;
+            if(key==null||(!CoastKit.Materials.ContainsKey(key)&&!CoastKit.Plans.ContainsKey(key))||op.Count<=0)
+                return "Choose a stack";
+            if(op.Expected!=NearbyStamp(u,chests,key)||op.Count>NearbyLimit(u,chests,key,op.Incoming))
+                return "Storage changed   ·   Check nearby chests";
+            MoveNearby(u,chests,key,op.Count,op.Incoming,false);
+            note=(op.Incoming?"Stored ":"Took ")+op.Count+" "+Cargo.Label(key);
+        }
+        Changed();
+        return null;
+    }
+
     bool Supplies(Segment p,Vector2 center)=>p.Site.Kind==Piece.Chest &&
         p.Site.Xz.DistanceSquaredTo(center)<=StorageReach*StorageReach;
     // Drawing the recipe list asks for the same ingredients several times.
@@ -155,7 +209,6 @@ public partial class Expedition
         var bag=player.Bag;
         var sources=Sources(Flat(player.Body.Position));
         int Available(string key)=>bag.GetValueOrDefault(key)+sources.Sum(c=>c.Items.GetValueOrDefault(key));
-        if(plan.NeedsKnife && Available("knife")==0)return "Make a flint knife first";
         if(plan.Product!="dart" && bag.GetValueOrDefault(plan.Product)>0)return "Tool already in your satchel";
         if(!Cargo.HasRoom(bag,plan.Product,1))return "Satchel is full";
         // Validate every ingredient before changing any inventory. This executes
@@ -179,7 +232,7 @@ public partial class Expedition
     }
 
     int BuildBudget(Member u,Site site)=>u.Bag.GetValueOrDefault("timber")+
-        (Stock.SuppliesAt(site)?Stock.TimberLeft:0)+StoredNear(site.Xz,"timber");
+        (Stock.SuppliesAt(site)?Stock.TimberLeft:0)+StoredNear(Flat(u.Body.Position),"timber");
 
     // Stock.Exchange brings external timber across the camp ledger boundary.
     // Reserve it before the edit, but do not debit a chest or the player until
@@ -188,7 +241,7 @@ public partial class Expedition
         bool local=Stock.SuppliesAt(site);
         int external=local?Math.Max(0,cost-Stock.TimberLeft):cost;
         if(external==0)return build();
-        var sources=Sources(site.Xz);
+        var sources=Sources(Flat(u.Body.Position));
         var deltas=new List<(Segment Chest,int Change)>();
         int left=external;
         foreach(var source in sources){

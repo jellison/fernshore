@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-public sealed record WorldEntry(string Id, string Name, int Seed, bool Survival, bool Wilderness,
+public sealed record WorldEntry(string Id, string Name, int Seed, bool Wilderness,
     DateTime SavedUtc, double Seconds, int Tames, int Pieces);
 
 public sealed partial class WorldStore
@@ -36,9 +36,9 @@ public sealed partial class WorldStore
     public DiskWorld Read(WorldEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        var save=entry.Wilderness ? ReadNamed(entry.Id) : Read(entry.Seed,entry.Survival);
+        var save=entry.Wilderness ? ReadNamed(entry.Id) : Read(entry.Seed,true);
         if (save==null || save.State.World!=entry.Id || save.State.Seed!=entry.Seed ||
-            save.State.Camp.Survival!=entry.Survival || (entry.Wilderness && save.State.WorldName!=entry.Name))
+            !save.State.Camp.Survival || (entry.Wilderness && save.State.WorldName!=entry.Name))
             throw new InvalidDataException("Saved world has changed. Refresh the list.");
         return save;
     }
@@ -49,8 +49,7 @@ public sealed partial class WorldStore
         bool alive(string id) => s.Frame.Danger?.Wounds.GetValueOrDefault(id)?.Stage!="dead";
         int tames=s.Frame.Herd?.Count(a=>a.Trait!=null && alive(a.Id))??0;
         if (s.Frame.Dino is {} starter && alive(starter.Id)) tames++;
-        var mode=s.Camp.Survival?"Survival":"Sandbox";
-        return new WorldEntry(s.World,s.WorldName??$"{mode} · {s.Seed}",s.Seed,s.Camp.Survival,
+        return new WorldEntry(s.World,s.WorldName??$"Survival · {s.Seed}",s.Seed,
             s.WorldName!=null,save.SavedUtc,s.Frame.Seconds,tames,s.Camp.Parts.Length);
     }
 
@@ -66,13 +65,13 @@ public sealed partial class WorldStore
             foreach (var file in Directory.EnumerateFiles(folder,"*.json"))
             {
                 string name=Path.GetFileName(file);
-                if (!named && !name.StartsWith("coast-",StringComparison.Ordinal) &&
-                    !name.StartsWith("survival-",StringComparison.Ordinal)) continue;
+                if (!named && !name.StartsWith("survival-",StringComparison.Ordinal)) continue;
                 try
                 {
                     var save=ReadFile(file);
                     if (save==null) continue;
                     var s=save.State;
+                    if(!s.Camp.Survival)continue;
                     string expected=named ? NamedPath(s.World) : CoastPath(s.Seed,s.Camp.Survival);
                     if (named!=(s.WorldName!=null) || Path.GetFileName(expected)!=name)
                         throw new InvalidDataException("World filename mismatch.");

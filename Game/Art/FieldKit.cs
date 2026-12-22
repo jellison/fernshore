@@ -12,7 +12,7 @@ internal static class FieldKit
         Shader = GD.Load<Shader>("res://Art/Equipment.gdshader")
     };
 
-    internal static bool Carried(string item) => item is "axe" or "hammer" or "hoe" or "knife" or "bloom";
+    internal static bool Carried(string item) => item is "axe" or "hammer" or "hoe" or "spear" or "bloom";
 
     internal static Mesh Shape(string name)
     {

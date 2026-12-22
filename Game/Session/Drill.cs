@@ -15,7 +15,7 @@ public partial class Expedition {
         }
         if(!SaveWorld())return;
         drillOrigin=DiskImage();
-        Rebuild(417);
+        Rebuild(417,true);
         ReadyTrial();
         SetPause(false);Tell("Field practice   ·   Z to divert   ·   H then P to leave",5);
     }
@@ -23,7 +23,7 @@ public partial class Expedition {
         var b=herd[0];
         FinishTame(b,"Contented");b.State.Pack.Gear="harness";
         b.State.Pack.Items["timber"]=24;
-        Stock.Refit(Starter);Stock.Toggle(Starter);
+        if(Starter!=null){Stock.Refit(Starter);Stock.Toggle(Starter);}
         Vector2 Trail(float z,float offset=0)=>new(Land.Trail(z)+offset,z);
         b.Body.Position=Surface(Trail(-43,-1.25f),.05f);
         b.State.Pos=new(b.Body.Position);b.State.Angle=-.85f;b.Body.Rotation=new(0,b.State.Angle,0);

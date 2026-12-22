@@ -16,6 +16,8 @@ Seed **11209**, Windows export. The upper left is the ordinary third-person came
 
 ## Asset handoff
 
+The 0.1.13 sprint uses a 4.4 m stride. Rook’s 60-frame Run action lowers the head, brings the wings in, lifts the recovering foot and extends the planted sweep. Keep the toe rotation and the 39-bone Firecrest rig when editing this action. Check the actual rig at 6.65 and 10 m/s in `StrideCheck.tscn` after export.
+
 | Design | Blender source | Runtime GLB | Base triangles | Actions |
 | --- | --- | --- | ---: | ---: |
 | Wren · Finch | Models/Traveler.blend | Game/Art/Traveler.glb | 11,088 | 9 |
@@ -42,7 +44,7 @@ Use warm cedar for structure and blue-green for weatherproof surfaces. Let brass
 
 - `Game/Build/Carpentry.cs` makes the shared grain atlas, clipped shingles and leaf inlay. `Carpentry.gdshader` uses the same canopy light as the surrounding trees. Use vertex color for variation within a piece and keep trim in its existing surface.
 - `Timber.cs` builds the palisade, gates and one-piece shelter. `Joinery.cs` builds the modular pieces and chest. Preserve the 2 m grid and door clearance. Check the wall as fencing, under a roof as siding and again after salvage. Keep the icons in `Game/UI/Build/` in sync with the meshes.
-- `Game/Art/HaulArt.cs` keeps this finish on the timber store. Check the two fallen log variants in the gathering set against it.
+- `Game/Art/HaulArt.cs` keeps this finish on the timber store.
 
 The 42-piece test camp uses 66,887 base triangles for its structures, down from 108,558 with the earlier kit. Each modular roof rose from 1,432 to 1,926 triangles for overlapping shingles. Most of the savings came from simplifying the posts, gates and shelter. The count excludes the world, characters, shadows and other render passes.
 
@@ -65,6 +67,7 @@ blender -b --factory-startup --python-exit-code 1 -P Tools/MakeTrailGear.py
 Both paths stage `FieldKit.glb`, `Reed.glb` and `TrailGear.glb` under `Builds/Equipment/`. The second also generates a new Blender source there. Review the staged files before copying the GLBs to `Game/Art/`. Keep the edited source in `Models/`. The equipment shader uses the Pigment corner colors. Each rigid part and the weighted mantle use one surface each.
 
 - `FieldKit.cs` shares meshes between first-person `HandGear` and the on-foot `WalkerVisual`. The grip anchors the tool at its origin. The pipe origin sits at the mouth and the hands lie 145 and 399 mm forward. The red bands indicate available sleep darts.
+- The axe and spear use the separate Grip and Sleeve meshes. The grip rotates with the tool and the sleeve spans from the wrist to the lower edge of the view. The 560 ms chop reaches the trunk at 280 ms. The 600 ms jab reaches full extension at 240 ms. Keep the flint point 1.38 m forward of the grip. First person and the on-foot rig share the timing curves in `HandGear.cs`.
 - `MakeTrailGear.py` casts outward from the ribcage and transfers barycentric skin weights to the cloth. `BrackenTack.cs` keeps the rigid fittings and rider on one raised socket. Keep its 168 mm lift synchronized with the seat transform in Blender. When mounted, the neck tips forward to clear Finch’s hood. Review the crest through the full gait cycle if the rider or rig changes.
 - Check all three pack states on each rig. No timber hides the load, 1–12 shows a small load and 13 or more shows a larger one. The saddle, cloth and bags together use 6,890 base triangles before cargo, down from 22,116. The harness, cloth and bags use 5,432 before cargo. Run `StrideCheck.tscn` after reimporting to check the moving hand, reed, load variants, gait changes and rider.
 
@@ -72,7 +75,7 @@ Both paths stage `FieldKit.glb`, `Reed.glb` and `TrailGear.glb` under `Builds/Eq
 
 ![Gathering sites, with Sunbloom, flint, blue reeds, Duskbell, loose sticks and fallen timber](Understory.jpg)
 
-Color and shape should agree with the satchel icon. Look for a tight copper center on Sunblooms, a folded violet skirt with yellow anthers on Duskbells and tall blue heads on reeds. Use cool fractured edges on flint. Loose pale sticks cross one another. The small windfall has two trunks, the heavy one three. The russet shelves on logs and broadleaf trees are decorative.
+Color and shape should agree with the satchel icon. Look for a tight copper center on Sunblooms, a folded violet skirt with yellow anthers on Duskbells and tall blue heads on reeds. Use cool fractured edges on flint. Loose pale sticks cross one another. The fallen timber in the original study above remains in the Blender library. The game uses upright trees from the forest for both light and heavy timber. The russet shelves on broadleaf trees are decorative.
 
 `Models/Forage.blend` lays out the seven forms in rows. The first three columns are intact. Columns four through six are their matching remnants. Preserve the paired origins and stem positions. From the project root, use one of the following in Blender 4.3.2.
 
@@ -83,9 +86,9 @@ blender -b Models/Forage.blend --python-exit-code 1 -P Tools/MakeForage.py -- --
 blender -b --factory-startup --python-exit-code 1 -P Tools/MakeForage.py
 ```
 
-Inspect the staged files under `Builds/Forage/`. Copy the GLB to `Game/World/` and keep the edited Blender source in `Models/`. The script uses the pigment and welding helpers in `MakeTrailGear.py`. Each instance uses a single surface. The seven fresh examples in the test glade total 6,492 base triangles against 8,714 in Trail Kit. This count covers only those seven meshes. Spent sites still render until regrowth, with 52 to 308 triangles each.
+Inspect the staged files under `Builds/Forage/`. Copy the GLB to `Game/World/` and keep the edited Blender source in `Models/`. The script uses the pigment and welding helpers in `MakeTrailGear.py`. Each ground resource uses a single surface. Spent plants, driftwood and flint show the corresponding remnants until regrowth. A tree stays upright through three chops. The fourth swaps it for a falling copy and removes it from targeting.
 
-`ForageArt.cs` swaps the mesh on an existing site. Gate prompts on `Gatherable` because depleted sites remain visible. The server keeps the original deadlines, yields and tool checks. A live edit can start a short burst within 24 m, up to eight at a time. Save restoration and join snapshots skip this effect. `Cuttings.cs` uses one MultiMesh per burst and at most 32 pieces. Recreate the six positional cues with `python3 Tools/gather_audio.py` using the Python standard library.
+`ForageArt.cs` swaps the mesh on an existing site. Gate prompts on `Gatherable` because depleted sites remain visible. The server keeps the original deadlines, yields and tool checks. Every successful chop and live gathering edit can start a short burst within 24 m, up to eight at a time. Save restoration and join snapshots skip this effect. `Cuttings.cs` uses one MultiMesh per burst and at most 32 pieces. Recreate the six positional cues with `python3 Tools/gather_audio.py` using the Python standard library.
 
 ## Review in the game
 
@@ -123,5 +126,7 @@ export FERNSHORE_SHOTS="$PWD/../Builds/UnderstoryCheck"
 ```
 
 Arrival uses the player camera. The close views and Wren holding the flower are staged after writing the world. Copy the unclaimed world into `Grove/worlds/` for the Windows launcher. Replace `--sample-world` with `--gather-walk` to record six short approaches in first person. Each take moves the player to a starting mark, walks to the patch, triggers normal input and checks the yield. Add `--sample-take` to draw four frames per approach.
+
+Replace `--sample-world` with `--tool-motion` for a 190-frame review at 30 Hz. The sequence switches between the player view and a side camera. It stages the player's starting marks and two encounters with the hunter. Normal inputs and game timers drive all four axe contacts and both spear hits. Use `--sample-take` for selected frames.
 
 Test normal play at 1440p on Windows with a frame-time overlay. Compare a clear valley, a dense grove, the herd and a mounted sprint. The stretch goal of 100 fps allows 10 ms per frame. A fixed-step capture cannot measure this. Check for grass disappearing in the middle distance and the sun shadow cutoff, currently 52 m for detail batches and 57 m for directional shadows.

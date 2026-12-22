@@ -115,9 +115,9 @@ public partial class Expedition {
                     "Local driftwood, flint and fiber leave the saddle undiscovered");
                 Tap(Key.E);await Step(3);
                 Expect(Have("timber")==0&&patchArt[first].Gatherable,"Bare hands cannot harvest a windfall");
-                Tap(Key.C);Tap(Key.Key6);Tap(Key.Key1);Tap(Key.Tab);await Step(3);
-                Expect(Have("axe")==1&&Have("knife")==1&&Have("stone")==0&&Have("wood")==2,
-                    "Crafted both flint tools from foraged supplies");
+                Tap(Key.C);Tap(Key.Key6);Tap(Key.Key8);Tap(Key.Tab);await Step(3);
+                Expect(Have("axe")==1&&Have("hoe")==1&&Have("stone")==0&&Have("wood")==2,
+                    "Crafted an axe and a hoe from foraged supplies");
                 await Walk(new(5.6f,6.7f));await Pick(Plot("stone",8,5.5f));
                 if(!hauling)await Pick(Plot("wood",5.5f,8.1f));
                 Tap(Key.C);Tap(Key.Key7);Tap(Key.Tab);await Step(3);
@@ -125,7 +125,7 @@ public partial class Expedition {
                     "Hammer consumed one flint and one driftwood");
                 await Walk(new(4,7.25f));
                 await WieldFromBag("axe",Key.Key8);
-                await Pick(first,true);
+                await Pick(first);
                 Expect(Known("saddle")&&Have("timber")==4&&BagWeight<=Cargo.Limit,
                     "A first cut unlocks the saddle and yields a portable bundle");
                 await Build(Key.Key0,Piece.Chest,chest);
@@ -155,8 +155,8 @@ public partial class Expedition {
                 await Walk(new(-6,-6.8f));await Pick(Plot("reed",-8.1f,-8.4f));
                 Tap(Key.C);Tap(Key.Key5);Tap(Key.Tab);await Step(3);
                 Expect(Have("saddle")==1&&Have("wood")==1&&
-                    Have("reed")== (mode=="survival-dart"?3:0)&&Have("timber")==2&&Have("knife")==1,
-                    "Saddle consumes two driftwood, six fiber and two timber, keeping the knife");
+                    Have("reed")== (mode=="survival-dart"?3:0)&&Have("timber")==2&&Have("hoe")==1,
+                    "Saddle consumes two driftwood, six fiber and two timber, keeping the hoe");
             }
             async Task Sedate(){
                 await Pick(Plot("poppy",-5.4f,-7.6f));

@@ -160,6 +160,7 @@ public partial class Expedition {
     Vector2 WildMotion(Beast b,float dt){
         var a=b.State;
         a.Timer=Max(0,a.Timer-dt);
+        a.Health.Recover(Seconds);
         if(a.Mood=="resting"){
             bool watched=players.Values.Any(p=>!Riding(p)&&Flat(p.Body.Position).DistanceTo(b.Pos)<=WatchDistance
                 && Sight(p,b.Body.Position+Vector3.Up));

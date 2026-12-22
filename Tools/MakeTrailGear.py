@@ -427,17 +427,21 @@ def axe():
     lacing(m,-.299,.034)
     return m
 
-def knife():
-    m=Mesh('Knife')
-    haft(m,-.103,.117,.017)
-    knap(m,[(26,-102),(-21,-102),(-37,-134),(-40,-166),(-38,-198),(-42,-222),
-            (-34,-257),(-13,-287),(8,-305),(15,-259),(29,-216),(25,-182),(33,-138)],
-           (-3,-184),.014,lambda x,z,y:V((x,y,z)),range(1,8))
-    block(m,(0,0,-.106),X*.05,Z*.011,Y*.018,bronze,gold)
-    rod(m,-Z*.125,-Z*.094,.0265,sea,12)
-    for s in [-1,1]:
-        jewel(m,V((0,.027*s,-.111)),X*.016,-Z*.025,Y*s)
-        m.face([(.005,.0145*s,-.181),(.009,.0145*s,-.182),(.003,.006*s,-.267)],aqua)
+def spear():
+    # Same grip and 1.38 m reach as the thrust and collision reference.
+    m=Mesh('Spear')
+    haft(m,-1.17,.36,.019)
+    knap(m,[(0,-1380),(38,-1292),(56,-1210),(34,-1166),(13,-1148),
+            (-14,-1148),(-34,-1168),(-55,-1212),(-35,-1299)],
+         (0,-1220),.018,lambda x,z,y:V((x,y,z)),[0,1,6,7,8])
+    rod(m,-Z*1.174,-Z*1.079,.021,sea,12)
+    wraps(m,-1.158,.023,.03)
+    wraps(m,-1.088,.022,.016)
+    for side in [-1,1]:
+        for i in range(4):
+            z=-1.142+i*.011
+            rod(m,V((-.019,.014*side,z)),V((.019,.014*side,z+.014)),.003,wax if i%2 else gold,6)
+    wraps(m,.316,.020,.024)
     return m
 
 def hammer():
@@ -535,15 +539,23 @@ def dart():
         rod(m,Z*(t-.007),Z*(t+.007),.024,'ec5032',12)
     return m
 
-def glove(pipe):
-    # Continuous tapered loops around each digit, folded over the shaft.
-    m=Mesh('PipeGlove' if pipe else 'Glove')
-    wrist=V((.074,-.017,.018))
-    arm=V((.25,-.162,.15) if pipe else (.219,.087,.198))-wrist
-    tube(m,[wrist+arm*t for t in [0,.58,.81,2.3]],[.038,.049,.055,.077],sea,12)
+def sleeve(m,wrist,arm,length=2.3):
+    tube(m,[wrist+arm*t for t in [0,.58,.81,length]],[.038,.049,.055,.077],sea,12)
     for a,b,r,c in [(.012,.35,.043,seam),(.024,.073,.045,wax),(.086,.278,.045,jade),(.15,.17,.046,aqua),
                     (.286,.31,.047,gold),(.36,.62,.051,dark),(.39,.42,.052,hide),(.575,.606,.052,tan)]:
         rod(m,wrist+arm*a,wrist+arm*b,r,c,12)
+
+def loose_sleeve():
+    m=Mesh('Sleeve')
+    sleeve(m,V((0,0,0)),Z*.25,2)
+    return m
+
+def glove(pipe,split=False):
+    # Continuous tapered loops around each digit, folded over the shaft.
+    m=Mesh('Grip' if split else 'PipeGlove' if pipe else 'Glove')
+    wrist=V((.074,-.017,.018))
+    arm=V((.25,-.162,.15) if pipe else (.219,.087,.198))-wrist
+    if not split:sleeve(m,wrist,arm)
     tube(m,[wrist+arm*.06,wrist,(.051,-.004,.013),(.036,.006,0),(.024,.013,0)],[.032,.038,.048,.045,.028],bark,10)
     for i in range(4):
         z=.033-.0218*i
@@ -565,7 +577,7 @@ def glove(pipe):
 
 def field_kit():
     # Arrange the objects on a second workbench for individual editing.
-    for index,m in enumerate([axe(),hammer(),hoe(),knife(),bloom(),pipe(),dart(),glove(False),glove(True)]):
+    for index,m in enumerate([axe(),hammer(),hoe(),spear(),bloom(),pipe(),dart(),glove(False),glove(True),loose_sleeve(),glove(False,True)]):
         m.done('Tools' if index<7 else 'Hands',Matrix.Translation((1.5+index*.45,1,0)))
 
 def prepare():
@@ -618,7 +630,7 @@ def export():
     glb('TrailGear',['Pip','Mantle','Tree','Bags','PackFrame','ShortLoad','FullLoad','RearShortLoad','RearFullLoad'])
     if 'ReedPipe' in bpy.data.objects:
         glb('Reed',['ReedPipe'])
-        glb('FieldKit',['Axe','Hammer','Hoe','Knife','Bloom','Glove','PipeGlove','DartBand'])
+        glb('FieldKit',['Axe','Hammer','Hoe','Spear','Bloom','Glove','PipeGlove','DartBand','Sleeve','Grip'])
 
 if __name__=='__main__':
     out.mkdir(parents=True,exist_ok=True)

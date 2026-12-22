@@ -14,7 +14,7 @@ public partial class Expedition
         try
         {
             var args=OS.GetCmdlineUserArgs();
-            Rebuild(11209,true,"Alderfall Understory");
+            Rebuild(11209,true,"Alderfall Grove");
             var origin=Land.Landing;
             var spots=field.Spots.ToArray();
             int Place(string kind,float x,float z,bool shore=false)
@@ -27,7 +27,7 @@ public partial class Expedition
             int[] samples={Place("bloom",-1.41f,-1.96f),Place("stone",1.4f,-2.27f),
                 Place("wood",-1.22f,-4.68f),Place("poppy",1.68f,-5.08f),
                 Place("reed",-2.3f,-7.15f),Place("timber",.92f,-8.5f),Place("timber",-4.8f,-3.07f,true)};
-            // Keep the two natural blue reed beds clear of the demonstration logs.
+            // Keep the two natural blue reed beds clear of the demonstration trees.
             foreach(int j in new[]{15,16})
             {
                 var siteAt=origin+new Vector2(j==15?4.8f:-5.7f,-7.35f);
@@ -37,7 +37,7 @@ public partial class Expedition
             var site=new Site(origin+new Vector2(3,-1),false,Piece.Chest);
             Stock.Exchange(site.Cost);
             var box=Stock.Place(site)??throw new InvalidOperationException(Stock.Check(site));
-            box.Items=new(){{"axe",1},{"knife",1}};
+            box.Items=new(){{"axe",1},{"spear",1}};
             RefreshVisibility();
             Expect(samples.All(i=>patchArt[i].Gatherable && !Trees.Blocked(spots[i].X,spots[i].Z,.6f)),
                 "Seven open gathering sites near the chest");
@@ -59,6 +59,11 @@ public partial class Expedition
                 if(frame.SaveJpg(Path.Combine(folder,name+".jpg"),.982f)!=Error.Ok)throw new IOException(name);
                 GD.Print("Photo "+name);
                 RenderingServer.RenderLoopEnabled=false;
+            }
+            if(args.Contains("--tool-motion"))
+            {
+                await ToolMotion(samples[5],Photo,args.Contains("--sample-take"));
+                return;
             }
             if(args.Contains("--gather-walk"))
             {
@@ -119,20 +124,78 @@ public partial class Expedition
         finally { RenderingServer.RenderLoopEnabled=true; }
     }
 
+    // Show both camera views with the normal inputs and hit timers.
+    async Task ToolMotion(int index,Func<string,Task> photo,bool preview)
+    {
+        var tree=field.Spots[index];
+        me.Bag["spear"]=me.Bag["axe"]=1;
+        BindSlot(0,"spear");BindSlot(1,"axe");SelectSlot(1);
+        Walker.Position=Surface(Xz(tree)+Vector2.Down*.98f,.04f);
+        await AimAt(Surface(Xz(tree),1.12f));
+        await Step(18);
+        Notice="";
+        var side=new Camera3D{Near=.06f,Far=450,Fov=45};
+        island.AddChild(side);
+        for(int f=0;f<190;f++)
+        {
+            if(f is 49 or 151)
+            {
+                Tap(Key.V);
+                Hud.Visible=f==151;
+                if(f==49)side.MakeCurrent();else Camera.MakeCurrent();
+            }
+            if(f is >=49 and <117)
+            {
+                float tilt=Mathf.SmoothStep(90,115,f);
+                side.Position=Walker.Position+new Vector3(3.14f+tilt,.98f,.56f+.42f*tilt);
+                side.LookAt(Walker.Position+new Vector3(0,1.05f+.56f*tilt,-.69f));
+            }
+            if(f is 12 or 32 or 61 or 81)
+            {
+                Expect(plant?.Id==tree.Id,"Centered on tree");
+                Click();
+            }
+            if(f==117)
+            {
+                Expect(Have("timber")==4*TimberYield(tree) && patchArt[index].Spent,"Felled the tree in four blows");
+                await Step(120);
+                Walker.Position=Surface(Land.Landing+new Vector2(0,-2.9f),.04f);
+                side.Position=Walker.Position+new Vector3(4.05f,1.28f,.23f);
+                side.LookAt(Walker.Position+new Vector3(0,1.07f,-1.14f));
+                SelectSlot(0);
+            }
+            if(f is 117 or 151)
+            {
+                hunter.Position=Surface(Flat(Walker.Position)+Vector2.Up*2.18f+Vector2.Right*(f==117?.84f:.42f),.03f);
+                hunter.Velocity=Vector3.Zero;
+                Hunt.Pos=new(hunter.Position);
+                Hunt.Angle=f==117?2.03f:1.63f;
+                State("distracted",5);
+                SetCamera(0,-.18f);
+            }
+            if(f is 130 or 164)Click();
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            if(!preview || f is 2 or 17 or 21 or 55 or 66 or 70 or 96 or 111 or 126 or 137 or 158 or 167 or 171 or 184)
+                await photo($"Tool{f:000}");
+        }
+        side.QueueFree();
+        Expect(Hunt.Health.Hp==50,"Two jabs landed");
+    }
+
     // Six short approaches, captured with fixed 30 Hz rendering. Only the
-    // starting marks and the knife and axe are staged. Use normal controls.
+    // starting marks and the spear and axe are staged. Use normal controls.
     async Task GatherWalk(int[] samples,Func<string,Task> photo,bool preview)
     {
-        me.Bag["knife"]=me.Bag["axe"]=1;
-        BindSlot(0,"knife");BindSlot(1,"axe");
+        me.Bag["spear"]=me.Bag["axe"]=1;
+        BindSlot(0,"spear");BindSlot(1,"axe");
         int frame=0;
         foreach(int take in new[]{0,1,2,4,3,5})
         {
             int index=samples[take];
             var patch=field.Spots[index];
-            if(take==3)SelectSlot(0);
+
             if(take==5)SelectSlot(1);
-            float height=take switch {1 or 2 or 5=>.24f,4=>.69f,_=>.61f};
+            float height=take switch {1 or 2=>.24f,5=>1.04f,4=>.69f,_=>.61f};
             var target=Surface(Xz(patch),height);
             var offset=new Vector2(take%2==0?.32f:-.35f,1).Normalized();
             Walker.Position=Surface(Xz(patch)+offset*(take==5?3.14f:2.63f),.042f);
@@ -153,14 +216,14 @@ public partial class Expedition
                     if(f==28)
                     {
                         Expect(plant?.Id==patch.Id,"Aimed at "+patch.Kind);
-                        if(take is 3 or 5)Click();else Tap(Key.E);
+                        if(take==5)Click();else Tap(Key.E);
                     }
                     await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-                    if(f==37)Expect(clippings.Count==1 && patchArt[index].Spent && !patchArt[index].Striking,
+                    if(f==39)Expect(clippings.Count==1 && patchArt[index].Spent==(take!=5),
                         "One harvest effect for "+patch.Kind);
                     if(!preview || f is 0 or 24 or 37 or 57)await photo($"Pick{frame:000}");
                 }
-                Expect(Have(patch.Kind)==before+CoastKit.Materials[patch.Kind].Yield && !patchArt[index].Gatherable,
+                Expect(Have(patch.Kind)==before+CoastKit.Materials[patch.Kind].Yield && patchArt[index].Gatherable==(take==5),
                     "Picked "+patch.Kind+" once");
             }
             finally

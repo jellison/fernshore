@@ -115,13 +115,16 @@ public partial class Expedition {
                 if(Flat(Walker.Position).DistanceTo(at)>3.5f)await Walk(at.MoveToward(here,2f));
                 await AimAt(Surface(at,.23f));
                 if(plant?.Id!=p.Id)throw new InvalidOperationException($"Cannot aim at {p.Kind} on {seed} from {Walker.Position} toward {at}.");
-                Tap(Key.E);await Step(3);
+                if(p.Kind=="timber"){
+                    BindSlot(7,"axe");SelectSlot(7);await Step(3);
+                    Click();await Step(20);
+                }else{Tap(Key.E);await Step(3);}
             }
             await Gather(Closest("wood"));await Gather(Closest("stone"));
             Craft("axe");await Step(3);
             Check(Have("axe")==1 && Known("axe"),"Looking at nearby driftwood and flint, gathering and crafting yields a flint axe");
             await Gather(Closest("timber"));
-            Check(Have("timber")==4 && BagWeight<=Cargo.Limit,"Walking to the nearest small windfall yields a portable bundle");
+            Check(Have("timber")==4 && BagWeight<=Cargo.Limit,"Walking to the nearest shore tree yields a portable bundle");
             await Walk(here);
             Craft("hammer");BindSlot(0,"hammer");Tap(Key.Key1);
             Check(Have("hammer")==1 && HeldItem=="hammer" && SlotItem(0)=="hammer",

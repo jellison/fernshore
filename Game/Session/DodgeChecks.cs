@@ -70,8 +70,8 @@ public partial class Expedition {
         Check(DodgeCooldown==0&&Stamina==.05f,"An exhausted player cannot dodge on credit");
 
         // Repeat the same approach. With no movement the player takes the hit.
-        me.Bag=new(){{"stone",3},{"knife",1}};
-        field=field with {Discoveries=new[]{"stone","wood"}};
+        me.Bag=new(){{"stone",3},{"spear",1}};
+        field=field with {Discoveries=new[]{"stone","wood","reed"}};
         FaceOff(trail,4);
         await Until(()=>Hunt.Mode=="recover",235);
         Check(Hunt.Struck&&Health>0&&Health<100,"Standing in the same path results in a bite");
@@ -84,8 +84,8 @@ public partial class Expedition {
         Check(me.Deaths==1&&Health==100&&!Following&&Flat(Walker.Position).DistanceTo(new(0,8.3f))<3,
             "Death returns the player to camp and clears the follower order");
         var first=Danger.Caches.Single();
-        Check(first.Owner==PlayerId&&first.Items["stone"]==3&&first.Items["knife"]==1&&
-              Have("stone")==0&&Have("knife")==0&&Known("knife"),
+        Check(first.Owner==PlayerId&&first.Items["stone"]==3&&first.Items["spear"]==1&&
+              Have("stone")==0&&Have("spear")==0&&Known("spear"),
             "The cache holds the dropped equipment and the player retains recipes");
         Issue(new Operation("recover",first.Id));
         Check(Have("stone")==0&&Danger.Caches.Count==1,"Distant cache retrieval is refused");
@@ -99,22 +99,22 @@ public partial class Expedition {
         var image=RecordFormat.Decode<DiskWorld>(RecordFormat.Encode(DiskImage()));
         Check(RecordFormat.Valid(image.State),"Both cache records survive the disk format round trip");
         Rebuild(417);LoadDisk(image);
-        Check(me.Deaths==2&&Danger.Caches.Count==2&&Known("knife")&&
+        Check(me.Deaths==2&&Danger.Caches.Count==2&&Known("spear")&&
               Danger.Caches.Any(c=>c.Id==first.Id&&c.Pos==first.Pos)&&Danger.Caches.Any(c=>c.Id==second),
             "Reload keeps both death locations and the original player's discoveries");
         Walker.Position=Surface(Flat(first.Pos.Vec()),.04f);Walker.Velocity=Vector3.Zero;
         await Wait(5);
         Tap(Key.E);
-        Check(Have("stone")==3&&Have("knife")==1&&Danger.Caches.Single().Id==second,
+        Check(Have("stone")==3&&Have("spear")==1&&Danger.Caches.Single().Id==second,
             "E recovers the nearby cache and leaves the other marker intact");
         ApplyCommand(me,new Operation("recover",first.Id,Seq:localSeq));
         Issue(new Operation("recover",first.Id));
-        Check(Have("stone")==3&&Have("knife")==1&&Danger.Caches.Count==1,
+        Check(Have("stone")==3&&Have("spear")==1&&Danger.Caches.Count==1,
             "Replaying the receipt and retrying a spent cache cannot duplicate items");
         Walker.Position=Surface(Flat(Danger.Caches[0].Pos.Vec()),.04f);Walker.Velocity=Vector3.Zero;
         await Wait(5);
         Tap(Key.E);
-        Check(Have("wood")==2&&Have("stone")==3&&Have("knife")==1&&Danger.Caches.Count==0&&
+        Check(Have("wood")==2&&Have("stone")==3&&Have("spear")==1&&Danger.Caches.Count==0&&
               RecordFormat.Valid(Snapshot(true)),"Recovering both caches balances inventory and clears the markers");
         return passed;
     }

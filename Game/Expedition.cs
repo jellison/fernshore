@@ -8,6 +8,7 @@ public enum Tool { Explore, Level, Wall, Gate, Salvage, Shelter, Foundation, Flo
 
 public partial class Expedition : Node3D
 {
+    public static string GameVersion => ProjectSettings.GetSetting("application/config/version").AsString();
     public int Seed {get; private set;}=417;
     // The selected bag item controls the action. Only the hammer has
     // a secondary selection, and it cannot grant abilities on its own.
@@ -297,8 +298,8 @@ public partial class Expedition : Node3D
         }
         if(input is InputEventMouseButton b){
             if(b.ButtonIndex==MouseButton.Left) {
-                press=b.Pressed;
-                if(press)Act(); else heldHeight=null;
+                press=b.Pressed && (Mode==Tool.Level || HeldItem=="axe");
+                if(b.Pressed)Act(); else heldHeight=null;
             }
             if(b.ButtonIndex==MouseButton.Right){
                 if(HeldItem=="pipe")aimHeld=b.Pressed;
@@ -383,7 +384,7 @@ public partial class Expedition : Node3D
             MoveParty(dt);
             MoveHerd(dt);
             RiskTick(dt);
-            foreach(var u in players.Values)u.PruneBelt();
+            foreach(var u in players.Values){u.PruneBelt();ResolveChop(u);ResolveJab(u);}
             if(Hosting){
                 frameTime+=dt;
                 if(frameTime>=.05f){frameTime=0;if(peerUsers.Count>0)Broadcast(new Packet("frame",Frame:CaptureFrame()));}
@@ -418,7 +419,11 @@ public partial class Expedition : Node3D
                 return;
             }
             strokeDelay-=dt;
-            if(press && Mode==Tool.Level && strokeDelay<=0)Act();
+            if(press){
+                if(Mode==Tool.Level){if(strokeDelay<=0)Act();}
+                else if(Mode==Tool.Explore && HeldItem=="axe")Act();
+                else press=false;
+            }
         }
         Hud.QueueRedraw();
     }

@@ -20,7 +20,7 @@ public partial class ForageArt : MeshInstance3D
         return mat;
     }
 
-    public static ForageArt Create(string kind,int index,bool shore)
+    public static ForageArt Create(string kind,int index,bool shore,Mesh tree=null)
     {
         if(Library.Count==0)
         {
@@ -34,11 +34,11 @@ public partial class ForageArt : MeshInstance3D
         }
         bool large=kind=="timber";
         string key=shore?"shore":kind;
-        var mesh=Library[key+index%3];
+        var mesh=tree??Library[key+index%3];
         return new ForageArt
         {
-            whole=mesh, cut=Library[key+"cut"+index%3], Mesh=mesh, ExtraCullMargin=.11f,
-            MaterialOverride=kind switch {
+            whole=mesh, cut=tree==null?Library[key+"cut"+index%3]:null, Mesh=mesh, ExtraCullMargin=.11f,
+            MaterialOverride=tree!=null?null:kind switch {
                 "stone"=>flint??=Paint(),
                 "timber" or "wood"=>bark??=Paint(wood:true),
                 _=>herbs??=Paint(grows:true)
@@ -47,22 +47,13 @@ public partial class ForageArt : MeshInstance3D
         };
     }
 
-    // A successful strike disables targeting immediately. Hold the standing
-    // mesh for a few frames while the tool travels to the point of contact.
-    internal bool Striking;
-    internal void Impact()
-    {
-        Striking=false;
-        if(Spent)Mesh=cut;
-    }
-
     public void Display(bool spent,bool covered)
     {
         if(Spent!=spent)
         {
             Spent=spent;
-            Mesh=spent && !Striking?cut:whole;
+            if(cut!=null)Mesh=spent?cut:whole;
         }
-        Visible=!covered;
+        Visible=!covered && (!spent || cut!=null);
     }
 }

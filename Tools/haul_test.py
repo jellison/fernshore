@@ -10,7 +10,7 @@ import tempfile
 game = Path(__file__).resolve().parents[1] / "Game"
 exe = os.environ.get("FERN_EXE")
 args = [exe] if exe else [os.environ.get("GODOT", "godot"), "--path", str(game)]
-args += ["--headless", "--fixed-fps", "60", "--", "--sandbox", "--loopback", "--baseline"]
+args += ["--headless", "--fixed-fps", "60", "--", "--starter-fixture", "--loopback", "--baseline"]
 
 
 def play(path, probe, seed):
@@ -54,8 +54,8 @@ def run_pair(seed):
                 assert animal["Pack"]["Gear"] == "saddle" and not animal["Pack"]["Items"].get("timber")
                 assert state["Frame"]["Users"][0]["Bag"]["harness"] == 1
         assert all(not a.get("Trait") for a in foot["Frame"]["Herd"])
-        assert [p["Id"] for p in foot["Field"]["Spots"] if p["Kind"] == "timber" and p["Ready"] > 0] == [
-            p["Id"] for p in loaded["Field"]["Spots"] if p["Kind"] == "timber" and p["Ready"] > 0
+        assert [p["Id"] for p in foot["Field"]["Spots"] if p["Kind"] == "timber" and p.get("Cuts") == 1] == [
+            p["Id"] for p in loaded["Field"]["Spots"] if p["Kind"] == "timber" and p.get("Cuts") == 1
         ]
         print(f"PASS  Seed {seed} • 24 timber • four comfortable returns on foot and one by pack • loaded and ridden reloads", flush=True)
 

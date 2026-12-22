@@ -12,7 +12,7 @@ exe = os.environ.get("FERN_EXE")
 args = [exe] if exe else [os.environ.get("GODOT","godot"),"--path",str(game)]
 # Use the existing peaceful comparison mode to isolate food and dart costs.
 # Wild disruption, the live haul and rescue are covered in separate encounters.
-args += ["--headless","--fixed-fps","60","--","--sandbox","--loopback","--baseline"]
+args += ["--headless","--fixed-fps","60","--","--starter-fixture","--loopback","--baseline"]
 
 def check(path, probe, seed):
     result=subprocess.run(args+["--save-dir="+str(path),"--seed="+str(seed),"--probe=field-"+probe],

@@ -9,7 +9,7 @@ def run():
     with tempfile.TemporaryDirectory(prefix="fernshore-mount-") as tmp:
         root = Path(tmp)
         before = play(root, os.environ["FERN_P44"], "solo")["State"]
-        after = play(root, os.environ["FERN_EXE"], "resume")["State"]
+        after = play(root, os.environ.get("FERN_EXE"), "resume")["State"]
         assert before["Version"] == 5 and after["Version"] == 7
         for name in ("World", "Terrain", "Camp", "Seed"):
             assert before[name] == after[name], name

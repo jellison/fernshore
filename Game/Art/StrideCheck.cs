@@ -16,11 +16,11 @@ public partial class StrideCheck : Node3D
             foreach(float speed in new[]{1.3f,5.7f,10f})Measure(new BrackenVisual(),speed);
             CheckHerd();
             CheckHunter();
-            foreach(float speed in new[]{1.55f,3.6f,6.65f})Measure(new RaptorVisual(),speed);
+            foreach(float speed in new[]{1.55f,3.6f,6.65f,10f})Measure(new RaptorVisual(),speed);
             foreach(float speed in new[]{1.35f,4.7f,7.5f})Measure(new WalkerVisual(),speed);
             TravelerChecks.Run(this);
             CheckBracken();
-            GD.Print("PASS  Nine gaits, herd postures and mounted transitions");
+            GD.Print("PASS  Ten gaits, herd postures and mounted transitions");
             GetTree().Quit();
         }
         catch(Exception ex)

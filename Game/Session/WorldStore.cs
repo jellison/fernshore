@@ -18,7 +18,6 @@ public sealed partial class WorldStore : IDisposable
     public string Profile { get; }
     public int LastSeed { get; private set; } = 417;
 
-    public bool LastSurvival { get; private set; }
     public int LastSurvivalSeed { get; private set; } = 417;
 
     public WorldStore(string root)
@@ -46,14 +45,12 @@ public sealed partial class WorldStore : IDisposable
                              CultureInfo.InvariantCulture, out int seed)) LastSeed = seed;
             if (int.TryParse(ReadText(SurvivalSeedPath, 64), NumberStyles.Integer,
                              CultureInfo.InvariantCulture, out int fresh)) LastSurvivalSeed = fresh;
-            LastSurvival = ReadText(ModePath, 64)?.Trim() != "sandbox";
         }
         catch { Dispose(); throw; }
     }
 
     string SeedPath => Path.Combine(root, "last-seed.txt");
     string SurvivalSeedPath => Path.Combine(root, "last-survival-seed.txt");
-    string ModePath => Path.Combine(root, "last-mode.txt");
     string CoastPath(int seed,bool survival) => Path.Combine(root, (survival ? "survival-" : "coast-") + seed.ToString(CultureInfo.InvariantCulture) + ".json");
 
     static string ReadText(string path, int limit)
@@ -92,6 +89,29 @@ public sealed partial class WorldStore : IDisposable
         }
     }
 
+    // Versions 7 and 8 predate the spear. Translate the retired tool on
+    // disk reads only, before checking inventory and belt consistency.
+    static void UpgradeTools(CoastState state)
+    {
+        static void Replace(Dictionary<string,int> items)
+        {
+            if(items==null || !items.Remove("knife",out int count))return;
+            if(!items.TryAdd("spear",count))throw new InvalidDataException("Conflicting tool versions.");
+        }
+        if(state?.Camp?.Parts is {} parts)
+            foreach(var part in parts)Replace(part?.Items);
+        var frame=state?.Frame;
+        if(frame?.Users is {} users)foreach(var user in users)
+        {
+            Replace(user?.Bag);
+            if(user?.Belt is {} slots)
+                for(int i=0;i<slots.Length;i++)if(slots[i]=="knife")slots[i]="spear";
+        }
+        Replace(frame?.Dino?.Pack?.Items);
+        if(frame?.Herd is {} herd)foreach(var animal in herd)Replace(animal?.Pack?.Items);
+        if(frame?.Danger?.Caches is {} caches)foreach(var cache in caches)Replace(cache?.Items);
+    }
+
     static DiskWorld ReadFile(string path)
     {
         string text = ReadText(path, MaxBytes);
@@ -99,6 +119,7 @@ public sealed partial class WorldStore : IDisposable
         DiskWorld save;
         try { save = RecordFormat.Decode<DiskWorld>(text); }
         catch (JsonException ex) { throw new InvalidDataException("Unreadable coast save.", ex); }
+        UpgradeTools(save?.State);
         Validate(save,true);
         return save;
     }
@@ -138,15 +159,12 @@ public sealed partial class WorldStore : IDisposable
             if(!File.Exists(original))File.Copy(path,original);
         }
         Commit(path, RecordFormat.Encode(saved), previous != null, keepBackup:true);
-        if (named) return; // Keep the legacy seed and mode selectors independent.
+        if (named) return; // Keep the classic seed selectors independent.
         string selection = survival ? SurvivalSeedPath : SeedPath;
         if ((survival ? LastSurvivalSeed : LastSeed) != seed || !File.Exists(selection))
             Commit(selection, seed.ToString(CultureInfo.InvariantCulture), File.Exists(selection));
         if (survival) LastSurvivalSeed = seed;
         else LastSeed = seed;
-        if (LastSurvival != survival || !File.Exists(ModePath))
-            Commit(ModePath, survival ? "survival" : "sandbox", File.Exists(ModePath));
-        LastSurvival = survival;
     }
 
     // Flush the complete replacement on the same volume before switching names.

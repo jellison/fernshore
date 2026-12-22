@@ -67,7 +67,7 @@ internal static class TravelerChecks
             walker.HoldPipe(false,false,0);
             for(int i=0;i<40;i++)Tick(Vector3.Zero);
             Require(!((Node3D)walker.FindChild("ReedPipe",true,false)).Visible,"holstered pipe remained visible");
-            foreach(string key in new[]{"hammer","hoe","knife","axe","bloom"})
+            foreach(string key in new[]{"hammer","hoe","bloom"})
             {
                 for(int i=0;i<55;i++)
                 {
@@ -82,7 +82,34 @@ internal static class TravelerChecks
             walker.Carry(null,0);
             for(int i=0;i<16;i++)Tick(Vector3.Zero);
             Require(!((Node3D)walker.FindChild("Carried",true,false)).Visible,"stowed tool remained visible");
-            GD.Print("PASS  Five hand items stayed within 2 mm of the palm during running and use");
+            GD.Print("PASS  Three hand items stayed within 2 mm of the palm during running and use");
+            Vector3 top=default;
+            for(int i=0;i<=60;i++){
+                walker.HoldAxe(true,i/60f);
+                Tick(Vector3.Zero);
+                var axe=walker.FindChild("FlintAxe",true,false) as MeshInstance3D;
+                Require(axe!=null&&axe.IsVisibleInTree(),"missing axe");
+                Require(Grip(rig,-1).DistanceTo(axe.GlobalPosition)<.012f,"axe left the palm");
+                var blade=axe.ToGlobal(new Vector3(-.14f,0,-.25f));
+                if(i==17)top=blade;
+                if(i==30)Require(top.Y-blade.Y>.32f&&top.Z-blade.Z>.42f,"axe did not swing down and forward");
+            }
+            walker.HoldAxe(false,1);Tick(Vector3.Zero);
+            Require(!((Node3D)walker.FindChild("FlintAxe",true,false)).Visible,"stowed axe remained visible");
+            GD.Print("PASS  Third-person axe swings down and forward with a stable grip");
+            for(int i=0;i<=60;i++){
+                walker.HoldSpear(true,i/60f);
+                Tick(Vector3.Zero);
+                var spear=walker.FindChild("FlintSpear",true,false) as MeshInstance3D;
+                Require(spear!=null&&spear.IsVisibleInTree(),"missing spear");
+                Require(Grip(rig,-1).DistanceTo(spear.GlobalPosition)<.012f,"spear left the palm");
+                var tip=spear.ToGlobal(new Vector3(0,0,-1.38f));
+                if(i==11)top=tip;
+                if(i==24)Require(top.Z-tip.Z>.55f,"spear did not thrust forward");
+            }
+            walker.HoldSpear(false,1);Tick(Vector3.Zero);
+            Require(!((Node3D)walker.FindChild("FlintSpear",true,false)).Visible,"stowed spear remained visible");
+            GD.Print("PASS  Third-person spear stays in the palm through the jab");
             for(int i=0;i<12;i++)Tick(Vector3.Left*10,dodge:true);
             Require(Pivot("Pelvis").Y<.867f,"dodge never lowered the hips");
             for(int i=0;i<40;i++)Tick(Vector3.Forward*4.7f);

@@ -53,7 +53,7 @@ public partial class Expedition
                 herd[1].State.Pack=new PackData { Gear="saddle" };
                 PlaceTestAnimal(herd[0],origin+new Vector2(-4.38f,1.23f),-1.75f);
                 herd[0].State.Pack.Items["timber"]=24;
-                box.Items["knife"]=1;
+                box.Items["spear"]=1;
                 box.Items["pipe"]=1;
                 box.Items["dart"]=8;
                 box.Items["bloom"]=4;

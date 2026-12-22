@@ -136,14 +136,23 @@ public partial class Expedition {
         SetField(state.Version==2 ? AddWoodland(state.Field) : state.Field);
         ReceiveHerd(state.Frame,true);
     }
-    void SetField(FieldData data){
+    void SetField(FieldData data,bool animate=false){
+        if(field!=null)foreach(var (id,hits) in field.Cuts)
+            if(hits==4&&data.Cuts.GetValueOrDefault(id)!=4)Trees.SetFelled(id,false,false);
+        foreach(var (id,hits) in data.Cuts)
+            if(hits==4)Trees.SetFelled(id,true,animate&&!Dedicated);
+        if(animate)for(int i=0;i<patchArt.Count&&i<data.Spots.Length;i++){
+            var s=data.Spots[i];
+            if(s.Kind=="timber"&&s.Id==field.Spots[i].Id&&s.Ready>field.Spots[i].Ready)
+                FellPatch(i);
+        }
         if(!Dedicated && (patchArt.Count!=data.Spots.Length || field==null ||
                 data.Spots.Where((s,i)=>s.Kind!=field.Spots[i].Kind||s.Shore!=field.Spots[i].Shore).Any())){
             foreach(var n in patchArt)n.QueueFree();
             patchArt.Clear();clippings.Clear();
             for(int i=0;i<data.Spots.Length;i++){
                 var s=data.Spots[i];
-                var obj=ForageArt.Create(s.Kind,i,s.Shore);
+                var obj=ForageArt.Create(s.Kind,i,s.Shore,s.Kind=="timber"?Trees.TimberMesh(i):null);
                 island.AddChild(obj);patchArt.Add(obj);
             }
         }
@@ -154,6 +163,7 @@ public partial class Expedition {
             var s=field.Spots[i];var n=patchArt[i];
             var up=new Vector3(Land.Height(s.X-.45f,s.Z)-Land.Height(s.X+.45f,s.Z),.9f,
                 Land.Height(s.X,s.Z-.45f)-Land.Height(s.X,s.Z+.45f)).Normalized();
+            if(s.Kind=="timber")up=Vector3.Up;
             n.Transform=new Transform3D(new Basis(new Quaternion(Vector3.Up,up))*new Basis(Vector3.Up,i*2.39f),Surface(Xz(s)));
         }
     }
@@ -165,22 +175,23 @@ public partial class Expedition {
             patchArt[i].Display(patch.Ready>Seconds,Covered(patch));
         }
     }
-    void HarvestImpact(int i){
-        if(Dedicated || clippings.Count>=8 || i>=patchArt.Count)return;
-        var site=patchArt[i];
-        if(!site.Gatherable || site.Position.DistanceSquaredTo(Walker.Position)>24*24)return;
-        site.Striking=true;
-        clippings.Add(new Cuttings(site,field.Spots[i].Kind,i));
+    void HarvestImpact(int at,int tree=-1){
+        if(Dedicated||clippings.Count>=8)return;
+        var pose=tree>=0?Trees.TreePose(tree):patchArt[at].Transform;
+        if(pose.Origin.DistanceSquaredTo(Walker.Position)>24*24)return;
+        clippings.Add(new Cuttings(island,pose,tree>=0?"timber":field.Spots[at].Kind,tree>=0?tree:at));
     }
     void ReceiveField(FieldData data){
         // Only live edits play a cue. Joining or restoring a world goes
         // directly through SetField and recreates the spent appearance.
         for(int i=0;i<Math.Min(data.Spots.Length,field.Spots.Length);i++){
             var was=field.Spots[i];var now=data.Spots[i];
-            if(was.Id==now.Id && now.Ready>was.Ready && now.Ready>Seconds)HarvestImpact(i);
+            if(was.Id==now.Id && (now.Cuts>was.Cuts || now.Ready>was.Ready && now.Ready>Seconds))HarvestImpact(i);
         }
+        foreach(var (id,hits) in data.Cuts)
+            if(id>=0&&id<Trees.TreeCount&&hits>field.Cuts.GetValueOrDefault(id))HarvestImpact(-1,id);
         var prior=field.Discoveries;
-        SetField(data);
+        SetField(data,true);
         foreach(string k in data.Discoveries.Except(prior))Tell("Discovered   ·   "+Materials[k].Label);
     }
     void FieldChanged(){
@@ -188,9 +199,50 @@ public partial class Expedition {
         RefreshVisibility();
         if(Hosting)Broadcast(new Packet("edit",Change:new Edit(Revision,Field:field)));
     }
+    void FellPatch(int i){
+        if(!Dedicated&&patchArt[i] is MeshInstance3D tree)Trees.Fall(tree.Mesh,tree.Transform);
+    }
+    Patch ForestTree(int id){
+        var pos=Trees.TreePose(id).Origin;
+        return new Patch("tree"+id,"timber",pos.X,pos.Z,Cuts:field.Cuts.GetValueOrDefault(id));
+    }
+    bool TreeSight(Member u,Vector3 basePoint){
+        var eye=u.Body.Position+Vector3.Up*1.54f;
+        var target=basePoint+Vector3.Up;
+        // Stop at the near face of the solid trunk.
+        return Sight(u,target.MoveToward(eye,.44f));
+    }
     bool Sight(Member u,Vector3 point){
         using var q=PhysicsRayQueryParameters3D.Create(u.Body.Position+Vector3.Up*1.54f, point,7);
         return GetWorld3D().DirectSpaceState.IntersectRay(q).Count==0;
+    }
+    // Only the host resolves the hit. Recheck the original trunk and the
+    // equipped tool after the backswing so a second player can fell it first.
+    const double ChopDuration=.56, ChopImpact=.28;
+    float ChopPhase(Member u)=>(float)Math.Clamp((Seconds-u.ChopStart)/ChopDuration,0,1);
+    string StartChop(Member u,string target){
+        if(u.Held!="axe")return "Equip a flint axe";
+        if(Seconds-u.ChopStart<ChopDuration||u.StepEnd>Seconds)return "Finish your swing first";
+        u.ChopStart=Seconds;
+        u.ChopTarget=target;
+        if(Hosting)Broadcast(new Packet("swing",Player:u.Id));
+        return null;
+    }
+    void ChopFeedback(string text,bool hit){
+        Tell(text,2.4f);
+        if(hit)audio.Level();
+    }
+    void ResolveChop(Member u){
+        if(u.ChopTarget==null)return;
+        if(u.Held!="axe"||Riding(u)||u.StepEnd>Seconds){u.ChopTarget=null;return;}
+        if(Seconds-u.ChopStart<ChopImpact)return;
+        var target=u.ChopTarget;
+        u.ChopTarget=null;
+        var error=KitAction(u,new Operation("chop",target),out var note);
+        if(error==null)autosave=Math.Max(autosave,29);
+        if(u==me)ChopFeedback(error??note,error==null);
+        else foreach(var (peer,id) in peerUsers)
+            if(id==u.Id)Send(peer,new Packet(error==null?"impact":"miss",Note:error??note));
     }
     string KitAction(Member u,Operation op,out string note){
         note=null;
@@ -201,19 +253,30 @@ public partial class Expedition {
             return CraftFrom(u,plan,out note);
         }
         int at=Array.FindIndex(field.Spots,s=>s.Id==op.Id);
-        if(at<0||!Harvestable(field.Spots[at]))return "Already gathered";
-        var patch=field.Spots[at];string kind=patch.Kind;
+        int tree=-1;
+        if(at<0&&(!op.Id.StartsWith("tree")||!int.TryParse(op.Id.AsSpan(4),out tree)||tree<0||tree>=Trees.TreeCount))
+            return "Choose a resource";
+        var patch=at<0?ForestTree(tree):field.Spots[at];
+        if(patch.Cuts>=4||!Harvestable(patch))return "Already gathered";
+        string kind=patch.Kind;
         var root=Surface(Xz(patch),.35f);
-        if(root.DistanceTo(u.Body.Position)>Reach||!Sight(u,root))return "Move closer to gather";
-        if(kind=="timber"&&bag.GetValueOrDefault("axe")==0)return "C   Craft a flint axe to cut timber";
-        if(kind=="poppy"&&bag.GetValueOrDefault("knife")==0)return "Cut Duskbell with a flint knife   ·   C   Crafting";
+        if(root.DistanceTo(u.Body.Position)>Reach||!(tree>=0?TreeSight(u,Trees.TreePose(tree).Origin):Sight(u,root)))return "Move closer to gather";
+        if(kind=="timber"?(op.Op!="chop"||u.Held!="axe"):op.Op!="gather")
+            return kind=="timber"?"Equip a flint axe and left-click":"Aim at a tree trunk";
         var material=Materials[kind];
         int amount=kind=="timber"?TimberYield(patch):material.Yield;
         if(!Cargo.HasRoom(bag,kind,amount))return "Satchel is full";
         var before=Plans.Keys.Where(Known).ToArray();
         Cargo.Add(bag,kind,amount);
-        // Light windfalls recover slowly, keeping longer hauls worthwhile.
-        field.Spots[at]=patch with {Ready=Seconds+(patch.Shore?6:1)*Regrow};
+        if(tree>=0){
+            field.Cuts[tree]=patch.Cuts+1;
+            if(patch.Cuts==3)Trees.SetFelled(tree,true,!Dedicated);
+        }else if(kind=="timber"&&patch.Cuts<3){
+            field.Spots[at]=patch with {Cuts=patch.Cuts+1};
+        }else{
+            if(kind=="timber")FellPatch(at);
+            field.Spots[at]=patch with {Cuts=0,Ready=Seconds+(patch.Shore?6:1)*Regrow};
+        }
         bool first=!Known(kind);
         if(first)field=field with {Discoveries=field.Discoveries.Append(kind).ToArray()};
         var unlocks=Plans.Keys.Where(k=>Known(k)&&!before.Contains(k)).ToArray();
@@ -222,7 +285,7 @@ public partial class Expedition {
             (unlocks.Length==1?"New plan   "+PlanFor(unlocks[0]).Label:unlocks.Length+" new recipes");
         else if(!Wilderness&&kind=="timber"&&!patch.Shore)note+=Survival?"    ·    Face a tame and press T":"    ·    F   Load a nearby pack";
         else if(first)note+="     ·     Discovered for everyone";
-        HarvestImpact(at);
+        HarvestImpact(at,tree);
         FieldChanged();return null;
     }
 }

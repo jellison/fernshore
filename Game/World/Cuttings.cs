@@ -29,14 +29,12 @@ internal sealed class Cuttings
     private readonly bool light;
     private readonly string kind;
     private float age;
-    public readonly ForageArt Plant;
 
-    public Cuttings(ForageArt patch,string type,int seed)
+    public Cuttings(Node3D parent,Transform3D pose,string type,int seed)
     {
-        Plant=patch;
         kind=type;
         light=kind is "bloom" or "poppy" or "reed";
-        age=kind is "timber" or "poppy"?-.117f:-.01f;
+        age=-.01f;
         pieces=new Fleck[kind=="timber"?32:light?24:18];
         mesh=new MultiMesh {
             Mesh=chip??=Chip(),TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,
@@ -45,7 +43,8 @@ internal sealed class Cuttings
         burst=new MultiMeshInstance3D {
             Multimesh=mesh,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,Visible=false
         };
-        patch.AddChild(burst);
+        burst.Transform=pose;
+        parent.AddChild(burst);
         string[] colors=kind switch {
             "bloom"=>["ffb431","ffde69","e56a18","a1bd43"],
             "reed"=>["77cbe6","d9fafb","40749e","a9bd54"],
@@ -63,7 +62,7 @@ internal sealed class Cuttings
                 "stone"=>new Vector3(.094f,.085f,.098f),
                 _=>new Vector3(.117f,.029f,.089f)
             };
-            var p=ray*Range(.03f,.32f)+Vector3.Up*(light?Range(.42f,.89f):Range(.12f,.28f));
+            var p=ray*Range(.03f,.32f)+Vector3.Up*(kind=="timber"?Range(.75f,1.18f):light?Range(.42f,.89f):Range(.12f,.28f));
             var v=ray*Range(.54f,light?1.39f:2.32f)+Vector3.Up*Range(.67f,light?1.78f:3.25f);
             pieces[i]=new Fleck(p,v,(ray+Vector3.Up*Range(-.74f,.74f)).Normalized(),
                 size*Range(.55f,1.24f),Range(-19,19),light?Range(.63f,1.12f):Range(.39f,.78f));
@@ -77,11 +76,10 @@ internal sealed class Cuttings
         if(age<0)return true;
         if(!burst.Visible)
         {
-            Plant.Impact();
-            audio.Gather(kind,Plant.GlobalPosition+Vector3.Up*(light?.68f:.27f));
+            audio.Gather(kind,burst.GlobalPosition+Vector3.Up*(kind=="timber"?1:light?.68f:.27f));
             burst.Visible=true;
         }
-        if(age>=1.12f || !Plant.Spent || !Plant.Visible)
+        if(age>=1.12f)
         {
             burst.QueueFree();
             return false;

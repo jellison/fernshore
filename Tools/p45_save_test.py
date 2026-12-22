@@ -9,7 +9,7 @@ def run():
         root = Path(tmp)
         before = play(root, os.environ["FERN_P45"], "solo")["State"]
         original = (root / "coast-417.json").read_bytes()
-        after = play(root, os.environ["FERN_EXE"], "resume")["State"]
+        after = play(root, os.environ.get("FERN_EXE"), "resume")["State"]
         assert (before["Version"], after["Version"]) == (5, 7)
         assert (root / "coast-417.json.p5").read_bytes() == original
         for key in ("World", "Terrain", "Camp", "Seed"):

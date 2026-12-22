@@ -10,7 +10,7 @@ public partial class Expedition
     {
         var args=OS.GetCmdlineUserArgs();
         if(!args.Contains("--kit-ride"))await photo("Arrival");
-        string[] tools={"axe","hammer","hoe","knife","pipe","bloom"};
+        string[] tools={"axe","hammer","hoe","spear","pipe","bloom"};
         me.Bag["dart"]=5;
         for(int i=0;i<tools.Length;i++){
             me.Bag[tools[i]]=1;

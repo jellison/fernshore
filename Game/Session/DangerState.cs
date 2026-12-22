@@ -21,8 +21,9 @@ public sealed class HunterState {
     public float Pursuit {get;set;}
     public float Blocked {get;set;}
     public int Misses {get;set;}
+    public WildHealth Health {get;set;}=new();
     public bool Struck {get;set;}
-    public bool Valid()=>RecordFormat.IsId(Id)&&Pos.Valid()&&float.IsFinite(Angle)
+    public bool Valid()=>Health?.Valid()==true&&RecordFormat.IsId(Id)&&Pos.Valid()&&float.IsFinite(Angle)
         &&Mode is "patrol" or "warning" or "chase" or "windup" or "lunge" or "recover" or "return" or "distracted"
         &&Time is >=-1 and <=90 && Speed is >=0 and <100 && (Waypoint is null or >=0 and <4)
         &&(RoamGoal?.Valid()??true) && RoamStep>=0

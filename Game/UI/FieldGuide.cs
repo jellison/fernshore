@@ -11,11 +11,9 @@ public partial class FieldGuide : Control {
     private static Color Shade(float alpha) => new(.035f,.098f,.096f,alpha);
     private float cx=>Size.X/2;
     private float cy=>Size.Y/2;
-    private static (string,string)[] Controls(bool survival)=>new (string,string)[]{
-        ("W A S D","Move"),("Mouse","Look"),("Shift / Alt","Sprint / walk"),("Space","Jump on foot"),("E","Gather, offer, ride or use gate"),("J","One tame   ·   Follow or wait"),("Shift + J",$"Call within {Expedition.GroupRange} m / stop followers"),("V","Change view / look behind"),survival?("G","End feeding"):("Home","Return without timber"),
+    static readonly (string,string)[] keys=new (string,string)[]{
+        ("W A S D","Move"),("Mouse","Look"),("Shift / Alt","Sprint / walk"),("Space","Jump on foot"),("E","Gather, offer, ride or use gate"),("J","One tame   ·   Follow or wait"),("Shift + J",$"Call within {Expedition.GroupRange} m / stop followers"),("V","Change view / look behind"),("G","End feeding"),
         ("1 – 8  /  Q","Equip slot / put tool away"),("Left click","Use tool / drag hoe to level"),("Right click","Hammer menu / aim reed pipe"),("R","Rotate piece / refit existing gate"),("G","Change gate width before placing"),("X / Shift X","Drop stack / one from bag"),("Ctrl","Dodge in movement direction"),("Z","Whistle to draw a predator away"),("M / F1 / F11","Sound / HUD / fullscreen")};
-    static readonly (string,string)[] survivalControls=Controls(true), sandboxControls=Controls(false);
-    (string,string)[] keys=>Game.Survival?survivalControls:sandboxControls;
     public override void _Ready(){
         MouseFilter=MouseFilterEnum.Ignore;
         body=GD.Load<Font>("res://UI/DMSans_400Regular.ttf");
