@@ -1,4 +1,4 @@
-FERNSHORE   /   WILDERNESS                                  0.1.14
+FERNSHORE   /   WILDERNESS                                  0.1.15
 Solo and local co-op
 
 Unpack the whole archive before launching. On Windows, open Fernshore.exe
