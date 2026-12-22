@@ -62,36 +62,9 @@ public partial class FieldGuide {
             if(BuildCell(tool).HasPoint(buildPointer)){PickBuild(tool);return;}
     }
 
-    void BuildGlyph(Tool tool,float x,float y,Color color){
-        void L(float ax,float ay,float bx,float by,float w=2)=>
-            Stroke(new(x+ax,y+ay),new(x+bx,y+by),color,w);
-        switch(tool){
-            case Tool.Foundation:
-            case Tool.Floor:
-                L(-16,-2,0,-10);L(0,-10,16,-2);L(16,-2,0,6);L(0,6,-16,-2);
-                if(tool==Tool.Foundation){
-                    L(-16,-2,-16,6);L(0,6,0,14);L(16,-2,16,6);
-                    L(-16,6,0,14);L(0,14,16,6);
-                    L(-8,2,-8,10,1.4f);L(8,2,8,10,1.4f);
-                }else{
-                    L(-16,1,0,9);L(0,9,16,1);
-                    for(int d=-1;d<=1;d++)L(-8+4*d,-6-2*d,8+4*d,2-2*d,1.5f);
-                }
-                break;
-            case Tool.Door:
-                L(-12,14,-12,-13,3);L(-14,-13,14,-13,3);L(12,-13,12,14,3);
-                L(-8,13,-8,-9);L(-8,-9,8,-9);L(8,-9,8,13);L(-8,13,8,13);
-                L(-7,-5,7,-5,1.6f);L(-7,9,7,9,1.6f);L(-7,9,6,-5,1.6f);
-                DrawCircle(new(x+4,y+4),1.9f,color);
-                break;
-            case Tool.Roof:
-                L(-17,4,-6,-8,2.7f);L(-6,-8,5,7,2.7f);L(-6,-8,6,-11);
-                L(6,-11,17,4);L(17,4,5,7);L(-16,5,5,8,1.6f);
-                L(-2,-3,10,-6,1.5f);L(2,2,14,-1,1.5f);L(-6,-4,-6,6,1.5f);
-                break;
-            case Tool.Chest:ChestGlyph(x,y,color);break;
-            default:Glyph((int)tool,x,y,color);break;
-        }
+    void LoadBuildArt(){
+        foreach(var piece in Enum.GetValues<Piece>())
+            artItems[piece.ToString()]=GD.Load<Texture2D>($"res://UI/Build/{piece}.svg");
     }
     Piece? BuildPiece(Tool tool)=>tool switch {
         Tool.Foundation=>Piece.Foundation, Tool.Floor=>Piece.Floor,
@@ -139,9 +112,9 @@ public partial class FieldGuide {
             int edge=hot||current?2:1;
             Box(p.X+edge,p.Y+edge,r.Size.X-2*edge,r.Size.Y-2*edge,
                 hot?new Color("425448"):current?hoverButton:new Color("203c39"),4);
-            BuildGlyph(tool,p.X+28,p.Y+31,hot||current?accent:mint);
-            Ink(BuildHelp(tool).Item1,bold,16,p.X+54,p.Y+27,accent,false,false);
             var piece=BuildPiece(tool);
+            DrawItem(piece?.ToString()??"hammer",p+new Vector2(28,31),42);
+            Ink(BuildHelp(tool).Item1,bold,16,p.X+54,p.Y+27,accent,false,false);
             int cost=piece.HasValue?new Site(default,false,piece.Value).Cost:0;
             string price=cost>0?cost+" timber":tool==Tool.Salvage?"Full refund":"Free";
             Ink(price,body,15,p.X+54,p.Y+47,cost>timber?coral:muted,false,false);

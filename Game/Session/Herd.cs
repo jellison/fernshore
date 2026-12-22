@@ -32,6 +32,8 @@ public partial class Expedition {
     }
     void PresentMeadow(float dt){
         if(Engine.GetPhysicsFrames()%10==0)RefreshVisibility();
+        for(int i=clippings.Count-1;i>=0;i--)
+            if(!clippings[i].Advance(dt,audio))clippings.RemoveAt(i);
         foreach(var b in herd){
             var a=b.State;
             b.Skin.CallsMuted=Muted;

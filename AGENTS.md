@@ -2,12 +2,15 @@
 
 The latest imported build is **P4.12**. The playable game already exists. Check the current branch, local changes and [README](README.md) before starting. The [original design](docs/Dinosaur-Survival-Design.md) explains the intent and long-term ideas. The [initial brief](docs/START-HERE.md) predates the prototype. Resolve differences against the current code and the current request.
 
+Use the [Alderfall art direction](docs/ART-DIRECTION.md) for new work. Keep the Finch ranger, lean Firecrest Utahraptor and Reedcrest Parasaur. Follow the [Blender workflow](docs/ASSET-WORKFLOW.md) for scripted studies, manual refinement and export from the reviewed source. Run `python3 -B Tools/check_art.py` before import. Review changes in motion on woodland seed 11209 and check coast seed 417 for shared world changes.
+
 ## What matters in play
 
 - Prioritize the core survival loop, solo and cooperative PvE. Dinosaurs do the heavy work. Avoid adding unrelated features while refining movement, taming, building and transport.
 - Wild Parasaurs and the Utahraptor roam from their current position. Seeded clearings govern initial placement. A whistle can lure the hunter away. The four free grazers can scatter without dying while population replacement remains unimplemented.
 - All eight hotbar slots are assignable. Q stows the tool, J toggles a follower, Shift + J calls or stops the group. A hammer opens the build menu with right click. The hoe levels terrain. [PLAY.txt](PLAY.txt) has controls and field instructions.
 - Characters and saves belong to a world. Check existing saves and guest behavior when changing persistence, gear or simulation. [HOSTING.txt](HOSTING.txt) describes LAN play and recovery.
+- F2 toggles the FPS counter. Use the [1440p playtest](README.md#checking-performance) to check the 100 FPS goal on native Windows hardware.
 
 ## Working on a new machine
 

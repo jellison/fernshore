@@ -46,6 +46,20 @@ public partial class StrideCheck : Node3D
         var rider=Find("Traveler");
         var waist=((MountedTraveler)rider).Rig;
         int spineId=waist.FindBone("Chest");
+        // The last section of Reedcrest's crest is rigid on Skull.
+        // Measure clearance to the hood, including the rider's sprint lean.
+        int skull=rig.FindBone("Skull"), hood=waist.FindBone("Head");
+        var skullRest=rig.GetBoneGlobalRest(skull).AffineInverse();
+        var hoodRest=waist.GetBoneGlobalRest(hood).AffineInverse();
+        float closest=float.PositiveInfinity;
+        float Gap(){
+            var head=waist.GlobalTransform*waist.GetBoneGlobalPose(hood)*hoodRest;
+            var face=head*new Vector3(0,1.605f,0);
+            var crest=rig.GlobalTransform*rig.GetBoneGlobalPose(skull)*skullRest;
+            var tip=crest*new Vector3(0,3.823f,.756f);
+            var basePoint=crest*new Vector3(0,3.53f,1.87f);
+            return face.DistanceTo(Geometry3D.GetClosestPointToSegment(face,tip,basePoint));
+        }
         Vector3 Chest()=>(waist.GlobalTransform*waist.GetBoneGlobalPose(spineId)).Origin-actor.Position;
         var gear=Find("Panniers");
         void Require(bool ok,string message){if(!ok)throw new Exception("Bracken: "+message);}
@@ -65,6 +79,8 @@ public partial class StrideCheck : Node3D
                 speed=Mathf.MoveToward(speed,target,27*dt);
                 actor.Position+=Vector3.Forward*speed*dt;
                 mount.Animate(dt,speed);
+                closest=Min(closest,Gap());
+
                 var seat=saddle.GlobalPosition-actor.Position;
                 var spine=Chest();
                 peak=Max(peak,seat.DistanceTo(last));
@@ -92,19 +108,54 @@ public partial class StrideCheck : Node3D
         Ride(5.7f,70);
         Require(mount.SprintBlend<.01f && mid>=26,"missing transition out of sprint");
         Ride(10,15); Ride(5.7f,10); Ride(10,24); Ride(0,70);
+        Require(closest>.45f,"crest entered the rider clearance zone");
+        GD.Print($"PASS  Mounted hood to crest centerline at least {closest*1000:0} mm through gait changes");
         GD.Print($"Bracken · 60 Hz · peak seat step {peak*1000:0.0} mm, waist {upper*1000:0.0} mm, peak sprint weight change {twist:0.000}, {mid} partial poses, {taps} hind contacts");
         Require(peak<.095f && upper<.112f && twist<.08f,"abrupt seat or gait blend");
         mount.SetRider(false);
+        var timber=(MeshInstance3D)Find("Timber");
+        var cloth=(MeshInstance3D)Find("Mantle");
+        Require(cloth.Skin!=null && cloth.Skin.GetBindCount()==rig.GetBoneCount(),"missing mantle weights");
+        var loads=new HashSet<Mesh>();
+        foreach(string kind in new[]{"saddle","harness"})
+        {
+            mount.SetGear(kind,0);
+            Require(!timber.Visible && timber.Mesh==null,"empty pack still displays a load");
+            foreach(int n in new[]{12,13})
+            {
+                mount.SetGear(kind,n);
+                Require(timber.Visible && loads.Add(timber.Mesh),"incorrect load variant");
+                Require(saddle.Visible==(kind=="saddle") && Find("PackFrame").Visible==(kind=="harness"),
+                    "saddle and pack frame state");
+                if(kind=="saddle")Require(timber.Mesh.GetAabb().Position.Z>0,"load in front of saddle");
+            }
+        }
+        GD.Print("PASS  Fitted cloth, separate saddle and pack load meshes at 0, 12 and 13 timber");
         mount.SetGear("harness",24);
         Require(!saddle.Visible && !rider.Visible && !waist.IsVisibleInTree() && gear.Visible,"gear or dismount");
         mount.SetGear(null,0);
-        Require(!gear.Visible,"cargo remained on animal without gear");
+        Require(!gear.Visible && !cloth.Visible && !timber.Visible,"cargo remained on animal without gear");
         foreach(var stage in new[]{"critical","stable","wounded","well","dead"}){
             for(int i=0;i<95;i++)mount.Animate(dt,0,stage);
             Require(Find("Wound").IsVisibleInTree()==(stage=="critical"),"wound state "+stage);
             Require(Find("Dressing").IsVisibleInTree()==(stage is "stable" or "wounded"),"wrap state "+stage);
             Require(rig.IsVisibleInTree()==(stage!="dead"),"visibility in "+stage);
         }
+        foreach(string name in new[]{"Wound","Dressing"}){
+            var wrap=(MeshInstance3D)Find(name);
+            Require(wrap.GetParent()==rig && wrap.Skin?.GetBindCount()==rig.GetBoneCount(),
+                name+" must deform with the existing Parasaur skeleton");
+        }
+        foreach(bool loose in new[]{true,false}){
+            var drop=new RecoveryArt{Loose=loose};
+            actor.AddChild(drop);
+            var first=drop.GetChild<MeshInstance3D>(0);
+            var second=RecoveryArt.Part(loose?"Pouch":"TrailMarker");
+            Require(first.Mesh==second.Mesh && first.Skin==null && first.Mesh.GetSurfaceCount()==1,
+                "cache meshes must be shared, rigid and single-surface");
+            second.Free();
+        }
+        GD.Print("PASS  Shared recovery props and fitted first aid on the Parasaur rig");
         actor.Free();
         GD.Print("PASS  Bracken walk, trot, lift, sprint, return, reversal, rider, gear and recovery");
     }

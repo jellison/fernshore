@@ -80,7 +80,7 @@ public partial class Expedition {
             if(HeldItem!="axe")await WieldFromBag("axe",Key.Key8);
             Click();await Step(20);
         }else{Tap(Key.E);await Step(3);}
-        Expect(Known(spot.Kind)&&Have(spot.Kind)==n+(spot.Shore?4:Materials[spot.Kind].Yield) && patchArt[index].Visible==(spot.Kind=="timber"),
+        Expect(Known(spot.Kind)&&Have(spot.Kind)==n+(spot.Shore?4:Materials[spot.Kind].Yield) && patchArt[index].Gatherable==(spot.Kind=="timber"),
             "Gathered "+spot.Kind+" once and learned the material");
     }
     async void ProbeField(string mode){

@@ -64,6 +64,11 @@ public partial class FieldGuide {
             int edge=next==i||active?2:1;
             Box(x-30-edge,y-30-edge,60+edge*2,60+edge*2,stroke,7);
             Box(x-30,y-30,60,60,active?night:Shade(SatchelOpen?.95f:.87f),6);
+            if(active){
+                Diamond(x,y-31,6,night);
+                Diamond(x,y-31,4,amber);
+                Stroke(new(x-17,y+27),new(x+17,y+27),new Color(amber,.65f),1.5f);
+            }
             if(item!=null){
                 DrawItem(item,new Vector2(x+2,y),47);
                 var n=Game.Have(item=="pipe"?"dart":item);

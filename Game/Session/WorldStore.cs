@@ -89,6 +89,29 @@ public sealed partial class WorldStore : IDisposable
         }
     }
 
+    // Versions 7 and 8 predate the spear. Translate the retired tool on
+    // disk reads only, before checking inventory and belt consistency.
+    static void UpgradeTools(CoastState state)
+    {
+        static void Replace(Dictionary<string,int> items)
+        {
+            if(items==null || !items.Remove("knife",out int count))return;
+            if(!items.TryAdd("spear",count))throw new InvalidDataException("Conflicting tool versions.");
+        }
+        if(state?.Camp?.Parts is {} parts)
+            foreach(var part in parts)Replace(part?.Items);
+        var frame=state?.Frame;
+        if(frame?.Users is {} users)foreach(var user in users)
+        {
+            Replace(user?.Bag);
+            if(user?.Belt is {} slots)
+                for(int i=0;i<slots.Length;i++)if(slots[i]=="knife")slots[i]="spear";
+        }
+        Replace(frame?.Dino?.Pack?.Items);
+        if(frame?.Herd is {} herd)foreach(var animal in herd)Replace(animal?.Pack?.Items);
+        if(frame?.Danger?.Caches is {} caches)foreach(var cache in caches)Replace(cache?.Items);
+    }
+
     static DiskWorld ReadFile(string path)
     {
         string text = ReadText(path, MaxBytes);
@@ -96,6 +119,7 @@ public sealed partial class WorldStore : IDisposable
         DiskWorld save;
         try { save = RecordFormat.Decode<DiskWorld>(text); }
         catch (JsonException ex) { throw new InvalidDataException("Unreadable coast save.", ex); }
+        UpgradeTools(save?.State);
         Validate(save,true);
         return save;
     }

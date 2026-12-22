@@ -28,6 +28,7 @@ def run(*args):
 def verify(godot, migrations):
     # Always test the freshly compiled project, even in a standalone test shell.
     os.environ.pop("FERN_EXE", None)
+    run(sys.executable, "-B", TOOLS / "check_art.py")
     run(godot, "--headless", "--fixed-fps", "60", "--", "--verify", "--roaming-only")
     run(godot, "--headless", "--fixed-fps", "60", "--", "--verify", "--many-worlds")
     for check in ("--ride-test", "--trail-test"):

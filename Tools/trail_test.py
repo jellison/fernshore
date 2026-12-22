@@ -21,7 +21,8 @@ def run():
         assert len(camp["Parts"]) == 2 and camp["LargestHaul"] == 24
         assert [p["Items"] for p in camp["Parts"] if "Items" in p] == [{"timber": 24}]
         logs = [p for p in resumed["Field"]["Spots"] if p["Kind"] == "timber" and not p.get("Shore")]
-        assert len(logs) == 4 and all(p["Ready"] > resumed["Frame"]["Seconds"] for p in logs)
+        # One six-timber chop on each tree leaves four standing, partially cut trunks.
+        assert len(logs) == 4 and all(p.get("Cuts") == 1 and p["Ready"] == 0 for p in logs)
         for state in (delivered, resumed):
             frame = state["Frame"]
             user = frame["Users"][0]

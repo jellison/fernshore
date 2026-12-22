@@ -33,10 +33,8 @@ public partial class FieldGuide : Control {
     void Diamond(float x,float y,float r,Color c){
         DrawColoredPolygon(new Vector2[]{new(x,y-r),new(x+r,y),new(x,y+r),new(x-r,y)},c);
     }
-    void Box(float x,float y,float w,float h,Color col,float edge=5){
-        DrawColoredPolygon(new Vector2[]{new(x+edge,y),new(x+w-edge,y),new(x+w,y+edge),new(x+w,y+h-edge),
-            new(x+w-edge,y+h),new(x+edge,y+h),new(x,y+h-edge),new(x,y+edge)},col);
-    }
+    void Box(float x,float y,float w,float h,Color col,float edge=5)=>
+        Inlay.Panel(this,new(x,y,w,h),col,edge);
     void Backdrop(bool top,float height){
         float y=top?0:Size.Y,dy=top?height:-height;
         var a=Shade(top?.55f:.62f);var b=Shade(0);
@@ -79,7 +77,11 @@ public partial class FieldGuide : Control {
             if(d%45==0)Ink(Expedition.CompassPoint(d/45),bold,17,x,38,a,true);
             else Stroke(new(x,36),new(x,d%15==0?26:31),a,1.6f);
         }
-        Diamond(cx,49,6,Shade(.74f));Diamond(cx,49,4.4f,amber);
+        Stroke(new(cx-163,48),new(cx-10,48),new Color(parchment,.35f),1);
+        Stroke(new(cx+10,48),new(cx+163,48),new Color(parchment,.35f),1);
+        Diamond(cx-168,48,2.7f,amber);
+        Diamond(cx+168,48,2.7f,amber);
+        Diamond(cx,48,7,Shade(.74f));Diamond(cx,48,5,amber);Diamond(cx,48,2,night);
     }
     void Message(string txt,float baseline,Color c){
         if(string.IsNullOrEmpty(txt))return;

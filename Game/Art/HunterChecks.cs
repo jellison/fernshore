@@ -32,6 +32,23 @@ public partial class StrideCheck
                 if(!rig.GetBonePose(j).IsFinite())throw new Exception("Invalid hunter pose at "+state);
         }
         void Require(bool ok,string message){if(!ok)throw new Exception("Utahraptor "+message);}
+        // On level ground each knee and hock should track its own foot.
+        // Allow a little outward motion as the sickle claw comes through.
+        var legs=new[]{(left,rig.FindBone("Shin.L"),rig.FindBone("Hock.L")),
+                       (right,rig.FindBone("Shin.R"),rig.FindBone("Hock.R"))};
+        float spread=0,flare=0;
+        foreach(float speed in new[]{0f,1.55f,3.6f,6.65f,10f}){
+            for(int i=0;i<120;i++){
+                Step(speed,"chase",0);
+                spread=Max(spread,Abs(Joint(left).X-Joint(right).X));
+                foreach(var (foot,knee,hock) in legs){
+                    float x=Joint(foot).X;
+                    flare=Max(flare,Max(Abs(Joint(knee).X-x),Abs(Joint(hock).X-x)));
+                }
+            }
+        }
+        Require(spread<.405f && flare<.095f,"wide stance or bowed legs during locomotion");
+        GD.Print($"Utahraptor   widest foot placement {spread:F3} m, largest lateral knee or hock offset {flare:F3} m");
         for(int i=0;i<72;i++)Step(1.55f,"patrol",0);
         float warning=0,opened=0;
         for(int i=0;i<=135;i++){

@@ -236,6 +236,7 @@ public partial class Expedition
         u.Skin.HoldSpear(u.Held=="spear",JabPhase(u),u.JabShoulder);
         u.Skin.HoldAxe(u.Held=="axe",ChopPhase(u));
         u.Skin.HoldPipe(u.Held=="pipe",u.Focus,Recoil(u),u.Look);
+        u.Skin.Carry(u.Held, u==me ? ToolStroke() : 0);
         bool airborne=IsGuest ? u.Body.Position.Y-Land.Height(u.Body.Position.X,u.Body.Position.Z)>.16f : !u.Body.IsOnFloor();
         u.Skin.Animate(dt,speed,airborne,dodging);
     }

@@ -14,6 +14,10 @@ public partial class WalkerVisual : Node3D
     private Transform3D handRest;
     private bool wieldAxe,wieldSpear,shoulderJab;
     private float chop,jab;
+    private MeshInstance3D carried;
+    private float stroke, reach;
+    private string item;
+    private static readonly Vector3 GripCenter = new(-.318f,.800f,.058f);
     private Transform3D inverseHead;
     private Vector3 last;
     private float phase,clock,speed,motion,run,dash,air,grip,raise,dodge,heading,lastYaw,turn;
@@ -39,6 +43,19 @@ public partial class WalkerVisual : Node3D
         inverseHead=Rig.GetBoneGlobalRest(figure.Head).AffineInverse();
         cape=Rig.FindBone("Cape");
         Pose(0,0,0);
+    }
+
+    internal void Carry(string key,float swing)
+    {
+        stroke=swing;
+        if(key==item)return;
+        item=key is "hammer" or "hoe" or "bloom"?key:null;
+        if(item==null){
+            if(carried!=null)carried.Visible=false;
+            return;
+        }
+        if(carried==null) Rig.AddChild(carried=FieldKit.Part("Carried"));
+        carried.Mesh=FieldKit.Shape(item);
     }
 
     public void HoldSpear(bool equipped,float phase,bool shoulder=false){
@@ -77,6 +94,7 @@ public partial class WalkerVisual : Node3D
         run=MoveToward(run,SmoothStep(1.53f,4.34f,speed),dt*5.65f);
         dash=MoveToward(dash,SmoothStep(4.9f,7.25f,speed),dt*4.7f);
         grip=MoveToward(grip,held?1:0,dt*6.8f);
+        reach=MoveToward(reach,item!=null && !held?1:0,dt*7);
         raise=MoveToward(raise,aim || held && kick>0?1:0,dt*8.2f);
         dodge=MoveToward(dodge,dodging?1:0,dt*(dodging?11:6.5f));
         air=MoveToward(air,airborne?1:0,dt*8.8f);
@@ -147,6 +165,7 @@ public partial class WalkerVisual : Node3D
         else if(spear!=null)spear.Visible=false;
         figure.Resolve();
 
+        if(reach>0&&!wieldAxe&&!wieldSpear&&!held)RightHand(moving);
         // Follow the same editable height field as the collider. Drop out of
         // alignment on raised structures, in flight or in a flat study scene.
         float level=land==null?0:land.Height(last.X,last.Z)-last.Y;
@@ -164,7 +183,7 @@ public partial class WalkerVisual : Node3D
 
     private void JabPose()
     {
-        if(spear==null)Rig.AddChild(spear=new MeshInstance3D{Name="FlintSpear",Mesh=HandGear.SpearMesh(),Layers=3});
+        if(spear==null)Rig.AddChild(spear=new MeshInstance3D{Name="FlintSpear",Mesh=FieldKit.Shape("spear"),MaterialOverride=FieldKit.Paint,Layers=3});
         spear.Visible=true;
         var (draw,thrust)=HandGear.JabWeights(jab);
         var facing=new Basis(Vector3.Up,-heading);
@@ -193,7 +212,7 @@ public partial class WalkerVisual : Node3D
 
     private void ChopPose()
     {
-        if(axe==null)Rig.AddChild(axe=new MeshInstance3D{Name="FlintAxe",Mesh=HandGear.AxeMesh(),Layers=3});
+        if(axe==null)Rig.AddChild(axe=new MeshInstance3D{Name="FlintAxe",Mesh=FieldKit.Shape("axe"),MaterialOverride=FieldKit.Paint,Layers=3});
         axe.Visible=true;
         var (wind,strike)=HandGear.ChopWeights(chop);
         var pose=figure.Pose;
@@ -263,6 +282,29 @@ public partial class WalkerVisual : Node3D
         pose[cape].Basis=drape.Inverse()*settle*drape*pose[cape].Basis;
     }
 
+    private void RightHand(float moving)
+    {
+        // Follow the body bounce and retain a little natural arm swing.
+        // Solve to the grip first, then attach to the resolved hand so the
+        // item stays in the fist even at the limb's reach limit.
+        var rest=handRest.AffineInverse();
+        var hand=rightArm.Contact*rest;
+        var palm=hand*GripCenter;
+        var target=new Vector3(-.405f,.984f,.285f)+
+            (palm-GripCenter)*(.13f+.18f*moving)+
+            new Vector3(.065f,-.083f,.185f)*stroke;
+        var turn=new Basis(Vector3.Right,-.53f+.56f*stroke);
+        var hold=new Transform3D(turn,target-turn*GripCenter);
+        rightArm.Reach(rightArm.Contact.InterpolateWith(hold*handRest,SmoothStep(0,1,reach)));
+        figure.Resolve();
+        if(item==null)return;
+        carried.Visible=reach>.35f;
+        var gripPose=rightArm.Contact*rest;
+        var angle=new Basis(Vector3.Up,Pi+.52f)*new Basis(Vector3.Right,1.17f-1.37f*stroke)
+            *new Basis(Vector3.Forward,item=="bloom"?0:1.54f);
+        carried.Transform=new Transform3D(gripPose.Basis*turn.Inverse()*angle,gripPose*GripCenter);
+    }
+
     private void UpdatePipe()
     {
         if(wieldAxe||wieldSpear||grip<.78f)
@@ -272,10 +314,8 @@ public partial class WalkerVisual : Node3D
         }
         if(pipe==null)
         {
-            var source=GD.Load<PackedScene>("res://Art/Reed.glb").Instantiate<Node3D>();
-            var reed=(MeshInstance3D)source.FindChild("ReedPipe",true,false);
-            Rig.AddChild(pipe=new MeshInstance3D {Name="ReedPipe",Mesh=reed.Mesh,Layers=3});
-            source.Free();
+            Rig.AddChild(pipe=FieldKit.Part("ReedPipe"));
+            pipe.Mesh=FieldKit.Shape("pipe");
         }
         pipe.Visible=true;
         float low=1-SmoothStep(0,1,raise);

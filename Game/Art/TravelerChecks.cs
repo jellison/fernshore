@@ -67,6 +67,22 @@ internal static class TravelerChecks
             walker.HoldPipe(false,false,0);
             for(int i=0;i<40;i++)Tick(Vector3.Zero);
             Require(!((Node3D)walker.FindChild("ReedPipe",true,false)).Visible,"holstered pipe remained visible");
+            foreach(string key in new[]{"hammer","hoe","bloom"})
+            {
+                for(int i=0;i<55;i++)
+                {
+                    walker.Carry(key,Mathf.Sin(i*Mathf.Pi/54));
+                    Tick(Vector3.Forward*4.7f);
+                    if(i<8)continue;
+                    var item=(MeshInstance3D)walker.FindChild("Carried",true,false);
+                    Require(item.IsVisibleInTree() && item.Mesh==FieldKit.Shape(key),key+" did not equip");
+                    Require(item.GlobalPosition.DistanceTo(Grip(rig,-1))<.002f,key+" separated from palm");
+                }
+            }
+            walker.Carry(null,0);
+            for(int i=0;i<16;i++)Tick(Vector3.Zero);
+            Require(!((Node3D)walker.FindChild("Carried",true,false)).Visible,"stowed tool remained visible");
+            GD.Print("PASS  Three hand items stayed within 2 mm of the palm during running and use");
             Vector3 top=default;
             for(int i=0;i<=60;i++){
                 walker.HoldAxe(true,i/60f);

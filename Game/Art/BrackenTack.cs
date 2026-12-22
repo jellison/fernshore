@@ -12,12 +12,11 @@ internal sealed class BrackenTack
     private MeshInstance3D _saddle, _panniers, _logs, _cloth, _frame;
     private MountedTraveler _rider;
     private static Parts _parts;
-    private static ShaderMaterial _surface;
 
     // The imported mantle is weighted to the same named bones as the animal.
     // Cache just its resources, so the export skeleton never runs in-game.
     private sealed record Parts(Mesh Saddle, Mesh Bags, Mesh Mantle, Skin Binding,
-                                Mesh Frame, Mesh Short, Mesh Full)
+                                Mesh Frame, Mesh Short, Mesh Full, Mesh RearShort, Mesh RearFull)
     {
         public static Parts Load()
         {
@@ -26,7 +25,8 @@ internal sealed class BrackenTack
                 MeshInstance3D Part(string name) => (MeshInstance3D)source.FindChild(name, true, false);
                 var mantle = Part("Mantle");
                 return new(Part("Tree").Mesh, Part("Bags").Mesh, mantle.Mesh, mantle.Skin,
-                    Part("PackFrame").Mesh, Part("ShortLoad").Mesh, Part("FullLoad").Mesh);
+                    Part("PackFrame").Mesh, Part("ShortLoad").Mesh, Part("FullLoad").Mesh,
+                    Part("RearShortLoad").Mesh, Part("RearFullLoad").Mesh);
             } finally {
                 source.Free();
             }
@@ -35,7 +35,7 @@ internal sealed class BrackenTack
 
     private static readonly Transform3D Socket =
         new Transform3D(new Basis(Vector3.Up, Mathf.Pi), Vector3.Zero) *
-        new Transform3D(new Basis(Vector3.Right, -.137f), new(0, 2.397f, -.578f));
+        new Transform3D(new Basis(Vector3.Right, -.137f), new(0, 2.397f, -.578f)).TranslatedLocal(Vector3.Up * .168f);
 
     public BrackenTack(Node3D visual, Skeleton3D rig)
     {
@@ -50,11 +50,10 @@ internal sealed class BrackenTack
     private void Fit()
     {
         _parts ??= Parts.Load();
-        _surface ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://Art/Traveler.gdshader") };
         _visual.AddChild(_seat = new Node3D { Name = "BrackenTack" });
         MeshInstance3D Attach(string name, Mesh mesh)
         {
-            var part = new MeshInstance3D { Name = name, Mesh = mesh, Layers = 3, MaterialOverride = _surface, Visible = false };
+            var part = new MeshInstance3D { Name = name, Mesh = mesh, Layers = 3, MaterialOverride = FieldKit.Paint, Visible = false };
             _seat.AddChild(part);
             return part;
         }
@@ -64,7 +63,7 @@ internal sealed class BrackenTack
         _logs = Attach("Timber", null);
         _cloth = new MeshInstance3D {
             Name = "Mantle", Mesh = _parts.Mantle, Skin = _parts.Binding,
-            Skeleton = "..", Layers = 3, MaterialOverride = _surface, ExtraCullMargin = 1.5f, Visible = false
+            Skeleton = "..", Layers = 3, MaterialOverride = FieldKit.Paint, ExtraCullMargin = 1.5f, Visible = false
         };
         _rig.AddChild(_cloth);
         Update(0,0,0);
@@ -80,7 +79,9 @@ internal sealed class BrackenTack
         _frame.Visible = gear == "harness";
         _cloth.Visible = _panniers.Visible = gear != null;
         _logs.Visible = gear != null && bundles > 0;
-        _logs.Mesh = !_logs.Visible ? null : bundles == 1 ? _parts.Short : _parts.Full;
+        _logs.Mesh = !_logs.Visible ? null :
+            gear == "saddle" ? (bundles == 1 ? _parts.RearShort : _parts.RearFull) :
+            bundles == 1 ? _parts.Short : _parts.Full;
     }
 
     public void SetRider(bool mounted)

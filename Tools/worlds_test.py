@@ -126,6 +126,21 @@ def run(root):
             "Named games touched the legacy coast slots")
     print("PASS  Reopened by ID, restored the visitor and harvest, preserved both other saves byte for byte.")
 
+    # Load an equipped pre-spear save through the same path as a returning guest.
+    old = json.loads(first_path.read_bytes())
+    old["State"]["WorldName"] = "knife"
+    visitor = old["State"]["Frame"]["Users"][0]
+    visitor["Bag"]["knife"] = 1
+    visitor["Belt"] = [None, "knife"] + [None] * 6
+    visitor["Selected"] = 1
+    first_path.write_text(json.dumps(old), encoding="utf-8")
+    updated = visit(root, profile, "--world=" + first["World"])
+    owner = updated["Frame"]["Users"][0]
+    require(updated["WorldName"] == "knife" and owner["Selected"] == 1 and owner["Belt"][1] == "spear"
+            and owner["Bag"].get("spear") == 1 and "knife" not in owner["Bag"],
+            "Legacy tool migration must preserve names, inventory and selected slot")
+    print("PASS  Equipped knife upgrades to a spear in the same slot on rejoin.")
+
 
 if __name__ == "__main__":
     with TemporaryDirectory(prefix="fernshore-worlds-") as temp:

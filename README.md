@@ -6,6 +6,34 @@ Unpack the complete archive and launch **Fernshore.exe** on Windows or **Fernsho
 
 [Run from source](#run-from-source) · [Build a release](#build-a-release) · [Repository and releases](docs/REPOSITORY.md) · [Recovered milestones](docs/MILESTONES.md) · [Developer handoff](AGENTS.md)
 
+## Alderfall art preview
+
+This working build brings the [approved art direction](docs/ART-DIRECTION.md) into the main game on the 0.1.13 gameplay baseline. In a woodland, press **V** on foot to see Wren with the Finch face. Watch the Reedcrest herd near the start of seed **11209**. The lean Firecrest Utahraptor still roams and hunts.
+
+![The updated woodland, ranger and dinosaurs](docs/Alderfall.jpg)
+
+The same direction extends to the [coast, menus and field guide](docs/ART-DIRECTION.md#coast-and-interface) and [dropped gear and first aid](docs/ART-DIRECTION.md#field-gear-and-first-aid). Press **Tab** to inspect the inventory, **C** for recipes and **H** for the guide. The crest, sunlit edges, jade cloth and brass trim repeat across the world and interface.
+
+For new assets, start with the [Blender authoring workflow](docs/ASSET-WORKFLOW.md). It covers scripted construction, manual shape and weight refinement, safe re-export and in-game review. Run `python3 -B Tools/check_art.py` from the repository root to validate the Blender exports without starting the game.
+
+The [Alderfall building set](docs/ART-DIRECTION.md#building-set) applies to existing structures as well as new ones. In the Windows lodge preview, extract the complete ZIP and run **Visit-Lodge.cmd** for a 42-piece camp with separate saves. Press **F** at the porch chest and use **T** on the hammer. The 36 timber can stay in the chest while you build nearby. Launch **Fernshore.exe** for your usual worlds.
+
+In the Windows [Trail Kit preview](docs/ART-DIRECTION.md#trail-kit), launch **Ride-Out.cmd** to visit the same lodge with two tamed Parasaurs. Tide wears a riding saddle and Ochre carries 24 timber on a pack harness. The porch chest holds the tools, a reed pipe, darts and flowers. Try **V** with an axe in hand. Open the wide gate before riding out. The outfitted camp saves in its own `Outfit` folder.
+
+The [Understory preview](docs/ART-DIRECTION.md#understory) adds **Gather.cmd**. It opens a separate copy of seed **11209** with a short foraging trail. Open the chest on your right with **F**. Hover over the axe and spear and press **T** on each. Assign them to number keys in the satchel. Hold left click with the axe to fell a tree in four swings. Left-click with the spear for a close jab. Gather Duskbells and other ground resources with **E**. Sample progress stays in the `Grove` folder. Older saves carrying a flint knife load with the spear in its place.
+
+The Windows Firecrest preview includes **Meet-Rook.cmd**. This separate woodland save starts about six metres from the [revised Utahraptor](docs/ART-DIRECTION.md#asset-handoff). On the first visit he is distracted for 30 seconds. Walk around him to check his stance, then give him space. Normal hunting resumes when the timer ends. The preview saves progress in `Rook`.
+
+## Checking performance
+
+Press **F2** to toggle the upper-left counter. It measures rendered frames over about a second and shows the average frame time, pixel dimensions and game VSync setting. Green means at least **100 FPS** (10 ms per frame or less on average). Amber means below 100. **F1** hides the rest of the interface independently.
+
+In the Windows FPS preview, **Test-1440p.cmd** starts a separate copy of the outfitted lodge in `FrameTest` with the game's FPS limit and VSync off for that session. Check for **2560×1440** in the overlay. Larger screens use a centered borderless window. Smaller screens use their current fullscreen resolution. Let the scene settle, then ride into the woods and turn back toward the lodge. A driver-level frame limit can still cap the result.
+
+In the Firecrest preview **Test-Native.cmd** starts the same lodge scene in fullscreen at the desktop resolution with its own save in `Native`. Both test launchers disable the game frame cap and VSync for the session. Check the displayed dimensions before comparing a 3440×1440 ultrawide with 2560×1440.
+
+For a regular build, launch with `-- --fps` to show the counter immediately, `--disable-vsync --max-fps 0 -- --fps-1440p` for the 2560×1440 test or `--fullscreen --disable-vsync --max-fps 0 -- --fps` for the native test in your own worlds.
+
 ## Roaming wildlife
 
 Wild animals keep their identities as they travel. A chase can move the Utahraptor and a wild Parasaur into another clearing. When the chase ends each animal chooses its next walk from where it stopped. A whistle can draw the hunter away from camp. It can still wander back.
@@ -207,6 +235,7 @@ To check a P4.9 upgrade set `FERN_P49` to its standalone executable and run `pyt
 Run from `Game` after building. The first command checks the tools and hotbar. The second runs the full suite, including dodge timing, rescue and shelter. The third captures staged in-game views and requires a graphics display. Use normal play without a fixed timestep to evaluate performance.
 
 ```sh
+"$GODOT" --headless --fixed-fps 60 -- --verify --forage-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --tools-only
 "$GODOT" --headless --fixed-fps 60 -- --verify
 FERNSHORE_SHOTS="$PWD/../Builds/Frames" "$GODOT" --resolution 1600x900 --fixed-fps 15 -- --shoot --build-only
@@ -356,23 +385,29 @@ The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are
 | Game/Session/Hunt.cs, Rescue.cs and DangerState.cs | Roaming, pursuit, committed lunges, aid, injury deadlines and gear caches |
 | Game/Session/Drill.cs and Game/UI/DangerHud.cs | Practice island, threat cues and casualty markers |
 | Game/Art/RaptorVisual.cs and Game/Audio/CoastAudio.cs | Hunter animation and positional sound |
-| Game/Art/HaulArt.cs | Test scene props |
-| Game/UI/CargoPanel.cs and Satchel.cs | Inventory grids, item transfers, equipment and crafting controls |
+| Game/World/ForageArt.cs and Cuttings.cs | Gatherable plants, stone and timber, clipped sites and material effects |
+| Models/Forage.blend and Tools/MakeForage.py | Three paired variants per resource form and GLB export |
+| Game/Art/HaulArt.cs | Timber store and tool chest |
+| Models/Recovery.blend, Tools/MakeRecovery.py, Game/Art/RecoveryArt.cs | Dropped items, recovery markers and fitted first aid |
+| Game/UI/Inlay.cs and WorldMenu.cs | Shared panel painting and world selector |
+| Game/UI/CargoPanel.cs and Satchel.cs | Inventory grids, item transfers, equipment, stockpile and crafting controls |
 | Game/UI/Items, ItemDetails.cs and FieldNotes.cs | Item icons, hover details and journal instructions |
 | Game/World | Shared terrain samples and collision, seeded coast, rocks, forest, water, lighting and brush marker |
 | Game/Build | Placement, snap lattice, support checks, refunds, gate collision and procedural timber meshes |
 | Models/Bracken.blend, Hunter.blend, Traveler.blend | Editable Blender 4.3.2 models, rigs and actions |
+| Tools/ExportActors.py | Export the three Blender models into Builds/Actors for review |
+| Game/Art/Inkwood.cs, Paint.gdshader and Ink.gdshader | Atlas paint, persistent coat colors and tapered actor outlines |
 | Game/Art/MotionClip.cs | Shared 60 Hz action sampling for looping motion and timed strikes |
 | Game/Art/BrackenVisual.cs, ParasaurVisual.cs, ParasaurFeet.cs | Gait blending, feeding, alert, recovery, calls and contact with the ground |
 | Game/Art/BrackenTack.cs and Tools/MakeTrailGear.py | Fitted saddle, fabric, pack harness and cargo |
 | Game/Art/TravelerRig.cs, WalkerVisual.cs, MountedTraveler.cs | Boots, cape, hips, upper-body aiming, hands and saddle posture |
 | Game/Art/RideTake.cs and TrailTake.cs | Repeatable movement scenarios and recording |
 | Game/Art/LiveLens.cs and LivePose.cs | Camera and skeleton interpolation for interactive play |
-| Game/Art/StrideCheck.cs, CoastStudy.cs and Studio.cs | Movement checks, the review camera and the test shore |
+| Game/Art/StrideCheck.cs, AlderfallStudy.cs, CoastStudy.cs and Studio.cs | Movement checks, the review camera and the test shore |
 | Game/Art | Original models, pose curves, terrain contact, materials and gear |
 | Game/UI and Game/Audio | Field guide, compass, tool hints and environmental and action sounds |
 | Game/FieldCheck.cs and Game/Session/GridChecks.cs | Reproducible physics, gameplay and input checks, plus frame captures |
-| Tools | Game tests and optional gear and sound builders. The builders require NumPy and SciPy. Export model changes from the editable Blender files as glTF Binary with all actions at 60 fps. |
+| Tools | Asset checks, Blender exporters, gameplay tests and sound builders. Blender provides the Python modules for model authoring. Some audio scripts use NumPy and SciPy. |
 | docs | Original design 0.39, art studies, initial implementation brief and blank expedition log |
 | Notices | Engine, runtime and font notices |
 

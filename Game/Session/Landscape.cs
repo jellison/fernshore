@@ -10,6 +10,7 @@ public partial class Expedition {
         if(!IsTesting)throw new InvalidOperationException();
         var args=OS.GetCmdlineUserArgs();
         bool wide=args.Contains("--panorama");
+        bool cover=args.Contains("--cover");
         int which=int.TryParse(args.FirstOrDefault(a=>a.StartsWith("--plate="))?[8..],out var index)?index:-1;
         int num=0;
         Hud.Visible=false;ShowHud=false;
@@ -35,8 +36,16 @@ public partial class Expedition {
                     b.Body.Position=Surface(p,.04f);b.Body.Rotation=new(0,angle,0);
                     b.Skin.Animate(.1f,0,"well");
                 }
-                Pose(animal,at,Face((-right-forward*.38f).Normalized()));
-                Pose(other,at+forward*7.3f-right*3.2f,Face((right-forward*.15f).Normalized()));
+                if(cover){
+                    // Keep the crest and eyes clear of the title and save list.
+                    animal.Body.Hide();
+                    other.Skin.Posture("graze");
+                    Pose(other,at+right*.28f,Face((-right-forward*.53f).Normalized()));
+                    for(int i=0;i<16;i++)other.Skin.Animate(.05f,0,"well");
+                }else{
+                    Pose(animal,at,Face((-right-forward*.38f).Normalized()));
+                    Pose(other,at+forward*7.3f-right*3.2f,Face((right-forward*.15f).Normalized()));
+                }
                 var target=Surface(mark,1.72f);
                 view.Position=Surface(mark-forward*8.1f,1.23f);
                 view.LookAt(target);
@@ -51,6 +60,98 @@ public partial class Expedition {
                 picture.SaveJpg(Path.Combine(dir,$"Glade{num:00}.jpg"),.984f);
                 RenderingServer.RenderLoopEnabled=false;
             }
+        }
+        RenderingServer.RenderLoopEnabled=true;
+    }
+
+    // Same seed, cameras and actor marks across art revisions. Only the first
+    // two views use player input. The remaining views are posed, as in Landscapes.
+    public async Task WoodlandArt(string folder) {
+        if(!IsTesting)throw new InvalidOperationException();
+        RenderingServer.RenderLoopEnabled=false;
+        Rebuild(11209,true,"Art check");
+        var start=Land.Landing;
+        SetPause(false);
+        SetCamera(0,-.13f);
+        await Step(10);
+        async Task Frame(string name){
+            RenderingServer.RenderLoopEnabled=true;
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            using var image=GetViewport().GetTexture().GetImage();
+            if(image.SaveJpg(Path.Combine(folder,name+".jpg"),.977f)!=Error.Ok)
+                throw new IOException("Could not write "+name);
+            GD.Print($"Photo {name}  {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)} primitives  {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} calls");
+            RenderingServer.RenderLoopEnabled=false;
+        }
+        if(OS.GetCmdlineUserArgs().Contains("--walk-in")){
+            // Continuous third-person play, using the untouched spawn and AI.
+            bool sample=OS.GetCmdlineUserArgs().Contains("--sample-take");
+            Tap(Key.V);
+            Input.ActionPress("walk_w");
+            for(int i=0;i<180;i++){
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                float turn=Mathf.SmoothStep(0,1,(i-34)/93f);
+                SetCamera(1.12f*turn,-.14f-.10f*turn);
+                if(i==133)Input.ActionRelease("walk_w");
+                if(!sample || i%24==0)await Frame($"Walk{i:000}");
+            }
+            RenderingServer.RenderLoopEnabled=true;
+            return;
+        }
+        await Frame("Landing");
+        Tap(Key.V);
+        Input.ActionPress("walk_w");
+        await Step(118);
+        Input.ActionRelease("walk_w");
+        await Frame("Explorer");
+        SetPause(true);
+        Hud.Visible=false;
+        var view=new Camera3D{Fov=46,Near=.06f,Far=550};
+        island.AddChild(view);
+        view.MakeCurrent();
+        async Task Look(string name,Vector2 from,float height,Vector2 at,float focus){
+            view.Position=Surface(from,height);
+            view.LookAt(Surface(at,focus));
+            await Frame(name);
+        }
+        var spot=Flat(Walker.Position);
+        await Look("Finch",spot+new Vector2(.67f,-2.1f),1.52f,spot,1.18f);
+        traveler.Hide();
+        foreach(var patch in patchArt)patch.Hide();
+        foreach(var b in herd)b.Body.Hide();
+        hunter.Hide();
+        var animal=herd[1];
+        animal.Body.Show();
+        animal.Body.Position=Surface(start+new Vector2(1.63f,-1.2f),.03f);
+        animal.Body.Rotation=new Vector3(0,1.28f,0);
+        animal.Skin.Posture("alert");
+        for(int i=0;i<20;i++)animal.Skin.Animate(.05f,0,"well");
+        traveler.Show();
+        Walker.Position=Surface(start+new Vector2(-1.52f,2.4f),.02f);
+        traveler.Rotation=new Vector3(0,-.56f,0);
+        for(int i=0;i<30;i++)traveler.Animate(.05,0);
+        await Look("Reedcrest",start+new Vector2(.05f,6.8f),1.61f,start,1.55f);
+        animal.Body.Hide();
+        hunter.Show();
+        hunter.Position=Surface(start+new Vector2(1.38f,-.27f),.012f);
+        hunter.Rotation=new Vector3(0,1.92f,0);
+        raptor.Pose(.05f,0,"warning",.58f);
+        await Look("Firecrest",start+new Vector2(-.57f,6.42f),1.09f,start+new Vector2(.22f,0),1.2f);
+        traveler.Hide();
+        hunter.Hide();
+        foreach(var b in herd){
+            b.Body.Show();
+            var index=b.State.Pattern;
+            b.Body.Position=Surface(start+new Vector2((index-1.5f)*3.95f,(index%2)*2),.03f);
+            b.Body.Rotation=new Vector3(0,2.62f,0);
+            b.Skin.Animate(.05f,0,"well");
+        }
+        await Look("Herd",start+new Vector2(0,15),2.32f,start,1.81f);
+        foreach(var b in herd)b.Body.Hide();
+        for(int i=0;i<4;i++){
+            var bearing=Vector2.Up.Rotated(1.57f*i);
+            var center=start+bearing*18;
+            await Look("Wood"+i,center-bearing*7,1.74f,center,1.29f);
         }
         RenderingServer.RenderLoopEnabled=true;
     }

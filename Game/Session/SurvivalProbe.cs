@@ -114,7 +114,7 @@ public partial class Expedition {
                 Expect(plant?.Id==field.Spots[first].Id&&Known("axe")&&!Known("saddle"),
                     "Local driftwood, flint and fiber leave the saddle undiscovered");
                 Tap(Key.E);await Step(3);
-                Expect(Have("timber")==0&&patchArt[first].Visible,"Bare hands cannot harvest a windfall");
+                Expect(Have("timber")==0&&patchArt[first].Gatherable,"Bare hands cannot harvest a windfall");
                 Tap(Key.C);Tap(Key.Key6);Tap(Key.Key8);Tap(Key.Tab);await Step(3);
                 Expect(Have("axe")==1&&Have("hoe")==1&&Have("stone")==0&&Have("wood")==2,
                     "Crafted an axe and a hoe from foraged supplies");
@@ -179,6 +179,17 @@ public partial class Expedition {
                 var logs=Enumerable.Range(0,field.Spots.Length)
                     .Where(i=>field.Spots[i] is {Kind:"timber",Shore:false})
                     .OrderByDescending(i=>field.Spots[i].Z).ToArray();
+                async Task AimHauler(){
+                    var target=b.Body.Position+Vector3.Up*1.37f;
+                    if(!shoulder){await AimAt(target);return;}
+                    // The trunk remains targetable after the first cut. Center the
+                    // offset shoulder ray on the pack instead of aiming from the eyes.
+                    var delta=target-(Walker.Position+Vector3.Up*1.65f);
+                    float range=Flat(delta).Length();
+                    float swing=Mathf.Asin(Mathf.Min(1,.91f/range));
+                    SetCamera(Face(Flat(delta))+swing,Mathf.Atan2(delta.Y,range*Mathf.Cos(swing)));
+                    await Step(3);
+                }
                 async Task OpenPack(){
                     await AimAt(b.Body.Position+Vector3.Up*1.35f);Tap(Key.F);await Step(3);
                     Expect(Hud.PackOpen&&CargoId==a.Id,"Opened "+b.Name+"'s pack on the trail");
@@ -198,7 +209,7 @@ public partial class Expedition {
                         // Use the shoulder view on the first pickup and the
                         // return leg. Switch back to first person for danger.
                         if(i is 0 or 3)Tap(Key.V);
-                        await AimAt(b.Body.Position+Vector3.Up*1.35f);
+                        await AimHauler();
                         Expect(subject==b && !Hud.SatchelOpen && TrailTransferHint?.StartsWith("T ")==true,
                             "The selected hauler offers a field transfer");
                         if(i==0 && capture){
@@ -246,7 +257,7 @@ public partial class Expedition {
                 foreach(var point in trail.Reverse())await Walk(point);
                 await Walk(new(0,-3));await Walk(new(2,7));await Step(105);
                 if(trailRun){
-                    await AimAt(b.Body.Position+Vector3.Up*1.35f);
+                    await AimHauler();
                     Expect(subject==b && a.Leader==PlayerId && !Hud.SatchelOpen &&
                         a.Pack.Items["timber"]==24 && Stock.LargestHaul==0 && TrailTransferHint?.StartsWith("T ")==true,
                         "Returned with the loaded follower and a valid unload destination");

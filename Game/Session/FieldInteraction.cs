@@ -123,7 +123,7 @@ public partial class Expedition {
             plant=trunk;best=score;
         }
         for(int i=0;!whistle&&i<patchArt.Count;i++){
-            var obj=patchArt[i];if(!obj.Visible)continue;
+            var obj=patchArt[i];if(!obj.Gatherable)continue;
             var patch=field.Spots[i];
             if(!Harvestable(patch))continue;
             var low=patch.Kind is "wood" or "stone" or "timber";

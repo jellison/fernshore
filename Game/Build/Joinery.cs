@@ -9,7 +9,6 @@ using System.Collections.Generic;
 public static class Joinery
 {
     private static readonly Dictionary<(Piece, bool), ArrayMesh> Models = new();
-    private static StandardMaterial3D finish;
 
     public static Node3D Model(Piece kind, bool open, Color? preview = null)
     {
@@ -41,13 +40,13 @@ public static class Joinery
         private static readonly int[] Sides = { -1, 1 };
         private static readonly Color[] Planks =
         {
-            new("987659"), new("a28060"), new("957257"), new("9d7955"),
-            new("a98562"), new("89684b"), new("947351"), new("ae8967")
+            new("b06136"), new("c17a48"), new("b16037"), new("c87442"),
+            new("d78b52"), new("9d4f32"), new("b36838"), new("d78548")
         };
-        private static readonly Color Heart = new("714930"), Oak = new("805b40"),
-            Foot = new("50372a"), Pitch = new("352820"), Copper = new("bc8d50"),
-            Patina = new("396662"), Wax = new("ceac72"), Iron = new("41484a");
-        private const int Strips = Timber.Builder.Strips;
+        private static readonly Color Heart = new("633330"), Oak = new("92422a"),
+            Foot = new("412532"), Pitch = new("251c23"), Copper = Carpentry.Brass,
+            Patina = new("1c605e"), Wax = new("f5bb63"), Iron = new("26323d");
+        private const int Strips = Carpentry.Strips;
         private int board;
 
         public ArrayMesh Finish()
@@ -61,13 +60,7 @@ public static class Joinery
             data[(int)Mesh.ArrayType.Index] = indices.ToArray();
             var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data);
-            finish ??= new StandardMaterial3D
-            {
-                VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true,
-                AlbedoTexture = Timber.Builder.WoodAtlas(),
-                Roughness = .85f, MetallicSpecular = .24f
-            };
-            mesh.SurfaceSetMaterial(0, finish);
+            mesh.SurfaceSetMaterial(0, Carpentry.Finish());
             return mesh;
         }
 
@@ -81,7 +74,7 @@ public static class Joinery
                 vertices.Add(point);
                 normals.Add(flip ? normal : -normal);
                 colors.Add(color);
-                uv.Add(new(.5f/Strips, .5f));
+                uv.Add(Carpentry.Plain);
             }
             // Godot uses clockwise winding on visible faces.
             for (int i=2; i<corners.Length; i++)
@@ -118,11 +111,24 @@ public static class Joinery
                 face = MathF.Abs(axis.Z) > .95f ? Vector3.Up : Vector3.Back;
             Vector3 u = face.Cross(axis).Normalized(), v = axis.Cross(u);
             float w = width*.5f, d = depth*.5f;
-            float e = MathF.Min(.012f, MathF.Min(w,d)*(timber ? .25f : .38f));
+            float e = MathF.Min(.015f, MathF.Min(w,d)*(timber ? .25f : .38f));
             Vector3[] Section(Vector3 p) => new[] {
                 p-u*(w-e)+v*d, p+u*(w-e)+v*d, p+u*w+v*(d-e), p+u*w-v*(d-e),
                 p+u*(w-e)-v*d, p-u*(w-e)-v*d, p-u*w-v*(d-e), p-u*w+v*(d-e)
             };
+            if (!timber && MathF.Min(width,depth)<.047f)
+            {
+                Vector3[] Flat(Vector3 p)=>new[]{p-u*w-v*d,p+u*w-v*d,p+u*w+v*d,p-u*w+v*d};
+                var bottom=Flat(a);
+                var top=Flat(b);
+                for(int i=0;i<4;i++){
+                    int j=(i+1)%4;
+                    Face((bottom[i]+bottom[j])*.5f-a,color,bottom[i],bottom[j],top[j],top[i]);
+                }
+                Face(-axis,color,bottom);
+                Face(axis,color,top);
+                return;
+            }
             var start = Section(a);
             var end = Section(b);
             int grain = timber ? ++board : 0;
@@ -131,7 +137,9 @@ public static class Joinery
                 int j = (i+1)%8;
                 var hint = (start[i]+start[j])*.5f-a;
                 bool flat = i%2 == 0;
-                BoardFace(hint, flat ? color : color.Lightened(.048f),
+                float up=hint.Normalized().Y;
+                var cut=up<-.2f ? color.Darkened(.58f) : color.Lightened(up>.2f?.19f:.06f);
+                BoardFace(hint, flat ? color : cut,
                     start[i],start[j],end[j],end[i],flat ? grain : 0);
             }
             Face(-axis, color, start);
@@ -144,21 +152,13 @@ public static class Joinery
             Vector3 u = (MathF.Abs(normal.Y) > .95f ? Vector3.Right : Vector3.Up)
                 .Cross(normal).Normalized();
             Vector3 v = normal.Cross(u);
-            var baseRing = new Vector3[8];
-            var cap = new Vector3[8];
-            for (int i=0; i<8; i++)
-            {
-                float angle = Mathf.Tau*i/8;
-                Vector3 r = (u*MathF.Cos(angle) + v*MathF.Sin(angle))*radius;
-                baseRing[i] = seat+r;
-                cap[i] = seat+r*.68f+normal*radius*.44f;
+            // A raised six-sided head with a warm upper facet.
+            Vector3 Edge(int i){
+                float angle=Mathf.Tau*i/6;
+                return seat+(u*MathF.Cos(angle)+v*MathF.Sin(angle))*radius;
             }
-            for (int i=0; i<8; i++)
-            {
-                int j = (i+1)%8;
-                Face(baseRing[i]-seat,metal.Darkened(.26f),baseRing[i],baseRing[j],cap[j],cap[i]);
-            }
-            Face(normal,metal,cap);
+            for(int i=0;i<6;i++)
+                Face(normal,i<3?metal:metal.Darkened(.32f),Edge(i),Edge(i+1),seat+normal*radius*.62f);
         }
 
         public void Foundation()
@@ -214,17 +214,8 @@ public static class Joinery
         // exposed split edges and lower cut show above the roof decking.
         private void Shake(int side, float x0, float x1, float y, float z0, float z1, Color tint)
         {
-            Vector3 A(float x,float z) => new(side*x,y-x*.485f,z);
-            Vector3 a=A(x0,z0), b=A(x0,z1), c=A(x1,z1), d=A(x1,z0);
-            // The exposed rake at the end of a row must meet the underlying
-            // decking even above the thickest overlap near the ridge.
-            Vector3 down = Vector3.Down*.046f;
-            Vector3 edge = Vector3.Down*(y-2.664f);
-            BoardFace(Vector3.Up,tint,a,b,c,d,++board);
-            Face(Vector3.Right*side,tint.Darkened(.26f),d,c,c+down,d+down);
-            Vector3 far = z1>.99f ? edge : down, near = z0<-.99f ? edge : down;
-            Face(Vector3.Back,tint.Darkened(.14f),b,c,c+far,b+far);
-            Face(Vector3.Forward,tint.Darkened(.14f),a,d,d+near,a+near);
+            Carpentry.Shake(Face,(a,b,c,d)=>BoardFace(Vector3.Up,tint,a,b,c,d,++board),
+                side,.485f,x0,x1,y,z0,z1,z1>.99f || z0<-.99f ? y-2.664f : .046f,tint);
         }
 
         public void Roof()
@@ -254,7 +245,7 @@ public static class Joinery
                             -1f + (i+1)*.25f - (row%2)*.125f + (split.NextSingle()-.5f)*.048f;
                         float end = start+.294f+split.NextSingle()*.018f;
                         float lift = .042f*(3-row)+split.NextSingle()*.006f;
-                        var color = Planks[split.Next(8)].Lerp(new Color("69655d"),.44f);
+                        var color = Carpentry.Shingles[split.Next(8)];
                         // Offset the rake a fraction per layer to avoid
                         // coplanar faces where the upper row laps the lower.
                         float setback=row*.0018f;
@@ -265,6 +256,7 @@ public static class Joinery
                 }
             }
             Board(new(0,2.807f,-.999f),new(0,2.807f,.999f),.145f,.116f,Heart);
+            Board(new(0,2.887f,-.998f),new(0,2.887f,.998f),.168f,.059f,Patina,false);
             foreach (int s in Sides)
             {
                 float z=s*.935f;
@@ -276,8 +268,20 @@ public static class Joinery
                     Board(new(edge*.364f,2.177f,z),new(0,2.476f,z),.062f,.07f,Oak);
                     Peg(new(edge*.812f,2.175f,s*.998f),Vector3.Back*s,.024f,Copper);
                 }
-                // Copper-set timber pin at the king post.
-                Peg(new(0,2.586f,s*.998f),Vector3.Back*s,.029f,Copper);
+                // A deep fascia frames the lighter cedar edge of each gable.
+                foreach(int edge in Sides){
+                    Board(new(0,2.78f,s*.973f),new(edge*.987f,2.248f,s*.973f),.126f,.053f,Heart);
+                    Board(new(0,2.813f,s*.999f),new(edge*.987f,2.281f,s*.999f),.033f,.012f,Wax,false);
+                }
+                var n=Vector3.Back*s;
+                void Tile(float w,float h,float depth,Color tint)
+                {
+                    Vector3 P(float x,float dy)=>new(x,2.545f+dy,s*depth);
+                    Face(n,tint,P(0,h),P(w,.015f),P(0,-h),P(-w,.015f));
+                }
+                Tile(.196f,.266f,1.018f,Copper);
+                Tile(.165f,.23f,1.022f,Carpentry.Pine);
+                Carpentry.Sprig(Face,new(0,2.55f,s*1.026f),s,.204f,.311f);
             }
         }
 
@@ -308,19 +312,29 @@ public static class Joinery
             for (int i=0; i<12; i++)
             {
                 float y=-.34f+(i+.5f)*.1975f;
-                Color tint = Planks[(i*5+1)%8].Darkened(i<2 ? .31f : .077f);
+                float shade=i switch { 0 or 1=>.46f, 2=>.32f, 3=>.195f, 10=>.16f, 11=>.37f, _=>.083f };
+                Color tint = Planks[(i*5+1)%8].Darkened(shade);
                 Board(new(-.846f,y,0),new(.846f,y,0),.196f,.132f,tint);
             }
             Board(new(-.843f,2.09f,0),new(.843f,2.09f,0),.12f,.174f,Heart);
             foreach (int f in Sides)
             {
+                Board(new(-.704f,1.966f,f*.083f),new(.704f,1.966f,f*.083f),.106f,.041f,Carpentry.Pine,false);
                 Board(new(-.84f,.136f,f*.083f),new(.84f,.136f,f*.083f),.128f,.042f,Foot);
                 Board(new(-.83f,2.094f,f*.096f),new(.83f,2.094f,f*.096f),.064f,.024f,Patina,false);
                 foreach (int s in Sides)
                 {
                     float x=.77f*s;
+                    // The short knee carries the lintel. Offset it behind the
+                    // pilaster and leave a reveal under the narrow brass line.
+                    Board(new(x,1.42f,f*.088f),new(.171f*s,2.025f,f*.088f),.126f,.056f,Heart);
+                    Board(new(x,1.46f,f*.119f),new(.197f*s,2.028f,f*.119f),.025f,.009f,Oak,false);
+                    Peg(new(.56f*s,1.63f,f*.116f),Vector3.Back*f,.025f,Copper);
+                    Peg(new(.31f*s,1.88f,f*.116f),Vector3.Back*f,.025f,Copper);
+
                     Board(new(x,-.34f,f*.102f),new(x,2.15f,f*.102f),.117f,.088f,Oak);
-                    foreach (float y in new[]{.198f,1.872f})
+                    Board(new(x,-.318f,f*.108f),new(x,.313f,f*.108f),.148f,.098f,Foot);
+                    foreach (float y in new[]{.328f,1.872f})
                     {
                         Board(new(x,y-.088f,f*.149f),new(x,y+.088f,f*.149f),.125f,.015f,Patina,false);
                         Board(new(x,y-.013f,f*.158f),new(x,y+.013f,f*.158f),.128f,.009f,Wax,false);
@@ -338,6 +352,8 @@ public static class Joinery
             foreach (int side in Sides)
             {
                 float jamb=.951f*side;
+                foreach(int f in Sides)
+                    Board(new(.10f*side,2.188f,f*.156f),new(.86f*side,2.188f,f*.156f),.014f,.009f,Copper,false);
                 Board(new(jamb,-.34f,0),new(jamb,2.1f,0),.096f,.262f,Oak);
                 Board(new(.845f*side,-.34f,-.138f),new(.845f*side,2.1f,-.138f),.20f,.072f,Heart);
                 foreach (float y in new[]{.198f,1.872f})
@@ -354,7 +370,7 @@ public static class Joinery
 
                 for (int i=0; i<4; i++)
                 {
-                    Color plank = Planks[(i*3+side+1)%8];
+                    Color plank = Carpentry.Shingles[(i*3+side+1)%8].Lightened(.035f);
                     float x = side*(.008f+(i+.5f)*.222f);
                     if (open)
                     {
@@ -389,32 +405,27 @@ public static class Joinery
                 {
                     float z=f*.056f;
                     Board(new(.067f*side,.084f,z),new(.067f*side,2.065f,z),.106f,.046f,Patina);
-                    Board(new(.808f*side,.386f,z),new(.175f*side,1.75f,z),.097f,.04f,Oak);
-                    Board(new(.071f*side,.91f,f*.093f),new(.071f*side,1.216f,f*.093f),.079f,.028f,
-                        Iron,false);
-                    Peg(new(.071f*side,1.17f,f*.108f),Vector3.Back*f,.024f,Copper);
-                    Peg(new(.071f*side,.95f,f*.108f),Vector3.Back*f,.014f,Copper);
-                    Loop(new(.071f*side,1.109f,f*.126f),.04f,.071f,.009f,Copper);
-                }
-            }
-        }
-
-        private void Loop(Vector3 center, float rx, float ry, float radius, Color color)
-        {
-            // A hammered oval pull with a flattened cross section.
-            const int count=14;
-            Vector3 Point(float a, float r, float z) =>
-                center+new Vector3((rx+r)*MathF.Cos(a),(ry+r)*MathF.Sin(a),z);
-            for (int i=0; i<count; i++)
-            {
-                float a=i*Mathf.Tau/count, b=(i+1)*Mathf.Tau/count;
-                foreach (int s in Sides)
-                {
-                    float h=s*radius;
-                    Face(Vector3.Back*s,color,Point(a,-radius,h),Point(b,-radius,h),
-                         Point(b,radius,h),Point(a,radius,h));
-                    Face((Point(a,0,0)-center)*s,color.Darkened(.16f),
-                         Point(a,h,-radius),Point(b,h,-radius),Point(b,h,radius),Point(a,h,radius));
+                    Board(new(.808f*side,.386f,z),new(.175f*side,1.75f,z),.119f,.04f,Heart);
+                    Board(new(.815f*side,.425f,f*.078f),new(.211f*side,1.747f,f*.078f),.019f,.01f,Wax,false);
+                    foreach (float h in new[]{.143f,1.989f}){
+                        Board(new(.021f*side,h,f*.06f),new(.889f*side,h,f*.06f),.138f,.054f,Foot);
+                        Board(new(.025f*side,h,f*.089f),new(.885f*side,h,f*.089f),.028f,.008f,Oak,false);
+                    }
+                    foreach(float t in new[]{.13f,.50f,.87f}){
+                        var seat=new Vector3((.808f-.633f*t)*side,.386f+t*1.364f,f*.081f);
+                        Peg(seat,Vector3.Back*f,.024f,Copper);
+                    }
+                    // Pulls sit on iron plates with flared upper and lower pins.
+                    float grip=.088f*side;
+                    Board(new(grip,.85f,f*.086f),new(grip,1.36f,f*.086f),.105f,.021f,Iron,false);
+                    Board(new(grip,.953f,f*.149f),new(grip,1.249f,f*.149f),.041f,.044f,Copper,false);
+                    foreach(int end in Sides)
+                    {
+                        float h=1.101f+.143f*end;
+                        Board(new(grip,h,f*.093f),new(grip,h,f*.153f),.063f,.055f,Carpentry.Bronze,false);
+                        Peg(new(grip,h,f*.165f),Vector3.Back*f,.034f,Copper);
+                        Peg(new(grip,h+.053f*end,f*.097f),Vector3.Back*f,.013f,Copper);
+                    }
                 }
             }
         }
@@ -457,7 +468,12 @@ public static class Joinery
                 float z=.137f*i;
                 float h=.789f-.0135f*i*i;
                 Board(new(-.648f,h-.059f,z),new(.648f,h-.059f,z),.136f,.118f,
-                    Planks[2+i],true,Vector3.Up);
+                    Carpentry.Shingles[2+i],true,Vector3.Up);
+            }
+            foreach(int f in Sides)
+            {
+                Board(new(-.641f,.698f,f*.352f),new(.641f,.698f,f*.352f),.041f,.023f,Copper,false);
+                Board(new(-.639f,.184f,f*.344f),new(.639f,.184f,f*.344f),.035f,.014f,Patina,false);
             }
             // Bent dark straps are continuous over the camber of the lid.
             foreach (int s in Sides)
@@ -479,15 +495,27 @@ public static class Joinery
             Board(new(0,.337f,.354f),new(0,.709f,.354f),.123f,.033f,Iron,false);
             Board(new(0,.394f,.374f),new(0,.678f,.374f),.079f,.014f,Copper,false);
             Board(new(-.066f,.599f,.378f),new(.066f,.599f,.378f),.037f,.024f,Wax,false);
-            Peg(new(0,.444f,.382f),Vector3.Back,.025f,Foot);
+            Peg(new(0,.45f,.382f),Vector3.Back,.027f,Foot);
+            Board(new(0,.445f,.384f),new(0,.404f,.384f),.024f,.006f,Pitch,false);
             foreach (int s in Sides)
             {
                 float x=.238f*s;
                 void Inlay(float w, float h, float z, Color color) => Face(Vector3.Back,color,
                     new(x-w,.355f,z),new(x,.355f+h,z),new(x+w,.355f,z),new(x,.355f-h,z));
-                Inlay(.094f,.135f,.342f,Patina);
-                Inlay(.052f,.091f,.344f,Wax);
-                Inlay(.029f,.054f,.346f,Patina);
+                Inlay(.134f,.165f,.342f,Foot);
+                Inlay(.124f,.153f,.344f,Copper);
+                Inlay(.11f,.137f,.346f,Carpentry.Pine);
+                Carpentry.Sprig(Face,new(x,.357f,.35f),1,.121f,.178f);
+                foreach(int f in Sides)
+                {
+                    var normal=Vector3.Back*f;
+                    foreach(float y in new[]{.184f,.507f})
+                    {
+                        float u=.448f*s;
+                        Board(new(u-.058f,y,.368f*f),new(u+.058f,y,.368f*f),.052f,.012f,Carpentry.Bronze,false);
+                        Peg(new(u,y,.375f*f),normal,.023f,Copper);
+                    }
+                }
             }
         }
     }
