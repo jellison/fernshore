@@ -1,49 +1,32 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
-varying vec2 soil;
+#include "res://World/Woodland.gdshaderinc"
 
-float grain(vec2 p){
-    vec3 v = fract(p.xyx * vec3(.1031,.1030,.0973));
-    v += dot(v,v.yzx+33.33);
-    return fract((v.x+v.y)*v.z);
-}
-
-float wash(vec2 p) {
-    vec2 b=floor(p);
-    vec2 t=fract(p);
-    t=t*t*(3.-2.*t);
-    return mix(mix(grain(b),grain(b+vec2(1,0)),t.x),
-               mix(grain(b+vec2(0,1)),grain(b+vec2(1,1)),t.x),t.y);
-}
-
+varying vec3 place;
 void vertex(){
-    soil = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+    place=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 }
-
 void fragment(){
-    // Layer broad bands of pigment, dry brush marks and wind-blown grit.
-    // Derivative filtering keeps the small details stable as the camera moves.
-    mat2 turn=mat2(vec2(.866,.5),vec2(-.5,.866));
-    vec2 p=turn*soil;
-    float size=length(fwidth(soil));
-    float close=1.-smoothstep(.05,.25,size);
-    float fine=1.-smoothstep(.014,.092,size);
-    float wash1=wash(p*vec2(.72,1.3));
-    float wash2=wash(soil*vec2(2.96,3.7)+wash1*1.7);
-    float brush=wash(p*vec2(8.7,16.4)+wash2*2.);
-    float smudge=wash((turn*p)*vec2(17.7,45.5)+vec2(brush,wash1)*2.);
-    float grit=grain(floor(p*73.));
-    float trail=smoothstep(.035,.155,COLOR.r-COLOR.g);
-    float lump=(.245*(wash1-.5)+.235*(wash2-.5))*close;
-    float dirt=((.25*(brush-.5)+.18*(smudge-.5))+.124*(grit-.5))*fine;
-    vec3 dye=COLOR.rgb*(.941+lump+dirt);
-    float verge=smoothstep(.43,.74,wash2+.25*(brush-.5));
-    dye=mix(dye,dye*vec3(.69,.83,.89), .54*verge*(1.-trail)*close);
-    float loose=smoothstep(.66,.82,mix(brush,smudge,.68));
-    dye=mix(dye,dye*vec3(.69,.58,.51),loose*fine*trail*.66);
-    dye+=vec3(.05,.033,.019)*fine*smoothstep(.69,.84,mix(smudge,grit,.36));
-    ALBEDO=OUTPUT_IS_SRGB ? dye : pow(dye,vec3(2.2));
-    vec3 face=normalize(cross(dFdy(VERTEX),dFdx(VERTEX)));
-    NORMAL=normalize(mix(NORMAL,face*sign(dot(NORMAL,face)),.18));
-    ROUGHNESS=1.0;
+    // Keep the generated trail, sand and scree masks. Project the same
+    // fractured pigment and moving patches of light as on the woodland.
+    vec3 broad=texture(strata,place.xz*.137).rgb;
+    vec3 chips=texture(strata,place.xz*.451).rgb;
+    float sun=sunlight(canopy(place));
+    float dry=smoothstep(.04,.116,COLOR.r-COLOR.g+.134*(broad.r-.5));
+    float dune=1.-smoothstep(.83,1.63,place.y+.45*(broad.r-.5));
+    float wet=1.-smoothstep(.03,.33,place.y+.17*(chips.g-.5));
+    float shale=smoothstep(.068,.33,1.-dot(NORMAL,VIEW_MATRIX[1].xyz));
+    vec3 turf=mix(vec3(.057,.196,.164),vec3(.565,.583,.204),
+                  clamp(.24+.35*sun+.91*(broad.r-.425),0.,1.));
+    vec3 dust=mix(vec3(.45,.27,.18),vec3(.95,.71,.4),
+                  .16+.36*sun+.79*(broad.r-.47));
+    dust+=vec3(.14,.104,.062)*smoothstep(.6,.67,chips.g);
+    dust*=1.-.29*smoothstep(.66,.73,chips.b);
+    vec3 c=mix(turf,dust,dry);
+    c=mix(c,vec3(.78,.55,.32)+vec3(.16,.18,.15)*broad.r,dune);
+    c=mix(c,vec3(.26,.31,.35)+.24*chips.g,shale*.72);
+    c=mix(c,COLOR.rgb,.25)+.18*(chips.b-.5);
+    c=leaf_light(c,mix(sun,.74,dune*.7));
+    c=mix(c,c*vec3(.49,.64,.71)+vec3(.023,.06,.08),wet);
+    ALBEDO=OUTPUT_IS_SRGB?c:pow(max(c,vec3(0.)),vec3(2.2));
 }

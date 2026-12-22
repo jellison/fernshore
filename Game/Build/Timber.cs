@@ -6,7 +6,7 @@ using Godot;
 public static class Timber
 {
     private static readonly Dictionary<(float, bool, bool), ArrayMesh> Spans = new();
-    private static readonly Dictionary<Color, StandardMaterial3D> Ghosts = new();
+    private static readonly Dictionary<Color, ShaderMaterial> Ghosts = new();
 
     public static Node3D Make(float width, bool gate, bool open, Color? preview = null)
     {
@@ -39,15 +39,8 @@ public static class Timber
         {
             if (!Ghosts.TryGetValue(tint, out var material))
             {
-                material = new StandardMaterial3D
-                {
-                    AlbedoColor = new Color(tint, MathF.Min(.55f, tint.A)),
-                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                    EmissionEnabled = true,
-                    Emission = new Color(tint, 1),
-                    EmissionEnergyMultiplier = .52f,
-                    Roughness = 1,
-                };
+                material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Build/Preview.gdshader") };
+                material.SetShaderParameter("tint", tint);
                 // Most users alternate between two tints. Bound this for animated previews.
                 if (Ghosts.Count == 8) Ghosts.Clear();
                 Ghosts[tint] = material;

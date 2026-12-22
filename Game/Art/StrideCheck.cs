@@ -141,6 +141,21 @@ public partial class StrideCheck : Node3D
             Require(Find("Dressing").IsVisibleInTree()==(stage is "stable" or "wounded"),"wrap state "+stage);
             Require(rig.IsVisibleInTree()==(stage!="dead"),"visibility in "+stage);
         }
+        foreach(string name in new[]{"Wound","Dressing"}){
+            var wrap=(MeshInstance3D)Find(name);
+            Require(wrap.GetParent()==rig && wrap.Skin?.GetBindCount()==rig.GetBoneCount(),
+                name+" must deform with the existing Parasaur skeleton");
+        }
+        foreach(bool loose in new[]{true,false}){
+            var drop=new RecoveryArt{Loose=loose};
+            actor.AddChild(drop);
+            var first=drop.GetChild<MeshInstance3D>(0);
+            var second=RecoveryArt.Part(loose?"Pouch":"TrailMarker");
+            Require(first.Mesh==second.Mesh && first.Skin==null && first.Mesh.GetSurfaceCount()==1,
+                "cache meshes must be shared, rigid and single-surface");
+            second.Free();
+        }
+        GD.Print("PASS  Shared recovery props and fitted first aid on the Parasaur rig");
         actor.Free();
         GD.Print("PASS  Bracken walk, trot, lift, sprint, return, reversal, rider, gear and recovery");
     }

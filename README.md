@@ -12,6 +12,10 @@ This working build brings the [approved art direction](docs/ART-DIRECTION.md) in
 
 ![The updated woodland, ranger and dinosaurs](docs/Alderfall.jpg)
 
+The same direction extends to the [coast, menus and field guide](docs/ART-DIRECTION.md#coast-and-interface) and [dropped gear and first aid](docs/ART-DIRECTION.md#field-gear-and-first-aid). Press **Tab** to inspect the inventory, **C** for recipes and **H** for the guide. The crest, sunlit edges, jade cloth and brass trim repeat across the world and interface.
+
+For new assets, start with the [Blender authoring workflow](docs/ASSET-WORKFLOW.md). It covers scripted construction, manual shape and weight refinement, safe re-export and in-game review. Run `python3 -B Tools/check_art.py` from the repository root to validate the Blender exports without starting the game.
+
 The [Alderfall building set](docs/ART-DIRECTION.md#building-set) applies to existing structures as well as new ones. In the Windows lodge preview, extract the complete ZIP and run **Visit-Lodge.cmd** for a 42-piece camp with separate saves. Press **F** at the porch chest and use **T** on the hammer. The 36 timber can stay in the chest while you build nearby. Launch **Fernshore.exe** for your usual worlds.
 
 In the Windows [Trail Kit preview](docs/ART-DIRECTION.md#trail-kit), launch **Ride-Out.cmd** to visit the same lodge with two tamed Parasaurs. Tide wears a riding saddle and Ochre carries 24 timber on a pack harness. The porch chest holds the tools, a reed pipe, darts and flowers. Try **V** with an axe in hand. Open the wide gate before riding out. The outfitted camp saves in its own `Outfit` folder.
@@ -371,7 +375,9 @@ The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are
 | Game/Art/RaptorVisual.cs and Game/Audio/CoastAudio.cs | Hunter animation and positional sound |
 | Game/World/ForageArt.cs and Cuttings.cs | Gatherable plants, stone and timber, clipped sites and material effects |
 | Models/Forage.blend and Tools/MakeForage.py | Three paired variants per resource form and GLB export |
-| Game/Art/HaulArt.cs | Stockpile and cargo |
+| Game/Art/HaulArt.cs | Timber store and tool chest |
+| Models/Recovery.blend, Tools/MakeRecovery.py, Game/Art/RecoveryArt.cs | Dropped items, recovery markers and fitted first aid |
+| Game/UI/Inlay.cs and WorldMenu.cs | Shared panel painting and world selector |
 | Game/UI/CargoPanel.cs and Satchel.cs | Inventory grids, item transfers, equipment, stockpile and crafting controls |
 | Game/UI/Items, ItemDetails.cs and FieldNotes.cs | Item icons, hover details and journal instructions |
 | Game/World | Shared terrain samples and collision, seeded coast, rocks, forest, water, lighting and brush marker |
@@ -385,11 +391,11 @@ The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are
 | Game/Art/TravelerRig.cs, WalkerVisual.cs, MountedTraveler.cs | Boots, cape, hips, upper-body aiming, hands and saddle posture |
 | Game/Art/RideTake.cs and TrailTake.cs | Repeatable movement scenarios and recording |
 | Game/Art/LiveLens.cs and LivePose.cs | Camera and skeleton interpolation for interactive play |
-| Game/Art/StrideCheck.cs, CoastStudy.cs and Studio.cs | Movement checks, the review camera and the test shore |
+| Game/Art/StrideCheck.cs, AlderfallStudy.cs, CoastStudy.cs and Studio.cs | Movement checks, the review camera and the test shore |
 | Game/Art | Original models, pose curves, terrain contact, materials and gear |
 | Game/UI and Game/Audio | Field guide, compass, tool hints and environmental and action sounds |
 | Game/FieldCheck.cs and Game/Session/GridChecks.cs | Reproducible physics, gameplay and input checks, plus frame captures |
-| Tools | Game tests and optional gear and sound builders. The builders require NumPy and SciPy. Export model changes from the editable Blender files as glTF Binary with all actions at 60 fps. |
+| Tools | Asset checks, Blender exporters, gameplay tests and sound builders. Blender provides the Python modules for model authoring. Some audio scripts use NumPy and SciPy. |
 | docs | Original design 0.39, art studies, initial implementation brief and blank expedition log |
 | Notices | Engine, runtime and font notices |
 

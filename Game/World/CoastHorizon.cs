@@ -42,7 +42,7 @@ public partial class Coast
         _stacks.Clear();
         if (!_built)
         {
-            var water = new ShaderMaterial { Shader=GD.Load<Shader>("res://World/CoastWater.gdshader") };
+            var water = Woodland.Material("CoastWater");
             water.SetShaderParameter("span",(float)Span);
             _sea = new MeshInstance3D {
                 Name="WesternSound", Mesh=new PlaneMesh { Size=new Vector2(880,880) },
@@ -59,7 +59,7 @@ public partial class Coast
             };
             _shoal=new MeshInstance3D {
                 Name="TidalRocks",
-                MaterialOverride=new ShaderMaterial {Shader=GD.Load<Shader>("res://World/CoastStone.gdshader")}
+                MaterialOverride=Woodland.Material("CoastStone")
             };
             AddChild(_sea);
             AddChild(_backdrop);
@@ -118,16 +118,17 @@ public partial class Coast
                     ridge[j,k]=new Vector3(MathF.Sin(a+drift)*r,h,-MathF.Cos(a+drift)*r);
                 }
             }
-            var low=new Color(far?"a6b4b6":"a2b2b5");
-            var high=new Color(far?"879b9f":"647b80");
-            var blush=new Color(far?"b1b3a9":"a6a997");
-            var frostGrey=new Color("c0cbcc");
-            var frostGold=new Color("e1dac6");
+            var low=new Color(far?"b2bfbd":"a2b2b5");
+            var high=new Color(far?"748799":"506979");
+            var blush=new Color(far?"e0c9ac":"caae89");
+            var frostGrey=new Color("becdd4");
+            var frostGold=new Color("ffe5b9");
             void Face(Vector3 a,Vector3 b,Vector3 c)
             {
                 var n=(c-a).Cross(b-a).Normalized();
                 float lambert=Ease(.02f,.95f,n.Dot(sun));
-                float light=(far?.32f:.16f)*lambert;
+                // Broad cool faces and a narrow band of warm morning light.
+                float light=(far?.36f:.27f)*(.35f*lambert+.65f*Ease(.51f,.63f,lambert));
                 var snow=frostGrey.Lerp(frostGold,lambert);
                 float tint=Rand(.974f,1.019f);
                 Color Dye(Vector3 p)

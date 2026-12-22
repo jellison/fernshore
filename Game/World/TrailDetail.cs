@@ -7,9 +7,10 @@ public partial class Coast
 {
     // Trail-side stones and flower heads are grouped into short runs. A brush
     // stroke rebuilds only the runs it touches. They never affect collision.
+    ShaderMaterial vergePaint;
     readonly Dictionary<int,MeshInstance3D> margins=new();
-    static readonly Color[] petalColors={new("e89b44"),new("f6e2c4"),new("b3a5da"),new("e7bf61")};
-    static readonly Color[] stones={new("97785d"),new("b59c77"), new("a89b83"),new("847869")};
+    static readonly Color[] petalColors={new("d67734"),new("f6e2c4"),new("9561ba"),new("e7bf61")};
+    static readonly Color[] stones={new("97785d"),new("b59c77"), new("849295"),new("566279")};
     // Trail decorations use their own mesh, separate from Flora's grass.
     // Coalesce overlapping edits in the same tick, particularly on reconnect.
     readonly HashSet<Site> builtOver=new();
@@ -39,9 +40,8 @@ public partial class Coast
         for(int chunk=Math.Max(-10,(int)Floor((minZ-1.5f)/12));chunk<=Math.Min(9,(int)Floor((maxZ+1.5f)/12));chunk++)
         {
             if(!margins.TryGetValue(chunk,out var mesh)){
-                var material=new StandardMaterial3D{VertexColorUseAsAlbedo=true,VertexColorIsSrgb=true,
-                    CullMode=BaseMaterial3D.CullModeEnum.Disabled,Roughness=1};
-                mesh=new MeshInstance3D{Name="Trailside",MaterialOverride=material,VisibilityRangeEnd=42f};
+                vergePaint??=Woodland.Material("TrailDetail");
+                mesh=new MeshInstance3D{Name="Trailside",MaterialOverride=vergePaint,VisibilityRangeEnd=42f};
                 margins[chunk]=mesh;
                 AddChild(mesh);
             }

@@ -580,6 +580,18 @@ def field_kit():
     for index,m in enumerate([axe(),hammer(),hoe(),spear(),bloom(),pipe(),dart(),glove(False),glove(True),loose_sleeve(),glove(False,True)]):
         m.done('Tools' if index<7 else 'Hands',Matrix.Translation((1.5+index*.45,1,0)))
 
+def generate_requested():
+    """All prop families stage edits in a separate background process."""
+    if not bpy.app.background:
+        raise RuntimeError("Use background mode to preserve your editing session")
+    if '--export' in sys.argv:
+        if not bpy.data.filepath:
+            raise RuntimeError("Open the edited .blend before running --export")
+        return False
+    if bpy.data.filepath:
+        raise RuntimeError("Use -- --export with an edited .blend, or --factory-startup for a new study")
+    return True
+
 def prepare():
     global body,rig,mat,folders,weights
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -634,7 +646,7 @@ def export():
 
 if __name__=='__main__':
     out.mkdir(parents=True,exist_ok=True)
-    if '--export' not in sys.argv:
+    if generate_requested():
         prepare()
         fit()
         saddle()

@@ -173,7 +173,7 @@ public partial class FieldGuide
     private void Guide(){
         targets.Clear();
         DrawRect(new Rect2(Vector2.Zero,Size),Shade(.56f));
-        Box(Left,Top,864,658,Shade(.97f),13);
+        Inlay.Panel(this,new(Left,Top,864,658),Shade(.97f),13,true);
         DrawTextureRect(crest,new Rect2(Left+34,Top+25,57,57),false);
         Ink("Fernshore",title,31,Left+106,Top+53,parchment,false,false);
         Ink(Expedition.GameVersion+"    ·    "+(Game.Training?"PRACTICE":Game.Wilderness?"WILD":"SURVIVAL")+"    ·    "+Game.Seed,bold,14,Left+107,Top+77,muted,false,false);

@@ -15,7 +15,7 @@ public partial class WorldMenu : Control {
     List<WorldEntry> worlds=new();
     readonly List<(Rect2 bounds,string id,Action run)> targets=new();
     Font regular,bold,serif;
-    Texture2D glade;
+    Texture2D glade, crest;
     internal LineEdit NameEntry,SeedEntry,HostEntry;
     readonly Color paper=new("fff6e0"),gold=new("ffcc7b"),ink=new("102725"),sage=new("c0d6c8");
     float x,y;
@@ -24,6 +24,7 @@ public partial class WorldMenu : Control {
         regular=GD.Load<Font>("res://UI/DMSans_400Regular.ttf");
         bold=GD.Load<Font>("res://UI/DMSans_700Bold.ttf");
         serif=GD.Load<Font>("res://UI/Lora_700Bold.ttf");
+        crest=GD.Load<Texture2D>("res://UI/Crest.svg");
         glade=GD.Load<Texture2D>("res://UI/Glade.jpg");
         NameEntry=Entry(28,"World name");
         SeedEntry=Entry(11,"Random");
@@ -168,10 +169,7 @@ public partial class WorldMenu : Control {
         }
         DrawString(font,new(x+left,y+top),title,HorizontalAlignment.Left,-1,size,color);
     }
-    void Fill(Rect2 rect,Color color,int radius=6){
-        using var style=new StyleBoxFlat{BgColor=color};
-        style.SetCornerRadiusAll(radius);DrawStyleBox(style,rect);
-    }
+    void Fill(Rect2 rect,Color color)=>Inlay.Panel(this,rect,color,8);
     void Arrow(float a,float b,Color c){
         DrawLine(new(a-17,b),new(a,b),c,2,true);
         DrawPolyline(new Vector2[]{new(a-7,b-7),new(a,b),new(a-7,b+7)},c,2,true);
@@ -208,13 +206,15 @@ public partial class WorldMenu : Control {
         Wash(0,edge,.97f,.83f); Wash(edge,end,.83f,0);
     }
     void Masthead(string text){
-        DrawLine(new(x,y+48),new(x+46,y+48),gold,2,true);
+        DrawTextureRect(crest,new Rect2(x-1,y+23,50,50),false);
         Label(text,62,54,16,gold,bold);
     }
     void Heading(string text){Masthead("F E R N S H O R E");Label(text,-2,130,55,paper,serif);}
     void Home(){
         Masthead("W I L D E R N E S S");
         Label("Fernshore",-5,164,86,paper,serif);
+        DrawLine(new(x,y+198),new(x+378,y+198),new Color(gold,.50f),1,true);
+        DrawColoredPolygon(new Vector2[]{new(x+382,y+198),new(x+391,y+194),new(x+400,y+198),new(x+391,y+202)},gold);
         float row=236;
         if(worlds.Count>0){
             var last=worlds[0];

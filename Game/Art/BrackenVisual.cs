@@ -7,7 +7,7 @@ using static System.MathF;
 public partial class BrackenVisual : Node3D
 {
     const float WalkStride=1.89f, TrotStride=3.65f, RunStride=4.48f;
-    Node3D model, frame, collar;
+    Node3D model, frame;
     MeshInstance3D wound, bandage, drip;
     Skeleton3D rig;
     BrackenTack tack;
@@ -22,7 +22,6 @@ public partial class BrackenVisual : Node3D
     Vector3 previous;
     float ridingPose;
     float phase, time, moving, trot, running, fall, weak, speed, grade, bank, offset;
-    string condition;
     internal bool Footfall { get; private set; }
     internal float SprintBlend { get; private set; }
     internal float TrotBlend { get; private set; }
@@ -153,32 +152,22 @@ public partial class BrackenVisual : Node3D
 
     void Wounds(string stage)
     {
-        if(stage==condition && collar==null)return;
-        condition=stage;
-        if(stage=="well"){
-            if(collar!=null){collar.Visible=false;drip.Visible=false;}
-            return;
+        if(wound==null){
+            if(stage=="well")return;
+            rig.AddChild(wound=RecoveryArt.Part("Wound"));
+            rig.AddChild(bandage=RecoveryArt.Part("Dressing"));
+            frame.AddChild(drip=RecoveryArt.Part("Drop"));
         }
-        if(collar==null){
-            frame.AddChild(collar=new Node3D{Name="FirstAid"});
-            collar.AddChild(wound=new MeshInstance3D{Name="Wound",Mesh=RecoveryArt.Collar(false),Layers=3});
-            collar.AddChild(bandage=new MeshInstance3D{Name="Dressing",Mesh=RecoveryArt.Collar(true),Layers=3});
-            frame.AddChild(drip=new MeshInstance3D{Name="Drip",Layers=3,Mesh=new SphereMesh{
-                Radius=.017f,Height=.052f,RadialSegments=8,Rings=4,
-                Material=new StandardMaterial3D{AlbedoColor=new Color("982626"),Roughness=.58f}}});
-        }
-        var bone=rig.GetBoneGlobalPose(neck)*neckRest;
-        var anchor=new Transform3D(Basis.Identity.Scaled(new Vector3(1.04f,1.1f,1)),new Vector3(0,1.364f,-1.212f));
-        collar.Transform=frame.GlobalTransform.AffineInverse()*rig.GlobalTransform*bone*
-            new Transform3D(new Basis(Vector3.Up,Mathf.Pi),Vector3.Zero)*anchor;
-        collar.Visible=true;
         wound.Visible=stage=="critical";
-        bandage.Visible=!wound.Visible;
+        bandage.Visible=stage is "stable" or "wounded";
         float t=time%1.55f-1.1f;
         drip.Visible=wound.Visible&&t>-.35f&&t<.38f;
         if(drip.Visible){
+            // Lower tip of the cut in the imported rest pose, in rig space.
+            var tip=new Vector3(.244f,1.914f,2.0301f);
             drip.Scale=Vector3.One*Max(.02f,Mathf.SmoothStep(-.35f,0,t));
-            drip.GlobalPosition=collar.ToGlobal(new Vector3(.25f,-.03f,-.54f))+Vector3.Down*(4.905f*Max(0,t)*Max(0,t));
+            drip.GlobalPosition=rig.GlobalTransform*(rig.GetBoneGlobalPose(neck)*neckRest)*tip
+                +Vector3.Down*(4.905f*Max(0,t)*Max(0,t));
         }
     }
 }

@@ -111,8 +111,7 @@ public partial class Coast : Node3D
         Array.Copy(_surface,_generated,_surface.Length);
         _edits.Clear();
 
-        _ground = wilderness ? Woodland.Material("Heath")
-            : new ShaderMaterial { Shader=GD.Load<Shader>("res://World/CoastGround.gdshader") };
+        _ground = Woodland.Material(wilderness ? "Heath" : "CoastGround");
         if (!_built)
         {
             int n = 0;

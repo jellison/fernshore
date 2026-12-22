@@ -272,7 +272,7 @@ def author():
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(out/'Forage.blend'),compress=True)
 
-if '--export' not in sys.argv:
+if kit.generate_requested():
     author()
 # Object translations are for inspecting the layout in Blender only.
 for obj in bpy.context.scene.objects:

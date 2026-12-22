@@ -56,7 +56,7 @@ public partial class FieldGuide {
     void Plate(float x,float y,float w,float h,Color outline){
         Box(x-2,y+4,w+4,h+2,Shade(.29f),10);
         Box(x,y,w,h,outline,9);
-        Box(x+1,y+1,w-2,h-2,pine,8);
+        Inlay.Panel(this,new(x+1,y+1,w-2,h-2),pine,8,true);
     }
     void DrawItem(string key,Vector2 center,float size){
         Vector2 side=Vector2.One*size;

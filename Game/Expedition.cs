@@ -498,7 +498,7 @@ public partial class Expedition : Node3D
             if(ghostKind!=kind||ghostOkay!=Valid||ghost==null||ghostSiding!=siding){
                 ghostSiding=siding;
                 ghost?.QueueFree();ghostKind=kind;ghostOkay=Valid;
-                var tint=Valid?new Color(.33f,1,.76f,.59f):new Color(1,.29f,.12f,.62f);
+                var tint=Valid?new Color("72dabc96"):new Color("ff79579e");
                 ghost=siding?Joinery.Model(kind,false,tint):Camp.Model(kind,false,tint);
                 island.AddChild(ghost);
             }

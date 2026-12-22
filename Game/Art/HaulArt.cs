@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Godot;
 using static System.MathF;
@@ -6,34 +5,26 @@ using static System.MathF;
 /// <summary>One vertex-painted surface per object, including its bindings and fittings.</summary>
 public static class HaulArt
 {
-    private static readonly Dictionary<string, ArrayMesh> Library = new();
+    private static ArrayMesh stockpile;
 
-    private static ArrayMesh Shape(string id, Action<Carver> draw, bool lumber=false)
+    public static Node3D Stockpile()
     {
-        if (Library.TryGetValue(id, out var mesh)) return mesh;
-        var art = new Carver(lumber);
-        draw(art);
-        return Library[id] = art.Finish();
+        if (stockpile == null)
+        {
+            var art = new Carver();
+            art.Store();
+            stockpile = art.Finish();
+        }
+        return new MeshInstance3D { Name = "TimberStore", Mesh = stockpile };
     }
-
-    public static Node3D Stockpile() => new MeshInstance3D {
-        Name = "TimberStore", Mesh = Shape("Store", b => b.Store(),true)
-    };
-
-    internal static ArrayMesh Panniers(bool harness, int bundles) =>
-        Shape((harness ? "Harness" : "Load") + bundles, b => b.Carrier(harness, bundles));
 
     private sealed class Carver
     {
         private readonly List<Vector3> _points = new(), _normals = new();
         private readonly List<Color> _colors = new();
-        private readonly List<Vector2> _grain;
-        public Carver(bool lumber)
-        {
-            if(lumber)_grain=new();
-        }
-        private static readonly Color Bark = new("66432e"), Cedar = new("986641"), Ochre = new("c48a46"),
-            Leather = new("4a2d22"), Flax = new("cba977"), Teal = new("436765"), Brass = new("be9255");
+        private readonly List<Vector2> _grain = new();
+        private static readonly Color Bark = new("66432e"), Cedar = new("ab5c33"),
+            Leather = new("4a2d22"), Flax = new("cba977"), Teal = new("206462"), Brass = new("e9aa50");
         private static readonly int[] Both = { -1, 1 };
         private static readonly Vector3 Up = Vector3.Up, X = Vector3.Right, Z = Vector3.Back;
 
@@ -44,13 +35,10 @@ public static class HaulArt
             data[(int)Mesh.ArrayType.Vertex] = _points.ToArray();
             data[(int)Mesh.ArrayType.Normal] = _normals.ToArray();
             data[(int)Mesh.ArrayType.Color] = _colors.ToArray();
-            if(_grain!=null)data[(int)Mesh.ArrayType.TexUV]=_grain.ToArray();
+            data[(int)Mesh.ArrayType.TexUV]=_grain.ToArray();
             var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data);
-            mesh.SurfaceSetMaterial(0, _grain!=null ? Carpentry.Finish() : new StandardMaterial3D {
-                VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true,
-                Roughness = .87f, MetallicSpecular = .13f
-            });
+            mesh.SurfaceSetMaterial(0, Carpentry.Finish());
             return mesh;
         }
 
@@ -65,8 +53,7 @@ public static class HaulArt
             _points.Add(a); _points.Add(b); _points.Add(c);
             _normals.Add(normal); _normals.Add(normal); _normals.Add(normal);
             _colors.Add(col); _colors.Add(col); _colors.Add(col);
-            if(_grain!=null)
-                for(int k=0;k<3;k++)_grain.Add(Carpentry.Plain);
+            for(int k=0;k<3;k++)_grain.Add(Carpentry.Plain);
         }
 
         private void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col, Vector3 outwards)
@@ -92,30 +79,6 @@ public static class HaulArt
         }
 
         // Rounded ends and a taper keep soft canvas bags distinct from the rigid tool chest.
-        private void Satchel(Vector3 center, Vector3 size, Color color)
-        {
-            var half = size * .5f;
-            Vector3 Corner(int i, float height, float scale)
-            {
-                float angle = (i + .5f) * Tau / 12;
-                static float Round(float t) => CopySign(Pow(Abs(t), .42f), t);
-                return center + half * new Vector3(Round(Cos(angle)) * scale, height, Round(Sin(angle)) * scale);
-            }
-            for (int i = 0; i < 12; i++)
-            {
-                var normal = Corner(i, 0, 1) + Corner(i + 1, 0, 1) - 2 * center;
-                var bottom = Corner(i, -1, .86f);
-                var top = Corner(i, 1, .93f);
-                Quad(bottom, Corner(i + 1, -1, .86f), Corner(i + 1, -.75f, 1), Corner(i, -.75f, 1),
-                    color.Darkened(.13f), normal);
-                Quad(Corner(i, -.75f, 1), Corner(i + 1, -.75f, 1), Corner(i + 1, .72f, 1), Corner(i, .72f, 1),
-                    color, normal);
-                Quad(top, Corner(i + 1, 1, .93f), Corner(i + 1, .72f, 1), Corner(i, .72f, 1), color, normal);
-                Tri(center + Up * half.Y, top, Corner(i + 1, 1, .93f), color, Up);
-                Tri(center - Up * half.Y, bottom, Corner(i + 1, -1, .86f), color, -Up);
-            }
-        }
-
         // Timber has dark bark, staggered flecks and fresh cut heartwood on both ends.
         // Simple poles use the same sweep for leather ties, knots and hardware.
         private void Pole(Vector3 a, Vector3 b, float radius, Color paint, bool timber = false, float taper = 1)
@@ -130,7 +93,7 @@ public static class HaulArt
                 var n = (u + v).Normalized();
                 var shade = timber ? paint.Darkened(.08f * (1 + Sin(i * 5.04f + a.Z))) : paint;
                 Quad(a + u, a + v, b + v * taper, b + u * taper, shade, n);
-                if(timber && _grain!=null)
+                if(timber)
                 {
                     // Follow each pole from cut to cut, independent of its tilt.
                     int strip=1+i%(Carpentry.Strips-1);
@@ -171,8 +134,6 @@ public static class HaulArt
                 Pole(points[i - 1], points[i], radius, col);
         }
 
-        // Two sun-bleached trunks, each worth two timber. The fork rises above
-        // the grass so these read differently from loose sticks and small plants.
         public void Store()
         {
             // An open crib of four rows of logs, flanked by a cedar tool chest.
@@ -219,74 +180,6 @@ public static class HaulArt
             foreach (int side in Both)
                 Cord(.017f, Flax, new(mid + side * .42f, .54f, -.09f), new(mid + side * .48f, .439f, -.058f),
                     new(mid + side * .48f, .439f, .152f), new(mid + side * .42f, .54f, .184f));
-        }
-
-        public void Carrier(bool harness, int bundles)
-        {
-            if (harness)
-            {
-                // Woven belly bands follow the chest cross sections, clear of the leg joints.
-                foreach (float z in new[] { -.416f, -.028f })
-                {
-                    for (int i = 0; i < 22; i++)
-                    {
-                        Vector3 Arc(int j) => new(.601f * Cos(j * Tau / 22), 1.577f + .68f * Sin(j * Tau / 22), z);
-                        var a = Arc(i); var b = Arc(i + 1);
-                        var normal = (a + b) * .5f - new Vector3(0, 1.577f, z);
-                        var w = Z * .049f;
-                        Quad(a - w, b - w, b + w, a + w, Leather, normal);
-                        var lip = normal.Normalized() * .002f;
-                        Quad(a - .53f*w + lip, b - .53f*w + lip, b + .53f*w + lip, a + .53f*w + lip, Flax, normal);
-                    }
-                }
-            }
-            foreach (int side in Both)
-            {
-                Vector3 P(float x, float y, float z) => new(x * side, y, z);
-                if (harness)
-                {
-                    foreach (float z in new[] { -.071f, .371f })
-                    {
-                        float rise = z < 0 ? 0 : .06f;
-                        Cord(.034f, Flax, P(0, 2.25f + rise, z), P(.22f, 2.209f + rise, z),
-                            P(.429f, 2.072f + rise, z), P(.55f, 1.928f, z), P(.672f, 1.833f, z));
-                    }
-                    // Double canvas panniers with flaps, contrasting trim, buckles and leather tongues.
-                    Satchel(P(.708f, 1.712f, .128f), new(.308f, .414f, .624f), Leather);
-                    Satchel(P(.741f, 1.719f, .128f), new(.299f, .357f, .593f), Teal);
-                    Satchel(P(.735f, 1.888f, .128f), new(.33f, .151f, .645f), new("577c76"));
-                    Cord(.011f, Ochre, P(.827f, 1.849f, -.16f), P(.9f, 1.818f, -.067f),
-                        P(.9f, 1.818f, .323f), P(.827f, 1.849f, .418f));
-                    for (int j = 0; j < 6; j++)
-                        Box(P(.9f, 1.849f, j * .049f), new(.007f, .008f, .027f), Flax);
-                    foreach (float z in new[] { -.07f, .326f })
-                    {
-                        Box(P(.90f, 1.734f, z), new(.024f, .421f, .055f), Leather);
-                        Box(P(.913f, 1.75f, z), new(.012f, .09f, .093f), Brass);
-                        Box(P(.921f, 1.75f, z), new(.009f, .056f, .057f), Leather);
-                        Pole(P(.916f, 1.627f, z), P(.925f, 1.627f, z), .012f, Brass);
-                    }
-                    Cord(.024f, Flax, P(.51f, 1.932f, -.416f), P(.624f, 1.933f, -.242f), P(.728f, 1.95f, -.16f));
-                }
-                if (bundles == 0) continue;
-                // Keep the leading ends behind the stirrups and inside the existing gate clearance.
-                Pole(P(.761f, 2.051f, -.148f), P(.761f, 2.051f, 1.247f), .102f, Cedar, true);
-                if (bundles == 2)
-                    Pole(P(.731f, 2.24f, -.083f), P(.731f, 2.24f, 1.151f), .094f, Bark, true);
-                float high = bundles == 2 ? 2.332f : 2.15f;
-                // Each rear sling runs underneath the load and meets its twin over the rump.
-                Cord(.02f, Flax, P(0, 2.264f, .749f), P(.209f, 2.223f, .749f),
-                    P(.43f, 2.062f, .749f), P(.704f, 1.928f, .749f), P(.847f, 1.95f, .749f),
-                    P(.889f, 2.043f, .749f), P(.854f, high - .038f, .749f),
-                    P(.744f, high, .749f), P(.627f, high - .057f, .749f), P(.62f, 1.969f, .749f));
-                foreach (float z in new[] { -.028f, .302f })
-                {
-                    Cord(.018f, Flax, P(.612f, 1.895f, z), P(.623f, high - .083f, z),
-                        P(.686f, high - .012f, z), P(.79f, high, z),
-                        P(.856f, high - .055f, z), P(.884f, 1.899f, z));
-                    Pole(P(.881f, 1.923f, z - .03f), P(.881f, 1.923f, z + .03f), .031f, Ochre);
-                }
-            }
         }
     }
 }

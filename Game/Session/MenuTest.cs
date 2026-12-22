@@ -23,7 +23,8 @@ public partial class Expedition {
             if(img.SavePng(Path.Combine(dir,name+".png"))!=Error.Ok)throw new IOException(name);
         }
         async Task Hit(string id,bool wait=false){
-            var pos=menu.Bounds(id).GetCenter();
+            // Synthetic mouse input starts in window pixels, even with a scaled HUD.
+            var pos=menu.GetViewportTransform()*menu.Bounds(id).GetCenter();
             foreach(bool down in new[]{true,false}){
                 using var mouse=new InputEventMouseButton{ButtonIndex=MouseButton.Left,Pressed=down,Position=pos};
                 Input.ParseInputEvent(mouse);Input.FlushBufferedEvents();

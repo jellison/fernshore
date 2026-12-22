@@ -1,10 +1,12 @@
 # Fernshore art direction
 
-**Alderfall** is the visual baseline for the woodland. The ranger is Wren with the Finch face. Use the lean Firecrest Utahraptor and the Reedcrest Parasaur from Willowbank. These names identify the designs. The player and individual animals keep their in-game names.
+**Alderfall** is the visual baseline for the woodland, coast, characters, equipment and interface. The ranger is Wren with the Finch face. Use the lean Firecrest Utahraptor and the Reedcrest Parasaur from Willowbank. These names identify the designs. The player and individual animals keep their in-game names.
 
 ![Finch in play, face study, Reedcrest and lean Firecrest in the valley](Alderfall.jpg)
 
 Seed **11209**, Windows export. The upper left is the ordinary third-person camera. The other three are posed views of the same assets. The older [concept sheet](Art-Direction.png) documents early exploration.
+
+For a new asset, follow the [scripted blockout and manual Blender workflow](ASSET-WORKFLOW.md). Use this guide to decide how the finished asset should look and move.
 
 ## What to keep
 
@@ -34,7 +36,7 @@ The exporter bakes the active sculpt, removes the preview outline, restores the 
 
 `Game/Art/Inkwood.cs` binds the paint and outline shaders. `Paint.gdshader` applies the saved coat index on each grazer. `Ink.gdshader` scales the second pass using UV2. Judge the result in Godot with fog, motion and gear.
 
-`Game/World/Flora.cs` owns seeded placement and batching. Keep variations inside `FloraShape.cs` independent of the placement random stream. `Woodland.gdshaderinc` coordinates the light pattern across terrain, plants and stone. The woodland uses Heath while legacy coasts retain their ground material. Characters, vegetation and daylight are shared.
+`Game/World/Flora.cs` owns seeded placement and batching. Keep variations inside `FloraShape.cs` independent of the placement random stream. `Woodland.gdshaderinc` coordinates the light pattern across terrain, plants and stone. Heath and CoastGround share strata and canopy lighting. The coast adds its own trail, shore and wetness masks. Characters, vegetation and daylight are shared.
 
 ## Building set
 
@@ -90,7 +92,45 @@ Inspect the staged files under `Builds/Forage/`. Copy the GLB to `Game/World/` a
 
 `ForageArt.cs` swaps the mesh on an existing site. Gate prompts on `Gatherable` because depleted sites remain visible. The server keeps the original deadlines, yields and tool checks. Every successful chop and live gathering edit can start a short burst within 24 m, up to eight at a time. Save restoration and join snapshots skip this effect. `Cuttings.cs` uses one MultiMesh per burst and at most 32 pieces. Recreate the six positional cues with `python3 Tools/gather_audio.py` using the Python standard library.
 
+## Field gear and first aid
+
+![Dropped pouch and recovery kit beside a Parasaur with a fitted neck dressing](Recovery.jpg)
+
+Make the **shape describe the state**. A dropped stack sits low with a flared leather mouth, gold cord and leaf tab. Lost gear uses a tall pack with a bedroll and a forked red pennant. The cream diamond carries a dark green cross. Both props can be recognized from either side. The pennant should clear the grass and the kit should sit firmly on uneven ground.
+
+| In play | Mesh in Recovery.glb | Base triangles | Review cue |
+| --- | --- | ---: | --- |
+| Loose items | Pouch | 1,322 | Narrow drawstring and broad base |
+| Gear cache | TrailMarker | 3,118 | Split flag above the roll |
+| Critical | Wound and occasional Drop | 624 + 52 | Three tapered slashes on each side |
+| Stabilized or recovering | Dressing | 1,132 | Overlapping linen, a jade strap and brass clasp |
+| Recovered | No treatment mesh visible | 0 visible | Clean original coat |
+
+`RecoveryArt.cs` shares the mesh resources. `BrackenVisual.cs` fits the soft pieces directly to the living skeleton when first needed. Inspect the lowered neck, upward stretch and mobile pose. The wrap should read against every coat and stay clear of the jaw and saddle. If the cut moves, update the drop origin in the same rest space. The [Blender walkthrough](ASSET-WORKFLOW.md) explains the fitted projection, the hand pass and re-export.
+
+## Coast and interface
+
+![Alderfall inventory, building preview, old coastal trail and the western sound](Canopy.jpg)
+
+The upper row uses the player camera in a stocked woodland test. The lower row shows coast seed **417** from the trail and a raised review camera. These captures use game lighting and materials.
+
+- **Land and sky.** Use cool receding ridges and sparse warm facets facing the sun. Keep the brightest sky near the sun. In the valley, keep the landing and harvest sites easy to read against broken light. On the coast, preserve the swept ochre trail, dark wet sand and moss above the waterline. `CoastWater.gdshader` stretches the shared Strata texture into glints. The seabed controls surf around stacks and terrain edits.
+- **Field guide.** Borrow the clasp and clipped corners of the kit. Use the Reedcrest profile on the title, guide and animal panel. Keep Lora for titles, DM Sans for labels and numerals. Preserve the open center of the play view. Use short marks around the compass and a diamond on the equipped slot.
+- **Icons.** Use a 128 × 128 SVG with broad facets, a dark blue-brown silhouette and one bright working edge. Check at 32 and 47 pixels on the actual slot background. Match the item's orientation, stone, grip and binding to its held model. Show the usable part clearly. Sunbloom has two rings of pointed petals, Duskbell has a hanging violet bell, and driftwood crosses at the stems.
+- **Placement.** Use a translucent rendering of the actual building mesh with warm corner marks. Keep terrain brush marks inside the exact radius. Mint means available and coral means blocked. Preserve the written reason and check the footprint on sloped ground. Keep the previews out of collision and shadow passes.
+
+| Use | Reference colors |
+| --- | --- |
+| HUD field, panel, edge | `#091919`, `#102825`, `#345850` |
+| Body text, focus, available, blocked | `#fff6dd`, `#ffce7a`, `#adedd1`, `#ffa581` |
+| Tool edge shadow, knapped flint, glint | `#172122`, `#426379`, `#fff1cb` |
+| Straps, leather, stitching | `#143944`, `#844d33`, `#efa94b` |
+
+Use these values for painted references. Check final color after lighting, fog and interface transparency. Keep the strongest contrast on an eye, tool edge or interaction cue. Avoid a black stroke around every leaf, stone and roof plank.
+
 ## Review in the game
+
+Run `python3 -B Tools/check_art.py` from the repository root for the eight GLBs. Use the [recovery and interface review](ASSET-WORKFLOW.md#5-check-import-and-review) for the additional `--forage --alderfall` and `--forage --aid-motion` captures.
 
 After the [normal build and import](../README.md#run-from-source), run these commands from Game with a display for captures.
 
@@ -100,7 +140,7 @@ export FERNSHORE_SHOTS="$PWD/../Builds/ArtCheck"
 "$GODOT" --resolution 1600x900 --fixed-fps 30 --disable-vsync --audio-driver Dummy -- --shoot --woodland-art
 ```
 
-Use an empty output folder. Landing and Explorer use the spawn and normal controls. Finch, Reedcrest, Firecrest, Herd and Wood0–3 use review cameras. Add `--walk-in` for 180 frames of third-person play from spawn. To refresh the title, replace `--woodland-art` with `--landscapes --cover` at 1920×1080 and review Glade07 from seed 932.
+Use an empty output folder. Landing and Explorer use the spawn and normal controls. Finch, Reedcrest, Firecrest, Herd and Wood0–3 use review cameras. Add `--walk-in` for 180 frames of third-person play from spawn. To refresh the title, replace `--woodland-art` with `--landscapes --cover --plate=7` at 1920×1080 and review Glade07 from seed 932.
 
 For the lodge, use a fresh output folder and a disposable save location. The following creates a normal named world with no player profile in `Sample/worlds/` under the capture folder.
 

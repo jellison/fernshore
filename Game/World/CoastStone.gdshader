@@ -1,37 +1,23 @@
 shader_type spatial;
-render_mode cull_disabled, specular_disabled;
-varying vec3 anchor;
+render_mode unshaded, cull_disabled;
+#include "res://World/Woodland.gdshaderinc"
+
+varying vec3 place;
+varying vec3 face;
 void vertex(){
-    anchor=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+    place=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+    face=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 }
-
-float grain(vec2 p){
-    vec3 v=fract(p.xyx*vec3(.1074,.1131,.0994));
-    v+=dot(v,v.zxy+37.42);
-    return fract((v.x+v.y)*v.z);
-}
-
-float wash(vec2 p){
-    vec2 b=floor(p), t=fract(p);
-    t=t*t*(3.-2.*t);
-    return mix(mix(grain(b),grain(b+vec2(1,0)),t.x),
-               mix(grain(b+vec2(0,1)),grain(b+vec2(1,1)),t.x),t.y);
-}
-
 void fragment(){
-    // Shallow slabs of differently weathered rock. A small vertical shear
-    // prevents strata on neighbouring rocks from lining up perfectly.
-    vec2 p=vec2(anchor.x-.415*anchor.z, anchor.y+.18*anchor.z+.10*anchor.x);
-    float stain=wash(p*1.3);
-    float fracture=wash(p*vec2(3.1,6.4)+stain*.48);
-    float fine=wash(vec2(anchor.x+anchor.z*.45,anchor.y-anchor.z*.25)*19.+stain);
-    float fade=1.-smoothstep(10.,32.,length(VERTEX));
-    float layer=p.y*.97+stain*.19+.056*fracture;
-    float seam=smoothstep(.82,.99,fract(layer));
-    float flecks=(.20*(fracture-.5)+.27*(fine-.5))*fade;
-    vec3 color=COLOR.rgb*(1.+.32*(stain-.5)+flecks-.19*seam);
-    float wet=1.-smoothstep(.01,.37,anchor.y-.1*stain);
-    color*=mix(vec3(1.),vec3(.64,.73,.78),wet);
-    ALBEDO=OUTPUT_IS_SRGB ? color : pow(color,vec3(2.2));
-    ROUGHNESS=1.;
+    vec2 p=vec2(place.x-.42*place.z,place.y+.18*place.z+.10*place.x);
+    vec3 rock=texture(strata,p*.27).rgb;
+    float seam=smoothstep(.76,.94,fract(p.y*.75+rock.g*.25));
+    float salt=smoothstep(.62,.68,rock.g);
+    float weed=smoothstep(.51,.61,rock.r+.23*face.y)*smoothstep(.4,2.,place.y);
+    vec3 col=COLOR.rgb*planes(face)*(.72+.64*rock.g+.29*(rock.b-.5)-.16*seam);
+    col=mix(col,vec3(.36,.445,.19)*planes(face),weed*.68);
+    col+=vec3(.13,.105,.069)*salt;
+    col*=mix(vec3(.55,.67,.71),vec3(1.),smoothstep(.11,.44,place.y-.19*rock.b));
+    col=leaf_light(col,.38+.39*smoothstep(.28,.58,rock.r));
+    ALBEDO=OUTPUT_IS_SRGB?col:pow(max(col,vec3(.0)),vec3(2.2));
 }

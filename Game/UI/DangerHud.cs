@@ -31,8 +31,12 @@ public partial class FieldGuide {
         var d=Expedition.Flat(world-Game.Walker.Position);
         var forward=Expedition.Flat(-Game.Camera.GlobalBasis.Z);
         Vector2 dir=Vector2.Up.Rotated(forward.AngleTo(d)),across=new(-dir.Y,dir.X);
-        DrawArc(center,15,0,Mathf.Tau,36,new Color(tint,.45f),1.4f,true);
+        for(int i=0;i<4;i++){
+            float start=i*Mathf.Pi*.5f;
+            DrawArc(center,15,start+.17f,start+1.40f,10,new Color(tint,.65f),1.5f,true);
+        }
         DrawColoredPolygon(new[]{center+dir*11,center-dir*7+across*7,center-dir*3,center-dir*7-across*7},tint);
+        DrawColoredPolygon(new[]{center+dir*11,center-dir*3,center-dir*7-across*7},tint.Darkened(.25f));
     }
     bool ThreatVisible()=>Game.ShowsHunter();
     bool Searching=>Game.Danger.Hunter is {Mode:"chase" or "warning",Lost:>.1f};

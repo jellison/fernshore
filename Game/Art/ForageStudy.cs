@@ -60,6 +60,17 @@ public partial class Expedition
                 GD.Print("Photo "+name);
                 RenderingServer.RenderLoopEnabled=false;
             }
+            if(args.Contains("--aid-motion")){
+                SetPause(true);
+                Hud.Visible=false;
+                traveler.Hide();
+                await RecoveryStudy(Photo,true);
+                return;
+            }
+            if(args.Contains("--alderfall")){
+                await AlderfallStudy(Photo);
+                return;
+            }
             if(args.Contains("--tool-motion"))
             {
                 await ToolMotion(samples[5],Photo,args.Contains("--sample-take"));
