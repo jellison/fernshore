@@ -181,7 +181,7 @@ public partial class FieldGuide : Control {
         Ink(coords,bold,16,Size.X-span-11,58,parchment,false,false);
         Message(Game.Notice,Size.Y-108,amber);
         string keys="WASD   Move      Space / Ctrl   Up / down      Shift   Fast      Alt   Slow";
-        string back="F3   Land";
+        string back=$"{Expedition.FlightKey}   Land";
         float w=Width(keys,bold,16)+Width(back,bold,16)+82;
         Box(cx-w/2,Size.Y-75,w,46,Shade(.88f),8);
         Ink(keys,bold,16,cx-w/2+22,Size.Y-46,parchment,false,false);

@@ -14,7 +14,8 @@ public partial class Expedition
         RenderingServer.RenderLoopEnabled=false;
         try
         {
-            Rebuild(11209,true,"Alderfall Lodge");
+            // The lodge plan needs the original clearing's level ground and grid alignment.
+            Rebuild(11209,true,"Alderfall Lodge",RecordFormat.WildernessVersion);
             var origin=Land.Landing;
             Segment Build(Piece kind,int x,int z,bool turn=false)
             {
@@ -80,6 +81,7 @@ public partial class Expedition
             await Step(12);
             async Task Photo(string name)
             {
+                if(!WantsPhoto(name))return;
                 RenderingServer.RenderLoopEnabled=true;
                 await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
                 using var frame=GetViewport().GetTexture().GetImage();

@@ -10,16 +10,27 @@ Use Python 3.10+, the .NET 10 SDK and the Godot 4.8 stable .NET editor from the 
 python3 -m wiki
 ```
 
-The build needs a graphical display for the renders. On a Linux runner with Xvfb, xauth and Mesa, use `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 -m wiki`. Export templates and Blender are unnecessary. The builder checks the game version and assets, compiles a disposable copy of Game, imports it and renders the wiki scene. It never opens a save or adds wiki code to the shipped game. Only the validated static output replaces `Builds/wiki/`. Open its `index.html` directly or run `python3 -m http.server 3000 --directory Builds/wiki` for local review.
+The build needs a graphical display for the renders. On a Linux runner with Xvfb, xauth and Mesa, use `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 -m wiki`. Export templates and Blender are unnecessary. The builder checks the game version and assets, compiles a disposable copy of Game, imports it and renders the models and scenes from that copy. It never opens a save or adds wiki code to the shipped game. Only the validated static output replaces `Builds/wiki/`. Open its `index.html` directly or run `python3 -m http.server 3000 --directory Builds/wiki` for local review.
 
-For browser checks, install `playwright==1.62.0` in a Python virtual environment with system Chrome or Chromium available. Run `python3 -m wiki.test_site` after building. The test serves the wiki at a temporary project subpath and checks desktop and mobile pages, search, filters and recipe navigation.
+For browser checks, install `playwright==1.62.0` in a Python virtual environment with system Chrome or Chromium available. Run `python3 -m wiki.test_site` after building. The test serves the wiki at a temporary project subpath and checks desktop and mobile pages, image loading, search, filters and recipe navigation.
 
 ## Update in the same change as the game
 
-1. **Check the rules.** [WikiCapture.cs](capture/WikiCapture.cs) reads the HUD, `CoastKit`, `Expedition.PlanFor` in woodland Survival, `Cargo` and `Site`. Keep it connected to the functions players use. For example, the playable saddle cost differs from the base recipe. Ingredient links, reverse uses, shortcuts, weights, building costs and many ranges and timers follow those sources automatically.
-2. **Explain the behavior.** Update [entries.py](entries.py) for new content, interactions, edge cases and controls. Use `[itemId]` or `[guideId]` for cross-links and backticks for input keys. Add any new numeric facts to the capture where possible. Check hand-written details such as how many hits fell a tree, when a hunter drops pursuit and how to treat a tame against the simulation and PLAY.txt. These details still need human review.
-3. **Check the art.** Keep item and construction icons in `Game/UI`. Render new models with the game's visual classes and add each new creature rig to the art checks and creature entries. Capture poses with the live shaders. The builder uses the title screen glade and panels from approved gameplay sheets under `docs/` for the landscape and guide scenes. Refresh affected screenshots and adjust `Screenshots()` for a changed sheet layout. Check the gallery and the article at phone and desktop widths.
-4. **Inspect the artifact.** Review the relevant entries and links in the pull request build. Missing notes, actor coverage, icons, renders, bad recipes, version drift, broken references or unreachable pages fail the build. Update the tests when you deliberately change a URL or interaction. Never commit generated pages.
+Start with what a player would want to know. Find the answer through search, the relevant reference page and any guides that teach the task. Follow shared text and art to other pages. A change can leave a previously correct statement or picture out of date even when its source file never changed.
+
+Use [WikiCapture.cs](capture/WikiCapture.cs) to read the game's rules and values. Check written advice in [entries.py](entries.py) against play and PLAY.txt. Use `[itemId]` or `[guideId]` for links and backticks for keys. Check [site.py](site.py) for how each page is assembled.
+
+Run `python3 -m wiki` with a display and `python3 -m wiki.test_site`. Review the resulting pages on desktop and mobile. Follow the instructions in the game and compare affected artwork at full size. Report the verification and any gaps before handoff or merge. Keep generated pages out of Git and distinguish a development preview from the [published release](#publishing).
+
+On pull requests, the **wiki-review** artifact compares the base and proposed builds. Open its `index.html` for text changes, side-by-side desktop screenshots and unchanged pages. Compare those results with the game diff to catch omissions. To run locally, use `python3 -m wiki.review /path/to/base/Builds/wiki` after building both revisions. The report is in `Builds/wiki-review/` and stays separate from the published site.
+
+| Visual | Source and review |
+| --- | --- |
+| Models, coats and fitted gear | [WikiCapture.cs](capture/WikiCapture.cs) renders the game's rigs and shaders. Inspect every variant and any equipped views. |
+| Creature and guide scenes | [STUDIES in the builder](__main__.py) selects named frames from the game's `--shoot` studies on each build. Add new scenes there. The contact sheets in `docs/` are historical references. |
+| Home cover and menu | The wiki renders the cover with the menu camera. The game still ships a static `Game/UI/Glade.jpg`. Follow the [cover instructions](../docs/ART-DIRECTION.md#review-in-the-game) to refresh that file and compare the exported menu with the homepage. |
+| First steps | The builder runs `--verify --continents-only` on seed 11209 and uses the new `Tide.png` as `CoastalStart.png`. Check the shoreline, plants and animals in the foreground and distance. |
+| Item and building icons | Check the SVGs in `Game/UI/Items` and `Game/UI/Build` against their models, recipe rows and search results. |
 
 ## Publishing
 

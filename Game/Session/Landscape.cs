@@ -5,6 +5,13 @@ using System.IO;
 using System.Threading.Tasks;
 
 public partial class Expedition {
+    // A wiki build only needs a few stills from each study. Run the same
+    // staging steps but skip the other renders and file writes.
+    static bool WantsPhoto(string name){
+        var selection=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--photos=",StringComparison.Ordinal));
+        return selection==null || selection[9..].Split(',').Contains(name);
+    }
+
     // Art capture only. Every prop, animal and landscape comes from this build.
     public async Task Landscapes(string dir){
         if(!IsTesting)throw new InvalidOperationException();
@@ -72,12 +79,13 @@ public partial class Expedition {
     public async Task WoodlandArt(string folder) {
         if(!IsTesting)throw new InvalidOperationException();
         RenderingServer.RenderLoopEnabled=false;
-        Rebuild(11209,true,"Art check");
+        Rebuild(11209,true,"Art check",RecordFormat.WildernessVersion);
         var start=Land.Landing;
         SetPause(false);
         SetCamera(0,-.13f);
         await Step(10);
         async Task Frame(string name){
+            if(!WantsPhoto(name))return;
             RenderingServer.RenderLoopEnabled=true;
             await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
             using var image=GetViewport().GetTexture().GetImage();

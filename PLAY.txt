@@ -470,6 +470,7 @@ CONTROLS
   F5          Save this world          M           Toggle sound
   F11         Fullscreen               F1          Toggle interface
   F2          Toggle FPS, frame time, resolution and VSync status
+  F3          Take off or land in solo play when debug flight is enabled
 
 The FPS counter updates about once a second, even with the interface
 hidden. Green means at least 100 FPS (10 ms per frame or less on
@@ -499,5 +500,6 @@ WHAT TO EXPECT
 Modular buildings support one storey. Place a single roof tile on
 each cell you want to shelter.
 
-The current maps have boundaries and the mountains are scenery. If a follower
-gets caught on a rock, guide it around in smaller steps or ride it clear.
+New worlds load more terrain as you travel. Deep water blocks walkers and
+mounts. Earlier woodlands and classic coasts keep their boundaries. If a
+follower gets caught on a rock, guide it around in smaller steps or ride it clear.
