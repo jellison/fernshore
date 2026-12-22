@@ -10,6 +10,7 @@ Use the [Alderfall art direction](docs/ART-DIRECTION.md) for new work. Keep the 
 - Wild Parasaurs and the Utahraptor roam from their current position. Seeded clearings govern initial placement. A whistle can lure the hunter away. The four free grazers can scatter without dying while population replacement remains unimplemented.
 - All eight hotbar slots are assignable. Q stows the tool, J toggles a follower, Shift + J calls or stops the group. A hammer opens the build menu with right click. The hoe levels terrain. [PLAY.txt](PLAY.txt) has controls and field instructions.
 - Characters and saves belong to a world. Check existing saves and guest behavior when changing persistence, gear or simulation. [HOSTING.txt](HOSTING.txt) describes LAN play and recovery.
+- F2 toggles the FPS counter. Use the [1440p playtest](README.md#checking-performance) to check the 100 FPS goal on native Windows hardware.
 
 ## Working on a new machine
 

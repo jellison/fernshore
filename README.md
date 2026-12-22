@@ -22,6 +22,14 @@ In the Windows [Trail Kit preview](docs/ART-DIRECTION.md#trail-kit), launch **Ri
 
 The [Understory preview](docs/ART-DIRECTION.md#understory) adds **Gather.cmd**. It opens a separate copy of seed **11209** with a short foraging trail. Open the chest on your right with **F**. Hover over the axe and spear and press **T** on each. Assign them to number keys in the satchel. Hold left click with the axe to fell a tree in four swings. Left-click with the spear for a close jab. Gather Duskbells and other ground resources with **E**. Sample progress stays in the `Grove` folder. Older saves carrying a flint knife load with the spear in its place.
 
+## Checking performance
+
+Press **F2** to toggle the upper-left counter. It measures rendered frames over about a second and shows the average frame time, pixel dimensions and game VSync setting. Green means at least **100 FPS** (10 ms per frame or less on average). Amber means below 100. **F1** hides the rest of the interface independently.
+
+In the Windows FPS preview, **Test-1440p.cmd** starts a separate copy of the outfitted lodge in `FrameTest` with the game's FPS limit and VSync off for that session. Check for **2560×1440** in the overlay. Larger screens use a centered borderless window. Smaller screens use their current fullscreen resolution. Let the scene settle, then ride into the woods and turn back toward the lodge. A driver-level frame limit can still cap the result.
+
+For a regular build, launch with `-- --fps` to show the counter immediately or `--disable-vsync --max-fps 0 -- --fps-1440p` for the same display settings in your own worlds.
+
 ## Roaming wildlife
 
 Wild animals keep their identities as they travel. A chase can move the Utahraptor and a wild Parasaur into another clearing. When the chase ends each animal chooses its next walk from where it stopped. A whistle can draw the hunter away from camp. It can still wander back.

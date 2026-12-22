@@ -41,6 +41,7 @@ public partial class Expedition : Node3D
     public CharacterBody3D Dino {get;private set;}
     public Camera3D Camera {get;private set;}
     public FieldGuide Hud {get;private set;}
+    FrameCounter frameCounter;
     public Segment Focus {get;private set;}
     public Segment Starter {get;private set;}
     public Site Proposal {get;private set;}
@@ -85,6 +86,11 @@ public partial class Expedition : Node3D
         }
         layer.AddChild(menu=new WorldMenu{Game=this,Visible=false});
         menu.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        if(!args.Contains("--dedicated") && DisplayServer.GetName()!="headless"){
+            bool benchmark=args.Contains("--fps-1440p");
+            if(benchmark)FrameCounter.Prepare1440p(GetWindow());
+            layer.AddChild(frameCounter=new FrameCounter{Visible=benchmark||args.Contains("--fps")});
+        }
         StartSession(args);
         if(!IsTesting&&!Dedicated&&!InMenu)Input.MouseMode=Input.MouseModeEnum.Captured;
         if(trailTake)TrailTake(args);
@@ -214,6 +220,12 @@ public partial class Expedition : Node3D
     public override void _Input(InputEvent input)
     {
         if(shuttingDown||Dedicated||Hud.Typing)return;
+        if(frameCounter!=null && input is InputEventKey{Pressed:true,Echo:false} toggle &&
+           (toggle.PhysicalKeycode==Key.None?toggle.Keycode:toggle.PhysicalKeycode)==Key.F2){
+            frameCounter.Toggle();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if(InMenu){menu.Handle(input);return;}
         if(!IsPaused && !Connecting && input is InputEventKey{Pressed:true,Echo:false} command &&
            (command.PhysicalKeycode==Key.None?command.Keycode:command.PhysicalKeycode)==Key.Q){

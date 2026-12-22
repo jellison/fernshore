@@ -17,9 +17,12 @@ public partial class Expedition {
         }
         async Task Snap(string name){
             await Draw();
+            if(string.IsNullOrEmpty(dir) && name!="FrameRate")return;
+            using var img=GetViewport().GetTexture().GetImage();
+            if(name=="FrameRate")Check(frameCounter.Pixels==img.GetSize(),
+                $"FPS resolution matches the rendered image ({img.GetWidth()}x{img.GetHeight()})");
             if(string.IsNullOrEmpty(dir))return;
             Directory.CreateDirectory(dir);
-            using var img=GetViewport().GetTexture().GetImage();
             if(img.SavePng(Path.Combine(dir,name+".png"))!=Error.Ok)throw new IOException(name);
         }
         async Task Hit(string id,bool wait=false){
@@ -35,6 +38,12 @@ public partial class Expedition {
             await Draw(3);
             Check(InMenu&&AtTitle&&store.ListWorlds().Count==0&&Walker==null,"Title on fresh launch with no implicit save");
             await Snap("Welcome");
+            bool prior=frameCounter.Visible;
+            Tap(Key.F2);
+            Check(frameCounter.Visible!=prior && frameCounter.IsProcessing()==frameCounter.Visible,
+                "F2 toggles frame sampling in the menu");
+            Tap(Key.F2);
+            Check(frameCounter.Visible==prior,"F2 restores the initial overlay setting");
             await Hit("join");Tap(Key.Escape);await Draw();
             Check(InMenu&&AtTitle&&!Connecting&&store.ListWorlds().Count==0,"Leave LAN address entry without creating a local world");
             await Hit("new");
@@ -56,6 +65,15 @@ public partial class Expedition {
             await Snap("Create");await Hit("create",true);
             Check(!AtTitle&&!InMenu&&Wilderness&&Survival&&WorldName=="Aspen Vale"&&Seed==11209&&Hud.Visible&&store.ListWorlds().Count==1,"Create named playable woodland and save immediately");
             string id=WorldId;var spot=Land.Landing;
+            if(!prior)Tap(Key.F2);
+            Tap(Key.F1);
+            Check(!ShowHud && frameCounter.Visible,"F1 hides the HUD independently of the FPS counter");
+            Tap(Key.F1);
+            ulong limit=Time.GetTicksMsec()+15000;
+            while(!frameCounter.HasSample && Time.GetTicksMsec()<limit)await Draw();
+            Check(frameCounter.HasSample,"FPS counter measured rendered frames");
+            await Snap("FrameRate");
+            if(!prior)Tap(Key.F2);
             await Snap("Woodland");Input.ActionPress("walk_w");await Draw(7);Input.ActionRelease("walk_w");await Draw(2);
             var saved=Walker.Position;
             Tap(Key.Escape);await Draw(2);

@@ -197,6 +197,7 @@ public partial class FieldGuide
         Ink(Game.Wilderness?"Tab   Inventory     C   Crafting     F   Pack or chest     T   Transfer timber     J   Notes":Game.Survival?"Tab   Bag     C   Craft     F   Pack     T   Load / unload timber     N   Camp / trail     J   Notes":
             "Tab   Inventory      C   Crafting      F   Tame inventory      J   Field notes",body,Game.Survival?18:20,Left+34,Top+148,parchment);
         Ink("Z   Divert    ·    Ctrl   Dodge    ·    E   Treat with 1 Fiber + 1 Sunbloom or recover gear",body,18,Left+34,Top+177,parchment);
+        Ink("F2   FPS",bold,17,Left+755,Top+177,amber,false,false);
         for(int i=0;i<keys.Length;i++){
             float x=Left+34+413*(i/9), y=Top+216+33*(i%9);
             Ink(keys[i].Item1,bold,17,x,y,amber,false,false);

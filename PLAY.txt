@@ -462,6 +462,11 @@ CONTROLS
   H then J    Field notes              H then Tab  World and co-op
   F5          Save this world          M           Toggle sound
   F11         Fullscreen               F1          Toggle interface
+  F2          Toggle FPS, frame time, resolution and VSync status
+
+The FPS counter updates about once a second, even with the interface
+hidden. Green means at least 100 FPS (10 ms per frame or less on
+average). Amber means below 100 FPS.
 
 On classic Survival coasts, open H offline. Press R twice to reset
 the current seed. Press N twice to switch between seeds 417 and 932.
