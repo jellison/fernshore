@@ -15,6 +15,8 @@ using static System.MathF;
 //    per metre. The ground therefore keeps rising all the way up a face, and no
 //    shelf can form part way.
 // 4. Where the coast itself climbs steeply, there are no faces.
+// 5. No way is steeper than an animal can climb. Neighboring corners are at most
+//    two levels apart, and the land rises more slowly where the coast climbs fast.
 // Plants and rocks keep a pack animal's width from every face. See Rocks.cs.
 public partial class Coast
 {
@@ -29,9 +31,13 @@ public partial class Coast
         public int I=int.MinValue,J,Paths,Passes;
         public float A,B,C,D;                       // corners 00 10 01 11
         public float ClimbA,ClimbB,ClimbC,ClimbD;
+        public float StretchA,StretchB,StretchC,StretchD;
         public readonly float[] PathX=new float[12],PathZ=new float[12],PassX=new float[9],PassZ=new float[9];
         public readonly bool[] Down=new bool[12];
     }
+    // Where a corner lies, and what the coastal field does there.
+    private readonly record struct Coastal(float X,float Z,float Inland,float Climb);
+    private readonly record struct CornerInfo(float Height,float Climb,float Stretch);
     // Direct-mapped memo. It only saves work, so eviction order cannot matter.
     // Each thread has its own, because tiles are surveyed ahead in parallel.
     private sealed class Memo
@@ -39,7 +45,9 @@ public partial class Coast
         public Coast Owner;
         public int Survey;
         public readonly Patch[] Patches=new Patch[256];
-        public readonly (int I,int J,float Height,float Climb)[] Corners=new (int,int,float,float)[1024];
+        public readonly (int I,int J,CornerInfo Info)[] Corners=new (int,int,CornerInfo)[1024];
+        public readonly (int I,int J,int Level)[] Levels=new (int,int,int)[1024];
+        public readonly (int I,int J,Coastal At)[] Coasts=new (int,int,Coastal)[1024];
     }
     [ThreadStatic] private static Memo _memo;
     private float _ax,_az,_bx,_bz,_inverse;
@@ -59,7 +67,9 @@ public partial class Coast
         if(memo?.Owner==this && memo.Survey==_survey)return memo;
         _memo=memo=new Memo{Owner=this,Survey=_survey};
         for(int i=0;i<memo.Patches.Length;i++)memo.Patches[i]=new Patch();
-        Array.Fill(memo.Corners,(int.MinValue,0,0f,0f));
+        Array.Fill(memo.Corners,(int.MinValue,0,default));
+        Array.Fill(memo.Levels,(int.MinValue,0,0));
+        Array.Fill(memo.Coasts,(int.MinValue,0,default));
         return memo;
     }
 
@@ -77,37 +87,63 @@ public partial class Coast
     private float Break(int k) => (k+Uneven*Hash(k+77,5531))*Step;
     private float Tread(int k) => .5f*(Break(k)+Break(k+1));
 
-    private float Corner(Memo memo,int i,int j) => Corner(memo,i,j,out _);
-    private float Corner(Memo memo,int i,int j,out float climb)
+    private static int Slot(int i,int j) => ((i&31)<<5)|(j&31);
+    private CornerInfo Corner(Memo memo,int i,int j)
     {
-        ref var slot=ref memo.Corners[((i&31)<<5)|(j&31)];
-        if(slot.I!=i || slot.J!=j)slot=(i,j,CornerHeight(i,j,out climb),climb);
-        climb=slot.Climb;
-        return slot.Height;
+        ref var slot=ref memo.Corners[Slot(i,j)];
+        if(slot.I==i && slot.J==j)return slot.Info;
+        // A way between corners three levels apart would be too steep to climb.
+        int level=Wish(memo,i,j),lowest=level;
+        for(int q=-1;q<=1;q++)for(int p=-1;p<=1;p++)lowest=Math.Min(lowest,Wish(memo,i+p,j+q));
+        slot=(i,j,new(Tread(Math.Min(level,lowest+2)),CoastAt(memo,i,j).Climb,Stretch(memo,i,j)));
+        return slot.Info;
     }
-    // The level a corner stands on, and how fast the coastal field climbs there.
-    private float CornerHeight(int i,int j,out float climb)
+    private int Wish(Memo memo,int i,int j)
     {
+        ref var slot=ref memo.Levels[Slot(i,j)];
+        if(slot.I!=i || slot.J!=j)slot=(i,j,CornerLevel(memo,i,j));
+        return slot.Level;
+    }
+    private Coastal CoastAt(Memo memo,int i,int j)
+    {
+        ref var slot=ref memo.Coasts[Slot(i,j)];
+        if(slot.I==i && slot.J==j)return slot.At;
         float px=i*_ax+j*_bx,pz=i*_az+j*_bz,x=px,z=pz;
         for(int n=0;n<4;n++){Warp(x,z,out var wx,out var wz);x+=px-wx;z+=pz-wz;}
+        int X=(int)x,Z=(int)z;
+        float sx=CoastalField(X+24,Z)-CoastalField(X-24,Z),sz=CoastalField(X,Z+24)-CoastalField(X,Z-24);
+        slot=(i,j,new(x,z,CoastalField(X,Z),Sqrt(sx*sx+sz*sz)/48));
+        return slot.At;
+    }
+    // The coastal field is no distance in metres and climbs up to four times as
+    // fast in places. Stretch whatever follows it by about this much there, so
+    // that the ground needs the same room to rise as on any other coast. The
+    // average changes slowly, or it would tilt the ground by itself.
+    private float Stretch(Memo memo,int i,int j)
+    {
+        float sum=0;
+        for(int q=-1;q<=1;q++)for(int p=-1;p<=1;p++)sum+=CoastAt(memo,i+p,j+q).Climb;
+        return Max(1,sum/(9*1.3f));
+    }
+    // The level a corner would stand on by itself.
+    private int CornerLevel(Memo memo,int i,int j)
+    {
+        var (x,z,inland,climb)=CoastAt(memo,i,j);
         float h=Hash(i+4177,j-2953);
         h*=1.5f-.5f*h*h;
         float v=h*Amplitude*Mix(.35f,1,Broken(x,z));
-        int X=(int)x,Z=(int)z;
-        float inland=CoastalField(X,Z),dx=x-Landing.X,dz=z-Landing.Y;
-        float sx=CoastalField(X+24,Z)-CoastalField(X-24,Z),sz=CoastalField(X,Z+24)-CoastalField(X,Z-24);
-        climb=Sqrt(sx*sx+sz*sz)/48;
+        float dx=x-Landing.X,dz=z-Landing.Y;
         v*=Ease(30,130,inland/Max(1,climb))*Ease(20,70,Sqrt(dx*dx+dz*dz));
-        float low=Min(0,4.5f-Upland*Ease(12,230,inland))-.45f*Step;
+        float low=Min(0,4.5f-Upland*Ease(12,12+218*Stretch(memo,i,j),inland))-.45f*Step;
         v=Max(v,low);
         float best=1e9f;
-        int k=(int)Floor(v/Step);
+        int k=(int)Floor(v/Step),level=k;
         for(int q=k-2;q<=k+2;q++)
         {
             float y=Tread(q);
-            if((Abs(y)<=Amplitude || v>Amplitude) && y>=low && Abs(y-v)<Abs(best-v))best=y;
+            if((Abs(y)<=Amplitude || v>Amplitude) && y>=low && Abs(y-v)<Abs(best-v)){best=y;level=q;}
         }
-        return best;
+        return level;
     }
 
     private bool PathFrom(int i,int j,bool down)
@@ -129,8 +165,8 @@ public partial class Coast
         var c=memo.Patches[((i&15)<<4)|(j&15)];
         if(c.I==i && c.J==j)return c;
         c.I=i;c.J=j;c.Paths=c.Passes=0;
-        c.A=Corner(memo,i,j,out c.ClimbA);c.B=Corner(memo,i+1,j,out c.ClimbB);
-        c.C=Corner(memo,i,j+1,out c.ClimbC);c.D=Corner(memo,i+1,j+1,out c.ClimbD);
+        (c.A,c.ClimbA,c.StretchA)=Corner(memo,i,j);(c.B,c.ClimbB,c.StretchB)=Corner(memo,i+1,j);
+        (c.C,c.ClimbC,c.StretchC)=Corner(memo,i,j+1);(c.D,c.ClimbD,c.StretchD)=Corner(memo,i+1,j+1);
         foreach(var (x,z,down) in Around)
         {
             if(!PathFrom(i+x,j+z,down))continue;
@@ -139,7 +175,7 @@ public partial class Coast
         for(int q=-1;q<=1;q++)
         for(int p=-1;p<=1;p++)
         {
-            float a=Corner(memo,i+p,j+q),b=Corner(memo,i+p+1,j+q),e=Corner(memo,i+p,j+q+1),d=Corner(memo,i+p+1,j+q+1);
+            float a=Corner(memo,i+p,j+q).Height,b=Corner(memo,i+p+1,j+q).Height,e=Corner(memo,i+p,j+q+1).Height,d=Corner(memo,i+p+1,j+q+1).Height;
             float twist=a+d-b-e;
             if(Abs(twist)<.5f)continue;
             float u=(a-e)/twist,v=(a-b)/twist;
@@ -159,14 +195,9 @@ public partial class Coast
 
     // Height above the upland, cut into levels where the gate is open. The path
     // is the middle of a way up, as wide as a loaded animal needs.
-    private float Relief(int x,int z,float gate,float slope,out bool path)
+    private float Relief(int x,int z,Patch c,float fx,float fz,float gate,float slope,out bool path)
     {
         path=false;
-        Warp(x,z,out var wx,out var wz);
-        float gx=(wx*_bz-wz*_bx)*_inverse,gz=(wz*_ax-wx*_az)*_inverse;
-        int i=(int)Floor(gx),j=(int)Floor(gz);
-        float fx=gx-i,fz=gz-j;
-        var c=PatchAt(i,j);
         float u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz);
         float a=c.B-c.A,b=c.D-c.C,top=c.A+a*u,bottom=c.C+b*u,level=Mix(top,bottom,v);
         if(gate<=0)return level;
@@ -221,13 +252,20 @@ public partial class Coast
         path=false;
         float swell=4.5f*Noise(x/270f-9,z/270f+21)+1.3f*Noise(x/46f+5,z/46f)
             +.38f*Noise(x/17f+31,z/17f)+.17f*Noise(x/7.5f,z/7.5f);
-        float rise=Math.Clamp((inland-12)/218,0,1),upland=rise*rise*(3-2*rise);
+        if(inland<=12)return inland*.105f;
+        Warp(x,z,out var wx,out var wz);
+        float gx=(wx*_bz-wz*_bx)*_inverse,gz=(wz*_ax-wx*_az)*_inverse;
+        int i=(int)Floor(gx),j=(int)Floor(gz);
+        float fx=gx-i,fz=gz-j,u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz);
+        var c=PatchAt(i,j);
+        float stretch=Mix(Mix(c.StretchA,c.StretchB,u),Mix(c.StretchC,c.StretchD,u),v);
+        float rise=Math.Clamp((inland-12)/(218*stretch),0,1),upland=rise*rise*(3-2*rise);
         float height=Mix(inland*.105f,Upland+swell,upland);
-        float relief=Ease(16,140,inland)*Ease(16,40,distance);
+        float relief=Ease(16,16+124*stretch,inland)*Ease(16,40,distance);
         if(relief<=0)return height;
         float gate=Ease(48,66,inland)*Ease(28,40,distance);
         if(gate>0)gate*=Broken(x,z);
-        float slope=.105f*(1-upland)+(Upland-inland*.105f)*6*rise*(1-rise)/218;
-        return height+relief*Relief(x,z,gate,slope,out path);
+        float slope=.105f*(1-upland)+(Upland-inland*.105f)*6*rise*(1-rise)/(218*stretch);
+        return height+relief*Relief(x,z,c,fx,fz,gate,slope,out path);
     }
 }

@@ -245,6 +245,31 @@ public partial class Expedition
             Check(smooth>blocks*.12f,$"{100f*smooth/blocks:0}% of inland tiles have no face at all   ·   {seed}");
         }
 
+        // The ways that would be too steep if levels rose as fast as the coast does
+        // here, or if corners three levels apart could be neighbors.
+        int ways=0,blocking=0;float worstWay=0;
+        foreach(var (seed,x,z) in new[]{(3246630,37,266),(3246630,1027,1909),(3246630,1975,1487),(1047321,873,1395),
+            (31337,-536,549),(33142550,2754,931),(-1703996611,-355,-1360)})
+        {
+            Rebuild(seed,true,"Ledger");
+            var middle=Coast.TileAt(new(x,z));
+            for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)
+            {
+                var key=middle+new Vector2I(i,j);
+                var ground=new Coast.Survey(Land,key);
+                blocking+=Trees.SolidsIn(key,seed,ground).Count(o=>ground.NearPath(o.X,o.Y,o.Z));
+                for(int v=key.Y*Coast.Tile;v<(key.Y+1)*Coast.Tile;v++)
+                for(int u=key.X*Coast.Tile;u<(key.X+1)*Coast.Tile;u++)
+                {
+                    if(!ground.IsPath(u,v) || !ground.IsPath(u+1,v) || !ground.IsPath(u,v+1) || !ground.IsPath(u+1,v+1))continue;
+                    ways++;worstWay=Math.Max(worstWay,Land.CellGrade(ground[u,v],ground[u+1,v],ground[u,v+1],ground[u+1,v+1]));
+                }
+            }
+        }
+        Check(ways>2000 && worstWay<.72f && blocking==0,
+            $"Ways stay climbable where the coast rises fastest. The steepest rises {worstWay:0.00} m per metre, and nothing solid stands on them");
+        Rebuild(11209,true,"Ledger");
+
         // Find real climbs: the foot of a face, the rim above it, and the way
         // round between the two. The player has to manage it with ordinary input.
         SetPause(false);
