@@ -10,7 +10,7 @@ public sealed record WorldEntry(string Id, string Name, int Seed, bool Continent
 // where it is, but this version cannot open it.
 public sealed class RetiredWorldException(DiskWorld save) : IOException(Reason)
 {
-    public const string Reason="This world is from before the land changed. It can't be opened. Its file is kept.";
+    public const string Reason="Made before the land changed. Can't be opened. File kept.";
     public DiskWorld World => save;
 }
 

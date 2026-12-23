@@ -102,7 +102,7 @@ public partial class Expedition
             ex is InvalidDataException?"Save unreadable. Original preserved.":
             ex is UnauthorizedAccessException?"Save folder is not writable.":
             protect?"Save unavailable. Check other running sessions.":"Could not access this save.";
-        GD.PrintErr(SaveStatus+" "+ex.Message);
+        GD.PrintErr(ex is RetiredWorldException?SaveStatus:SaveStatus+" "+ex.Message);
         Tell(SaveStatus,6);
     }
     void ResetMembers(){
