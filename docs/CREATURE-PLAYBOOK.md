@@ -1,6 +1,6 @@
 # Designing a new creature
 
-What helped with [Mosscrest](../Concepts/Mosscrest/README.md), then [Quillcrest](../Concepts/Quillcrest/README.md), and would be costly to rediscover. They are examples, not templates. Shape, style, motion, tools, shot list and layout are the next creature's own decisions, within the [art direction](ART-DIRECTION.md).
+What helped with [Mosscrest](../Concepts/Mosscrest/README.md), then [Quillcrest](../Concepts/Quillcrest/README.md), and would be costly to rediscover. They are examples, not templates. Shape, style, motion, tools and shot list are the next creature's own decisions, within the [art direction](ART-DIRECTION.md). The [design sheet](#finish-with-a-design-sheet) is the one fixed format.
 
 ## Start with a short brief
 
@@ -23,6 +23,20 @@ blender -b Models/Mosscrest.blend --python-exit-code 1 -P Tools/check_motion.py 
 ```
 
 [check_motion.py](../Tools/check_motion.py) reports foot slide and the lowest skin in each action. `--sheet` draws the poses side by side.
+
+## Finish with a design sheet
+
+Every creature gets one in the same style, so they read as a set. This one is the reference.
+
+![Quillcrest design sheet](../Concepts/Quillcrest/Design-Sheet.jpg)
+
+- **Look.** Parchment background, serif name and a rust subtitle naming the real animal.
+- **Top row.** Side, front, rear and three-quarter views on a ground line, with height and length marked.
+- **Below.** The poses that show its character, each with a short label. Keep every full view at the same scale.
+- **Right column.** A close-up of the face, a view beside Wren for size, named color swatches and a few short notes.
+- **Rendering.** Every view uses the game's own paint and ink shaders. A small footer says it is a concept.
+
+Choose the poses and notes to suit the creature. Start from `sheet()` in [compose.py](../Concepts/Quillcrest/compose.py).
 
 ## Cloud setup
 
