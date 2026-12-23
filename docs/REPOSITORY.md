@@ -26,7 +26,8 @@ Once that succeeds, use the hosted repository on both machines. Commit changes o
 | Location | Purpose |
 | --- | --- |
 | `Game/` | C#, shaders, scenes, fonts, sound, runtime assets, import settings, resource identifiers and export presets. Keep `Game/Build/` as source. |
-| `Models/` | Editable Blender files for Bracken, Hunter, Traveler, equipment, recovery gear and gathering sites. Pair changes with the corresponding `Game/Art/*.glb` or `Game/World/Forage.glb` in the same commit. |
+| `Models/` | Editable Blender files for Bracken, Hunter, Traveler, equipment, recovery gear and gathering sites. Pair changes with the corresponding `Game/Art/*.glb` or `Game/World/Forage.glb` in the same commit. `Mosscrest.blend` belongs to a concept and has no runtime file. |
+| `Concepts/` | Creature studies that are not in the game. Each has its own notes, exports and capture scripts. Release builds do not read this folder. |
 | `Tools/` | Python checks and asset generation scripts. The optional gear and audio helpers have separate dependencies. |
 | `docs/`, `Notices/` | Design, handoff notes, visual direction and third-party notices. |
 | `Builds/`, `Results/` | Local deliverables, media and raw test output. These directories are ignored. |
