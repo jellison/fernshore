@@ -273,7 +273,7 @@ public partial class Expedition
                     var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
                     if(hit.Count==0 || Land.Height(side.X,side.Y)>from.Y)continue;
                     var at=(Vector3)hit["position"];
-                    if(!Land.NearFace(at.X,at.Z,0) || Land.NearPath(at.X,at.Z,1.5f))continue;
+                    if(!Land.IsSplit(at.X,at.Z))continue;
                     float drawn=Land.ClearOfFaces(from,to)*8,solid=from.DistanceTo(at);
                     // Leave the stone room to be found behind the collider.
                     if(solid>6.5f)continue;

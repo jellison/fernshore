@@ -14,6 +14,12 @@ public partial class Coast
         // A player can still stand on a slope of .82 radians. Raised beds there would
         // bury their feet, so that ground stays as it is.
         Standing=1.07f;
+    // Whether this cell is drawn as split stone. Every other cell is drawn exactly as it collides.
+    internal bool IsSplit(float x,float z)
+    {
+        int i=Mathf.FloorToInt(x),j=Mathf.FloorToInt(z);
+        return Continental && Grade(Vertex(i,j),Vertex(i+1,j),Vertex(i,j+1),Vertex(i+1,j+1))>Standing;
+    }
 
     /// <summary>A level spot on a ledge where something could take root.</summary>
     internal readonly record struct Perch(Vector3 At,float Chance);
@@ -140,16 +146,19 @@ public partial class Coast
             float reach=mass+block+chip;
             // Fronts lean. Most overhang a little, some fall back.
             if(foot)reach-=.06f+.28f*_land.Hash(column,row+4513*k);
-            // Little of it may stand in the way of someone walking along the foot.
-            return n.Firm*Math.Clamp(reach,-.65f,.05f+.60f*Ease(.2f,1.9f,height-n.Low));
+            // At body height it stays close to the collider, so that nobody is
+            // stopped short of the stone or walks into it.
+            float above=Ease(.2f,1.9f,height-n.Low);
+            return n.Firm*Math.Clamp(reach,-.15f-.27f*above,.05f+.60f*above);
         }
         // Each step lies across the true slope, with a little more cut away than
         // added. Whoever rests against the face then never sinks far into it.
         float Tread(int k)=>Start(k)+.42f*(Start(k+1)-Start(k));
         Vector3 At(in Node n,int k,int step,bool foot)
         {
-            // Never above the rim or below the foot of the face right here.
-            float y=n.P.Y+n.Firm*Math.Clamp(Tread(step)-n.Bed,n.Low-n.P.Y,n.High-n.P.Y);
+            // Never above the rim or below the foot of the face right here. The top
+            // of a very thick bed slopes instead of straying far from the collider.
+            float y=n.P.Y+n.Firm*Math.Clamp(Tread(step)-n.Bed,Max(-.85f,n.Low-n.P.Y),Min(.75f,n.High-n.P.Y));
             float reach=Reach(n,k,foot,y);
             return new(n.P.X+n.Out.X*reach,y,n.P.Z+n.Out.Y*reach);
         }
