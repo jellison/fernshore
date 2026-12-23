@@ -15,8 +15,22 @@ internal readonly record struct Rock(long Id,RockKind Kind,int Shape,Vector2 Pos
 {
     // Only boulders and slabs stop anyone. Smaller rocks are below the knee.
     public bool Solid=>Kind>=RockKind.Boulder;
-    public Basis Basis=>(new Basis(Vector3.Up,Yaw)*new Basis(Vector3.Right,Tilt.X)*new Basis(Vector3.Back,Tilt.Y))
-        .ScaledLocal(Proportions*Size);
+    public Basis Basis
+    {
+        get
+        {
+            var (s,c)=Steady.SinCos(Yaw);
+            var turn=new Basis(new Vector3(c,0,-s),Vector3.Up,new Vector3(s,0,c));
+            if(Tilt!=default)
+            {
+                (s,c)=Steady.SinCos(Tilt.X);
+                turn*=new Basis(Vector3.Right,new Vector3(0,c,s),new Vector3(0,-s,c));
+                (s,c)=Steady.SinCos(Tilt.Y);
+                turn*=new Basis(new Vector3(c,s,0),new Vector3(-s,c,0),Vector3.Back);
+            }
+            return turn.ScaledLocal(Proportions*Size);
+        }
+    }
     // How far it can reach from its position in any direction.
     public float Reach=>Size*.5f*Max(Proportions.X,Proportions.Z)*1.1f;
 
@@ -56,7 +70,8 @@ public partial class Coast
             reach=Max(reach,.4f);
             for(int i=0;i<sides;i++)
             {
-                float a=i*Tau/sides,px=x+reach*Cos(a),pz=z+reach*Sin(a);
+                var (sin,cos)=Steady.SinCos(i*Tau/sides);
+                float px=x+reach*cos,pz=z+reach*sin;
                 if(solid && Clear(px,pz))return false;
                 float edge=Height(px,pz);
                 low=Min(low,edge);high=Max(high,edge);
@@ -88,7 +103,7 @@ public partial class Coast
             const float body=Expedition.DinoRadius+.07f;
             for(int i=-1;i<=1;i++)
             {
-                var p=new Vector2(x,z)+open.Rotated(i*.45f)*(reach+body+1.1f);
+                var p=new Vector2(x,z)+open.Rotated(Steady.SinCos(i*.45f))*(reach+body+1.1f);
                 if(NearFace(p.X,p.Y,body) || NearPath(p.X,p.Y,.5f))return false;
             }
             return true;

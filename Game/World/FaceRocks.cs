@@ -33,7 +33,7 @@ public partial class Flora
             if(rise<2.4f)continue;
 
             bool slab=roll.Unit()<course switch{Course.Foot=>.5f,Course.Middle=>.7f,_=>1};
-            float size=slab?roll.In(2.6f,4.4f):1.2f+1.7f*Pow(roll.Unit(),1.4f);
+            float size=slab?roll.In(2.6f,4.4f):1.2f+1.7f*Steady.Pow(roll.Unit(),1.4f);
             var rock=Cut(ref roll,key,slot,slab?RockKind.Slab:RockKind.Boulder,on,size,
                 slab?(int)course*4:0); // A different slab at each height.
             var shape=ShapeOf(rock);
@@ -47,7 +47,7 @@ public partial class Flora
             var edge=foot.Lerp(rim,course==Course.Foot?0:Along(land,foot,rim,low+level));
             var center=edge+up*(.5f*deep-proud);
             // The long side follows the face.
-            float yaw=Atan2(-up.X,-up.Y)+roll.In(-.16f,.16f);
+            float yaw=Steady.Atan2(-up.X,-up.Y)+roll.In(-.16f,.16f);
             // Broken beds sag and lean. Those on level ground stay upright.
             var tilt=course==Course.Foot?default:new Vector2(roll.In(-.10f,.22f),roll.In(-.17f,.17f));
             rock=rock with {Position=center,Yaw=yaw,Tilt=tilt,Sunk=land.Height(center.X,center.Y)-(low+level)};
@@ -67,7 +67,7 @@ public partial class Flora
                 // cross into the next tile and still leave room to walk by.
                 bool within=course==Course.Middle;
                 float held=Max(0,c.Z-Spill);
-                for(int i=0;i<8 && within;i++)within=land.OnFace(p.X+held*Cos(i*Tau/8),p.Y+held*Sin(i*Tau/8));
+                for(int i=0;i<8 && within;i++)within=land.OnFace(p.X+held*Steady.Cos(i*Tau/8),p.Y+held*Steady.Sin(i*Tau/8));
                 float inset=within?0:c.Z+.9f;
                 fits&=p.X-corner.X>=inset && p.Y-corner.Y>=inset && p.X-corner.X<=Coast.Tile-inset && p.Y-corner.Y<=Coast.Tile-inset
                     && !Blocked(p.X,p.Y,c.Z+Passage) && Room(p,c.Z);

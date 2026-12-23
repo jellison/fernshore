@@ -8,6 +8,31 @@ public partial class Expedition
 {
     // Trunks and boulders of the practice coast, as every existing save has them.
     const ulong CoastSolids=0xd17b070a16e4e077;
+    // The ground, trunks and rocks of three continents, down to the last bit. A
+    // host and its guests each work these out from the seed, on different
+    // machines. Once worlds of this format are out, this number must not change.
+    const ulong ContinentGround=0x46ad57c67aed2486;
+    ulong SeededGround(IEnumerable<int> seeds)
+    {
+        ulong hash=14695981039346656037;
+        void Add(float v)=>hash=(hash^(uint)BitConverter.SingleToInt32Bits(v))*1099511628211;
+        foreach(int seed in seeds)
+        {
+            Rebuild(seed,true,"Quarry");
+            var middle=Coast.TileAt(Land.Landing-Land.Seaward*120);
+            Add(Land.Landing.X);Add(Land.Landing.Y);
+            for(int z=-4;z<=4;z++)for(int x=-4;x<=4;x++)
+            {
+                var key=middle+new Vector2I(x,z);
+                var ground=new Coast.Survey(Land,key);
+                for(int j=0;j<Coast.Tile;j++)for(int i=0;i<Coast.Tile;i++)Add(ground[key.X*Coast.Tile+i,key.Y*Coast.Tile+j]);
+                foreach(var o in Trees.SolidsIn(key,seed,ground)){Add(o.X);Add(o.Y);Add(o.Z);}
+            }
+            // Loose stones too, in the tiles every world opens with.
+            for(int z=-4;z<4;z++)for(int x=-4;x<4;x++)foreach(var r in Trees.RocksIn(new(x,z))){Add(r.Position.X);Add(r.Position.Y);Add(r.Size);Add(r.Yaw);}
+        }
+        return hash;
+    }
     ulong SolidGround()
     {
         ulong hash=14695981039346656037;
@@ -31,6 +56,17 @@ public partial class Expedition
         Rebuild(417);
         ulong coast=SolidGround();
         Check(coast==CoastSolids,$"The practice coast keeps every trunk and boulder ({coast:x16})");
+
+        var dice=new Random(31);
+        double off=0;
+        for(int i=0;i<20000;i++)
+        {
+            float a=(dice.NextSingle()-.5f)*60,b=dice.NextSingle(),c=(dice.NextSingle()-.5f)*4;
+            foreach(double d in new[]{Steady.Sin(a)-Math.Sin(a),Steady.Cos(a)-Math.Cos(a),Steady.Asin(b)-Math.Asin(b),
+                Steady.Atan2(c,a)-Math.Atan2(c,a),Steady.Pow(b,Math.Abs(a))-Math.Pow(b,Math.Abs(a))})off=Math.Max(off,Math.Abs(d));
+        }
+        ulong ground=SeededGround(new[]{417,-72977,11209});
+        Check(off<3e-7 && ground==ContinentGround,$"The ground, trunks and rocks of three seeds match the recorded ones to the last bit, as they must on every machine ({ground:x16})");
 
         Rebuild(11209,true,"Quarry");
         SetPause(false);

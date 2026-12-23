@@ -58,7 +58,7 @@ internal sealed class RockShape
         float turn=Rand(0,Tau);
         void Cut(float bearing,float rise,float depth)
         {
-            var n=new Vector3(Cos(bearing)*Cos(rise),Sin(rise),Sin(bearing)*Cos(rise));
+            var n=new Vector3(Steady.Cos(bearing)*Steady.Cos(rise),Steady.Sin(rise),Steady.Sin(bearing)*Steady.Cos(rise));
             cuts.Add((n,new Vector3(a*n.X,h*n.Y,b*n.Z).Length()*depth,Rand(.80f,1.13f)));
         }
         int faces=kind==RockKind.Stone?4:slab?_random.Next(6,9):_random.Next(4,7);
@@ -68,8 +68,8 @@ internal sealed class RockShape
         for(int i=0;i<shoulders;i++)Cut(Rand(0,Tau),Rand(.45f,1),Rand(slab?.84f:.70f,.92f));
         (float R,float Tone) Side(float angle,float y)
         {
-            float c=Cos(angle),s=Sin(angle),t=Math.Clamp(y/h,0,.97f);
-            float full=1/Sqrt(c*c/(a*a)+s*s/(b*b)),r=full*Sqrt(1-Pow(t,square)),tone=1;
+            float c=Steady.Cos(angle),s=Steady.Sin(angle),t=Math.Clamp(y/h,0,.97f);
+            float full=1/Sqrt(c*c/(a*a)+s*s/(b*b)),r=full*Sqrt(1-Steady.Pow(t,square)),tone=1;
             foreach(var (n,reach,shade) in cuts)
             {
                 float toward=n.X*c+n.Z*s;
@@ -83,14 +83,14 @@ internal sealed class RockShape
 
         // The top slopes one way and may break into a second plane. Every bed
         // follows that slope, so nothing stacks up level.
-        Vector2 Slope(float low,float high)=>Vector2.FromAngle(Rand(0,Tau))*Rand(low,high);
+        Vector2 Slope(float low,float high)=>Steady.FromAngle(Rand(0,Tau))*Rand(low,high);
         var dip=slab?Slope(.07f,.22f):boulder?Slope(.10f,.55f):Slope(.05f,.40f);
         var second=slab?dip+Slope(.04f,.12f):Slope(.35f,.9f);
         float crease=h*(slab?Rand(.96f,1.06f):Rand(1.02f,1.22f)),swell=Rand(0,Tau);
         float Top(float x,float z)
         {
             var p=new Vector2(x,z);
-            float y=Min(h-dip.Dot(p),crease-second.Dot(p))+.018f*Sin(11*x+swell)*Cos(9*z-swell);
+            float y=Min(h-dip.Dot(p),crease-second.Dot(p))+.018f*Steady.Sin(11*x+swell)*Steady.Cos(9*z-swell);
             return Max(y,.42f*h);
         }
 
@@ -150,7 +150,7 @@ internal sealed class RockShape
                     float notch=breaks[bed,i];
                     r*=1-notch+(bed==0 && edge==0?0:chips[i]);
                     if(crest)r*=Rand(.86f,.97f);
-                    float x=r*Cos(angles[i])+drift.X,z=r*Sin(angles[i])+drift.Y;
+                    float x=r*Steady.Cos(angles[i])+drift.X,z=r*Steady.Sin(angles[i])+drift.Y;
                     float top=Top(x,z),y=t<0?t*h:t*top;
                     // Worn arrises sag a little, by a different amount at every corner.
                     if(crest)y-=h*Rand(.01f,slab?.06f:.10f);
@@ -260,7 +260,7 @@ internal sealed class RockShape
         for(int i=0;i<count;i++)
         {
             float y=1-(2*i+1f)/count,r=Sqrt(1-y*y),angle=i*2.399963f;
-            var direction=new Vector3(r*Cos(angle),y,r*Sin(angle));
+            var direction=new Vector3(r*Steady.Cos(angle),y,r*Steady.Sin(angle));
             var farthest=corners[0];
             foreach(var v in corners)if(v.Dot(direction)>farthest.Dot(direction))farthest=v;
             points.Add(farthest);
