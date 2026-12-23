@@ -106,6 +106,8 @@ Rocks should look worth mining from a distance. Build them as **a block split by
 
 `RockShape.cs` generates 81 shapes: 36 boulders, 18 knee-high rocks, nine flat slabs and 18 small stones. `Rockery.cs` gives each group of 3 × 3 tiles its own shapes, so one shape is at least two tiles from its next use outside its own tile. Each rock adds its own turn, proportions, stain and lichen from its ID. Collision is the convex hull of the visible vertices, so it bridges broken ledges. Rocks that block are at least 0.65 m tall. The rest are at most 0.40 m tall and can be walked through. Check changes at eye level from 2, 8 and 25 m in both sun and shade, and look up at the slabs from close to the ground.
 
+Faces between levels should read as **broken outcrops of the same stone**. `Heath.gdshader` paints the bare ground with the colors and strata of `Rock.gdshader`, so change both together. `FaceRocks.cs` sets slabs and blocks into each face at the foot, half way up and along the rim, and lets the upper ones lean. Ways up stay grassy with rock at their sides, so that a player can pick them out from below. Check a face from its foot, from the rim and in shade. Long bare stretches between slabs still look like a wall.
+
 ## Field gear and first aid
 
 ![Dropped pouch and recovery kit beside a Parasaur with a fitted neck dressing](Recovery.jpg)
