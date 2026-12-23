@@ -44,6 +44,8 @@ The exporter bakes the active sculpt, removes the preview outline, restores the 
 
 `Game/World/Flora.cs` owns seeded placement and batching. Keep variations inside `FloraShape.cs` independent of the placement random stream. `Woodland.gdshaderinc` coordinates the light pattern across terrain, plants and stone. Heath and CoastGround share strata and canopy lighting. The coast adds its own trail, shore and wetness masks. Characters, vegetation and daylight are shared.
 
+**Concept, not in the game.** [Mosscrest](../Concepts/Mosscrest/README.md) is a large ground sloth in the Alderfall style. Its notes cover the name, model, actions and what remains before import.
+
 ## Building set
 
 ![Alderfall lodge, layered shingles, narrow gate and porch chest](Lodge.jpg)
