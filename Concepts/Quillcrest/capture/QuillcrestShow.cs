@@ -183,7 +183,7 @@ public partial class Expedition
         takes["clips"]=new(reel.Sum(r=>r.Seconds),()=>(_,_)=>{},t=>{
             int i=0;
             while(i<reel.Length-1&&t>=reel[i].Seconds-.001f)t-=reel[i++].Seconds;
-            Turn(reel[i].Clip,t/QuillcrestActor.Length(reel[i].Clip),-58,2.9f);
+            Turn(reel[i].Clip,t/QuillcrestActor.Length(reel[i].Clip),-58,2.05f);
         });
         async Task Save(string file){
             RenderingServer.RenderLoopEnabled=true;

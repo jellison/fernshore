@@ -6,7 +6,7 @@ the quills. `Toe` is the ball of the foot in rest space, `heel` lifts the
 ankle around it and `Lid` runs from open 0 to shut 1. `tip` then rolls the
 finished pose over the ground. Distances are before SCALE.
 """
-from math import sin, cos, pi, tau, sqrt
+from math import sin, pi, tau, sqrt
 import bpy
 import numpy as np
 from MosscrestMotion import A, rot, frame, smooth, mix

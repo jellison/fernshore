@@ -10,13 +10,13 @@ Game/. Axes match MakeMosscrest.py, whose sculpting, unwrapping, painting and
 export helpers are reused. The body, bones, colors and quills are new.
 """
 import sys
-from math import cos, sin, pi, tau, radians
+from math import cos, sin, pi, tau
 from pathlib import Path
 import bpy
 import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import MakeMosscrest as kit
-from MakeMosscrest import A, cone, egg, join, gradient, ramp, rgb, inside, unit, tidy, relax, SIZE, STRIP
+from MakeMosscrest import A, cone, egg, join, gradient, ramp, rgb, unit, tidy, relax, SIZE, STRIP
 
 SCALE = .50          # sculpted about twice life size, so the shared helpers keep their detail
 RIG = "Siskin"

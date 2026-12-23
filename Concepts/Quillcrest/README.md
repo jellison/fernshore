@@ -78,7 +78,7 @@ blender -b Models/Quillcrest.blend --python-exit-code 1 -P Tools/check_motion.py
 python3 -B Concepts/Quillcrest/shoot.py --size 3840x2160 key tall family size face@.5 graze@2 hush@2.6 rattle@1.9 scatter@2.1 dash@3.6 sleep flop@6
 python3 -B Concepts/Quillcrest/shoot.py --reuse --size 3840x2160 side front rear quarter still nibble back running asleep flat
 python3 -B Concepts/Quillcrest/shoot.py --reuse --film --size 1920x1080 --out Builds/Quillcrest/film graze face hush rattle scatter dash sleep flop
-python3 -B Concepts/Quillcrest/shoot.py --reuse --film --size 1280x720 --out Builds/Quillcrest/film clips
+python3 -B Concepts/Quillcrest/shoot.py --reuse --film --size 1920x1080 --out Builds/Quillcrest/film clips
 python3 -B Concepts/Quillcrest/compose.py stills
 python3 -B Concepts/Quillcrest/compose.py film
 ```

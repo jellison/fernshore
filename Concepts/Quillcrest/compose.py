@@ -48,7 +48,7 @@ def stills():
     shade(im, 1, .62, .72, "y")
     title(im, 748, 1420, 190, anchor="ma", note=False)
     save(im, "capsule-tall-748x896@2x.jpg")
-    im = cover(shot("face-.5"), (1080, 1080), (.60, .5))
+    im = cover(shot("face-.5"), (1080, 1080), (.565, .5))
     shade(im, 1, .66, .66, "y")
     title(im, 540, 872, 124, None, "ma", False)
     save(im, "square-1080.jpg")
@@ -71,8 +71,8 @@ def sheet():
     k = 470 / (side.height / VIEW)        # 470 pixels to the metre in every full view
     d.text((130, 96), "Quillcrest", INK, lora(150))
     d.text((138, 290), "Small forager concept, after Psittacosaurus", RUST, font(46))
-    rows = (1060, 1610, 2160)
-    grid = ((("side", 560, "Side"), ("front", 1290, "Front"), ("rear", 1790, "Rear"), ("quarter", 2350, "Three-quarter")),
+    rows = (900, 1520, 2140)
+    grid = ((("side", 670, "Side"), ("front", 1290, "Front"), ("rear", 1790, "Rear"), ("quarter", 2350, "Three-quarter")),
             (("still", 560, "Frozen"), ("nibble", 1400, "Pecking"), ("back", 2250, "Rattling")),
             (("running", 560, "Running"), ("asleep", 1400, "Asleep"), ("flat", 2250, "Playing dead")))
     for y, row in zip(rows, grid):
@@ -80,6 +80,8 @@ def sheet():
         for name, x, label in row:
             view = cut(name)
             place(im, view, x, y, k)
+            if name == "side":
+                label += f", {view.width * k / 470:.2f} m beak to tail"
             d.text((x, y + 20), label, INK, bold(34), "ma")
             if name == "side":            # soles to the crown, measured off the skull half of the view
                 front = view.crop((0, 0, round(view.width * .35), view.height))
@@ -91,10 +93,9 @@ def sheet():
                 for e in (y, y - tall):
                     d.line((left - 14, e, left + 14, e), fill=RUST, width=4)
                 d.text((left - 20, y - tall / 2), f"{tall / 470:.2f} m", RUST, bold(34), "rm")
-                d.text((x, y - view.height * k - 60), f"{long / 470:.2f} m beak to tail", RUST, bold(34), "ma")
                 print(f"height {tall / 470:.3f} m, length {long / 470:.3f} m")
-    for name, box, at, zoom, words in (("face-.5", (2830, 110, 3470, 750), (.60, .42), 1.0, "Parrot bill, cheek horns, coral eye"),
-                                       ("size", (2830, 850, 3470, 1490), (.46, .52), 1.45, "Beside Wren")):
+    for name, box, at, zoom, words in (("face-.5", (2830, 110, 3470, 750), (.565, .42), 1.0, "Parrot bill, cheek horns, coral eye"),
+                                       ("size", (2830, 850, 3470, 1490), (.51, .52), 1.3, "Beside Wren")):
         im.paste(cover(shot(name), (box[2] - box[0], box[3] - box[1]), at, zoom), box[:2])
         d.rectangle(box, outline=INK, width=6)
         d.text((box[0], box[3] + 20), words, INK, font(32))
@@ -114,7 +115,7 @@ CUTS = (("graze", .2, 4.5, "Every food chain\nstarts somewhere."),
         ("rattle", .2, 4.0, "It has one weapon.\nIt is mostly noise."),
         ("scatter", .35, 3.0, None),
         ("dash", .3, 4.1, "So it has a second plan."),
-        ("sleep", .3, 4.2, "By evening, all is forgotten."))
+        ("sleep", .3, 4.2, "Ten minutes later,\nall is forgotten."))
 STINGER, FLOP, CARD = "It also has a third plan.", 7.4, 3.4
 FALL = 1.9 + 44 / 60                      # when the body lands in the flop take
 
