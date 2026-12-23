@@ -14,17 +14,18 @@ public partial class Coast
         public bool Visible;
         public MeshInstance3D Draw;
         public CollisionShape3D Floor;
+        public Facets Stone;
         private MeshInstance3D _water;
         private ImageTexture _depth;
 
         public void UpdateWater(int left,int top,Vector3[] positions)
         {
-            if(!Array.Exists(positions,p=>p.Y<=0))
+            if(Array.FindIndex(positions,0,(Tile+1)*(Tile+1),p=>p.Y<=0)<0)
             {
                 if(_water!=null)_water.Visible=false;
                 return;
             }
-            var data=new float[positions.Length];
+            var data=new float[(Tile+1)*(Tile+1)];
             for(int i=0;i<data.Length;i++)data[i]=positions[i].Y;
             byte[] bytes=new byte[data.Length*sizeof(float)];
             Buffer.BlockCopy(data,0,bytes,0,bytes.Length);
@@ -63,6 +64,8 @@ public partial class Coast
         readonly byte[] _marks;
         // The unedited surface, until the tile is built.
         public Surface Ready;
+        // Level spots on its faces. Kept, because planting may come later.
+        public IReadOnlyList<Perch> Perches=Array.Empty<Perch>();
 
         public Survey(Coast land)=>_land=land;
         public Survey(Coast land,Vector2I key)
@@ -179,6 +182,7 @@ public partial class Coast
     {
         var survey=new Survey(this,key);
         survey.Ready=Shape(key.X*Tile,key.Y*Tile,draw,true,(x,z)=>survey[x,z]);
+        if(survey.Ready.Perches is {} perches)survey.Perches=perches;
         return survey;
     }
     // Work that needs the ground of a tile foreseen earlier.

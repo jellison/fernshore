@@ -353,13 +353,18 @@ public partial class Flora : Node3D
         }
         var pose = new Transform3D(rotation.Scaled(Vector3.One * size), point);
         if (radius > 0)Index(new Obstacle(x, z, size * radius,form<Form.Boulder?trunks.Count:-1));
-        int cx = (int)Floor(x / Cell), cz = (int)Floor(z / Cell);
-        var key = (form, cx, cz);
-        if (!_batches.TryGetValue(key, out Batch batch))
-            _batches.Add(key, batch = new Batch());
+        var batch = BatchAt(form, x, z);
         if(form<Form.Boulder)trunks.Add((batch,batch.Items.Count));
         if (radius > 0) _bodies.Add((batch,batch.Items.Count,radius * size,height * size));
         batch.Items.Add(new Plant(pose, null));
+    }
+
+    private Batch BatchAt(Form form, float x, float z)
+    {
+        var key = (form, (int)Floor(x / Cell), (int)Floor(z / Cell));
+        if (!_batches.TryGetValue(key, out Batch batch))
+            _batches.Add(key, batch = new Batch());
+        return batch;
     }
 
     // Planting only decides. The bodies are made afterwards on the main thread.

@@ -96,7 +96,7 @@ public partial class Expedition
         for(int i=0;i<outlines.Length;i++){
             var (rock,edge)=outlines[i];
             for(int j=i+1;j<outlines.Length;j++){
-                // Ledges of one face may touch. Nobody passes between them.
+                // Rocks of one face may touch. Nobody passes between them.
                 if(rock.InFace && outlines[j].Rock.InFace || outlines[j].Rock.Position.DistanceTo(rock.Position)>9)continue;
                 float gap=Gap(edge,outlines[j].Edge);
                 tightest=Math.Min(tightest,gap);
@@ -137,7 +137,7 @@ public partial class Expedition
             if(!open[x,z])continue;
             int before=reached;
             // Ground that runs off this square joins the rest outside it, and
-            // ledges may shut off a piece of the face itself. TerrainChecks
+            // rocks may shut off a piece of the face itself. TerrainChecks
             // covers the way between levels over a far larger area.
             bool outside=false,face=true;
             Enter(x,z);
@@ -160,7 +160,7 @@ public partial class Expedition
             var points=Trees.ShapeOf(r).Hull.Select(p=>pose*p).ToArray();
             contained&=points.All(p=>Trees.Blocked(p.X,p.Z,.02f));
             var middle=points.Aggregate((p,q)=>p+q)/points.Length;
-            // Another ledge may cover the corner of one in a face.
+            // Another block may cover the corner of one in a face.
             if(!r.InFace)foreach(var way in new[]{Vector3.Up,Vector3.Right,Vector3.Left,Vector3.Forward,Vector3.Back}){
                 var corner=points.MaxBy(p=>p.Dot(way));
                 // Slightly off the corner. A ray through the exact vertex can slip between two faces.
@@ -189,7 +189,15 @@ public partial class Expedition
         var ledges=rocks.Where(Ledge).ToArray();
         Check(ledges.Length>40 && ledges.All(r=>Land.NearFace(r.Position.X,r.Position.Y,r.Reach+.8f) &&
                 Outline(r).All(p=>!Land.NearPath(p.X,p.Y,.4f))),
-            $"{ledges.Length} ledges and blocks are built into the faces here, and none reaches into a way up");
+            $"{ledges.Length} blocks and caps are built into the faces here, and none reaches into a way up");
+        // Blocks belong at the foot and caps on the rim. The ground has to cover the
+        // underside of each, or it would seem to hover on the face.
+        float shown=ledges.Max(r=>{
+            var pose=Trees.RockPose(r).Value;
+            var shape=Trees.ShapeOf(r);
+            return shape.Hull.Where(p=>p.Y<.1f*shape.Height).Max(p=>(pose*p).Y-Land.Height((pose*p).X,(pose*p).Z));
+        });
+        Check(shown<.05f,$"None of them hangs on a face with its underside in view. The most open corner is {Math.Max(0,shown):0.00} m off the ground");
         Check(_forage.Values.SelectMany(s=>s).All(s=>!Trees.Stony(s.Spot.X,s.Spot.Z,.3f)),"No supply is buried under a rock");
 
         // Building. A base needs room, and loose rock must not show through it.
@@ -213,6 +221,19 @@ public partial class Expedition
         Stock.Remove(part);
         Stock.Exchange(-site.Cost);
         Check(Trees.RockPose(loose)==pose0,"Taking the foundation up reveals the same rock");
+
+        // A boulder gives nothing, so nothing may say that it does.
+        var plain=solids.Where(r=>!r.InFace && r.Position.DistanceTo(inland)<70).First(r=>{
+            Trees.NearbyTrees(Surface(r.Position),9,nearbyTrees);
+            return nearbyTrees.Count==0 && !_forage.Values.SelectMany(f=>f).Any(f=>new Vector2(f.Spot.X,f.Spot.Z).DistanceTo(r.Position)<9);
+        });
+        MoveTo(plain.Position+Vector2.Down*(plain.Reach+1));
+        SetCamera(Face(Vector2.Up),-.35f);await Step(4);
+        var bag=me.Bag.Sum(i=>i.Value);
+        string aimed=Hint;
+        Use();await Step(2);
+        Check(plant==null && !(aimed+Notice).Contains("Gather") && me.Bag.Sum(i=>i.Value)==bag,
+            $"Looking at a boulder offers nothing to gather, and E takes nothing from it (\"{aimed}\", \"{Notice}\")");
 
         // Leveling moves a boulder with its ground and rakes away loose stone.
         var big=solids.Where(r=>!r.InFace && r.Position.DistanceTo(inland)<60 && Land.Height(r.Position.X,r.Position.Y)>2)

@@ -3,15 +3,14 @@ using System;
 using System.Collections.Generic;
 using static System.MathF;
 
-// A face on its own is one smooth wall. Slabs built into it at three heights
-// break its outline, and blocks that fell from it lie along the foot.
+// The face itself is split stone. See FaceBeds.cs. Blocks that fell from it lie
+// along its foot, and a few slabs sit in its rim. Nothing is set into the wall
+// between them, where a loose block would seem to hover.
 public partial class Flora
 {
-    const int FaceSolids=132,Scree=96;
-    // What Passage leaves over once a loaded animal has its 2.01 m.
-    const float Spill=.28f;
+    const int FaceSolids=88,Scree=96;
     internal static bool InFaceSlots(int slot)=>slot>=FirstFace;
-    enum Course { Foot, Middle, Rim }
+    enum Course { Foot, Rim }
 
     // Rocks in one face may touch. There is nothing behind them to reach, and
     // the strip in front of each is checked by FaceGround.
@@ -22,7 +21,7 @@ public partial class Flora
         for(int slot=FirstFace;slot<FirstFace+Math.Min(FaceSolids,face.Count);slot++)
         {
             var roll=new Roll(seed,key,slot);
-            var course=(Course)((slot-FirstFace)%3);
+            var course=(Course)((slot-FirstFace)%2);
             var on=face[roll.Below(face.Count)];
             var up=land.Rise(on);
             if(up.Length()<Coast.Climbable)continue;
@@ -32,18 +31,16 @@ public partial class Flora
             // Near a way up the face runs out into a bank. Leave it bare.
             if(rise<2.4f)continue;
 
-            bool slab=roll.Unit()<course switch{Course.Foot=>.5f,Course.Middle=>.7f,_=>1};
+            bool slab=course==Course.Rim || roll.Unit()<.4f;
             float size=slab?roll.In(2.6f,4.4f):1.2f+1.7f*Pow(roll.Unit(),1.4f);
             var rock=Cut(ref roll,key,slot,slab?RockKind.Slab:RockKind.Boulder,on,size,
                 slab?(int)course*4:0); // A different slab at each height.
             var shape=ShapeOf(rock);
             float deep=shape.Width*rock.Size*rock.Proportions.Z,tall=shape.Height*rock.Size*rock.Proportions.Y;
             // Where the lower outside edge meets the face, and how far it stands out.
-            float level=course switch{
-                Course.Foot=>-.12f, Course.Middle=>rise*roll.In(.34f,.62f), _=>rise-tall*roll.In(.42f,.72f)};
-            // Too high to jump onto, even from a rock at the foot.
-            if(course==Course.Middle && level+tall<2.7f)continue;
-            float proud=course==Course.Foot?roll.In(.25f,.8f):roll.In(.35f,.95f);
+            float level=course==Course.Foot?-.12f:rise-tall*roll.In(.35f,.6f);
+            // A cap rests on the rim. Any farther out and its flat underside would show.
+            float proud=course==Course.Foot?roll.In(.25f,.8f):roll.In(-.45f,-.05f);
             var edge=foot.Lerp(rim,course==Course.Foot?0:Along(land,foot,rim,low+level));
             var center=edge+up*(.5f*deep-proud);
             // The long side follows the face.
@@ -51,30 +48,32 @@ public partial class Flora
             // Broken beds sag and lean. Those on level ground stay upright.
             var tilt=course==Course.Foot?default:new Vector2(roll.In(-.10f,.22f),roll.In(-.17f,.17f));
             rock=rock with {Position=center,Yaw=yaw,Tilt=tilt,Sunk=land.Height(center.X,center.Y)-(low+level)};
+            // Sink it until the ground covers every lower corner. Leave out what
+            // would hardly show above the rim after that.
+            float open=0;
+            var basis=rock.Basis;
+            foreach(var point in shape.Hull)
+            {
+                if(point.Y>.12f*shape.Height)continue;
+                var p=basis*point;
+                open=Max(open,low+level+p.Y-land.Height(center.X+p.X,center.Y+p.Z));
+            }
+            if(course==Course.Rim && level+tall-open<rise+.25f)continue;
+            rock=rock with {Sunk=rock.Sunk+open};
 
-            // A ledge half way up blocks nobody unless it reaches past the face.
-            bool Room(Vector2 p,float r)=>course switch{
-                Course.Foot=>land.FaceGround(p.X,p.Y,r,-up), Course.Rim=>land.FaceGround(p.X,p.Y,r,up),
-                _=>(land.OnFace(p.X-up.X*r,p.Y-up.Y*r) || land.FaceGround(p.X,p.Y,r,-up)) &&
-                   (land.OnFace(p.X+up.X*r,p.Y+up.Y*r) || land.FaceGround(p.X,p.Y,r,up))};
             var circles=Footprint(rock);
             bool fits=true;
             foreach(var c in circles)
             {
                 var p=new Vector2(c.X,c.Y);
-                // Free rocks keep farther from the border, and Passage from every
-                // face. A ledge that barely reaches past its face may therefore
-                // cross into the next tile and still leave room to walk by.
-                bool within=course==Course.Middle;
-                float held=Max(0,c.Z-Spill);
-                for(int i=0;i<8 && within;i++)within=land.OnFace(p.X+held*Cos(i*Tau/8),p.Y+held*Sin(i*Tau/8));
-                float inset=within?0:c.Z+.9f;
+                float inset=c.Z+.9f;
                 fits&=p.X-corner.X>=inset && p.Y-corner.Y>=inset && p.X-corner.X<=Coast.Tile-inset && p.Y-corner.Y<=Coast.Tile-inset
-                    && !Blocked(p.X,p.Y,c.Z+Passage) && Room(p,c.Z);
+                    && !Blocked(p.X,p.Y,c.Z+Passage) &&
+                    land.FaceGround(p.X,p.Y,c.Z,course==Course.Foot?-up:up);
                 if(!fits)break;
             }
             foreach(var (other,_) in built)
-                if(fits && (Course)((other.Slot-FirstFace)%3)==course &&
+                if(fits && (Course)((other.Slot-FirstFace)%2)==course &&
                     other.Position.DistanceTo(center)<.40f*(other.Size+rock.Size))fits=false;
             if(fits)built.Add((rock,circles));
         }
@@ -104,6 +103,22 @@ public partial class Flora
             if(land.Height(p.X,p.Y)<height)low=middle;else high=middle;
         }
         return low;
+    }
+
+    // Grass, ferns and flowers in the soil on the ledges. They share the
+    // batches of the tile's other plants.
+    void LedgePlants(int seed,Vector2I key,IReadOnlyList<Coast.Perch> perches)
+    {
+        var middle=((Vector2)key+Vector2.One*.5f)*Coast.Tile;
+        for(int i=0;i<perches.Count;i++)
+        {
+            var roll=new Roll(seed,key,6144+i);
+            var (at,chance)=perches[i];
+            if(at.Y<1.5f || roll.Unit()>.9f*chance)continue;
+            float kind=roll.Unit();
+            var form=kind<.36f?Form.Fern:kind<.72f?Form.Grass:kind<.94f?Form.Straw:Form.Daisy;
+            BatchAt(form,middle.X,middle.Y).Items.Add(new(new(Basis.Identity.Rotated(Up,roll.In(0,Tau)).Scaled(Vector3.One*roll.In(.55f,1.15f)),at-Up*.03f),null));
+        }
     }
 
     delegate void Dropped(ref Roll roll,int slot,RockKind kind,Vector2 at,float size);

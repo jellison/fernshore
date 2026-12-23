@@ -4,9 +4,12 @@ render_mode diffuse_lambert, specular_disabled;
 uniform bool coastal=false;
 varying vec3 place;
 varying vec3 slope;
+// Set on the split stone of a face: 1, and the shade in its corners. See FaceBeds.cs.
+varying vec2 split;
 void vertex(){
     place=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     slope=NORMAL;
+    split=UV;
 }
 float chance(vec2 p){
     vec3 q=fract(vec3(p.xyx)*.1031);
@@ -16,7 +19,7 @@ float chance(vec2 p){
 // The same stone as the loose rocks in Rock.gdshader, so that slabs belong to
 // the face they stand in. A face is far steeper than the ground map can follow,
 // so the pattern is measured along and up it.
-vec3 bedrock(vec3 p,vec3 n,float sun,float bend){
+vec3 bedrock(vec3 p,vec3 n,float sun,float bend,float cut){
     vec2 uv=abs(n.x)>abs(n.z)?p.zy:p.xy;
     vec3 fold=texture(strata,uv*vec2(.047,.061)+.17).rgb;
     vec3 broad=texture(strata,uv*.13+.31).rgb;
@@ -39,14 +42,16 @@ vec3 bedrock(vec3 p,vec3 n,float sun,float bend){
     vec3 tilt=normalize(n+lean*vec3(1.25,.8,1.25));
 
     vec3 c=mix(vec3(.64,.60,.535),vec3(.75,.635,.485),smoothstep(.36,.56,fold.g+.35*(broad.g-.5)));
-    c*=.93+.17*chance(piece+7.);
+    // Real blocks need no painted ones.
+    tilt=normalize(mix(tilt,n,cut));
+    c*=mix(.93+.17*chance(piece+7.),1.02,cut);
     c*=.86+.26*(broad.b-.42)+.13*(grain.g-.5);
     c*=1.+.34*(bed-.5);
     float iron=smoothstep(.54,.70,broad.r*.7+.3*patchy.r+.30*(bed-.5));
     c=mix(c,c*vec3(1.08,.89,.70),iron*.42);
     c*=1.-.13*smoothstep(.62,.68,grain.b)*smoothstep(.60,.68,patchy.r);
     // The bottom of a bed is worn back in some places and shaded by the next.
-    c*=1.-.34*(1.-smoothstep(.0,.13,up))*smoothstep(.35,.62,chance(vec2(block,row+41.)));
+    c*=1.-.34*(1.-smoothstep(.0,.13,up))*smoothstep(.35,.62,chance(vec2(block,row+41.)))*(1.-cut);
 
     float colony=smoothstep(.54,.64,broad.b+.10*(patchy.r-.5));
     float crust=smoothstep(.83,.86,.60*(.55+.4*bend)+.66*patchy.g+.24*(grain.r-.5))*colony;
@@ -57,7 +62,8 @@ vec3 bedrock(vec3 p,vec3 n,float sun,float bend){
     // Soil and damp gather along the foot.
     c*=mix(vec3(1.),vec3(.46,.49,.49),smoothstep(.12,.60,-bend+.30*(patchy.g-.4)));
 
-    c*=planes(tilt)*(.90+.24*dot(tilt,vec3(-.66,.36,-.66)));
+    // Many small sides stand next to each other here. Keep their steps in value low.
+    c*=mix(planes(tilt),.93,.30*cut)*(.90+.24*dot(tilt,vec3(-.66,.36,-.66)));
     return mix(c*vec3(.74,.86,.98)+vec3(.012,.022,.046),c*vec3(1.30,1.13,.92)+vec3(.035,.018,.0),sun);
 }
 void fragment(){
@@ -88,7 +94,10 @@ void fragment(){
         // follows the texture instead of the metre grid beneath it.
         vec3 up=normalize(slope);
         bare=smoothstep(.0,.085,.775-up.y+.20*(fleck.r-.5)+.13*(flake.g-.5));
-        if(bare>0.)stone=bedrock(place,up,sun,(COLOR.a-.5)*2.);
+        // Soil and moss gather on some ledges. Others are swept clean.
+        float swept=smoothstep(.50,.58,fleck.g+.25*(flake.r-.5));
+        bare=mix(bare,max(bare,swept),split.x);
+        if(bare>0.)stone=bedrock(place,up,sun,(COLOR.a-.5)*2.,split.x)*mix(1.,split.y,split.x);
         // Use the same sand, wet edge and fractured pigment as the classic coast.
         float dune=1.-smoothstep(.83,1.63,place.y+.45*(fleck.r-.5));
         float wet=1.-smoothstep(.03,.33,place.y+.17*(flake.g-.5));
