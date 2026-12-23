@@ -21,7 +21,7 @@ using static System.MathF;
 public partial class Coast
 {
     private const float Spacing=58, Amplitude=10.4f, Step=6.3f, Uneven=.28f, Upland=21,
-        PathHalf=3.2f, PathCore=2.4f, PathSide=2.6f, Junction=6, Cliffs=-.5f, Smooth=.44f, Skew=1.2f;
+        PathHalf=3.2f, PathCore=2.4f, PathSide=2.6f, Junction=6, Cliffs=-.5f, Smooth=.44f, Skew=1.2f, Usual=1.4f;
     // Steeper than this and a loaded animal is not expected to climb it.
     internal const float Climbable=.74f;
     private static readonly float SkewCos=Steady.Cos(Skew), SkewSin=Steady.Sin(Skew);
@@ -117,13 +117,21 @@ public partial class Coast
     }
     // The coastal field is no distance in metres and climbs up to four times as
     // fast in places. Stretch whatever follows it by about this much there, so
-    // that the ground needs the same room to rise as on any other coast. The
-    // average changes slowly, or it would tilt the ground by itself.
+    // that the ground needs the same room to rise as on any other coast. It
+    // follows the fastest climb nearby, but changes slowly, or it would tilt the
+    // ground by itself.
     private float Stretch(Memo memo,int i,int j)
     {
+        Span<float> peak=stackalloc float[9];
+        for(int q=-2;q<=2;q++)for(int p=-2;p<=2;p++)
+        {
+            float climb=CoastAt(memo,i+p,j+q).Climb;
+            for(int n=0;n<9;n++)
+                if(Math.Abs(n%3-1-p)<=1 && Math.Abs(n/3-1-q)<=1)peak[n]=Max(peak[n],climb);
+        }
         float sum=0;
-        for(int q=-1;q<=1;q++)for(int p=-1;p<=1;p++)sum+=CoastAt(memo,i+p,j+q).Climb;
-        return Max(1,sum/(9*1.3f));
+        foreach(float climb in peak)sum+=climb;
+        return Max(1,sum/(9*Usual));
     }
     // The level a corner would stand on by itself.
     private int CornerLevel(Memo memo,int i,int j)
