@@ -96,7 +96,8 @@ public partial class Expedition
         for(int i=0;i<outlines.Length;i++){
             var (rock,edge)=outlines[i];
             for(int j=i+1;j<outlines.Length;j++){
-                if(outlines[j].Rock.Position.DistanceTo(rock.Position)>9)continue;
+                // Ledges of one face may touch. Nobody passes between them.
+                if(rock.InFace && outlines[j].Rock.InFace || outlines[j].Rock.Position.DistanceTo(rock.Position)>9)continue;
                 float gap=Gap(edge,outlines[j].Edge);
                 tightest=Math.Min(tightest,gap);
                 if(Rock.TileOf(rock.Id)!=Rock.TileOf(outlines[j].Rock.Id))border=Math.Min(border,gap);
@@ -125,10 +126,29 @@ public partial class Expedition
             if(x<0 || z<0 || x>=side || z>=side || !open[x,z])return;
             open[x,z]=false;reached++;queue.Enqueue((x,z));
         }
+        void Flood(Action<Vector2> visit){
+            while(queue.TryDequeue(out var c)){visit(At(c.X,c.Z));Enter(c.X-1,c.Z);Enter(c.X+1,c.Z);Enter(c.X,c.Z-1);Enter(c.X,c.Z+1);}
+        }
         for(int i=0;reached==0;i++)Enter(side/2+i,side/2);
-        while(queue.TryDequeue(out var c)){Enter(c.X-1,c.Z);Enter(c.X+1,c.Z);Enter(c.X,c.Z-1);Enter(c.X,c.Z+1);}
-        Check(reached>free*.995f && free>side*side*.35f,
-            $"Pack-width ground stays in one piece, {100f*reached/free:0.0}% of it connected");
+        Flood(_=>{});
+        int main=reached,shut=0;
+        float half=(side/2-1)*.5f;
+        for(int z=0;z<side;z++)for(int x=0;x<side;x++){
+            if(!open[x,z])continue;
+            int before=reached;
+            // Ground that runs off this square joins the rest outside it, and
+            // ledges may shut off a piece of the face itself. TerrainChecks
+            // covers the way between levels over a far larger area.
+            bool outside=false,face=true;
+            Enter(x,z);
+            Flood(p=>{
+                face&=Land.NearFace(p.X,p.Y,.8f);
+                outside|=Math.Abs(p.X-inland.X)>half || Math.Abs(p.Y-inland.Y)>half;
+            });
+            if(!face && !outside)shut=Math.Max(shut,reached-before);
+        }
+        Check(shut<48 && main>free*.9f && free>side*side*.35f,
+            $"Pack-width ground stays in one piece. The largest spot shut in by trunks and rock is {shut*.25f:0} m²");
 
         // Aim at the middle of each rock through its outermost visible corners.
         // Physics has to stop the ray where the picture does.
@@ -140,7 +160,8 @@ public partial class Expedition
             var points=Trees.ShapeOf(r).Hull.Select(p=>pose*p).ToArray();
             contained&=points.All(p=>Trees.Blocked(p.X,p.Z,.02f));
             var middle=points.Aggregate((p,q)=>p+q)/points.Length;
-            foreach(var way in new[]{Vector3.Up,Vector3.Right,Vector3.Left,Vector3.Forward,Vector3.Back}){
+            // Another ledge may cover the corner of one in a face.
+            if(!r.InFace)foreach(var way in new[]{Vector3.Up,Vector3.Right,Vector3.Left,Vector3.Forward,Vector3.Back}){
                 var corner=points.MaxBy(p=>p.Dot(way));
                 // Slightly off the corner. A ray through the exact vertex can slip between two faces.
                 var from=corner+(corner-middle)*.5f+new Vector3(.011f,.013f,.007f);
@@ -161,8 +182,14 @@ public partial class Expedition
             return space.IntersectRay(ray).Count>0 && !Trees.Blocked(r.Position.X,r.Position.Y,.01f);
         }
 
-        bool Allowed(Rock r)=>Land.RockGround(r.Position.X,r.Position.Y,.4f,r.Kind);
-        Check(rocks.All(Allowed),"Every inland rock stands on ground the placement rule allows");
+        bool Allowed(Rock r)=>r.Solid?Trees.Footprint(r).All(c=>Land.RockGround(c.X,c.Y,c.Z,r.Kind)):
+            Land.RockGround(r.Position.X,r.Position.Y,r.Reach,r.Kind);
+        bool Ledge(Rock r)=>r.InFace && r.Solid;
+        Check(rocks.Where(r=>!Ledge(r)).All(Allowed),"Every inland rock stands on ground the placement rule allows");
+        var ledges=rocks.Where(Ledge).ToArray();
+        Check(ledges.Length>40 && ledges.All(r=>Land.NearFace(r.Position.X,r.Position.Y,r.Reach+.8f) &&
+                Outline(r).All(p=>!Land.NearPath(p.X,p.Y,.4f))),
+            $"{ledges.Length} ledges and blocks are built into the faces here, and none reaches into a way up");
         Check(_forage.Values.SelectMany(s=>s).All(s=>!Trees.Stony(s.Spot.X,s.Spot.Z,.3f)),"No supply is buried under a rock");
 
         // Building. A base needs room, and loose rock must not show through it.
@@ -188,7 +215,7 @@ public partial class Expedition
         Check(Trees.RockPose(loose)==pose0,"Taking the foundation up reveals the same rock");
 
         // Leveling moves a boulder with its ground and rakes away loose stone.
-        var big=solids.Where(r=>r.Position.DistanceTo(inland)<60 && Land.Height(r.Position.X,r.Position.Y)>2)
+        var big=solids.Where(r=>!r.InFace && r.Position.DistanceTo(inland)<60 && Land.Height(r.Position.X,r.Position.Y)>2)
             .First(r=>rocks.Any(q=>!q.Solid && q.Position.DistanceTo(r.Position)<1.8f));
         var small=rocks.First(q=>!q.Solid && q.Position.DistanceTo(big.Position)<1.8f);
         MoveTo(big.Position+Vector2.Right*6);await Step(2);

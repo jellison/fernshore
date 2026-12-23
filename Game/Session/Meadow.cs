@@ -205,8 +205,10 @@ public partial class Expedition {
     bool TreeSight(Member u,Vector3 basePoint){
         var eye=u.Body.Position+Vector3.Up*1.54f;
         var target=basePoint+Vector3.Up;
-        // Stop at the near face of the solid trunk.
-        return Sight(u,target.MoveToward(eye,.44f));
+        // Stop at the near face of the solid trunk. Measure level, because from
+        // higher ground the line meets the trunk at a slant.
+        float level=Flat(eye-target).Length();
+        return level<=.44f || Sight(u,target.Lerp(eye,.44f/level));
     }
     bool Sight(Member u,Vector3 point){
         using var q=PhysicsRayQueryParameters3D.Create(u.Body.Position+Vector3.Up*1.54f, point,7);

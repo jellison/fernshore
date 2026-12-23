@@ -97,7 +97,7 @@ public partial class Flora
     }
 
     // A few circles cover the hull. Passage and routes use the same ones.
-    Vector3[] Footprint(Rock rock)
+    internal Vector3[] Footprint(Rock rock)
     {
         var shape=ShapeOf(rock);
         int count=shape.Width>.86f?1:shape.Width>.62f?2:3;

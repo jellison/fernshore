@@ -60,8 +60,11 @@ public partial class Flora
             foreach(var c in circles)
             {
                 var p=new Vector2(c.X,c.Y);
-                // Free rocks keep farther from the border, so a wide enough gap remains.
-                float inset=course==Course.Middle?0:c.Z+.9f;
+                // Free rocks keep farther from the border and from every face.
+                // Only a ledge with nothing but face around it may cross into the next tile.
+                bool within=course==Course.Middle;
+                for(int i=0;i<8 && within;i++)within=land.OnFace(p.X+c.Z*Cos(i*Tau/8),p.Y+c.Z*Sin(i*Tau/8));
+                float inset=within?0:c.Z+.9f;
                 fits&=p.X-corner.X>=inset && p.Y-corner.Y>=inset && p.X-corner.X<=Coast.Tile-inset && p.Y-corner.Y<=Coast.Tile-inset
                     && !Blocked(p.X,p.Y,c.Z+Passage) && Room(p,c.Z);
                 if(!fits)break;
