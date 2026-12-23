@@ -225,6 +225,7 @@ def guides(f, pieces, items):
             ("Exploring a continent", "Each seed creates woodland continents surrounded by ocean. Terrain, trees "
              "and supplies load as you travel. Walk along the shore "
              "or head inland. You can wade in the shallows, but deeper water stops you and your mount. "
+             "In third person, the view slides over the other shoulder when a trunk or a rock is in the way. "
              "Your buildings, leveled ground and felled forest trees persist when you return."),
             ("Finding a way up", "Inland, the ground rises in levels. Rock faces between them are too steep to "
              "climb or jump, on foot or on a mount. Every level has a way up. Follow the foot of the face until the "

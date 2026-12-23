@@ -38,6 +38,8 @@ WOODLAND SURVIVAL
   way up. Follow the foot of the face until the ground slopes. Trees
   and boulders never stand on the ways. Some areas have no faces.
   Followers, hunters and wild animals use the same ways as you.
+  Boulders give nothing yet. In third person the view slides over the
+  other shoulder when a trunk or a rock is in the way.
 
   Continents made before the land changed can't be opened. Load world
   still lists them and leaves their files alone. Classic coasts open.
