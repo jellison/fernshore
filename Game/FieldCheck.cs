@@ -23,6 +23,7 @@ public partial class FieldCheck : Node
                 else if(OS.GetCmdlineUserArgs().Contains("--roaming-only")){checkedCount+=await Game.CheckRoaming();}
                 else if(OS.GetCmdlineUserArgs().Contains("--wildlife-only"))checkedCount+=await Game.CheckPopulation();
                 else if(OS.GetCmdlineUserArgs().Contains("--flight-only"))checkedCount+=await Game.CheckFlight();
+                else if(OS.GetCmdlineUserArgs().Contains("--catalog-only"))checkedCount+=Game.CatalogTests();
                 else if(OS.GetCmdlineUserArgs().Contains("--continents-only"))checkedCount+=await Game.CheckContinents();
                 else if(OS.GetCmdlineUserArgs().Contains("--terrain-only"))checkedCount+=await Game.CheckTerrain();
                 else if(OS.GetCmdlineUserArgs().Contains("--faces-only"))checkedCount+=await Game.CheckFaces();
