@@ -8,6 +8,8 @@ using static System.MathF;
 public partial class Flora
 {
     const int FaceSolids=132,Scree=96;
+    // What Passage leaves over once a loaded animal has its 2.01 m.
+    const float Spill=.28f;
     internal static bool InFaceSlots(int slot)=>slot>=FirstFace;
     enum Course { Foot, Middle, Rim }
 
@@ -60,10 +62,12 @@ public partial class Flora
             foreach(var c in circles)
             {
                 var p=new Vector2(c.X,c.Y);
-                // Free rocks keep farther from the border and from every face.
-                // Only a ledge with nothing but face around it may cross into the next tile.
+                // Free rocks keep farther from the border, and Passage from every
+                // face. A ledge that barely reaches past its face may therefore
+                // cross into the next tile and still leave room to walk by.
                 bool within=course==Course.Middle;
-                for(int i=0;i<8 && within;i++)within=land.OnFace(p.X+c.Z*Cos(i*Tau/8),p.Y+c.Z*Sin(i*Tau/8));
+                float held=Max(0,c.Z-Spill);
+                for(int i=0;i<8 && within;i++)within=land.OnFace(p.X+held*Cos(i*Tau/8),p.Y+held*Sin(i*Tau/8));
                 float inset=within?0:c.Z+.9f;
                 fits&=p.X-corner.X>=inset && p.Y-corner.Y>=inset && p.X-corner.X<=Coast.Tile-inset && p.Y-corner.Y<=Coast.Tile-inset
                     && !Blocked(p.X,p.Y,c.Z+Passage) && Room(p,c.Z);
