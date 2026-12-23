@@ -9,10 +9,17 @@ public partial class Expedition {
     bool ClearFootprint(Vector2 p,Follower avoid,float radius=DinoRadius+.07f){
         if(!Dry(p) || Trees.Blocked(p.X,p.Y,radius) || !Stock.Passable(p,radius))return false;
         if(avoid==null)return true;
+        if(crowd.Count>0){
+            foreach(var (at,own) in crowd){
+                var gap=at.DistanceSquaredTo(p);
+                if(gap<4.08f && gap<=own)return false;
+            }
+            return true;
+        }
         // Allow an already crowded animal to take a step away from its neighbour.
         bool Near(string id,Vector2 point){
             var separation=point.DistanceSquaredTo(p);
-            return id!=avoid.Id && !Dead(id) && separation<4.08f &&
+            return separation<4.08f && id!=avoid.Id && !Dead(id) &&
                 separation<=point.DistanceSquaredTo(avoid.Position);
         }
         if(!Survival && Near(DinoId,Flat(Dino.Position)))return false;
@@ -68,7 +75,10 @@ public partial class Expedition {
             if(!update && f.Quest==null && (!turning || ClearStride(pos,goal,avoid)))return true;
             f.Failed=f.Round=false;f.Reason=null;
             // Neighbours move and a gate has a queue, so search those locally.
-            if(path.Count==0 && (f.Gate!=null || f.Skirt))FindDetour(f,goal,stop,avoid);
+            // A full search that finds nothing is dear, so leave some time
+            // before the next one when it is only neighbours in the way.
+            if(path.Count==0 && (f.Gate!=null || f.Skirt && Seconds>=f.Around) &&
+                !FindDetour(f,goal,stop,avoid) && f.Gate==null)f.Around=Seconds+.6;
             if(path.Count==0 && f.Gate==null && Seconds>=f.Retry){
                 var found=f.Quest??AskRound(f,goal,stop);
                 if(!found.Done){f.Waiting=true;return true;}
@@ -79,7 +89,7 @@ public partial class Expedition {
                     // way the seed made. Check that close by.
                     if(Abs(Land.Height(pos.X,pos.Y)-Land.Height(goal.X,goal.Y))<3.5f)FindDetour(f,goal,stop,avoid);
                     f.Reason=found.Sealed?"Clear a path":"No way round nearby";
-                    if(path.Count==0 && !found.Sealed)f.Retry=Seconds+3;
+                    if(path.Count==0)f.Retry=Seconds+(found.Sealed?.5:3);
                 }
             }
             // The leader's own steps still lead there, however far that is.
@@ -160,6 +170,12 @@ public partial class Expedition {
     readonly Dictionary<Vector2I,(float Cost,Vector2I From)> visitedRoute=new();
     readonly HashSet<Vector2I> closedRoute=new();
     bool FindDetour(Follower f,Vector2 goal,float stop,Follower avoid){
+        Gather(avoid);
+        bool found=Detour(f,goal,stop,avoid);
+        crowd.Clear();
+        return found;
+    }
+    bool Detour(Follower f,Vector2 goal,float stop,Follower avoid){
         const float step=.74f;
         var start=f.Position;
         Vector2 World(Vector2I cell)=>start+(Vector2)cell*step;
@@ -202,5 +218,15 @@ public partial class Expedition {
             }
         }
         return false;
+    }
+    // Where everybody else stands, and how far that is from this animal. A
+    // search asks thousands of times, and nobody moves in between.
+    readonly List<(Vector2 At,float Own)> crowd=new();
+    void Gather(Follower avoid){
+        crowd.Clear();
+        if(avoid==null)return;
+        void Add(string id,Vector2 at){if(id!=avoid.Id && !Dead(id))crowd.Add((at,at.DistanceSquaredTo(avoid.Position)));}
+        if(!Survival)Add(DinoId,Flat(Dino.Position));
+        foreach(var b in herd)Add(b.State.Id,b.Pos);
     }
 }

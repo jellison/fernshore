@@ -22,7 +22,7 @@ public partial class Expedition {
         public bool Round;
         public Vector2 Toward;
         public string Reason;
-        public double Retry;
+        public double Retry, Around;
         public void Replan(){
             Straight(); Recheck=0; Settled=false; Retry=0;
         }
