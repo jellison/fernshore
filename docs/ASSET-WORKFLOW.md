@@ -1,6 +1,6 @@
 # Making a Fernshore asset
 
-Start with the [Alderfall art guide](ART-DIRECTION.md). Use **Blender 4.3.2** for the editable model, **Godot 4.8 stable .NET** and **.NET SDK 10** for the game. Run shell commands from the repository root unless a step changes folders. The Blender commands run Python inside Blender. The GLB check uses ordinary Python 3.10+ with its standard library.
+Start with the [Alderfall art guide](ART-DIRECTION.md). Use **Blender 4.3.2** for the editable model, **Godot 4.8 stable .NET** and **.NET SDK 10** for the game. For a creature that is only a concept, see the [creature playbook](CREATURE-PLAYBOOK.md). Run shell commands from the repository root unless a step changes folders. The Blender commands run Python inside Blender. The GLB check uses ordinary Python 3.10+ with its standard library.
 
 **The reviewed file in `Models/` is the source of truth.** A generator produces a first pass under `Builds/`. Edit that study by hand and preserve the reviewed version in `Models/`. For subsequent revisions start with the reviewed file. Generation and export can both replace files under `Builds/`, so save your working copy somewhere safe before repeating either step.
 

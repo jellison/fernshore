@@ -1,6 +1,6 @@
 # Mosscrest
 
-A large, passive ground sloth based on *Megatherium americanum*. It eats insects and can be tamed and ridden. **This is a concept.** Nothing under `Game/` refers to it, and it stays out until there is a biome for it.
+A large, passive ground sloth based on *Megatherium americanum*. It eats insects and can be tamed and ridden. **This is a concept.** Nothing under `Game/` refers to it, and it stays out until there is a biome for it. The [creature playbook](../../docs/CREATURE-PLAYBOOK.md) covers what carries over to the next one.
 
 ![Mosscrest standing beside Wren, with the title](Key-Art.jpg)
 
