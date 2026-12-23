@@ -210,7 +210,16 @@ public partial class Expedition : Node3D
         ulong until=Time.GetTicksMsec()+150;
         do { await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame); }
         while(Time.GetTicksMsec()<until);
-        GetTree().Quit(status);
+        Quit(GetTree(),status);
+    }
+    // A value handed to the engine, such as a texture for SetShaderParameter,
+    // keeps a native reference until its finalizer runs. Godot's own cleanup
+    // skips objects a collection has already claimed, then removes the renderer
+    // without waiting for them. Finish that work while the engine is still up.
+    // The second pass takes wrappers that the first one released.
+    internal static void Quit(SceneTree tree,int status=0) {
+        for(int i=0;i<2;i++){GC.Collect();GC.WaitForPendingFinalizers();}
+        tree.Quit(status);
     }
     public override void _Notification(int what) {
         if(what==NotificationWMCloseRequest && IsNodeReady()) RequestExit();

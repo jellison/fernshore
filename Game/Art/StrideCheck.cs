@@ -21,12 +21,12 @@ public partial class StrideCheck : Node3D
             TravelerChecks.Run(this);
             CheckBracken();
             GD.Print("PASS  Ten gaits, herd postures and mounted transitions");
-            GetTree().Quit();
+            Expedition.Quit(GetTree());
         }
         catch(Exception ex)
         {
             GD.PrintErr("FAIL  "+ex);
-            GetTree().Quit(1);
+            Expedition.Quit(GetTree(),1);
         }
     }
 

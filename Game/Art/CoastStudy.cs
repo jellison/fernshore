@@ -82,9 +82,9 @@ public partial class CoastStudy : Node3D
                 if(shot!=3)hunter.Free();
             }
             GD.Print($"Captured {saved} samples");
-            GetTree().Quit();
+            Expedition.Quit(GetTree());
         }
-        catch(Exception e){ GD.PrintErr("FAIL "+e);GetTree().Quit(1); }
+        catch(Exception e){ GD.PrintErr("FAIL "+e);Expedition.Quit(GetTree(),1); }
     }
     static float Clamp(float x,float lo,float hi)=>Max(lo,Min(hi,x));
 }
