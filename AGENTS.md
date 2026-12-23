@@ -2,7 +2,7 @@
 
 The latest imported build is **P4.12**. The playable game already exists. Check the current branch, local changes and [README](README.md) before starting. The [original design](docs/Dinosaur-Survival-Design.md) explains the intent and long-term ideas. The [initial brief](docs/START-HERE.md) predates the prototype. Resolve differences against the current code and the current request.
 
-Use the [Alderfall art direction](docs/ART-DIRECTION.md) for new work. Keep the Finch ranger, lean Firecrest Utahraptor and Reedcrest Parasaur. Follow the [Blender workflow](docs/ASSET-WORKFLOW.md) for scripted studies, manual refinement and export from the reviewed source. Run `python3 -B Tools/check_art.py` before import. Review changes in motion on woodland seed 11209 and check coast seed 417 for shared world changes.
+Use the [Alderfall art direction](docs/ART-DIRECTION.md) for new work. Keep the Finch ranger, lean Firecrest Utahraptor and Reedcrest Parasaur. Follow the [Blender workflow](docs/ASSET-WORKFLOW.md) for scripted studies, manual refinement and export from the reviewed source. For a new creature concept, start with the [creature playbook](docs/CREATURE-PLAYBOOK.md). Run `python3 -B Tools/check_art.py` before import. Review changes in motion on woodland seed 11209 and check coast seed 417 for shared world changes.
 
 ## What matters in play
 
