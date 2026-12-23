@@ -11,6 +11,8 @@ using static CoastKit;
 // private tables as the HUD without adding a public API or running a world.
 public partial class Expedition
 {
+    static Wildlife.Spawn Herds => Wildlife.Table[Coast.Biome.Woodland].Single(s => s.Kind == Wildlife.Species.Parasaur);
+
     internal object WikiData()
     {
         Survival = true;  // Both named woodlands and classic Survival use this ruleset.
@@ -45,7 +47,10 @@ public partial class Expedition
                     chest = Cargo.Kg(ChestCapacity), satchel = Cargo.Kg(Cargo.Limit),
                     harness = Cargo.Capacity("harness",new HerdPose { Wild = new int[3] }) / 10,
                     saddle = Cargo.Capacity("saddle",new HerdPose { Wild = new int[3] }) / 10,
-                    Cargo.Haul
+                    Cargo.Haul, Wildlife.Region,
+                    quiet = Wildlife.Capacities[0], normal = Wildlife.Capacities[1], busy = Wildlife.Capacities[2],
+                    herdLeast = Herds.Least, herdMost = Herds.Most,
+                    refill = Math.Round(Wildlife.Interval / 60 / (1 - Wildlife.Table[Coast.Biome.Woodland].Aggregate(1.0,(p,s) => p * (1 - s.Chance))))
                 }
             };
         }

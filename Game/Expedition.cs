@@ -77,7 +77,7 @@ public partial class Expedition : Node3D
         bool rideTake=args.Contains("--ride-take")||args.Contains("--ride-test");
         bool trailTake=args.Contains("--trail-take")||args.Contains("--trail-test");
         IsTesting=trailTake||rideTake||args.Contains("--verify")||args.Contains("--shoot");
-        FlightEnabled=OS.IsDebugBuild() || OS.HasFeature("debug_flight") || args.Contains("--debug-flight") || IsTesting;
+        FlightEnabled=FlightForEveryone || OS.IsDebugBuild() || OS.HasFeature("debug_flight") || args.Contains("--debug-flight") || IsTesting;
         // Interpolate live actors only. Keep the simulation, test fixtures,
         // procedural coast and independent art review on their own timelines.
         if (!IsTesting && !args.Contains("--dedicated") && DisplayServer.GetName()!="headless")
@@ -113,14 +113,12 @@ public partial class Expedition : Node3D
     public bool Survival {get;private set;}
     public string WorldName {get; private set;}
     public bool Wilderness=>WorldName!=null;
-    int WorldVersion {get;set;}
-    float LandingYaw=>Land.ShoreStart?Face(Land.Seaward):.065f;
-    public void Rebuild(int seed,bool survival=false,string worldName=null,int version=RecordFormat.ShoreVersion)
-        =>BuildWorld(seed,survival,worldName,version,null);
+    float LandingYaw=>Land.Continental?Face(Land.Seaward):.065f;
+    public void Rebuild(int seed,bool survival=false,string worldName=null,bool valley=false)
+        =>BuildWorld(seed,survival,worldName,valley,false);
     void Rebuild(CoastState state)
-        =>BuildWorld(state.Seed,state.Camp.Survival,state.WorldName,state.Version,
-            RecordFormat.IsContinental(state.Version)?state.Frame:null);
-    void BuildWorld(int seed,bool survival,string worldName,int version,SceneFrame restored)
+        =>BuildWorld(state.Seed,state.Camp.Survival,state.WorldName,false,true);
+    void BuildWorld(int seed,bool survival,string worldName,bool valley,bool restoring)
     {
         StopFlight();
         Hud.CloseBuild();Hud.CloseInventory();
@@ -130,9 +128,8 @@ public partial class Expedition : Node3D
         Dino=null;art=null;Starter=null;
         herd.Clear();patchArt.Clear();ClearSelection();
         island=new Node3D{Name="Island"};AddChild(island);
-        WorldVersion=Wilderness?version:RecordFormat.Version;
         island.AddChild(Land=new Coast {Name="Coast"});
-        Land.Generate(Seed,WorldVersion);
+        Land.Generate(Seed,!Wilderness?Coast.Layout.Trail:valley?Coast.Layout.Valley:Coast.Layout.Continent);
         island.AddChild(Trees=new Flora {Name="Flora"});
         if(Land.Continental)Trees.StartWoodland(Seed);
         else Trees.Populate(Seed,Land.Height,Land.Clear,Land.TrailDistance,Wilderness);
@@ -169,9 +166,14 @@ public partial class Expedition : Node3D
             }
         }
         field=null;
-        StartStreaming(restored!=null);
-        OpenMeadow(restored?.Herd);
-        SpawnDanger(restored?.Danger.Hunter);
+        ClearPopulation();
+        StartDanger();
+        StartStreaming(restoring);
+        OpenMeadow(restoring);
+        if(!restoring){
+            if(Land.Continental)StreamWorld(true);
+            else if(!Wilderness)StageHunter();
+        }
         previousFoot=Survival?default:Flat(Dino.Position);passedGate=null;SetView(false);UpdateObjective();Hud.QueueRedraw();
         GD.Print($"COAST seed={Seed}  timber={Stock.TimberLeft}  structures={Stock.Parts.Count}");
     }
@@ -417,7 +419,7 @@ public partial class Expedition : Node3D
             foreach(var u in players.Values){u.PruneBelt();ResolveChop(u);ResolveJab(u);}
             if(Hosting){
                 frameTime+=dt;
-                if(frameTime>=.05f){frameTime=0;if(peerUsers.Count>0)Broadcast(new Packet("frame",Frame:CaptureFrame()));}
+                if(frameTime>=.05f){frameTime=0;SendFrames();}
             }
             autosave+=delta;
             if(autosave>=30 && !IsTesting && !saveBlocked)SaveWorld();

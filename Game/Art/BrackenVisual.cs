@@ -30,13 +30,16 @@ public partial class BrackenVisual : Node3D
     sealed record Poses(MotionClip Idle,MotionClip Walk,MotionClip Trot,MotionClip Run,MotionClip Rest,
                         MotionClip Graze,MotionClip Alert,MotionClip Reach);
     static Poses clips;
+    // Hold on to the import. Herds come and go all the time while exploring.
+    static PackedScene import;
 
     public override void _Ready()
     {
         for(Node p=GetParent();p!=null;p=p.GetParent())
             if(p is Expedition game){ if(game.Dedicated)return; land=game.Land;break; }
         AddChild(frame=new Node3D{Name="BrackenPose"});
-        model=GD.Load<PackedScene>("res://Art/Bracken.glb").Instantiate<Node3D>();
+        import??=GD.Load<PackedScene>("res://Art/Bracken.glb");
+        model=import.Instantiate<Node3D>();
         model.RotateY(Mathf.Pi);
         frame.AddChild(model);
         rig=(Skeleton3D)model.FindChildren("*","Skeleton3D",true,false)[0];

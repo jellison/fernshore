@@ -124,7 +124,7 @@ public partial class Expedition
         } else if(saveBlocked)Tell(SaveStatus,7);
     }
     void RestoreLand(CoastState state){
-        if(state.WorldName!=WorldName || Wilderness && state.Version!=WorldVersion || state.Camp.Survival!=Survival || !(state.Version<3 ? CoastKit.LegacyValid(state) : RecordFormat.Valid(state)))throw new InvalidDataException("Invalid world snapshot");
+        if(state.WorldName!=WorldName || state.Camp.Survival!=Survival || !RecordFormat.Valid(state))throw new InvalidDataException("Invalid world snapshot");
         WorldId=state.World;DinoId=state.Frame.Dino?.Id;Revision=state.Revision;
         Land.RestoreEdits(state.Terrain);
         if(!Dedicated&&!Survival)island.GetNode<Node3D>("TimberStore").Position=Surface(Camp.Depot);
@@ -136,6 +136,8 @@ public partial class Expedition
             Dino.Position=d.Pos.Vec();Dino.Rotation=new(0,d.Angle,0);
             Dino.Velocity=Vector3.Zero;
         }
+        ClearPopulation();
+        RestorePopulation(state.Regions);
         RestoreMeadow(state);
         RestoreDanger(state.Frame.Danger);
         previousFoot=Survival?default:Flat(Dino.Position);
@@ -151,7 +153,7 @@ public partial class Expedition
         RestoreLand(state);
         PlayerId=UserKey(profile);players.Clear();
         me=new Member(PlayerId,Walker,traveler);
-        foreach(var user in state.Frame.Users)sleeping[user.Id]=user.Bag==null ? user with { Bag=new() } : user;
+        foreach(var user in state.Frame.Users)sleeping[user.Id]=user;
         foreach(var r in source.History)Remember(r);
         if(!Dedicated){
             players[PlayerId]=me;
@@ -159,9 +161,6 @@ public partial class Expedition
                 me.Apply(prior);
                 yaw=prior.Angle;pitch=prior.Pitch;
                 SeatId=state.Frame.Dino?.Rider==PlayerId?PlayerId:null;
-                // P2 had no weight system. Keep over-limit inventories intact on foot.
-                if(SeatId!=null && state.Version<3 && Cargo.Weight(me.Bag)>Cargo.Capacity("saddle",null))
-                    SeatId=null;
                 LeaderId=state.Frame.Dino?.Leader==PlayerId?PlayerId:null;
                 if(!Mounted)EnsureSpace(me);
             } else EnsureSpace(me);
@@ -174,16 +173,18 @@ public partial class Expedition
         SetView(false);UpdateObjective();Hud.QueueRedraw();
         GD.Print($"RESTORE world={WorldId} seed={Seed} rev={Revision} timber={Stock.TimberLeft}");
     }
-    SceneFrame CaptureFrame(bool disk=false) {
+    SceneFrame CaptureFrame(bool disk=false,Member viewer=null) {
         me.Angle=yaw;me.Look=pitch;
         IEnumerable<UserPose> poses=players.Values.Select(u=>disk && Flying && u==me
             ? u.Pose() with {Pos=new Point(flightSavePoint),Speed=0} : u.Pose());
         if(disk)poses=poses.Concat(sleeping.Values);
         var dino=Survival?null:new AnimalPose(DinoId,new Point(Dino.Position),Dino.Rotation.Y,angleGlide,SeatId,LeaderId,brackenPack);
-        return new SceneFrame(dino,poses.ToArray(),Finished,Blocked,Seconds,RecordHerd(),Danger,disk?null:RouteReport());
+        return new SceneFrame(dino,poses.ToArray(),Finished,Blocked,Seconds,RecordHerd(viewer),
+            Danger.With(RecordHunters(viewer)),disk?null:RouteReport());
     }
-    CoastState Snapshot(bool disk=false)=>new(WorldVersion,WorldId,Seed,Revision,Stock.Capture(),
-        Land.CaptureEdits(),CaptureFrame(disk),field,WorldName);
+    CoastState Snapshot(bool disk=false,Member viewer=null)=>new(RecordFormat.Version,WorldId,Seed,Revision,Stock.Capture(),
+        Land.CaptureEdits(),CaptureFrame(disk,viewer),field,WorldName,
+        disk&&Land.Continental?regions.Values.ToArray():null);
     DiskWorld DiskImage()=>new(Snapshot(true),history.Values.SelectMany(l=>l).ToArray(),DateTime.UtcNow);
     bool SaveWorld(bool reset=false){
         if(IsTesting||Training||AtTitle)return true;

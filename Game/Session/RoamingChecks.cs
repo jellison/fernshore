@@ -23,10 +23,10 @@ public partial class Expedition {
         void Reload(){
             var copy=RecordFormat.Decode<DiskWorld>(RecordFormat.Encode(DiskImage()));
             if(!RecordFormat.Valid(copy.State))throw new InvalidOperationException("Invalid roaming save");
-            Rebuild(copy.State.Seed,true,copy.State.WorldName);LoadDisk(copy);
+            Rebuild(copy.State);LoadDisk(copy);
         }
         SetPause(false);
-        Rebuild(11209,true,"Bracken Wood");await Step(5);
+        Rebuild(11209,true,"Bracken Wood");StageWildlife();await Step(5);
         // Pick a real stretch of open woodland away from the other animals.
         var along=Vector2.Right;
         Vector2 lane=default;
@@ -79,13 +79,6 @@ public partial class Expedition {
         Reload();
         Check(Hunt.Id==id && Hunt.Pos==pos && Hunt.RoamGoal==goal && Hunt.Target==null,
             "Saving and reopening preserves the local walk and animal identity");
-        Hunt.Mode="return";Hunt.Waypoint=2;Hunt.RoamGoal=null;
-        herd[0].State.Mood="roam";herd[0].State.Destination=herd[0].State.Home;
-        Reload();
-        Check(Hunt.Id==id && Hunt.Mode=="patrol" && Hunt.Pos==pos && Hunt.RoamGoal==null,
-            "An old return-to-patrol save resumes in place with no homeward order");
-        Check(Hunt.Waypoint==null&&herd[0].State.Mood=="graze" &&
-            herd[0].State.Destination==herd[0].State.Pos,"An old homeward graze order is dropped only on upgrade");
 
         // A real wild pursuit followed by a local graze. No player or tame is
         // visible to the predator and no one whistles or spooks the herd.

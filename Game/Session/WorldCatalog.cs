@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-public sealed record WorldEntry(string Id, string Name, int Seed, bool Wilderness,
-    DateTime SavedUtc, double Seconds, int Tames, int Pieces,bool Continental);
+public sealed record WorldEntry(string Id, string Name, int Seed, bool Continental,
+    DateTime SavedUtc, double Seconds, int Tames, int Pieces);
 
 public sealed partial class WorldStore
 {
@@ -36,9 +36,9 @@ public sealed partial class WorldStore
     public DiskWorld Read(WorldEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        var save=entry.Wilderness ? ReadNamed(entry.Id) : Read(entry.Seed,true);
+        var save=entry.Continental ? ReadNamed(entry.Id) : Read(entry.Seed,true);
         if (save==null || save.State.World!=entry.Id || save.State.Seed!=entry.Seed ||
-            !save.State.Camp.Survival || (entry.Wilderness && save.State.WorldName!=entry.Name))
+            !save.State.Camp.Survival || (entry.Continental && save.State.WorldName!=entry.Name))
             throw new InvalidDataException("Saved world has changed. Refresh the list.");
         return save;
     }
@@ -50,10 +50,10 @@ public sealed partial class WorldStore
         int tames=s.Frame.Herd?.Count(a=>a.Trait!=null && alive(a.Id))??0;
         if (s.Frame.Dino is {} starter && alive(starter.Id)) tames++;
         return new WorldEntry(s.World,s.WorldName??$"Survival · {s.Seed}",s.Seed,
-            s.WorldName!=null,save.SavedUtc,s.Frame.Seconds,tames,s.Camp.Parts.Length,RecordFormat.IsContinental(s.Version));
+            s.WorldName!=null,save.SavedUtc,s.Frame.Seconds,tames,s.Camp.Parts.Length);
     }
 
-    // Read only primary save files. Opening a menu never migrates legacy saves,
+    // Read only primary save files. Opening a menu never converts a save,
     // writes a manifest, repairs files, or creates empty world directories.
     public List<WorldEntry> ListWorlds()
     {

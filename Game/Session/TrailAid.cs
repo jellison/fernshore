@@ -59,11 +59,13 @@ public partial class Expedition {
 
     // Keep both the tracker and the interaction from revealing a hidden patrol.
     string DiversionCue(string id){
-        if(Flat(hunter.Position-AnimalPosition(id)).Length()>=8 || !ShowsHunter())return null;
-        if(Hunt.Mode is "windup" or "lunge")return "Stay clear of the lunge";
-        if(Hunt.Target==PlayerId)return "Lead it 8 m from "+AnimalName(id);
-        if(Hunt.Target!=null && players.ContainsKey(Hunt.Target))return "Let your friend draw it away";
-        if(Walker.Position.DistanceTo(hunter.Position)>24)return "Get within 24 m to whistle";
+        var s=HunterNear(id);
+        if(s==null || !ShowsHunter(s))return null;
+        var h=s.State;
+        if(s.Committed)return "Stay clear of the lunge";
+        if(h.Target==PlayerId)return "Lead it 8 m from "+AnimalName(id);
+        if(h.Target!=null && players.ContainsKey(h.Target))return "Let your friend draw it away";
+        if(Walker.Position.DistanceTo(s.Body.Position)>24)return "Get within 24 m to whistle";
         if(WhistleCooldown>0)return $"Whistle in {Mathf.CeilToInt(WhistleCooldown)} s";
         return "Z   Draw the hunter away";
     }

@@ -62,7 +62,7 @@ public partial class Expedition
                     State("warning",1.19f);
                     SetCamera(0,-.12f);
                 }else if(shot==2){
-                    Place(hunter,spawnSamples[0].X,spawnSamples[0].Y,0);
+                    Place(hunter,Land.Trail(-49)+3.2f,-49,0);
                     Hunt.Pos=new(hunter.Position);
                     State("distracted",30);
                     Place(Dino,1.1f,14.3f,.15f);

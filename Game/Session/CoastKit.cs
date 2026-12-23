@@ -40,10 +40,23 @@ public sealed class HerdPose {
     public float Energy {get;set;}=1;
     public float Winded {get;set;}
     public int Turn {get;set;}
+    // The region that counts this animal while it is wild, wherever it roams.
+    public Cell? Region {get;set;}
+    // Keeps two animals with the same coat from choosing identical walks.
+    public int Salt {get;set;}
+    // Index into CoastKit.Called, chosen when the animal first comes into
+    // view. Without one, the coat supplies the name.
+    public int? Call {get;set;}
+    [System.Text.Json.Serialization.JsonIgnore] public string Name=>Call is {} i?CoastKit.Called[i]:CoastKit.Names[Pattern];
 }
 
 public static class CoastKit {
     public static readonly string[] Names={"Ochre","Tide","Birch","Sorrel"};
+    // Append only. Saves refer to these by position.
+    public static readonly string[] Called={"Ochre","Tide","Birch","Sorrel","Alder","Aster","Barley","Bramble","Briar","Brook",
+        "Burdock","Cinder","Clover","Copper","Cricket","Dapple","Dusk","Elder","Ember","Finch","Flax","Gorse","Hazel","Heather",
+        "Juniper","Larch","Lichen","Maple","Mallow","Marsh","Moss","Nettle","Pebble","Plover","Quill","Reed","Rowan","Rush",
+        "Rusty","Sedge","Slate","Sparrow","Tansy","Teal","Thistle","Umber","Willow","Yarrow"};
     public static readonly Dictionary<string,(string Label,int Yield)> Materials=new() {
         ["bloom"]=("Sunbloom",3),["reed"]=("Fiber",3),["stone"]=("Flint",2),
         ["wood"]=("Driftwood",2),["poppy"]=("Duskbell",2),["timber"]=("Timber",6)
@@ -76,26 +89,17 @@ public static class CoastKit {
             && (s.Cuts is >=0 and <4) && ((!s.Shore&&s.Cuts==0)||s.Kind=="timber") && Math.Abs(s.X)<110&&Math.Abs(s.Z)<110&&double.IsFinite(s.Ready)&&s.Ready>=0)
         && f.Spots.DistinctBy(s=>s.Id).Count()==f.Spots.Length &&
         f.Discoveries.All(k=>k!=null&&Materials.ContainsKey(k)) && f.Discoveries.Distinct().Count()==f.Discoveries.Length;
-    public static bool LegacyValid(CoastState s)=>s!=null && s.Version is 1 or 2 &&
-        RecordFormat.IsId(s.World) && s.Revision>=0 && Camp.Valid(s.Camp) && s.Camp.Delivered==0 &&
-        Coast.ValidEdits(s.Terrain) && RecordFormat.Valid(s.Frame,s.Version) &&
-        (s.Version==1?s.Field==null:ValidField(s.Field) && s.Field.Spots.Length<=123 &&
-           s.Field.Spots.All(p=>p.Kind!="timber") && !s.Field.Discoveries.Contains("timber") &&
-           s.Frame.Users.All(u=>u.Bag.Keys.All(k=>k is not ("timber" or "saddle" or "harness" or "axe" or "hammer" or "hoe")) &&
-             u.Bag.GetValueOrDefault("spear")<=1 && u.Bag.GetValueOrDefault("pipe")<=1));
     public static bool ValidHerd(HerdPose[] herd,HashSet<string> users,bool continental=false){
-        if(herd?.Length!=4)return false;
-        int seen=0;
+        if(herd==null || herd.Length>RecordFormat.MaxAnimals)return false;
         foreach(var a in herd){
             if(a?.Health?.Valid()!=true||!RecordFormat.IsId(a.Id)||!a.Pos.Valid(continental)||!a.Home.Valid(continental)||!a.Destination.Valid(continental)||
-                a.Pattern is <0 or >3 || !float.IsFinite(a.Angle)||!(a.Speed is >=0 and <100)
+                a.Pattern is <0 or >3 || a.Call is {} call && (call<0 || call>=Called.Length) || !float.IsFinite(a.Angle)||!(a.Speed is >=0 and <100)
                 || !(a.Timer is >=0 and <=1000) || !(a.Guard is >=0 and <=WatchSeconds)
                 || !(a.Energy is >=0 and <=1) || !(a.Winded is >=0 and <=10)
                 || a.Trust is <0 or >3 || a.Quality is <0 or >100 || a.Turn<0
                 || a.Wild?.Length!=3 || a.Wild.Any(n=>n<1||n>30)
                 || a.Bonus?.Length!=3 || a.Bonus.Any(n=>n<0||n>6)
                 || a.Leader!=null&&!users.Contains(a.Leader) || a.Visitor!=null&&!users.Contains(a.Visitor))return false;
-            seen|=1<<a.Pattern;
             if(a.Trait==null) {
                 if(a.Leader!=null || a.Bonus.Any(n=>n!=0) || a.Trust>=3
                     || a.Mood is not ("graze" or "roam" or "alert" or "flee" or "approach" or "resting")
@@ -103,7 +107,7 @@ public static class CoastKit {
             } else if(a.Trait is not ("Contented" or "Resilient") || a.Visitor!=null || a.Trust!=3 ||
                     a.Mood!=(a.Leader==null?"wait":"follow") || a.Bonus.Sum()!=BonusCount(a.Quality))return false;
         }
-        return seen==15 && herd.DistinctBy(a=>a.Id).Count()==herd.Length;
+        return herd.DistinctBy(a=>a.Id).Count()==herd.Length;
     }
     public static int BonusCount(int quality)=>Math.Max(1,(quality*6+50)/100);
     public static float RestRate(string trait)=>trait=="Contented"?.38f:.19f;

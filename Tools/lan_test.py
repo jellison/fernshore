@@ -36,6 +36,9 @@ def conserved(camp):
             "Stack or part identity was duplicated")
 
 
+FORMAT = 12  # RecordFormat.Version
+
+
 class Client:
     def __init__(self, sock, profile):
         self.sock = sock
@@ -44,7 +47,7 @@ class Client:
         self.jabs = []
         self.edits = []
         self.state = self.frame = None
-        self.send(Type="hello", Profile=profile, Seq=7)
+        self.send(Type="hello", Profile=profile, Seq=FORMAT)
 
     def send(self, **packet):
         body = json.dumps(packet, separators=(",", ":")).encode()

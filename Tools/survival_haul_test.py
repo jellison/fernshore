@@ -30,8 +30,8 @@ def run():
             assert player["Bag"]["axe"] == 1 and not player["Bag"].get("timber")
             assert animal["Id"] == fresh["Frame"]["Herd"][0]["Id"] and animal["Leader"] == player["Id"]
             assert animal["Trait"] == "Contented" and animal["Pack"] == {"Gear": "harness", "Items": {}}
-            assert danger["Hunter"]["Id"] == fresh["Frame"]["Danger"]["Hunter"]["Id"]
-            assert danger["Hunter"]["Pos"] != fresh["Frame"]["Danger"]["Hunter"]["Pos"]
+            assert danger["Hunters"][0]["Id"] == fresh["Frame"]["Danger"]["Hunters"][0]["Id"]
+            assert danger["Hunters"][0]["Pos"] != fresh["Frame"]["Danger"]["Hunters"][0]["Pos"]
             assert danger["Wounds"].get(animal["Id"], {}).get("Hp", 100) > 0 and not danger["Caches"]
         print("PASS  417  •  Live patrol, four inland bundles, one 24-timber delivery and a restored survival chest.")
 

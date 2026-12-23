@@ -5,14 +5,13 @@ using static System.MathF;
 public partial class Coast
 {
     public bool Continental { get; private set; }
-    internal bool ShoreStart { get; private set; }
     internal Vector2 Seaward { get; private set; }
     // Single-precision scene coordinates can still distinguish metre samples
     // throughout this range. Leave headroom for tile aprons and actor goals.
     internal const int CoordinateLimit = 1 << 23;
     internal const int Region = 4608;
     private Vector2I _origin;
-    private float _landingHeight;
+    private const float LandingHeight=2.65f;
 
     // Stagger rows independently, then scatter their cores on both axes.
     // A core can be at most 1,040 m outside its nominal position.
@@ -53,45 +52,6 @@ public partial class Coast
         return Min(Math.Clamp(radius,860,1880)-distance,channel);
     }
 
-    // Format 9 keeps its inland origin so builds and saved positions stay put.
-    // Walk a seeded bearing outward until the first coast approaches a ~300 m
-    // disk. This is a handful of scalar probes, not a generated spawn region.
-    private void StartContinent()
-    {
-        var core=Core(0,0);
-        var bearing=Vector2.FromAngle(PI*Hash(782,618));
-        _origin=core;
-        for(int r=400;r<=Region/2;r+=24)
-        {
-            var candidate=core+(Vector2I)(bearing*r);
-            bool safe=true;
-            for(int k=0;k<40;k++)
-            {
-                var p=candidate+(Vector2I)(Vector2.FromAngle(k*Tau/40)*300);
-                if(Inland(p.X,p.Y)<20){safe=false;break;}
-            }
-            if(!safe)break;
-            _origin=candidate;
-        }
-        // Select a gentle landing before applying the clearing. Surveying
-        // this small area only needs the woodland layer.
-        float best=float.PositiveInfinity;
-        for(int i=0;i<32;i++)
-        {
-            var p=(Vector2I)(Vector2.FromAngle(Hash(i,413)*PI)*(23+16*Hash(i,942)));
-            float h=WoodlandHeight(p.X,p.Y), score=0;
-            for(int j=0;j<8;j++)
-            {
-                var edge=p+(Vector2I)(Vector2.FromAngle(j*Tau/8)*14);
-                score+=Abs(h-WoodlandHeight(edge.X,edge.Y));
-            }
-            if(score>=best)continue;
-            best=score;
-            Landing=p;
-            _landingHeight=h;
-        }
-    }
-
     // Survey the coast without loading any tiles. Prefer a stretch with
     // room inland for camp and open water beyond both ends of the beach.
     private const int BeachDistance=30;
@@ -122,7 +82,6 @@ public partial class Coast
             Seaward=dir;
             _origin=shore-(Vector2I)(dir*BeachDistance)-(Vector2I)Landing;
         }
-        _landingHeight=2.65f;
     }
 
     private bool BeachApproach(float x,float z)
@@ -135,7 +94,6 @@ public partial class Coast
     private float CoastalField(int x,int z)
     {
         float inland=Inland(x+_origin.X,z+_origin.Y);
-        if(!ShoreStart)return inland;
         // The noisy radial field isn't a distance in metres. Blend in a
         // local beach profile along the walk from camp to the shallows.
         // Even a deeply indented coast leaves the entire clearing dry.
@@ -164,17 +122,11 @@ public partial class Coast
         if(SelectBiome(inland)==Biome.Ocean)return Max(-9,inland*.105f);
         float land=WoodlandHeight(x,z);
         float distance=Landing.DistanceTo(new(x,z));
-        if(!ShoreStart && distance<48)
-        {
-            float pad=_landingHeight+.04f*Noise(x*.149f,z*.149f);
-            float limit=.05f+.33f*Max(0,distance-10);
-            land=Math.Clamp(Mix(pad,land,Ease(10,36,distance)),pad-limit,pad+limit);
-        }
         // A shallow apron meets sea level continuously on either side.
         float height=Mix(inland*.105f,land,Ease(12,144,inland));
-        if(ShoreStart && distance<24)
+        if(distance<24)
         {
-            float pad=_landingHeight+.04f*Noise(x*.149f,z*.149f);
+            float pad=LandingHeight+.04f*Noise(x*.149f,z*.149f);
             return Mix(pad,height,Ease(10,24,distance));
         }
         return height;

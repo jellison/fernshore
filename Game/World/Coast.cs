@@ -4,7 +4,7 @@ using System;
 /// <summary>
 /// A 1 m heightfield. The collision triangles, sampling and rendered surface share
 /// one diagonal per cell. A brush rebuilds only the tiles it touches (+ normal apron).
-/// Local XZ and world XZ coincide. Legacy worlds retain the original coast.
+/// Local XZ and world XZ coincide. The practice coast keeps its own fixed layout.
 /// </summary>
 public partial class Coast : Node3D
 {
@@ -64,7 +64,7 @@ public partial class Coast : Node3D
     public Vector2 Landing { get; private set; } = new(0,8.3f);
     public float TrailDistance(float x, float z) => Wilderness ? float.MaxValue : MathF.Abs(x - Trail(z));
 
-    public bool Clear(float x,float z) => Wilderness ? Glade(x,z) || ShoreStart && BeachApproach(x,z) :
+    public bool Clear(float x,float z) => Wilderness ? Glade(x,z) || Continental && BeachApproach(x,z) :
         x*x + z*z < 13f*13f || TrailDistance(x,z) < 3.3f ||
         (x < -2 && z < -8 && z > -22 && x < -2 + (z + 8) * .14f);
 
@@ -97,15 +97,17 @@ public partial class Coast : Node3D
         return h;
     }
 
-    public void Generate(int seed, int version=RecordFormat.Version)
+    // Worlds are continents. The trail is the fixed practice coast, and the
+    // valley only frames art studies. Neither one is offered to players.
+    public enum Layout { Trail, Valley, Continent }
+
+    public void Generate(int seed, Layout layout=Layout.Trail)
     {
         _seed = seed;
         _phase = Hash(428,719) * MathF.PI;
-        Wilderness=RecordFormat.IsNamed(version);
-        Continental=RecordFormat.IsContinental(version);
-        ShoreStart=version==RecordFormat.ShoreVersion;
-        if (ShoreStart) StartBySea();
-        else if (Continental) StartContinent();
+        Wilderness=layout!=Layout.Trail;
+        Continental=layout==Layout.Continent;
+        if (Continental) StartBySea();
         else if (Wilderness) GenerateValleys();
         else
         {

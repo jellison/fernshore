@@ -3,22 +3,34 @@ using System;
 using static System.MathF;
 
 public partial class Expedition {
-    bool RushingHunter=>!baselineRun && Hunt.Mode is "chase" or "windup" or "lunge";
+    Stalker ChargingHunter(Vector3 at,float range=float.PositiveInfinity){
+        if(baselineRun)return null;
+        foreach(var s in hunters)if(s.Rushing && s.Body.Position.DistanceSquaredTo(at)<range*range)return s;
+        return null;
+    }
 
     // Only the authority runs WildMotion. Alert, flee and the selected landing
     // point already travel in the regular herd snapshot, including mid-flight.
     bool WatchHunter(Beast b,float dt){
         if(baselineRun)return false;
-        var delta=hunter.Position-b.Body.Position;
-        float range=delta.LengthSquared();
-        if(range>16*16 || Abs(delta.Y)>5 || !See(b.Body.Position))return false;
+        // React to a charge first, then to whichever hunter is closest.
+        Stalker seen=null;
+        float range=16*16;
+        foreach(var s in hunters){
+            var apart=s.Body.Position-b.Body.Position;
+            float d=apart.LengthSquared();
+            if(d>16*16 || Abs(apart.Y)>5 || seen!=null && (seen.Rushing==s.Rushing?d>=range:seen.Rushing) || !See(s,b.Body.Position))continue;
+            seen=s;range=d;
+        }
+        if(seen==null)return false;
+        var delta=seen.Body.Position-b.Body.Position;
         var a=b.State;
-        float breakDistance=RushingHunter?14f:8f;
+        float breakDistance=seen.Rushing?14f:8f;
         // A cornered animal pauses between attempts. Do not send the herd
         // running over and over while it is still collecting itself.
         bool recovering=a.Mood=="alert" && a.Timer>1.2f;
         if(range<breakDistance*breakDistance && !recovering){
-            Scatter(b,Flat(hunter.Position),true,RushingHunter);
+            Scatter(b,seen.Pos,true,seen.Rushing);
         }else{
             // Completed bites still count. An offer interrupted by wildlife
             // releases the approach before it can debit a flower or quality.
@@ -56,7 +68,7 @@ public partial class Expedition {
     void ChooseGrazingSpot(Beast b){
         var a=b.State;
         a.Turn=a.Turn==int.MaxValue?0:a.Turn+1;
-        var rng=new System.Random(unchecked(Seed*65537 ^ a.Pattern*7919 ^ a.Turn*0x2C1B3C6D));
+        var rng=new System.Random(unchecked(Seed*65537 ^ a.Pattern*7919 ^ a.Turn*0x2C1B3C6D ^ a.Salt));
         float turn=(rng.NextSingle()-.5f)*3.8f;
         var ahead=new Vector2(-Sin(a.Angle),-Cos(a.Angle));
         var target=WildPath(b,ahead.Rotated(turn),rng.Next(6,14),false);

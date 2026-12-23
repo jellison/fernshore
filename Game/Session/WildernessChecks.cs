@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 public partial class Expedition {
     // Sample the actual surface and collision data. A dry spawn alone is not
     // enough if a pack animal could never carry logs back from the forest.
-    private bool WildernessReach(out int loads,out int grazers){
+    private bool WildernessReach(out int loads){
         const int edge=110, side=2*edge+1;
         var height=new float[side,side];
         var closed=new bool[side,side];
@@ -42,8 +42,7 @@ public partial class Expedition {
             return false;
         }
         loads=field.Spots.Count(p=>p.Kind=="timber" && !p.Shore && Access(Xz(p)));
-        grazers=herd.Count(b=>Access(b.Pos));
-        return visited>open*.65f && loads>=4 && grazers>=1;
+        return visited>open*.65f && loads>=4;
     }
 
     public async Task<int> CheckWilderness(int samples=6){
@@ -52,8 +51,7 @@ public partial class Expedition {
         void Check(bool ok,string title){Expect(ok,title+"   ·   "+Seed);n++;}
         int[] edges={417,932,0,int.MinValue,int.MaxValue,-72977};
         var starts=new List<Vector2>();
-        var herds=new List<Vector2>();
-        var hunts=new List<Vector2>();
+        var wildlife=new List<Vector2>();
         var woods=new List<Vector2>();
         var relief=new List<float[]>();
         var rng=new System.Random(5027);
@@ -68,8 +66,9 @@ public partial class Expedition {
             Start=new[]{Land.Landing.X,Land.Landing.Y},Heights=Heights(),
             Trunks=Enumerable.Range(-100,201).SelectMany(x=>Enumerable.Range(-50,101)
                 .Select(z=>Trees.Blocked(x,2*z,.85f))).ToArray(),
-            Herd=herd.Select(b=>new{b.State.Home,b.State.Wild,b.State.Pattern}).ToArray(),
-            Clearings=spawnSamples.Select(p=>new[]{p.X,p.Y}).ToArray(),
+            Herd=RecordHerd().OrderBy(a=>a.Salt).Select(a=>new{a.Home,a.Wild,a.Pattern,a.Name}).ToArray(),
+            Hunters=RecordHunters().OrderBy(h=>h.Salt).Select(h=>h.Salt).ToArray(),
+            Regions=regions.Values.Select(r=>new{r.At,r.Capacity,r.Turn}).ToArray(),
             Patches=field.Spots.Select(p=>new{p.Kind,p.X,p.Z,p.Shore}).ToArray()
         });
         SetPause(false);
@@ -82,12 +81,12 @@ public partial class Expedition {
             Patch Closest(string kind)=>field.Spots.Where(p=>p.Kind==kind && (kind!="timber"||p.Shore))
                 .MinBy(p=>Xz(p).DistanceTo(here));
             var firstWood=field.Spots.Where(p=>p.Kind=="timber"&&!p.Shore).MinBy(p=>Xz(p).DistanceTo(here));
-            starts.Add(here);herds.Add(herd[0].Pos);hunts.Add(spawnSamples[0]);woods.Add(Xz(firstWood));
+            starts.Add(here);wildlife.Add(RecordHerd().Select(a=>a.Home.Vec()).Concat(RecordHunters().Select(h=>h.Pos.Vec())).Select(Flat).DefaultIfEmpty(here).First());woods.Add(Xz(firstWood));
             var heights=Heights();relief.Add(heights);
             var fresh=Snapshot(true);
             Check(Wilderness && Survival && Land.Wilderness && Flat(Walker.Position).DistanceTo(here)<.05f &&
                 Dry(here) && !Trees.Blocked(here.X,here.Y,1f) && me.Bag.Count==0 && Stock.Parts.Count==0 &&
-                fresh.Seed==seed && fresh.WorldName=="Willow" && fresh.Version==RecordFormat.ShoreVersion &&
+                fresh.Seed==seed && fresh.WorldName=="Willow" && fresh.Version==RecordFormat.Version &&
                 RecordFormat.Valid(fresh),"Fresh dry landing, empty gear, valid named world with its original seed");
             var forward=Flat(Facing);
             float Ahead(int meters){
@@ -102,13 +101,12 @@ public partial class Expedition {
             Check(level && beach is >=27 and <=34 && ClearStride(here,here+forward*beach,null,.55f)
                 && Enumerable.Range(40,15).All(i=>Ahead(i)<-.5f),
                 $"Level camp faces a clear walk of {beach} m to the shoreline");
-            bool connected=WildernessReach(out int loads,out int grazers);
+            bool connected=WildernessReach(out int loads);
             Check(heights.Max()-heights.Min()>2 && connected,
-                $"Pack-width paths lead to {grazers} grazers and {loads} heavy loads from the landing");
-            Check(spawnSamples.All(p=>Dry(p) && p.DistanceTo(here)>28 && !Trees.Blocked(p.X,p.Y,.53f)) &&
-                herd.All(b=>b.State.Trait==null && b.Pos.DistanceTo(here)>12 && Dry(b.Pos) &&
-                    !Trees.Blocked(b.Pos.X,b.Pos.Y,DinoRadius)) &&
-                herd.Min(b=>b.Pos.DistanceTo(here))<45,"Hunter starts clear of the arrival area and wild grazers have room");
+                $"Pack-width paths lead to {loads} heavy loads from the landing");
+            Check(RecordHerd().Select(a=>a.Pos).Concat(RecordHunters().Select(h=>h.Pos)).All(p=>
+                    Flat(p.Vec()).DistanceTo(here)>=SpawnGap-3 && Dry(Flat(p.Vec()))) && RecordHerd().All(a=>a.Trait==null),
+                "The first animals stand on dry ground out of sight of the landing");
             int Spare(string kind)=>field.Spots.Where(p=>p.Kind==kind).Sum(p=>kind=="timber"?TimberYield(p):CoastKit.Materials[kind].Yield)
                 - CoastKit.Plans.Keys.Sum(plan=>PlanFor(plan).Cost.GetValueOrDefault(kind));
             int baseCost=new Site(here,false,Piece.Chest).Cost+new Site(here,false,Piece.Shelter).Cost;
@@ -118,7 +116,7 @@ public partial class Expedition {
                 field.Spots.All(p=>Dry(Xz(p))&&Harvestable(p)) && patchArt.All(p=>p.Gatherable),
                 "Available materials cover tools, taming, shelter, storage, saddle and a full delivery");
             await Step(6);
-            Check(Walker.IsOnFloor() && Health==100 && Hunt.Target!=PlayerId && !Mounted && TameCount==0 &&
+            Check(Walker.IsOnFloor() && Health==100 && !Hunted(PlayerId) && !Mounted && TameCount==0 &&
                 Flat(Walker.Position).DistanceTo(here)<.45f,"Player lands safely before any commands");
             if(trial>=2)continue;
             // Use real look, movement, gather and craft inputs. Nothing is
@@ -150,9 +148,9 @@ public partial class Expedition {
         }
         if(samples>=6){
             float Spread(List<Vector2> points)=>points.Max(a=>points.Max(b=>a.DistanceTo(b)));
-            Check(Spread(starts)>10 && Spread(herds)>12 && Spread(hunts)>20 && Spread(woods)>12 &&
+            Check(Spread(starts)>10 && Spread(wildlife)>100 && Spread(woods)>12 &&
                 relief.Skip(1).All(a=>a.Zip(relief[0],(x,y)=>Math.Abs(x-y)).Average()>.5f),
-                "Different seeds move landforms, arrivals, herd, timber and hunting grounds");
+                "Different seeds move landforms, arrivals, wildlife and timber");
         }
         Rebuild(edges[0],true,"Rowan");
         Check(firstWorld!=WorldId && Geography()==firstMap && Stock.Parts.Count==0 && Have("axe")==0,

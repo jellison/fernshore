@@ -1,7 +1,7 @@
 """Copy a naturally downed tame into a rescue branch and a separate loss branch."""
 import json, os, shutil, tempfile
 from pathlib import Path
-from upgrade_test import play
+from solo import play
 
 with tempfile.TemporaryDirectory(prefix="fernshore-solo-") as tmp:
     root = Path(tmp)
@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory(prefix="fernshore-solo-") as tmp:
     dead = trip("loss", "loss")
     final = trip("loss", "end")
     for state in (ready, safe, dead, final):
-        assert state["Frame"]["Danger"]["Hunter"]["Id"] == frame["Danger"]["Hunter"]["Id"]
+        assert state["Frame"]["Danger"]["Hunters"][0]["Id"] == frame["Danger"]["Hunters"][0]["Id"]
         for k in ["Id","Trait","Bonus","Wild"]:
             assert state["Frame"]["Herd"][0][k] == animal[k]
     print("PASS  Separate save branches preserve the original hunter, animal, traits, and rolled levels.")

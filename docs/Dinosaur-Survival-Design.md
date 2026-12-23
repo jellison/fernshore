@@ -1,6 +1,6 @@
 # Dinosaur survival • Game design and Codex handoff
 
-**Untitled project** · Design record 0.39 · December 18, 2026 · Single-player and cooperative PvE · 1–10 players
+**Untitled project** · Design record 0.41 · December 23, 2026 · Single-player and cooperative PvE · 1–10 players
 
 You can see the mountain from your first camp. Reaching it is one problem. Getting a heavy mining dinosaur there alive, keeping it safe, and bringing the ore home are three more. By the time you solve them, you may have built a road, a fortified quarry and a ship. The next time you see that mountain, you know what it cost to make it yours.
 
@@ -280,16 +280,24 @@ Keep the initial refuge small enough that scouting still matters. A new player c
 
 **Agreed.** Each species spawns in suitable habitat. Wild populations replenish when their numbers run low. Players can deliberately hunt undesirable individuals to create opportunities for better rolls. A tame leaves the wild population. Travel and time alone never replace a healthy population simply because its stats disappoint the player.
 
-**Proposed.** Treat each contiguous habitat as one or more local populations. For each species in each population, tune capacity, replenishment threshold, eligible terrain, placement clearance and timing separately.
+**Agreed.** Divide each continent into 512 m regions. The seed makes each one quiet, normal or busy, with a capacity of 30, 60 or 90 wild animals. All species share that count. Refilling starts when a region falls below 20, 40 or 60 and continues to capacity. A coastal region holds a share that matches its land.
 
-1. Count existing wild individuals, including those outside active simulation. Count a critically injured animal until it actually dies or becomes a tame.
-2. On death or taming, remove the animal from that count exactly once. If the count falls below the threshold, start gradual replenishment toward capacity.
-3. Place each replacement in eligible habitat away from players and structures. If every site is blocked, retry later. Recheck capacity before committing a spawn.
+1. Count every wild individual that spawned in the region, wherever it is now and whether or not it is being simulated. Taming removes it from the count.
+2. While a region is refilling, run one spawn loop per minute of play. Go through the species that can live in that biome in random order. Roll each one's own chance until one hits and spawns, or until all have missed. The chances do not need to add up to 100%. A loop with no spawn is normal and the next one tries again.
+3. On a hit, place the group at a gathering place away from players and structures, trimmed to the space left. If every site is blocked, wait for the next loop.
 4. Roll a new individual's identity, appearance and wild stats. No specific level or improvement is guaranteed.
+5. The first visit runs the same loop back to back until the region is full, before it can come into view. The starting area has no special rules. A group always comes into view together.
 
-**Example.** A forest supports twelve small predators and begins replenishing below eight. A hunt takes it from nine to eight. No replacement appears yet. Taming another takes it to seven and starts the recovery. The next animal could have less desirable stats than the one just tamed.
+| Biome | Species | Chance per loop | Group |
+| --- | --- | --- | --- |
+| Woodland | Parasaur | 4% | 3–5 |
+| Woodland | Utahraptor | 2% | 1 |
 
-**Open.** Decide how to count animals that migrate across regions. A simple first pass keeps each animal assigned to its origin, so luring a predator across a boundary cannot generate a duplicate. Test whether long migrations leave the original region too empty. Also decide which ecological events advance outside active play. Persistence does not require simulating every fight across the map.
+There are no caps per species. If the rolls fill a region with raptors, that is what lives there.
+
+**Example.** A normal woodland region holds sixty animals. Taming twenty leaves forty, which is still healthy. Taming one more starts the refill. At these odds a group arrives about every 17 minutes of play, so the region needs about two hours to hold sixty again. The newcomers could have less desirable stats than the ones just tamed.
+
+**Open.** The capacities were raised six times after the first playtest found the woodland almost empty. Watch whether hunters are now too frequent and whether a refill of two to three hours feels right. Wild animals cannot die or leave yet, so only taming makes room. Raptors cannot be tamed, which means a region where players keep taming Parasaurs slowly collects raptors. Settle this along with wild deaths. Test whether long migrations leave the original region too empty. Also decide which ecological events advance outside active play. Persistence does not require simulating every fight across the map.
 
 ### Organic danger and readable behavior
 
@@ -1503,5 +1511,7 @@ Later decisions take precedence over earlier examples. These entries prevent an 
 | 0.37 | December 18, 2026 | Confirmed that only planted crops advance when everyone is offline. Updated T07 and added B07, B08 and N10 to test offline growth, host changes and sleep. | R3 · Sleeping until dawn |
 | 0.38 | December 18, 2026 | Confirmed the active attack restriction, crop growth and frozen combat, injury timers, wildlife and resources during sleep. Updated N10, added N11 and N12 and proposed a two-species first expedition. | R4 · First playable scope |
 | 0.39 | December 18, 2026 | Accepted the two-species coastal expedition. Marked R4 agreed, separated later species and transport work, and added E01–E06. | Codex handoff · P0 |
+| 0.40 | December 23, 2026 | Agreed on 512 m spawn regions, a shared capacity, independent spawn chances once per minute and no species caps. Recorded the first woodland table. | Wild deaths and departures |
+| 0.41 | December 23, 2026 | Raised region capacity from 5, 10 or 15 animals to 30, 60 or 90 after a playtest. Kept the chances, the group sizes and the two-thirds threshold. | Hunter frequency and refill time |
 
 **Editing convention.** Retain stable section numbers and test IDs. When an answer changes the design, update the affected chapter and any examples or tests it supersedes. Record the reason here. Check the topic in section 00 only when its stated decision is clear. Carry unresolved questions forward explicitly.

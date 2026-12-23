@@ -15,7 +15,8 @@ public partial class Expedition
         try
         {
             // The lodge plan needs the original clearing's level ground and grid alignment.
-            Rebuild(11209,true,"Alderfall Lodge",RecordFormat.WildernessVersion);
+            Rebuild(11209,true,"Alderfall Lodge",valley:true);
+            StageWildlife();
             var origin=Land.Landing;
             Segment Build(Piece kind,int x,int z,bool turn=false)
             {

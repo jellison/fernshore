@@ -276,7 +276,7 @@ public partial class WorldMenu : Control {
         }
         for(int i=first;i<Math.Min(first+PerPage,worlds.Count);i++){
             var w=worlds[i];
-            string kind=w.Continental?"Continent":w.Wilderness?"Woodland":"Classic coast";
+            string kind=w.Continental?"Continent":"Classic coast";
             string details=$"{kind}   ·   Seed {w.Seed}   ·   {w.Tames} tame{(w.Tames==1?"":"s")}   ·   {w.Pieces} piece{(w.Pieces==1?"":"s")}";
             Button("slot"+(i-first),w.Name,211+(i-first)*86,()=>Load(w),false,details,567,
                 hint:w.SavedUtc.ToLocalTime().ToString("MMM d, HH:mm"));

@@ -10,23 +10,12 @@ from pathlib import Path
 import socket
 import subprocess
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
 import uuid
 
-import lan_test
-from lan_test import GAME, LOCAL, Session, require
+from lan_test import FORMAT, GAME, LOCAL, Session, require
 
 
-class WildernessClient(lan_test.Client):
-    version = 10
-
-    def send(self, **packet):
-        if packet["Type"] == "hello":
-            packet["Seq"] = self.version
-        super().send(**packet)
-
-
-def visit(root, profile, *options, gather=False, interact=None, version=10):
+def visit(root, profile, *options, gather=False, interact=None):
     with socket.socket() as reserve:
         reserve.bind((LOCAL, 0))
         port = reserve.getsockname()[1]
@@ -42,10 +31,9 @@ def visit(root, profile, *options, gather=False, interact=None, version=10):
                 args, stdout=out, stderr=subprocess.STDOUT, env=env) as host:
             session = Session(host, port)
             try:
-                with patch.object(lan_test, "Client", WildernessClient), patch.object(WildernessClient, "version", version):
-                    user = session.join(profile)
+                user = session.join(profile)
                 state = user.state
-                require(state["Version"] == version and state["WorldName"] and state["Camp"]["Survival"],
+                require(state["Version"] == FORMAT and state["WorldName"] and state["Camp"]["Survival"],
                         "Expected a named wilderness welcome")
                 require(len(state["Frame"]["Users"]) == 1 and user.pose()["Id"] == user.player,
                         "Expected just the returning profile on the dedicated host")
@@ -74,17 +62,33 @@ def visit(root, profile, *options, gather=False, interact=None, version=10):
         raise
 
 
+def animal(entry):
+    """Read either form of a wild animal. See WildRow in Records.cs."""
+    if isinstance(entry, dict):
+        return entry
+    row = {"Id": entry[0]}
+    if len(entry) in (14, 23):  # A Parasaur. A hunter has 8 values, or 12 to 15 once it has walked.
+        home = entry[17:20] or entry[9:12]
+        row |= {"Pattern": entry[1], "Salt": entry[3], "Wild": entry[4:7], "Home": dict(zip("XYZ", home))}
+    return row
+
+
 def layout(state):
     frame = state["Frame"]
     patches = [(p["Kind"], p["X"], p["Z"], p.get("Shore", False)) for p in state["Field"]["Spots"]]
-    grazers = [(a["Pattern"], a["Home"], a["Wild"]) for a in frame["Herd"]]
-    return frame["Users"][0]["Pos"], patches, grazers, frame["Danger"]["Hunter"]["Pos"]
+    grazers = sorted([a["Salt"], a["Pattern"], a["Wild"], *a["Home"].values()] for a in map(animal, frame["Herd"]))
+    regions = [(r["At"], r["Capacity"]) for r in state["Regions"]]
+    return frame["Users"][0]["Pos"], patches, grazers, regions
+
+
+def wildlife(state):
+    frame = state["Frame"]
+    return {animal(a)["Id"] for a in frame["Herd"] + frame["Danger"]["Hunters"]}
 
 
 def identities(state):
     frame = state["Frame"]
     return {state["World"], state["Camp"]["StackId"], frame["Users"][0]["Id"],
-            frame["Danger"]["Hunter"]["Id"], *(a["Id"] for a in frame["Herd"]),
             *(p["Id"] for p in state["Field"]["Spots"])}
 
 
@@ -106,7 +110,13 @@ def run(root):
         snapshots[path] = path.read_bytes()
         disk = json.loads(snapshots[path])["State"]
         require(identities(disk) == identities(state), "Welcome and save disagree about world identities")
-        created.append(state)
+        # A guest hears only about nearby animals. The save has every one.
+        require(wildlife(state) <= wildlife(disk) and wildlife(disk) and "Regions" not in state,
+                "The welcome described wildlife that the save does not have")
+        require(all(wildlife(disk).isdisjoint(wildlife(other)) for other in created),
+                "Independent worlds shared an animal")
+        disk["Frame"]["Users"] = state["Frame"]["Users"]  # Compare arrivals, before anyone moves.
+        created.append(disk)
     first, twin, other = created
     require(layout(first) == layout(twin), "Same seed gave different starting locations or resources")
     require(all(a != b for a, b in zip(layout(first), layout(other))), "Seed failed to move part of the habitat")
@@ -125,22 +135,10 @@ def run(root):
             "Reopening one world wrote another save")
     require(not list(saves.glob("*.json")) and not list(saves.glob("last-*.txt")),
             "Named games touched the legacy coast slots")
+    kept = json.loads(first_path.read_bytes())["State"]
+    require(wildlife(kept) == wildlife(first) and kept["Regions"] == first["Regions"],
+            "Reopening rerolled the wildlife or its regions")
     print("PASS  Reopened by ID, restored the visitor and harvest, preserved both other saves byte for byte.")
-
-    # Load an equipped pre-spear save through the same path as a returning guest.
-    old = json.loads(first_path.read_bytes())
-    old["State"]["WorldName"] = "knife"
-    visitor = old["State"]["Frame"]["Users"][0]
-    visitor["Bag"]["knife"] = 1
-    visitor["Belt"] = [None, "knife"] + [None] * 6
-    visitor["Selected"] = 1
-    first_path.write_text(json.dumps(old), encoding="utf-8")
-    updated = visit(root, profile, "--world=" + first["World"])
-    owner = updated["Frame"]["Users"][0]
-    require(updated["WorldName"] == "knife" and owner["Selected"] == 1 and owner["Belt"][1] == "spear"
-            and owner["Bag"].get("spear") == 1 and "knife" not in owner["Bag"],
-            "Legacy tool migration must preserve names, inventory and selected slot")
-    print("PASS  Equipped knife upgrades to a spear in the same slot on rejoin.")
 
     # On a disposable branch of the same save, put a returning player well
     # beyond the original boundary. A second player will arrive at spawn.
@@ -155,8 +153,7 @@ def run(root):
 
     def split_party(session, explorer):
         require(explorer.pose()["Angle"] == traveler["Angle"], "Reload reset the explorer's view")
-        with patch.object(lan_test, "Client", WildernessClient):
-            starter = session.join()
+        starter = session.join()
         coast_view = first["Frame"]["Users"][0]["Angle"]
         require(starter.pose()["Angle"] == coast_view and coast_view != 0,
                 "A new visitor did not face the same beach as the first player")

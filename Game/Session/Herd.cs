@@ -6,18 +6,46 @@ using static System.MathF;
 using static CoastKit;
 
 public partial class Expedition {
-    HerdPose[] RecordHerd()=>herd.Select(b=>b.State).ToArray();
+    // A guest gets every tame and the wildlife around their own character.
+    // A save has everything, including the animals that have no body now.
+    HerdPose[] RecordHerd(Member viewer=null)=>viewer==null?
+        herd.Select(b=>b.State).Concat(dormantHerd).ToArray():
+        herd.Where(b=>b.State.Trait!=null||Near(viewer,b.Body)).Select(b=>b.State).ToArray();
+    List<HunterState> RecordHunters(Member viewer=null)=>viewer==null?
+        hunters.Select(s=>s.State).Concat(dormantHunters).ToList():
+        hunters.Where(s=>Near(viewer,s.Body)).Select(s=>s.State).ToList();
+    bool Near(Member u,CharacterBody3D body)=>!Land.Continental || u.Body.Position.DistanceTo(body.Position)<=SleepRange;
+
+    Beast AddBeast(HerdPose a){
+        var actor=Person(Names[a.Pattern],DinoRadius,2.38f,16,31,Flat(a.Pos.Vec()));
+        BrackenVisual skin=null;
+        if(!Dedicated){
+            skin=new BrackenVisual();
+            skin.SetGear(null,0);
+            actor.AddChild(skin);
+            skin.SetWild(a.Pattern);
+            foreach(var node in skin.FindChildren("*","MeshInstance3D",true,false))((MeshInstance3D)node).Layers=3;
+        }
+        actor.Position=a.Pos.Vec();actor.Rotation=new(0,a.Angle,0);
+        var b=new Beast{Body=actor,Skin=skin,State=a,PrevMood=a.Mood,PrevTrait=a.Trait};
+        herd.Add(b);
+        ResetFollower(a.Id);
+        return b;
+    }
+    void RemoveBeast(Beast b){
+        if(subject==b)ClearSelection();
+        if(b.Skin!=null)b.Skin.CallsMuted=true;
+        herd.Remove(b);
+        ResetFollower(b.State.Id);
+        island.RemoveChild(b.Body);b.Body.QueueFree();
+    }
     void ReceiveHerd(SceneFrame f,bool first){
+        foreach(var b in herd.ToArray())if(first||!f.Herd.Any(a=>a.Id==b.State.Id))RemoveBeast(b);
         foreach(var a in f.Herd){
-            var b=herd[a.Pattern];
-            if(!first && b.State.Id!=a.Id)throw new System.IO.InvalidDataException("Animal identity changed");
-            b.State=a;
-            if(first){
-                b.Body.Position=a.Pos.Vec();b.Body.Rotation=new(0,a.Angle,0);
-                b.Body.Velocity=Vector3.Zero;
-                b.PrevMood=a.Mood;b.PrevTrait=a.Trait;
-                ResetFollower(a.Id);
-            }
+            // Wildlife in a save wakes only when a player is near.
+            if(first && !IsGuest && Land.Continental && a.Trait==null){dormantHerd.Add(a);continue;}
+            var b=herd.Find(b=>b.State.Id==a.Id);
+            if(b==null)AddBeast(a);else b.State=a;
         }
     }
     void BlendHerd(float alpha){
@@ -176,13 +204,13 @@ public partial class Expedition {
             if(a.Timer>0&&escape.Length()>.55f){
                 var dir=escape.Normalized();
                 if(ClearWildStep(b,b.Pos+dir*.5f,Land.Height(b.Pos.X,b.Pos.Y))){
-                    bool chased=RushingHunter && hunter.Position.DistanceSquaredTo(b.Body.Position)<24*24;
+                    bool chased=ChargingHunter(b.Body.Position,24)!=null;
                     return dir*Min(chased?8.3f:5.15f,escape.Length()*4);
                 }
             }
             // Check for a pursuing hunter at the end of a clear run. Only a
             // cornered animal should pause while a predator is closing in.
-            if(escape.Length()<=.55f && RushingHunter){
+            if(escape.Length()<=.55f && ChargingHunter(b.Body.Position)!=null){
                 a.Mood="alert";a.Timer=0;
                 if(WatchHunter(b,dt))return Vector2.Zero;
             }
@@ -254,6 +282,7 @@ public partial class Expedition {
             var a=b.State;
             if(Down(a.Id)){a.Speed=0;continue;}
             if(a.Rider!=null)continue; // Already moved once by the rider in MoveParty.
+            var from=b.Body.Position;
             var move=a.Trait==null?WildMotion(b,dt):Companion(b,dt);
             if(Impaired(a.Id))move=move.LimitLength(2.7f);
             Vector2 aim=move;
@@ -264,7 +293,13 @@ public partial class Expedition {
                 move*=Math.Clamp(.25f+.75f*Cos(a.Angle-Face(aim)),.06f,1);
             }
             b.Body.Rotation=new(0,a.Angle,0);
+            // Most of a wild herd is grazing at any moment. An animal that has
+            // settled only checks its footing now and then, in case somebody
+            // digs or builds there. Collision is most of the cost of a herd.
+            bool still=a.Trait==null && move==Vector2.Zero && b.Settled==from;
+            if(still && ++b.Rested%20!=0){a.Speed=0;continue;}
             Drive(b.Body,new(move.X,0,move.Y),dt,false);
+            b.Settled=move==Vector2.Zero && b.Body.IsOnFloor() && b.Body.Position.DistanceSquaredTo(from)<1e-6f?b.Body.Position:null;
             a.Pos=new Point(b.Body.Position);a.Speed=Flat(b.Body.GetRealVelocity()).Length();
         }
     }
