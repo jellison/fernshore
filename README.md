@@ -245,10 +245,11 @@ dotnet build Fernshore.sln
 
 ### Check world creation and saving
 
-From `Game`, run the following to check streaming, sample 42 seeds, exercise the graphical menu in a fresh disposable save directory, and test dedicated creation and a returning LAN guest. The menu test requires a graphical display. `--wildlife-only` checks spawn odds, region limits, refills, waking whole groups, saved animals, reloads and several hunters at once.
+From `Game`, run the following to check streaming, sample 42 seeds, exercise the graphical menu in a fresh disposable save directory, and test dedicated creation and a returning LAN guest. The menu test requires a graphical display. `--rocks-only` checks rock placement, IDs, density, passages, collision, building over loose stone and the unchanged practice coast. `--wildlife-only` checks spawn odds, region limits, refills, waking whole groups, saved animals, reloads and several hunters at once.
 
 ```sh
 "$GODOT" --headless --fixed-fps 60 -- --verify --continents-only
+"$GODOT" --headless --fixed-fps 60 -- --verify --rocks-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --wildlife-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --flight-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --wild-only --many-worlds
@@ -423,6 +424,7 @@ World sampling is procedural in every direction. The scene uses single-precision
 | Game/UI/Inlay.cs and WorldMenu.cs | Shared panel painting and world selector |
 | Game/UI/CargoPanel.cs and Satchel.cs | Inventory grids, item transfers, equipment, stockpile and crafting controls |
 | Game/UI/Items, ItemDetails.cs and FieldNotes.cs | Item icons, hover details and journal instructions |
+| Game/World/Rocks.cs, Rockery.cs and RockShape.cs | Rock identity and placement rule, streamed placement and batches, and generated shapes with collision |
 | Game/World | Shared terrain samples and collision, seeded coast, rocks, forest, water, lighting and brush marker |
 | Game/Build | Placement, snap lattice, support checks, refunds, gate collision and procedural timber meshes |
 | Models/Bracken.blend, Hunter.blend, Traveler.blend | Editable Blender 4.3.2 models, rigs and actions |

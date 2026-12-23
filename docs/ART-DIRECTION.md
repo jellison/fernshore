@@ -100,6 +100,12 @@ Inspect the staged files under `Builds/Forage/`. Copy the GLB to `Game/World/` a
 
 `ForageArt.cs` swaps the mesh on an existing site. Gate prompts on `Gatherable` because depleted sites remain visible. The server keeps the original deadlines, yields and tool checks. Every successful chop and live gathering edit can start a short burst within 24 m, up to eight at a time. Save restoration and join snapshots skip this effect. `Cuttings.cs` uses one MultiMesh per burst and at most 32 pieces. Recreate the six positional cues with `python3 Tools/gather_audio.py` using the Python standard library.
 
+## Rocks
+
+Rocks should look worth mining from a distance. Build them from **a few thick beds cut by flat fractures**, broad at the base and broken at the top. Keep them warm tan with cool shade so that they never compete with blue Flint. Pits, pale lichen and moss sit in patches with bare stone between them. Avoid smooth domes, even stacks of rings and spots over the whole surface.
+
+`RockShape.cs` generates 81 shapes: 36 boulders, 18 knee-high rocks, nine flat slabs and 18 small stones. `Rockery.cs` gives each group of 3 × 3 tiles its own shapes, so one shape is at least two tiles from its next use outside its own tile. Each rock adds its own turn, proportions, stain and lichen from its ID. The picture and the collision use the same vertices. Check changes at eye level from 3, 7 and 40 m in both sun and shade.
+
 ## Field gear and first aid
 
 ![Dropped pouch and recovery kit beside a Parasaur with a fitted neck dressing](Recovery.jpg)

@@ -7,6 +7,7 @@ def items(f):
         "wood": ("Material", "Look for loose, crossed branches in the starting glade. Pick them up by hand. "
                  "Chopping standing trees gives [timber], a separate building material."),
         "stone": ("Material", "Look for angular blue-grey rocks on the ground. Search higher ground in mixed groves. "
+                  "The tan boulders and stones all over the woodland are not Flint and cannot be picked up. "
                   "Pair Flint with [wood] for a set of basic tools."),
         "reed": ("Material", "Gather the blue reed heads. They often grow in dips. Save at least one Fiber in your own "
                  "bag with a [bloom] for [rescue]. Quick stash can put your spare Fiber in a chest."),

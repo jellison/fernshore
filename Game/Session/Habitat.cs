@@ -28,7 +28,7 @@ public partial class Expedition {
         Vector2 Clearing(Vector2 near,float radius,Func<Vector2,bool> accept){
             for(int i=0;i<120000;i++){
                 var p=near+Vector2.FromAngle(i*2.399963f)*(.95f*Sqrt(i));
-                if(Abs(p.X)>105 || Abs(p.Y)>105 || Trees.Blocked(p.X,p.Y,radius))continue;
+                if(Abs(p.X)>105 || Abs(p.Y)>105 || Trees.Blocked(p.X,p.Y,radius) || Trees.Stony(p.X,p.Y,.35f))continue;
                 var h=Land.Height(p.X,p.Y);
                 if(h<.6f || !accept(p))continue;
                 float limit=i<36?.3f:.75f;

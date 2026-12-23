@@ -99,7 +99,8 @@ FROM EMPTY HANDS TO A SADDLE
   compass can point you to the next supply. On woodland seeds, explore
   near the clearing and look for the resource prompts.
 
-  1   Gather 2 Driftwood and 2 Flint with E. Collect blue reeds for
+  1   Gather 2 Driftwood and 2 Flint with E. Flint is blue and sharp.
+      The tan rocks around it are scenery. Collect blue reeds for
       Fiber. Press C, then 6 for a flint axe and 7 for a Stone hammer.
       In Inventory, assign the hammer to a slot. Close with Tab.
       Your group learns recipes by discovering the materials.

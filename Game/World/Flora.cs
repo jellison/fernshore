@@ -352,6 +352,7 @@ public partial class Flora : Node3D
             foreach(var section in _sections.Values)section.Cover(site,delta);
             return;
         }
+        CoverRocks(site,delta);
         var center=site.Xz;
         foreach(var (key,batch) in _batches){
             var (kind,cx,cz)=key;
@@ -380,6 +381,7 @@ public partial class Flora : Node3D
             foreach(var section in _sections.Values)section.GroundChanged(center,radius,affected);
             return;
         }
+        MoveRocks(center,radius,affected);
         foreach (var pair in _batches)
         {
             var (_, cx, cz) = pair.Key;

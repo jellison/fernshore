@@ -48,12 +48,15 @@ public partial class Flora
         _grove=new Grove(seed);
         _phase=new Random(seed^0x1FE427B).NextSingle()*120-60;
         CreateLibrary();
+        StartRocks(seed);
     }
 
     internal void Grow(Vector2I key,int seed,Coast land,List<Segment> buildings,bool draw)
     {
         var section=new Flora {
             _library=_library,
+            _shapes=_shapes,
+            _outcrop=_outcrop,
             _rng=new Random(unchecked(seed ^ (key.X*73856093) ^ (key.Y*19349663))),
             _height=(x,z)=>land.WorldHeight(x,z,true),
             _solids=new StaticBody3D { CollisionLayer=2,CollisionMask=0 }
@@ -63,8 +66,11 @@ public partial class Flora
         section.AddChild(section._solids);
         int left=key.X*Coast.Tile,top=key.Y*Coast.Tile;
         section.Trees(left,top,_grove,land);
+        section.PlaceRocks(key,seed,land);
         if(draw)
         {
+            section.DrawRocks();
+            section.EdgePlants(seed);
             section.Details(left,top,left+Coast.Tile,top+Coast.Tile,_phase,_grove.Density,land.Clear,null);
             section.DrawBatches();
         }
@@ -95,9 +101,9 @@ public partial class Flora
             float y=_height(x,z);
             if(y<.6f || land.Clear(x,z))continue;
             float density=grove.Density(x,z),roll=Pick(0,1);
-            if(roll<.07f+.05f*Math.Max(0,-density))
-                Place(_rng.Next(2)==0?Form.Boulder:Form.Granite,x,z,Pick(.52f,1.22f),.87f,.84f);
-            else if(y>=1.8f && roll<.56f+.53f*density)
+            // Leave some cells open. Rockery fills the space between the trees.
+            if(roll<.07f+.05f*Math.Max(0,-density))continue;
+            if(y>=1.8f && roll<.56f+.53f*density)
             {
                 bool broad=grove.Density(z,-x)+Pick(-.62f,.62f)>.30f+.035f*(y-12);
                 var kind=broad?(Form)_rng.Next((int)Form.Oak,(int)Form.Birch+1)
