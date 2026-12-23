@@ -67,7 +67,7 @@ def reopen(session, clients, expected):
         require((old.player, old.seq) == (new.player, new.seq), "Lost identity or command sequence")
         for field in ("World", "Terrain", "Camp", "Field"):
             require(new.state[field] == expected[field], f"Reopened {field} changed")
-        require(new.frame["Danger"]["Hunter"]["Id"] == expected["Frame"]["Danger"]["Hunter"]["Id"],
+        require(new.frame["Danger"]["Hunters"][0]["Id"] == expected["Frame"]["Danger"]["Hunters"][0]["Id"],
                 "Utahraptor was replaced")
     return guest
 
@@ -79,7 +79,7 @@ def divert(root, original):
     frame = doc["State"]["Frame"]
     patient = frame["Herd"][0]
     patient["Pos"].update(X=3, Y=4.75, Z=-29)
-    hunter = frame["Danger"]["Hunter"]
+    hunter = frame["Danger"]["Hunters"][0]
     hunter.update(Mode="patrol", Angle=0, Time=0, Pos={"X": 2, "Y": 3.72, "Z": -24})
     for p in frame["Users"]:
         if p["Id"] == original[0].player:
@@ -94,7 +94,7 @@ def divert(root, original):
 
         def sees(mode, player):
             def targets(f):
-                h = f["Danger"]["Hunter"]
+                h = f["Danger"]["Hunters"][0]
                 return h["Mode"] == mode and h.get("Target") == player.player
             shared(s, clients, targets, mode + " against " + player.player)
 
@@ -116,7 +116,7 @@ def divert(root, original):
         shared(s, clients, lambda f: wound(f, animal)["Stage"] == "stable", "treatment after diversion")
         for c in clients:
             require(supplies(c.frame, clients) == [(0, 0), (1, 1)] and
-                    c.frame["Danger"]["Hunter"]["Id"] == hunter["Id"] and
+                    c.frame["Danger"]["Hunters"][0]["Id"] == hunter["Id"] and
                     member(c.frame, animal)["Pack"] == patient["Pack"],
                     "Treatment after a diversion changed the load, cost or hunter")
         print(f"PASS  Warning blocked aid. Guest diverted the hunter and dodged. "

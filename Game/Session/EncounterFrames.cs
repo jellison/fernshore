@@ -21,7 +21,7 @@ public partial class Expedition {
     public void ByCasualty(){
         if(!IsTesting)throw new InvalidOperationException();
         var b=herd[0];
-        Collapse(b.State.Id,Danger.Wounds[b.State.Id]=new Wound());
+        Collapse(hunters[0],b.State.Id,Danger.Wounds[b.State.Id]=new Wound());
         Hunt.Target=b.State.Id;Hunt.Time=12;Hunt.Mode="recover";
         hunter.Position=Surface(b.Pos+new Vector2(4.75f,-1.8f),.06f);
         Hunt.Pos=new(hunter.Position);Hunt.Angle=Face(b.Pos-Flat(hunter.Position));

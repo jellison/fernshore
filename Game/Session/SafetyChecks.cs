@@ -48,7 +48,7 @@ public partial class Expedition {
         Check(Hunt.Mode=="warning","Moving into view risks detection");
         State("distracted",20);
         var w=new Wound();Danger.Wounds[b.State.Id]=w;
-        Collapse(b.State.Id,w);
+        Collapse(hunters[0],b.State.Id,w);
         Hunt.Target=null;State("distracted",20);
         hunter.Position=Surface(new(Land.Trail(-62),-62),.05f);
         Walker.Position=Surface(b.Pos+new Vector2(.5f,2),.04f);
@@ -60,7 +60,7 @@ public partial class Expedition {
         Check(Danger.Aid.Count==0&&w.Stage=="critical"&&Have("bloom")==3&&Have("reed")==3,
             "A returning hunter interrupts aid without spending either material");
         double before=w.Until;
-        Bite(b.State.Id);
+        Bite(hunters[0],b.State.Id);
         Check(before-w.Until==35&&w.Stage=="critical","A hit on a critical tame takes 35 seconds off the deadline");
         hunter.Position=Surface(new(Land.Trail(-62),-62),.05f);
         Issue(new Operation("treat",b.State.Id));await Wait(3);
@@ -72,7 +72,7 @@ public partial class Expedition {
         Rebuild(417);await Wait(4);
         Check(Seat(me,true)==null,"Rider boards Bracken");
         var injury=new Wound();Danger.Wounds[DinoId]=injury;
-        Collapse(DinoId,injury);
+        Collapse(hunters[0],DinoId,injury);
         Check(!Mounted&&SeatId==null&&Walker.CollisionLayer==8&&DinoDistance>1.27f&&
             RecordFormat.Valid(CaptureFrame()),"A collapsed mount releases its rider to a clear spot");
         return n;

@@ -45,22 +45,23 @@ public partial class Expedition {
         if(Seconds-u.JabStart<JabImpact)return;
         u.PendingJab=null;
         var (start,eye,basis)=AimRay(u,op.Shoulder,op.AimYaw.Value,op.AimPitch.Value);
-        var grazer=TraceAnimal(u,eye,-basis.Z,true,out bool raptor);
-        if(!raptor && (grazer==null||grazer.State.Trait!=null||grazer.State.Mood=="resting"))return;
-        var health=raptor?Hunt.Health:grazer.State.Health;
+        var grazer=TraceAnimal(u,eye,-basis.Z,true,out var raptor);
+        if(raptor==null && (grazer==null||grazer.State.Trait!=null||grazer.State.Mood=="resting"))return;
+        var health=raptor!=null?raptor.State.Health:grazer.State.Health;
         if(!health.Hit(Seconds))return;
-        if(raptor){
+        if(raptor!=null){
+            var h=raptor.State;
             if(health.Hp==0){
-                State("distracted",10);
-                Hunt.Angle=Face(Flat(hunter.Position-start));
+                State(raptor,"distracted",10);
+                h.Angle=Face(raptor.Pos-Flat(start));
             }else{
-                Hunt.Target=u.Id;
-                Hunt.Struck=false;
-                State("recover",.36f);
+                h.Target=u.Id;
+                h.Struck=false;
+                State(raptor,"recover",.36f);
             }
         }else Scatter(grazer,Flat(start),true,true);
         autosave=Math.Max(autosave,29);
-        string note=(raptor?"Utahraptor":grazer.Name)+(health.Hp==0?" driven off":"   ·   −25 HP");
+        string note=(raptor!=null?"Utahraptor":grazer.Name)+(health.Hp==0?" driven off":"   ·   −25 HP");
         if(u==me)ChopFeedback(note,true);
         else foreach(var (peer,id) in peerUsers)
             if(id==u.Id)Send(peer,new Packet("impact",Note:note));

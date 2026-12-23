@@ -9,10 +9,13 @@ using System.Text.Json;
 // The local profile remains here even when a different host's world is loaded.
 public sealed partial class WorldStore : IDisposable
 {
-    const int MaxBytes = 16 * 1024 * 1024;
+    const int MaxBytes = 512 * 1024 * 1024;
     static readonly UTF8Encoding Utf8 = new(false, true);
     readonly string root;
     readonly FileStream lease;
+    // What this process last wrote. Autosaves need not read it all back while
+    // nobody else has touched the file.
+    readonly Dictionary<string,(CoastState State,long Length,DateTime Written)> written = new();
     bool disposed;
 
     public string Profile { get; }
@@ -67,19 +70,12 @@ public sealed partial class WorldStore : IDisposable
         catch (DecoderFallbackException ex) { throw new InvalidDataException("Invalid save text.", ex); }
     }
 
-    static void Validate(DiskWorld save, bool reading=false)
+    static void Validate(DiskWorld save)
     {
         if (save?.State == null || save.SavedUtc == default || save.History == null)
             throw new InvalidDataException("Incomplete coast save.");
-        bool legacy=reading && save.State.Version is 1 or 2;
-        bool wilderness = RecordFormat.IsNamed(save.State.Version);
-        if (!wilderness && !legacy && !(reading && save.State.Version is 3 or 4 or 5 or 6) && save.State.Version != RecordFormat.Version)
-            throw new InvalidDataException("Unsupported coast save version.");
-        if (wilderness ? save.State.Camp?.Survival!=true || !RecordFormat.ValidName(save.State.WorldName)
-                       : save.State.WorldName!=null)
-            throw new InvalidDataException("World type mismatch.");
-        if (save.State.Version<7 && save.State.Camp?.Survival==true) throw new InvalidDataException("Invalid legacy world mode.");
-        if (!(legacy ? CoastKit.LegacyValid(save.State) : RecordFormat.Valid(save.State))) throw new InvalidDataException("Invalid coast save.");
+        if (save.State.Version != RecordFormat.Version) throw new InvalidDataException("Unsupported save version.");
+        if (!RecordFormat.Valid(save.State)) throw new InvalidDataException("Invalid coast save.");
         var keys = new HashSet<(string, long)>();
         foreach (var r in save.History)
         {
@@ -89,29 +85,6 @@ public sealed partial class WorldStore : IDisposable
         }
     }
 
-    // Versions 7 and 8 predate the spear. Translate the retired tool on
-    // disk reads only, before checking inventory and belt consistency.
-    static void UpgradeTools(CoastState state)
-    {
-        static void Replace(Dictionary<string,int> items)
-        {
-            if(items==null || !items.Remove("knife",out int count))return;
-            if(!items.TryAdd("spear",count))throw new InvalidDataException("Conflicting tool versions.");
-        }
-        if(state?.Camp?.Parts is {} parts)
-            foreach(var part in parts)Replace(part?.Items);
-        var frame=state?.Frame;
-        if(frame?.Users is {} users)foreach(var user in users)
-        {
-            Replace(user?.Bag);
-            if(user?.Belt is {} slots)
-                for(int i=0;i<slots.Length;i++)if(slots[i]=="knife")slots[i]="spear";
-        }
-        Replace(frame?.Dino?.Pack?.Items);
-        if(frame?.Herd is {} herd)foreach(var animal in herd)Replace(animal?.Pack?.Items);
-        if(frame?.Danger?.Caches is {} caches)foreach(var cache in caches)Replace(cache?.Items);
-    }
-
     static DiskWorld ReadFile(string path)
     {
         string text = ReadText(path, MaxBytes);
@@ -119,8 +92,9 @@ public sealed partial class WorldStore : IDisposable
         DiskWorld save;
         try { save = RecordFormat.Decode<DiskWorld>(text); }
         catch (JsonException ex) { throw new InvalidDataException("Unreadable coast save.", ex); }
-        UpgradeTools(save?.State);
-        Validate(save,true);
+        if (save?.State?.Version is >= RecordFormat.Oldest and < RecordFormat.Version)
+            save = save with { State = save.State with { Version = RecordFormat.Version } };
+        Validate(save);
         return save;
     }
 
@@ -148,17 +122,16 @@ public sealed partial class WorldStore : IDisposable
         if (named && reset) throw new InvalidDataException("Create a new world to start over.");
         string path = named ? NamedPath(saved.State.World) : CoastPath(seed,survival);
         if (named) Directory.CreateDirectory(WorldsPath);
-        var previous = (named ? ReadNamed(saved.State.World) : Read(seed,survival))?.State;
+        var previous = Unchanged(path) ?? (named ? ReadNamed(saved.State.World) : Read(seed,survival))?.State;
         if (!reset && previous != null &&
             (previous.World != saved.State.World || previous.Revision > saved.State.Revision ||
-             previous.Seed!=seed || named && previous.Version!=saved.State.Version || previous.WorldName!=saved.State.WorldName))
+             previous.Seed!=seed || previous.WorldName!=saved.State.WorldName))
             throw new InvalidDataException("The saved coast has changed.");
-        // Pin the original once, separate from the rotating backup.
-        if (previous?.Version is 1 or 2 or 3 or 4 or 5 or 6) {
-            string original=path+".p"+previous.Version;
-            if(!File.Exists(original))File.Copy(path,original);
-        }
-        Commit(path, RecordFormat.Encode(saved), previous != null, keepBackup:true);
+        Commit(path, RecordFormat.Bytes(saved), previous != null, keepBackup:true);
+        // Only the header is compared later. Do not hold on to the animals.
+        var info = new FileInfo(path);
+        written[path] = (saved.State with { Frame = null, Terrain = null, Camp = null, Field = null, Regions = null },
+            info.Length, info.LastWriteTimeUtc);
         if (named) return; // Keep the classic seed selectors independent.
         string selection = survival ? SurvivalSeedPath : SeedPath;
         if ((survival ? LastSurvivalSeed : LastSeed) != seed || !File.Exists(selection))
@@ -167,10 +140,17 @@ public sealed partial class WorldStore : IDisposable
         else LastSeed = seed;
     }
 
-    // Flush the complete replacement on the same volume before switching names.
-    static void Commit(string path, string text, bool replace, bool keepBackup=false)
+    CoastState Unchanged(string path)
     {
-        var bytes = Utf8.GetBytes(text);
+        var info = new FileInfo(path);
+        return info.Exists && written.TryGetValue(path, out var last) &&
+            info.Length == last.Length && info.LastWriteTimeUtc == last.Written ? last.State : null;
+    }
+
+    // Flush the complete replacement on the same volume before switching names.
+    static void Commit(string path, string text, bool replace) => Commit(path, Utf8.GetBytes(text), replace);
+    static void Commit(string path, byte[] bytes, bool replace, bool keepBackup=false)
+    {
         if (bytes.Length > MaxBytes) throw new InvalidDataException("Save file too large.");
         string temp = path + "." + RecordFormat.Id() + ".tmp";
         try

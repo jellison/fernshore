@@ -15,8 +15,11 @@ public partial class Expedition {
         public CharacterBody3D Body;
         public BrackenVisual Skin;
         public string PrevMood,PrevTrait;
+        // Where a grazing animal came to rest, until it moves again.
+        public Vector3? Settled;
+        public int Rested;
         public Vector2 Pos=>Flat(Body.Position);
-        public string Name=>Names[State.Pattern];
+        public string Name=>State.Name;
     }
     bool HerdAt(Vector2 p,float r)=>herd.Any(b=>!Dead(b.State.Id) && b.Pos.DistanceTo(p)<DinoRadius+r);
     static Vector2 Xz(Patch s)=>new(s.X,s.Z);
@@ -40,28 +43,15 @@ public partial class Expedition {
         }
         throw new InvalidOperationException("No clearing on the headland");
     }
-    void OpenMeadow(HerdPose[] restored=null){
+    void OpenMeadow(bool restoring=false){
         herd.Clear();patchArt.Clear();clippings.Clear();ClearSelection();field=null;
-        // On a continent reload only the saved bodies are needed here.
-        // RestoreLand will supply the field and per-player stream origins.
-        var originals=restored?.OrderBy(a=>a.Pattern).ToList()??new List<HerdPose>();
-        if(restored==null)SetField(Wilderness?OpenHabitat(originals):CoastalField(originals));
-        foreach(var a in originals){
-            var actor=Person(Names[a.Pattern],DinoRadius,2.38f,16,31,Flat(a.Pos.Vec()));
-            BrackenVisual skin=null;
-            if(!Dedicated){
-                skin=new BrackenVisual();
-                skin.SetGear(null,0);
-                actor.AddChild(skin);
-                skin.SetWild(a.Pattern);
-                foreach(var node in skin.FindChildren("*","MeshInstance3D",true,false))((MeshInstance3D)node).Layers=3;
-            }
-            herd.Add(new Beast{Body=actor,Skin=skin,State=a});
-        }
+        // A saved world brings its own supplies and animals in RestoreLand.
+        // A continent has no wildlife yet. Its regions fill as players arrive.
+        if(!restoring)SetField(Wilderness?OpenHabitat():CoastalField());
         if(!Survival && Dino!=null)Dino.CollisionMask|=16;
-        ReceiveHerd(new SceneFrame(null,null,false,false,0,originals.ToArray()),true);
     }
-    FieldData CoastalField(List<HerdPose> originals){
+    FieldData CoastalField(){
+        var originals=new List<HerdPose>();
         var rng=new System.Random(Seed^0x638B);
         // Two grazers near the coastal rim and two across the trail. Leave room
         // between them for a player to approach one without cornering the next.
@@ -74,6 +64,7 @@ public partial class Expedition {
             originals.Add(new HerdPose {Pack=new(),Id=RecordFormat.Id(),Pattern=i,Pos=here,Home=here,Destination=here,
                 Angle=angle,Timer=14+i*3,Wild=new[]{rng.Next(3,11),rng.Next(3,11),rng.Next(3,11)}});
         }
+        foreach(var a in originals)AddBeast(a);
         var spots=new List<Patch>();
         void Plot(string kind,float x,float z) {
             Vector2 p=MeadowSite(new(x,z),.7f,v=>spots.All(s=>Xz(s).DistanceSquaredTo(v)>3.6f)
@@ -105,8 +96,7 @@ public partial class Expedition {
         }
         return AddWoodland(new FieldData(spots.ToArray(),Array.Empty<string>()));
     }
-    // Append only. P2 patch IDs, foraging progress and regeneration deadlines
-    // stay intact. Follow the actual trail on each seed, beyond the grazers.
+    // Follow the actual trail on each seed, beyond the grazers.
     FieldData AddWoodland(FieldData prior){
         var sites=prior.Spots.ToList();
         void Add(string kind,Vector2 near,float radius,bool shore=false){
@@ -127,15 +117,7 @@ public partial class Expedition {
         return prior with {Spots=sites.ToArray()};
     }
     void RestoreMeadow(CoastState state){
-        if(state.Version==1) {
-            // Re-evaluate the habitat against foundations and earthworks from P1.
-            foreach(var b in herd){island.RemoveChild(b.Body);b.Body.QueueFree();}
-            foreach(var node in patchArt)node.QueueFree();
-            OpenMeadow();
-            return;
-        }
-        if(state.Version==2)foreach(var a in state.Frame.Herd)a.Pack=new();
-        SetField(state.Version==2 ? AddWoodland(state.Field) : state.Field);
+        SetField(state.Field);
         ReceiveHerd(state.Frame,true);
     }
     void SetField(FieldData data,bool animate=false){

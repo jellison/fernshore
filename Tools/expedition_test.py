@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 import tempfile
-from upgrade_test import play
+from solo import play
 
 
 def run():
@@ -16,10 +16,10 @@ def run():
         origin = start["Frame"]
         target = origin["Herd"][0]["Id"]
         player = origin["Users"][0]["Id"]
-        hunter = origin["Danger"]["Hunter"]["Id"]
+        hunter = origin["Danger"]["Hunters"][0]["Id"]
         assert not origin["Users"][0]["Bag"] and not any(a.get("Trait") for a in origin["Herd"])
         prior = 0.0
-        spawn = origin["Danger"]["Hunter"]["Pos"]
+        spawn = origin["Danger"]["Hunters"][0]["Pos"]
         for name in ("haul", "return", "rider"):
             world = step(name)
             frame = world["Frame"]
@@ -27,19 +27,19 @@ def run():
             danger = frame["Danger"]
             assert world["World"] == start["World"] and frame["Seconds"] > prior
             prior = frame["Seconds"]
-            assert danger["Hunter"]["Id"] == hunter
+            assert danger["Hunters"][0]["Id"] == hunter
             assert frame["Users"][0]["Id"] == player and not frame["Users"][0]["Deaths"]
             assert pack["Id"] == target and pack["Trait"] == "Contented"
             health = danger["Wounds"].get(target, {}).get("Hp", 100)
             assert 0 < health <= 100 and not danger["Caches"]
-            print(f"TRAIL  {name}  •  {prior:.2f} s  •  {danger['Hunter']['Mode']}  •  Ochre {health:.1f} HP")
+            print(f"TRAIL  {name}  •  {prior:.2f} s  •  {danger['Hunters'][0]['Mode']}  •  Ochre {health:.1f} HP")
             if name == "haul":
                 assert pack["Pack"]["Gear"] == "harness" and pack["Pack"]["Items"]["timber"] == 24
                 assert world["Camp"]["TimberLeft"] == 40
                 # A free-roaming hunter need not cross this route. Check that
                 # it actually moved and the pack was brought through alive.
                 # The trail and rescue tests exercise forced encounters.
-                h = danger["Hunter"]
+                h = danger["Hunters"][0]
                 assert h["Pos"] != spawn and h["RoamStep"] > 0
                 assert h["Mode"] != "return"
             else:

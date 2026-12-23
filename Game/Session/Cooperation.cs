@@ -83,6 +83,15 @@ public partial class Expedition
         var data=RecordFormat.Encode(p);
         foreach(int peer in peerUsers.Keys)link.Send(peer,data);
     }
+    // Each guest hears about the wildlife around their own character.
+    void SendFrames(){
+        if(peerUsers.Count==0)return;
+        var shared=CaptureFrame(viewer:me);
+        foreach(var (peer,id) in peerUsers){
+            var viewer=players[id];
+            Send(peer,new Packet("frame",Frame:shared with {Herd=RecordHerd(viewer),Danger=Danger.With(RecordHunters(viewer))}));
+        }
+    }
     void Leave(int peer){
         peerActions.Remove(peer);
         if(!peerUsers.Remove(peer,out var id)||!players.TryGetValue(id,out var person))return;
@@ -102,7 +111,7 @@ public partial class Expedition
     }
     void ProcessClient(int peer,Packet p){
         if(!peerUsers.TryGetValue(peer,out var id)){
-            if(p.Type!="hello"||(p.Seq<WorldVersion || p.Seq>RecordFormat.ShoreVersion)||!RecordFormat.IsId(p.Profile)){
+            if(p.Type!="hello"||p.Seq!=RecordFormat.Version||!RecordFormat.IsId(p.Profile)){
                 Reject(peer,"Use the same version of Fernshore");return;
             }
             id=UserKey(p.Profile.ToLowerInvariant());
@@ -110,9 +119,11 @@ public partial class Expedition
             if(players.Count>=10 || (!sleeping.ContainsKey(id)&&sleeping.Count+players.Count>=256)){
                 Reject(peer,"Coast is full");return;
             }
-            MakeVisitor(id);
+            var visitor=MakeVisitor(id);
+            // Wake the wildlife around the arrival before describing it.
+            UpdateWildlife(true);
             peerUsers[peer]=id;peerActions[peer]=new();
-            Send(peer,new Packet("welcome",Player:id,Seq:LastSeq(id),State:Snapshot()));
+            Send(peer,new Packet("welcome",Player:id,Seq:LastSeq(id),State:Snapshot(viewer:visitor)));
             Tell("A traveler joined");
             GD.Print($"JOINED {id} active={players.Count}");
             return;
@@ -138,7 +149,7 @@ public partial class Expedition
             link.Drop(0);return;
         }
         if(Connecting){
-            if(p.Type!="welcome"||!RecordFormat.Valid(p.State)||p.State.Version<RecordFormat.Version||(!p.State.Camp.Survival&&!starterFixture)||!RecordFormat.IsId(p.Player)||
+            if(p.Type!="welcome"||!RecordFormat.Valid(p.State)||(!p.State.Camp.Survival&&!starterFixture)||!RecordFormat.IsId(p.Player)||
                !p.State.Frame.Users.Any(a=>a.Id==p.Player)||p.Seq<0)throw new InvalidDataException();
             IsGuest=true;Connecting=false;
             Rebuild(p.State);
@@ -180,7 +191,7 @@ public partial class Expedition
     }
     void PollNetwork(){
         link?.Poll(
-            peer=>{if(Connecting)Send(0,new Packet("hello",Profile:profile,Seq:RecordFormat.ShoreVersion));},
+            peer=>{if(Connecting)Send(0,new Packet("hello",Profile:profile,Seq:RecordFormat.Version));},
             (peer,text)=>{
                 try{
                     if(Hosting && text.Length>2048)throw new InvalidDataException();
@@ -196,7 +207,7 @@ public partial class Expedition
             });
     }
     void ReceiveFrame(SceneFrame f,bool first){
-        if(!RecordFormat.Valid(f,WorldVersion,Survival)||f.Users.Length>10||f.Dino?.Id!=DinoId||!f.Users.Any(u=>u.Id==PlayerId))
+        if(!RecordFormat.Valid(f,Land.Continental,Survival)||f.Users.Length>10||f.Dino?.Id!=DinoId||!f.Users.Any(u=>u.Id==PlayerId))
             throw new InvalidDataException("Bad frame");
         latest=f;interpolation=.05f;Seconds=f.Seconds;
         foreach(string id in players.Keys.Where(k=>!f.Users.Any(u=>u.Id==k)).ToArray()){

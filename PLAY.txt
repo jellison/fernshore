@@ -31,13 +31,20 @@ WOODLAND SURVIVAL
   Walk straight ahead about 30 m to reach the shore. You can wade
   in the shallows. Turn around to explore inland.
   The terrain loads as you move. Leave a chest behind, travel a few
-  hundred meters and return to check your camp. Existing saves keep
-  their original landscapes. Choose New world to try a coastal start.
+  hundred meters and return to check your camp. A world from the build
+  before this one opens, but land you have already visited keeps its
+  few animals. Start a New world to meet the larger herds everywhere.
 
   Start on foot with an empty bag. Where to go and what to build are
-  up to you. Each seed changes the terrain, trees, clearings, supplies,
-  grazers and the initial predator location. There is no marked trail
-  or objective arrow. The compass still gives you directions.
+  up to you. Each seed changes the terrain, trees, clearings, supplies
+  and wildlife. There is no marked trail or objective arrow. The
+  compass still gives you directions.
+
+  Parasaurs live in groups of three to five across the woodland. Head
+  inland and you will usually have a herd or a hunter within 100 m.
+  Some areas are busier than others and the coast is quieter. New
+  animals move in slowly after you tame a third of an area. They never
+  appear close to a player or a building.
   Use H for controls or H then J for optional field notes.
 
   E gathers nearby plants and loose resources. C opens known recipes.
@@ -269,9 +276,11 @@ PRACTICE A RESCUE   /   CLASSIC ONLY
 
 THE UTAHRAPTOR
 
-  Wild animals start in seeded clearings. When a chase ends they
-  explore from wherever they stopped. An animal can wander back into
-  an old clearing by chance. Luring it away can buy time for your camp.
+  Hunters live alone, but the woodland has many and you may meet two
+  at once. Inland there is often one within 100 m, so keep looking
+  around. When a chase ends, wild animals explore from wherever they
+  stopped and can wander back by chance. Luring a hunter away can buy
+  time for your camp.
 
   The Utahraptor can chase wild Parasaurs. Watch where they run and
   listen for their calls. The hunter outruns a sprinting person. Two
@@ -284,11 +293,11 @@ THE UTAHRAPTOR
   its heads before feeding again. If the hunter interrupts your offer,
   you keep the flower, the animal's trust and its taming quality.
 
-  • To divert it, get within 24 m on foot and press Z to whistle. Run
-    away from your animal. In co-op, a friend can move in to give aid.
-    Alone, sprint for cover and change direction out of sight. The
-    hunter searches near the last place it saw you or heard your
-    whistle. Stay hidden for at least 3 seconds before circling back.
+  • To divert it, get within 24 m on foot and press Z to whistle. Every
+    hunter in range comes to you. Run away from your animal. In co-op,
+    a friend can move in to give aid. Alone, sprint for cover and change
+    direction out of sight. The hunter searches near the last place it
+    saw you or heard your whistle. Stay hidden for at least 3 seconds before circling back.
   • To dodge, face the hunter with the mouse. As it commits to a lunge,
     hold A or D and tap Ctrl to step across its path. It lunges straight
     ahead. Ctrl with no movement key steps backward. On a mount, steer
@@ -470,7 +479,7 @@ CONTROLS
   F5          Save this world          M           Toggle sound
   F11         Fullscreen               F1          Toggle interface
   F2          Toggle FPS, frame time, resolution and VSync status
-  F3          Take off or land in solo play when debug flight is enabled
+  F3          Take off or land in solo play
 
 The FPS counter updates about once a second, even with the interface
 hidden. Green means at least 100 FPS (10 ms per frame or less on
@@ -485,15 +494,19 @@ a quarter. Holding Shift continuously leaves you at normal speed.
 
 SOLO DEBUG FLIGHT
 
-If the title screen shows F3 Player flight, press F3 on foot in solo
-play to take off. The world keeps running. Move with WASD, look with
-the mouse and use Space to climb or Ctrl to descend. Hold Shift to fly
-fast or Alt to slow down. F1 hides the flight controls for screenshots.
+Press F3 on foot in solo play to take off. Every build has flight for
+now. The world keeps running. Move with WASD, look with the mouse and
+use Space to climb or Ctrl to descend. Hold Shift to fly fast or Alt to
+slow down. F1 hides the flight controls for screenshots.
 
 Press F3 again to land and walk. If the ground is blocked or you're
 over open water, fly to a clear spot and try again. Saves made in
 flight resume on foot on the last clear ground you flew over.
 Flight is disabled in co-op and practice.
+
+Animals appear only within about 128 m of the ground below you, however
+high you are. Fly low and slow to look for herds. Trees hide many of
+them from above.
 
 WHAT TO EXPECT
 

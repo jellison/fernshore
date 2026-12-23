@@ -11,6 +11,7 @@ public partial class RaptorVisual : Node3D
     sealed record Actions(MotionClip Idle, MotionClip Walk, MotionClip Trot, MotionClip Run,
                           MotionClip Warning, MotionClip Windup, MotionClip Lunge, MotionClip Recover);
     static Actions clips;
+    static PackedScene import;
     Node3D frame;
     Skeleton3D rig;
     LivePose display;
@@ -31,7 +32,8 @@ public partial class RaptorVisual : Node3D
     {
         inWorld=GetParent() is CharacterBody3D;
         AddChild(frame=new Node3D{Name="HuntPose"});
-        var model=GD.Load<PackedScene>("res://Art/Hunter.glb").Instantiate<Node3D>();
+        import??=GD.Load<PackedScene>("res://Art/Hunter.glb");
+        var model=import.Instantiate<Node3D>();
         model.RotateY(Pi);
         frame.AddChild(model);
         rig=(Skeleton3D)model.FindChildren("*","Skeleton3D",true,false)[0];
@@ -96,7 +98,7 @@ public partial class RaptorVisual : Node3D
         phase=(phase+Min(travel/stride,dt*2.6f))%1f;
         turn=Approach(turn,reset||dt<=0?0:Clamp(swivel/(dt*5.9f),-1,1),14);
         lag=Approach(lag,turn,7);
-        scan=Approach(scan,action switch{"patrol" or "return"=>.12f,"distracted"=>.39f,_=>0},7);
+        scan=Approach(scan,action switch{"patrol"=>.12f,"distracted"=>.39f,_=>0},7);
         lower=Approach(lower,action=="distracted"?1:0,6);
         if(Ground!=null){
             float Y(float x,float z){

@@ -98,7 +98,7 @@ ROUGHNESS=.99;
                     if(i++%24==0||small)GD.Print($"Frame {i} in {(Time.GetTicksMsec()-start)/1000.0:0.0}s");
                 }
             }
-            GetTree().Quit();
-        }catch(Exception ex){GD.PrintErr("FAIL "+ex);GetTree().Quit(1);}
+            Expedition.Quit(GetTree());
+        }catch(Exception ex){GD.PrintErr("FAIL "+ex);Expedition.Quit(GetTree(),1);}
     }
 }

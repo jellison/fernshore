@@ -61,7 +61,7 @@ public partial class Expedition {
                     Tap(Key.Z);await Step(2);
                     Check(Hunt.Target==me.Id,"The whistle pulls the hunter off Ochre");
                     foreach(float z in new[]{-31f}){
-                        if(Hunt.Mode is "distracted" or "return")break;
+                        if(Hunt.Mode=="distracted")break;
                         await WalkTo(new(Land.Trail(z),z),true,1);
                         if(Walker.Position.DistanceTo(b.Body.Position)>13)break;
                     }
@@ -72,7 +72,7 @@ public partial class Expedition {
                     // short recoil would lead the hunter right back to Ochre.
                     for(int round=0;round<3;round++){
                         for(int i=0;i<310&&Hunt.Mode is "chase" or "recover";i++)await Step();
-                        if(Hunt.Mode is "distracted" or "return")break;
+                        if(Hunt.Mode=="distracted")break;
                         if(Hunt.Mode=="windup"){
                             SetCamera(Face(Flat(hunter.Position-Walker.Position)),0);
                             for(int i=0;i<38&&Hunt.Time>.22f;i++)await Step();
@@ -80,7 +80,7 @@ public partial class Expedition {
                         }
                         for(int i=0;i<72&&Hunt.Mode is "windup" or "lunge";i++)await Step();
                     }
-                    Check(Hunt.Mode is "distracted" or "return","Solo player breaks pursuit before circling back");
+                    Check(Hunt.Mode=="distracted","Solo player breaks pursuit before circling back");
                     foreach(float z in new[]{-17f,-22,-27,-32,-37,-40}){
                         if(Walker.Position.Z>z+.8f)await WalkTo(new(Land.Trail(z),z),true,.95f);
                     }

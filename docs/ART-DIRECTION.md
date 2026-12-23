@@ -158,7 +158,7 @@ The game menu uses a static render in `Game/UI/Glade.jpg`. The [wiki builder](..
 
 Review `$FERNSHORE_SHOTS/Glade07.jpg` at full size, especially the transition from the cheek to the neck. Copy the approved render to `UI/Glade.jpg` from the Game directory, reimport, then check the exported title screen and the generated wiki homepage.
 
-The woodland, lodge and forage studies use the original format 8 valley on seed 11209 so the cameras and building grid stay aligned. Add `--photos=Finch,Reedcrest` to the woodland command to render just those frames. The wiki uses the same option for its named stills. Check new world starts separately with `--verify --continents-only`.
+The woodland, lodge and forage studies use the original bounded valley on seed 11209 so the cameras and building grid stay aligned. Add `--photos=Finch,Reedcrest` to the woodland command to render just those frames. The wiki uses the same option for its named stills. Check new world starts separately with `--verify --continents-only`.
 
 For the lodge, use a fresh output folder and a disposable save location. The following creates a named woodland with no player profile in `Sample/worlds/` under the capture folder.
 

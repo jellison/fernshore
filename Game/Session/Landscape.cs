@@ -26,8 +26,9 @@ public partial class Expedition {
             RenderingServer.RenderLoopEnabled=false;
             // Keep the title's original glade and framing when new worlds
             // change. The grazer still uses the current Bracken model.
-            if(cover)Rebuild(seed,true,"High wood",RecordFormat.WildernessVersion);
+            if(cover)Rebuild(seed,true,"High wood",valley:true);
             else Rebuild(seed,true,"High wood");
+            StageWildlife();
             SetPause(false);await Step(4);SetPause(true);
             var view=new Camera3D{Fov=46,Near=.06f,Far=550};
             island.AddChild(view);view.MakeCurrent();
@@ -79,7 +80,8 @@ public partial class Expedition {
     public async Task WoodlandArt(string folder) {
         if(!IsTesting)throw new InvalidOperationException();
         RenderingServer.RenderLoopEnabled=false;
-        Rebuild(11209,true,"Art check",RecordFormat.WildernessVersion);
+        Rebuild(11209,true,"Art check",valley:true);
+        StageWildlife();
         var start=Land.Landing;
         SetPause(false);
         SetCamera(0,-.13f);

@@ -4,6 +4,9 @@ using System;
 public partial class Expedition
 {
     internal const Key FlightKey=Key.F3;
+    // Every build offers flight while the world is being explored and tuned.
+    // Set this to false to limit it to the editor and to runs that ask for it.
+    const bool FlightForEveryone=true;
     internal bool FlightEnabled {get;private set;}
     internal bool Flying {get;private set;}
     internal float FlightSpeed=>Input.IsActionPressed("run")?96:Input.IsActionPressed("bridle")?5:24;
@@ -13,7 +16,7 @@ public partial class Expedition
 
     void StartFlight()
     {
-        if(!CanSwitch){Tell("Debug flight is available in solo play");return;}
+        if(!CanSwitch){Tell("Flight is available in solo play");return;}
         if(Mounted){Tell("Dismount before flying");return;}
         Flying=true;
         Notice="";

@@ -12,8 +12,6 @@ public sealed class HunterState {
     public float Angle {get;set;}
     public float Time {get;set;}
     public float Speed {get;set;}
-    // Only old worlds carry an index into the discarded route.
-    public int? Waypoint {get;set;}
     public Point? RoamGoal {get;set;}
     public int RoamStep {get;set;}
     public float PreyRest {get;set;}
@@ -23,9 +21,11 @@ public sealed class HunterState {
     public int Misses {get;set;}
     public WildHealth Health {get;set;}=new();
     public bool Struck {get;set;}
+    public Cell? Region {get;set;}
+    public int Salt {get;set;}
     public bool Valid(bool continental=false)=>Health?.Valid()==true&&RecordFormat.IsId(Id)&&Pos.Valid(continental)&&float.IsFinite(Angle)
-        &&Mode is "patrol" or "warning" or "chase" or "windup" or "lunge" or "recover" or "return" or "distracted"
-        &&Time is >=-1 and <=90 && Speed is >=0 and <100 && (Waypoint is null or >=0 and <4)
+        &&Mode is "patrol" or "warning" or "chase" or "windup" or "lunge" or "recover" or "distracted"
+        &&Time is >=-1 and <=90 && Speed is >=0 and <100
         &&(RoamGoal?.Valid(continental)??true) && RoamStep>=0
         &&PreyRest is >=0 and <=60 && Lost is >=0 and <100
         &&Pursuit is >=0 and <100 && Blocked is >=0 and <100 && Misses is >=0 and <10
@@ -46,14 +46,18 @@ public sealed record DeathCache(string Id,string Owner,Point Pos,Dictionary<stri
 public sealed record Treatment(string Player,string Animal,double Until);
 public sealed record SoundCue(int Seq,string Kind,Point At,double AtTime);
 public sealed class DangerState {
-    public HunterState Hunter {get;set;}=new();
+    public List<HunterState> Hunters {get;set;}=new();
     public Dictionary<string,Wound> Wounds {get;set;}=new();
     public List<DeathCache> Caches {get;set;}=new();
     public List<Treatment> Aid {get;set;}=new();
     public List<SoundCue> Sounds {get;set;}=new();
     public int Serial {get;set;}
+    // Hunters are owned by the live scene. Attach them only to a snapshot.
+    public DangerState With(List<HunterState> hunters)=>new(){
+        Hunters=hunters,Wounds=Wounds,Caches=Caches,Aid=Aid,Sounds=Sounds,Serial=Serial};
     public bool Valid(SceneFrame f,bool continental=false){
-        if(Hunter?.Valid(continental)!=true||Wounds==null||Caches==null||Aid==null||Sounds==null||Sounds.Count>16||Aid.Count>10)return false;
+        if(Hunters==null||Hunters.Count>RecordFormat.MaxAnimals||Hunters.Any(h=>h?.Valid(continental)!=true)||
+            Hunters.DistinctBy(h=>h.Id).Count()!=Hunters.Count||Wounds==null||Caches==null||Aid==null||Sounds==null||Sounds.Count>16||Aid.Count>10)return false;
         foreach(var (id,w) in Wounds){
             if(w?.Valid()!=true)return false;
             var a=f.Herd.FirstOrDefault(b=>b.Id==id&&b.Trait!=null);

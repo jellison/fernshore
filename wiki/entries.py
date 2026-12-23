@@ -10,7 +10,7 @@ def items(f):
                   "Pair Flint with [wood] for a set of basic tools."),
         "reed": ("Material", "Gather the blue reed heads. They often grow in dips. Save at least one Fiber in your own "
                  "bag with a [bloom] for [rescue]. Quick stash can put your spare Fiber in a chest."),
-        "bloom": ("Material", "Look for clusters of bright yellow flowers near the clearing or a herd’s starting ground. "
+        "bloom": ("Material", "Look for clusters of bright yellow flowers near your starting clearing and across the woodland. "
                   "Face a calm [parasaur] and press `E`, or equip a flower and left-click. Keep another in your bag "
                   "with [reed] for [rescue]."),
         "poppy": ("Material", "Pick the purple, bell-shaped flowers by hand. Each [dart] also needs [reed]. "
@@ -79,11 +79,16 @@ def creatures(f):
                       "Riding": "[saddle]", "Freight": "[harness]"},
             "sections": [
                 ("Finding the herd",
-                 f"A new woodland world starts with {len(f.Names)} wild Parasaurs in total, split between two groups "
-                 "near your starting area. Exploring farther reveals new terrain and supplies without adding more "
-                 "herds. Search clearings and listen for calls. A raised crest signals alarm. Stop running and "
+                 f"Parasaurs live across the woodland in groups of {f.herdLeast} to {f.herdMost}. Head inland "
+                 "and you will usually have a herd or a hunter within 100 m. The coast is quieter. Search clearings and listen for "
+                 "calls. A raised crest signals alarm. Stop running and "
                  "give them room until their heads lower. "
-                 "They roam from wherever a chase ends. Match the crest and markings to find the same animal again."),
+                 "They roam from wherever a chase ends. Look for the name and markings to find the same animal again."),
+                ("When herds return",
+                 f"Each area of about {f.Region} m supports {f.quiet}, {f.normal} or {f.busy} animals, fewer beside the sea. A tame leaves room behind. When "
+                 "more than a third of the animals are gone, new ones start to move in, away from players and buildings. "
+                 f"That is slow: about {f.refill} minutes for each new group on average. Waiting, leaving or "
+                 "reloading never swaps out a healthy population. Travel to find different animals."),
                 ("Gentle feeding · Contented",
                  f"Bring three [bloom] flowers. Walk up on foot, stop {f.OfferMin}–{f.OfferMax} m away and press `E`. "
                  "Stand still while the Parasaur approaches. A flower leaves your bag only when the animal eats it. "
@@ -113,7 +118,12 @@ def creatures(f):
                 ("Spotting danger",
                  "Watch for scattering Parasaurs and listen for a warning call. The hunter needs a clear view. "
                  "Sprinting and carrying a heavy load make you easier to detect. It favors tames, especially loaded ones. "
-                 "A wild chase can move the hunter and herd far from their starting clearings."),
+                 "A wild chase can move the hunter and herd far from where you first saw them."),
+                ("More than one",
+                 "Hunters live alone, but the woodland has many. Inland there is often one within 100 m and "
+                 "you may meet two at once. Each one hunts for "
+                 "itself. A whistle draws every hunter within range that has not started its leap. They cannot be "
+                 "tamed and never leave for good, so an area where you tame many Parasaurs can fill with hunters."),
                 ("Surviving a lunge",
                  f"A warning lasts {f.Warning} seconds. When its head drops you have a {f.Windup}-second windup before "
                  f"a straight {f.Leap}-second leap. Hold `A` or `D` and tap `Ctrl` to dodge sideways. On a mount, steer "
@@ -208,12 +218,14 @@ def guides(f, pieces, items):
              "and supplies load as you travel. Walk along the shore "
              "or head inland. You can wade in the shallows, but deeper water stops you and your mount. "
              "Your buildings, leveled ground and felled forest trees persist when you return."),
-            ("Solo debug flight", f"If the title screen shows {f.flightKey} Player flight, press `{f.flightKey}` on foot "
+            ("Solo debug flight", f"Every build has flight for now. Press `{f.flightKey}` on foot "
              "in solo play to explore the coast or cross the ocean. The world keeps running. See [controls] for "
              "movement and landing. Saves made in flight resume on foot on the last clear ground you flew over. "
+             "Animals appear only within about 128 m of the ground below you, so fly low to look for herds. "
              "Land before hosting or joining a game."),
             ("Seeds and saves", "Each named world has its own character, bag, structures and tames. Reusing a seed "
-             "in the same version repeats the landscape. Continue resumes your latest local save. "
+             "in the same version repeats the landscape. A world from the build before this one opens, but land you "
+             "have already visited keeps its few animals. Start a new world to meet larger herds everywhere. Continue resumes your latest local save. "
              "Load world keeps your earlier landscapes, including [classic] coasts. Choose New world for a coastal "
              "start. Press `F5` to save or choose Save game in the `Esc` menu."),
             ("Host a session", "In a world open `Esc`, then World & co-op and Host this world. Friends choose Join LAN game "
@@ -232,10 +244,10 @@ def guides(f, pieces, items):
             ("Bring home a load", f"The optional goal is {f.Haul} [timber] from a single pack. Follow the trail north, "
              "take an [axe] and watch for the [utahraptor]. Return with the pack and unload it as described in [hauling]."),
         ]),
-        "controls": ("Controls", "cache.jpg", f"Keyboard and mouse commands, including optional {f.flightKey} flight.", [
+        "controls": ("Controls", "cache.jpg", f"Keyboard and mouse commands, including {f.flightKey} flight.", [
             ("Context matters", "Close open panels with `Tab` and stow your tool with `Q`. Number keys equip "
              "the hotbar while exploring, choose recipes during crafting and select pieces in the hammer menu."),
-            ("Solo debug flight", f"Look for {f.flightKey} Player flight on the title screen. In solo play, close your "
+            ("Solo debug flight", f"In solo play, close your "
              f"panels and press `{f.flightKey}` on foot to take off. Move with `WASD` and look with the mouse. "
              "Use `Space` to climb and `Ctrl` to descend. Hold `Shift` to speed up or `Alt` to slow down. "
              f"Toggle the overlay with `F1`. Press `{f.flightKey}` again to land and keep walking. Over water or "

@@ -57,7 +57,7 @@ def exercise(seed, method, trait):
             assert user["Bag"]["axe"] == user["Bag"]["hoe"] == 1
             assert user["Bag"].get("bloom", 0) == (2 if method == "dart" else 0)
             assert user["Belt"] == coast["Frame"]["Users"][0]["Belt"]
-            assert frame["Danger"]["Hunter"]["Id"] == origin["Danger"]["Hunter"]["Id"]
+            assert frame["Danger"]["Hunters"][0]["Id"] == origin["Danger"]["Hunters"][0]["Id"]
             for old, current in zip(origin["Herd"], frame["Herd"]):
                 assert all(old[k] == current[k] for k in ("Id", "Wild", "Pattern", "Home"))
             tame = frame["Herd"][0]

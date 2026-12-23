@@ -25,7 +25,7 @@ def run(*args):
     subprocess.run(args, cwd=GAME, check=True)
 
 
-def verify(godot, migrations):
+def verify(godot):
     # Always test the freshly compiled project, even in a standalone test shell.
     os.environ.pop("FERN_EXE", None)
     run(sys.executable, "-B", TOOLS / "check_art.py")
@@ -36,9 +36,6 @@ def verify(godot, migrations):
     run(godot, "--headless", "--audio-driver", "Dummy", "res://Art/StrideCheck.tscn")
 
     for test in sorted(TOOLS.glob("*_test.py")):
-        historical = test.name == "upgrade_test.py" or test.name.endswith("_save_test.py")
-        if historical and not migrations:
-            continue
         run(sys.executable, "-B", test)
 
 
@@ -123,15 +120,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", help="Require this version tag, e.g. v0.1.13")
     parser.add_argument("--menu-test", action="store_true", help="Also test the graphical menu on a display")
-    parser.add_argument("--migration-tests", action="store_true",
-                        help="Also check upgrades from historical executables (see README)")
     args = parser.parse_args()
-    if args.migration_tests:
-        versions = ["P1", "P2", *(test.stem.split("_")[0].upper()
-                                  for test in sorted(TOOLS.glob("p*_save_test.py")))]
-        missing = [f"FERN_{v}" for v in versions if not Path(os.getenv(f"FERN_{v}", "")).is_file()]
-        if missing:
-            parser.error("Set historical executable paths: " + ", ".join(missing))
     try:
         tag = build_tag(args.version)
     except ValueError as error:
@@ -149,7 +138,7 @@ def main():
     os.environ.pop("PYTHONOPTIMIZE", None)  # Scenario checks use Python assertions.
     run("dotnet", "build", "Fernshore.sln")
     run(godot, "--headless", "--import")
-    verify(godot, args.migration_tests)
+    verify(godot)
     if args.menu_test:
         with tempfile.TemporaryDirectory() as save:
             run(godot, "--resolution", "1440x810", "--fixed-fps", "60",
