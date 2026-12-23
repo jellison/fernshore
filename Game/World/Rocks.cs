@@ -11,16 +11,17 @@ internal enum RockKind { Stone, Cobble, Boulder, Slab }
 /// Everything a future harvest needs to put it back is here or follows from it.
 /// </summary>
 internal readonly record struct Rock(long Id,RockKind Kind,int Shape,Vector2 Position,float Yaw,
-    float Size,Vector3 Proportions,float Sunk=0)
+    float Size,Vector3 Proportions,float Sunk=0,Vector2 Tilt=default)
 {
     // Only boulders and slabs stop anyone. Smaller rocks are below the knee.
     public bool Solid=>Kind>=RockKind.Boulder;
-    public Basis Basis=>new Basis(Vector3.Up,Yaw).ScaledLocal(Proportions*Size);
+    public Basis Basis=>(new Basis(Vector3.Up,Yaw)*new Basis(Vector3.Right,Tilt.X)*new Basis(Vector3.Back,Tilt.Y))
+        .ScaledLocal(Proportions*Size);
     // How far it can reach from its position in any direction.
     public float Reach=>Size*.5f*Max(Proportions.X,Proportions.Z)*1.1f;
 
     // Built into a face. Sunk is how far its base lies below the untouched
-    // ground at its position, and only these rocks use it.
+    // ground at its position. Only these rocks use it, or lean at all.
     public bool InFace=>Flora.InFaceSlots(Slot);
     public int Slot=>(int)Id&((1<<SlotBits)-1);
 
@@ -83,29 +84,26 @@ public partial class Coast
         public bool FaceGround(float x,float z,float reach,Vector2 open)
         {
             if(Height(x,z)<1.5f || Clear(x,z) || NearPath(x,z,reach+.4f))return false;
+            // The outer cells of a face reach up to a metre past its foot.
             const float body=Expedition.DinoRadius+.07f;
-            for(int i=-2;i<=2;i++)
+            for(int i=-1;i<=1;i++)
             {
-                var p=new Vector2(x,z)+open.Rotated(i*.6f)*(reach+body+.1f);
-                if(NearFace(p.X,p.Y,body))return false;
+                var p=new Vector2(x,z)+open.Rotated(i*.45f)*(reach+body+1.1f);
+                if(NearFace(p.X,p.Y,body) || NearPath(p.X,p.Y,.5f))return false;
             }
             return true;
         }
 
-        // The nearest cell of a face, by its middle.
-        public bool FindFace(Vector2 from,int reach,out Vector2 on)
+        // Whether the ground right here is part of a face.
+        public bool OnFace(float x,float z)=>IsFace(Mathf.FloorToInt(x),Mathf.FloorToInt(z));
+        // The middles of the face cells in this tile.
+        public List<Vector2> FaceCells()
         {
-            on=default;
-            float best=float.PositiveInfinity;
-            int x=Mathf.FloorToInt(from.X),z=Mathf.FloorToInt(from.Y);
-            for(int j=z-reach;j<=z+reach;j++)
-            for(int i=x-reach;i<=x+reach;i++)
-            {
-                float d=from.DistanceSquaredTo(new(i+.5f,j+.5f));
-                if(d>=best || !IsFace(i,j))continue;
-                best=d;on=new(i+.5f,j+.5f);
-            }
-            return float.IsFinite(best);
+            var cells=new List<Vector2>();
+            for(int z=_top+Margin;z<_top+Margin+Tile;z++)
+            for(int x=_left+Margin;x<_left+Margin+Tile;x++)
+                if(IsFace(x,z))cells.Add(new(x+.5f,z+.5f));
+            return cells;
         }
         // Rise per metre along each axis, over the width of one cell either side.
         public Vector2 Rise(Vector2 p)=>new(

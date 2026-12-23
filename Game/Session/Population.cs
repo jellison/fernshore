@@ -138,8 +138,9 @@ public partial class Expedition {
             for(int x=-1;x<=1;x+=2)LoadGround(Coast.TileAt(p+new Vector2(x,z)*radius));
             float h=Land.Height(p.X,p.Y);
             if(h<.6f || Trees.Blocked(p.X,p.Y,radius) || !Stock.Passable(p,radius) || Occupied(p,radius))continue;
-            // An animal that is already standing safely stays exactly there.
-            if(i>0 && (Abs(Land.Height(p.X+radius,p.Y)-h)>.6f*radius || Abs(Land.Height(p.X,p.Y+radius)-h)>.6f*radius))continue;
+            // An animal that is already standing safely stays exactly there. One
+            // beside a face may keep its place, but nothing stays on the face.
+            if(i>0?Land.Steep(p,radius,.6f):Land.Steep(p,.3f,1))continue;
             return i==0?null:p;
         }
         return null;
@@ -165,7 +166,13 @@ public partial class Expedition {
     }
     bool SpawnGround(Vector2 p){
         float h=Land.WorldHeight(p.X,p.Y,true);
-        return h>=1.2f && Abs(Land.WorldHeight(p.X+3,p.Y,true)-h)<1.2f && Abs(Land.WorldHeight(p.X,p.Y+3,true)-h)<1.2f;
+        if(h<1.2f)return false;
+        for(int i=0;i<4;i++){
+            var q=p+Vector2.FromAngle(i*Tau/4)*3;
+            if(Abs(Land.WorldHeight(q.X,q.Y,true)-h)>=1.2f)return false;
+        }
+        // Corners between those four may still hold the end of a face.
+        return !Land.NearFace(p.X,p.Y,DinoRadius+.5f);
     }
 
     // The first visit runs the ordinary loop back to back until it is full.

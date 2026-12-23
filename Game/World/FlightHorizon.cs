@@ -9,6 +9,15 @@ public partial class Coast
     readonly Dictionary<Vector2I,MeshInstance3D> horizon=new();
     ShaderMaterial horizonMaterial;
     Vector2I horizonCenter;
+    // West, north, east and south edge of the detailed ground.
+    Vector4 _detailed;
+
+    /// <summary>The area where every tile is loaded. The distant surface leaves it alone.</summary>
+    internal void Detailed(Vector2I center,int radius)
+    {
+        _detailed=new((center.X-radius)*Tile,(center.Y-radius)*Tile,(center.X+radius+1)*Tile,(center.Y+radius+1)*Tile);
+        horizonMaterial?.SetShaderParameter("detailed",_detailed);
+    }
 
     internal void UpdateHorizon(Vector2 eye)
     {
@@ -16,6 +25,7 @@ public partial class Coast
         if(horizon.Count>0 && horizonCenter==center)return;
         horizonCenter=center;
         horizonMaterial??=Woodland.Material("FlightHorizon");
+        horizonMaterial.SetShaderParameter("detailed",_detailed);
         foreach(var (key,node) in horizon)
         {
             var delta=(key-horizonCenter).Abs();
@@ -28,17 +38,30 @@ public partial class Coast
         {
             var key=horizonCenter+new Vector2I(x,z);
             if(horizon.ContainsKey(key))continue;
+            // One more sample on each side, for the lowest ground around each.
+            const int apron=Tile+3;
+            var heights=new float[apron*apron];
+            for(int j=0,m=0;j<apron;j++)
+            for(int i=0;i<apron;i++)
+                heights[m++]=Vertex(key.X*FlightSpan+(i-1)*FlightStep,key.Y*FlightSpan+(j-1)*FlightStep);
             var vertices=new Vector3[(Tile+1)*(Tile+1)];
+            var lowest=new Vector2[vertices.Length];
             int n=0;
             for(int j=0;j<=Tile;j++)
             for(int i=0;i<=Tile;i++)
             {
                 int px=key.X*FlightSpan+i*FlightStep,pz=key.Y*FlightSpan+j*FlightStep;
-                vertices[n++]=new Vector3(px,Vertex(px,pz),pz);
+                int m=(j+1)*apron+i+1;
+                float low=heights[m];
+                for(int b=-1;b<=1;b++)
+                for(int a=-1;a<=1;a++)low=System.Math.Min(low,heights[m+b*apron+a]);
+                lowest[n]=new(low,0);
+                vertices[n++]=new Vector3(px,heights[m],pz);
             }
             using var arrays=new Godot.Collections.Array();
             arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex]=vertices;
+            arrays[(int)Mesh.ArrayType.TexUV]=lowest;
             arrays[(int)Mesh.ArrayType.Index]=_faces;
             var mesh=new ArrayMesh();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);

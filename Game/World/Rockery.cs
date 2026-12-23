@@ -169,7 +169,8 @@ public partial class Flora
         }
 
         // Faces first, so that free rocks keep their distance from them.
-        FaceRocks(key,seed,land);
+        var face=land.FaceCells();
+        FaceRocks(key,seed,land,face);
 
         var solids=new Rock?[Solids];
         for(int group=0;group<Outcrops;group++)
@@ -214,7 +215,7 @@ public partial class Flora
                 if(!other.Rock.Solid && other.Rock.Position.DistanceTo(at)<.72f*(other.Rock.Reach+rock.Reach))return;
             Lay(rock);
         }
-        Scatter(key,seed,land,Drop);
+        Scatter(key,seed,land,face,Drop);
         for(int slot=FirstCobble;slot<FirstBed;slot++)
             if(solids[(slot-FirstCobble)/CobblesEach] is {} solid)
             {
@@ -279,7 +280,7 @@ public partial class Flora
     }
 
     // Ferns and grass in the lee of a boulder share the tile's plant batches.
-    void EdgePlants(int seed)
+    void EdgePlants(int seed,Coast.Survey land)
     {
         foreach(var item in _rocks)
         {
@@ -289,7 +290,7 @@ public partial class Flora
             for(int i=0;i<count;i++)
             {
                 var p=item.Rock.Position+roll.Around(item.Rock.Reach*.86f,item.Rock.Reach*1.12f);
-                if(_height(p.X,p.Y)<1.5f)continue;
+                if(_height(p.X,p.Y)<1.5f || land.OnFace(p.X,p.Y))continue;
                 float kind=roll.Unit();
                 var form=kind<.42f?Form.Fern:kind<.66f?Form.Grass:kind<.84f?Form.Straw:Form.Daisy;
                 Place(form,p.X,p.Y,roll.In(.55f,1.05f),angle:roll.In(0,Tau));
@@ -318,7 +319,10 @@ public partial class Flora
                 // Weathering follows from the identity, not from the shape.
                 var roll=new Roll((int)(item.Rock.Id>>32),Rock.TileOf(item.Rock.Id),(int)item.Rock.Id);
                 mesh.SetInstanceColor(i,Colors.White);
-                mesh.SetInstanceCustomData(i,new(roll.Unit(),roll.Unit(),roll.Unit(),roll.Unit()));
+                // A negative last value marks a rock that stands in a face, off the damp ground.
+                var own=new Color(roll.Unit(),roll.Unit(),roll.Unit(),.01f+.99f*roll.Unit());
+                if(item.Rock.InFace && item.Rock.Solid)own.A=-own.A;
+                mesh.SetInstanceCustomData(i,own);
             }
             float range=kind switch{RockKind.Stone=>38,RockKind.Cobble=>66,_=>0};
             AddChild(new MultiMeshInstance3D{Multimesh=mesh,Name=$"{kind}_{shape}",

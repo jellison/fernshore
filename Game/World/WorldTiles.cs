@@ -235,6 +235,20 @@ public partial class Coast
                    : a*(1-v)+c*(v-u)+d*u;
     }
 
+    /// <summary>
+    /// Whether the ground as it is now falls or climbs too steeply anywhere this
+    /// far from a point. Looks all the way round, because a face can be on any side.
+    /// </summary>
+    internal bool Steep(Vector2 p,float reach,float grade=Climbable)
+    {
+        float h=Height(p.X,p.Y);
+        for(int i=0;i<8;i++)
+        {
+            var q=p+Vector2.FromAngle(i*MathF.Tau/8)*reach;
+            if(MathF.Abs(Height(q.X,q.Y)-h)>grade*reach)return true;
+        }
+        return false;
+    }
     internal bool NearFace(float x,float z,float reach)=>GroundAt(x,z).NearFace(x,z,reach);
     internal bool NearPath(float x,float z,float reach)=>GroundAt(x,z).NearPath(x,z,reach);
 

@@ -35,7 +35,7 @@ void fragment(){
     float level=spot.y+.10*(broad.g-.5);
     float bed=texture(strata,vec2((spot.x+spot.z)*.035,level*.55)).g;
 
-    vec3 c=COLOR.rgb*mix(vec3(.93,.99,1.05),vec3(1.06,.985,.90),own.x)*(.88+.22*own.w);
+    vec3 c=COLOR.rgb*mix(vec3(.93,.99,1.05),vec3(1.06,.985,.90),own.x)*(.88+.22*abs(own.w));
     c*=.86+.26*(broad.b-.42)+.13*(grain.g-.5);
     c*=1.+steep*.34*(bed-.5);
     // Iron runs out of some beds and warms the stone below.
@@ -57,7 +57,7 @@ void fragment(){
 
     // Soil and damp climb unevenly from the ground. Small rocks dry near the top.
     float damp=1.-smoothstep(.0,.42,max(lift,rim.y*.55)-.30*(patchy.g-.4));
-    c*=mix(vec3(1.),vec3(.46,.49,.49),damp);
+    c*=mix(vec3(1.),vec3(.46,.49,.49),damp*(own.w<0.?.25:1.));
 
     // Neighbouring faces need a clear step in value to read as split stone.
     c*=planes(normal)*(.90+.24*dot(normal,vec3(-.66,.36,-.66)))*mix(.36,1.,COLOR.a);

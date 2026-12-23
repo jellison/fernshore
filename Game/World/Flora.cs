@@ -206,7 +206,8 @@ public partial class Flora : Node3D
     }
 
     private void Details(int left,int top,int right,int bottom,float phase,
-        Func<float,float,float> forest,Func<float,float,bool> clear,Func<float,float,float> trailDistance)
+        Func<float,float,float> forest,Func<float,float,bool> clear,Func<float,float,float> trailDistance,
+        Func<float,float,bool> bare=null)
     {
         // Local offsets avoid accumulating floating-point error in distant tiles.
         bool tile=right-left==Coast.Tile;
@@ -217,7 +218,7 @@ public partial class Flora : Node3D
             float x=ox+px+Pick(0,.71f),z=oz+pz+Pick(0,.71f);
             if(tile && (x>=right || z>=bottom))continue;
             float y = _height(x, z);
-            if (y < .04f) continue;
+            if (y < .04f || bare?.Invoke(x, z) == true) continue;
             float trail = trailDistance?.Invoke(x, z) ?? 20;
             if (trail < 1.32f) continue;
             float r = Pick(0, 1);

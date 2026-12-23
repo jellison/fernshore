@@ -88,8 +88,8 @@ public partial class Flora
         Trees(left,top,grove,ground);
         PlaceRocks(key,seed,ground);
         if(!draw)return true;
-        EdgePlants(seed);
-        Details(left,top,left+Coast.Tile,top+Coast.Tile,phase,grove.Density,ground.Clear,null);
+        EdgePlants(seed,ground);
+        Details(left,top,left+Coast.Tile,top+Coast.Tile,phase,grove.Density,ground.Clear,null,ground.OnFace);
         return true;
     }
 

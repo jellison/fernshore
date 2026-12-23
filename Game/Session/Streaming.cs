@@ -121,5 +121,6 @@ public partial class Expedition
         // A load or reconnect fills the view before control is handed back.
         int budget=immediate?int.MaxValue:1;
         while(budget-->0 && _pending.TryDequeue(out var next))LoadGround(next);
+        if(!Dedicated && _pending.Count==0)Land.Detailed(_observers[0].Center,ViewRadius);
     }
 }
