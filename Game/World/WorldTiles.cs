@@ -283,6 +283,12 @@ public partial class Coast
         }
         return false;
     }
+    // Whether the ground right here, with any hoe work, is part of a face.
+    internal bool OnFace(Vector2 p)
+    {
+        int x=Mathf.FloorToInt(p.X),z=Mathf.FloorToInt(p.Y);
+        return Continental && Grade(Vertex(x,z),Vertex(x+1,z),Vertex(x,z+1),Vertex(x+1,z+1))>Climbable;
+    }
     internal bool NearFace(float x,float z,float reach)=>GroundAt(x,z).NearFace(x,z,reach);
     internal bool NearPath(float x,float z,float reach)=>GroundAt(x,z).NearPath(x,z,reach);
 

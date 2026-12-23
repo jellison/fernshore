@@ -142,10 +142,16 @@ public partial class Expedition
                 }
 
             // A short way must not wait for long ones that are being looked for.
-            Clean();MoveTo(climbs[0].Foot);await Step(3);
+            // A search ends at once on ground that isn't loaded, so stand by a long
+            // way and use only what is loaded from there.
+            Clean();
             var winding=climbs.Where(c=>c.Way.Count>170).ToArray();
+            bool Here(Climb c)=>c.Way.All(p=>Land.Holds(Coast.TileAt(p)));
+            foreach(var stand in winding){MoveTo(stand.Foot);if(climbs.Count(c=>c.Way.Count<90 && Here(c))>=2)break;}
+            winding=winding.Where(Here).ToArray();
+            await Step(3);
             foreach(int others in new[]{0,8,20})
-                foreach(var c in climbs.Where(c=>c.Way.Count<90).Take(2)){
+                foreach(var c in climbs.Where(c=>c.Way.Count<90 && Here(c)).Take(2)){
                     Footing.Quest Look(Vector2 a,Vector2 b)=>footing.Ask(new(){From=a,To=b,Room=DinoRadius,Limit=170,Near=3.1f,
                         Meets=p=>ClearStride(p,b,null,.3f),Leaves=_=>true});
                     var crowd=Enumerable.Range(0,others).Select(i=>Look(winding[i%winding.Length].Foot,winding[i%winding.Length].Rim)).ToArray();
@@ -173,9 +179,9 @@ public partial class Expedition
                 var last=herd.Select(b=>b.Pos).ToArray();
                 for(int t=0;t<60;t++){
                     await Step(60);
-                    for(int i=0;i<path.Length;i++){path[i]+=herd[i].Pos.DistanceTo(last[i]);last[i]=herd[i].Pos;}
+                    for(int i=0;i<path.Length;i++){path[i]+=herd[i].Pos.DistanceTo(last[i]);last[i]=herd[i].Pos;if(OnFace(last[i]))standing++;}
                 }
-                grazers+=path.Length;stuck+=path.Count(d=>d<3);standing+=last.Count(OnFace);
+                grazers+=path.Length;stuck+=path.Count(d=>d<3);
 
                 Clean();
                 var hunter=c.Foot-c.Up*9;
@@ -197,7 +203,7 @@ public partial class Expedition
         Check(pacing<1,$"It decides within {pacing:0.0} s");
         Check(offers>=3 && refused==offers,$"A wild animal across a face turns down food it can't walk to, or walks there, in {refused} of {offers} offers");
         Check(meals>=8 && fed==meals,$"A wild animal on the same level comes and eats in {fed} of {meals} offers beside a face");
-        Check(grazers>=24 && stuck==0 && standing==0,$"{grazers-stuck} of {grazers} grazers left at the foot of faces keep moving, and {standing} end up on one");
+        Check(grazers>=24 && stuck==0 && standing==0,$"{grazers-stuck} of {grazers} grazers left at the foot of faces keep moving, and are seen on one {standing} times");
         Check(asked>=18 && busy==asked && late==0,$"A short way is found within {slowest} ticks in {asked-late} of {asked} searches, with up to 20 long ones running");
         Check(driven>=4 && cornered==0,$"{driven-cornered} of {driven} grazers hunted against a face get away along it");
         return checks;
