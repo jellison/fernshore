@@ -21,7 +21,8 @@ public partial class Expedition
         bool film=args.Contains("--film");
         RenderingServer.RenderLoopEnabled=false;
         GetTree().PhysicsInterpolation=false;
-        Rebuild(11209,true,"Quillcrest",RecordFormat.WildernessVersion);
+        Rebuild(11209,true,"Quillcrest",valley:true);
+        StageWildlife();
         SetPause(false);await Step(4);SetPause(true);
         GetViewport().Msaa3D=Viewport.Msaa.Msaa4X;
         Hud.Visible=false;ShowHud=false;

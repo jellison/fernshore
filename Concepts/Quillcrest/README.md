@@ -34,7 +34,7 @@ Open for discussion against the [design record](../../docs/Dinosaur-Survival-Des
 | Hunting | One or two hits. It tips over stiff, with no blood |
 | Drops | A little meat, and quills for early crafting. Neither item exists yet |
 | Kept alive | Sheds quills now and then, and its rattle warns a camp of a Firecrest. Not rideable |
-| Open questions | The current free grazers cannot die and nothing replaces lost animals. Hunting needs both. Taming it would need the same lasting use and two methods as every other tame |
+| Open questions | Wild animals cannot die yet, and hunting needs that. Regions already refill, but every species shares one count, so decide how groups of these would share it with Parasaurs and the hunter. Taming it would need the same lasting use and two methods as every other tame |
 
 ## Model and motion
 
