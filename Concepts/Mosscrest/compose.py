@@ -152,7 +152,7 @@ def sheet():
     d = ImageDraw.Draw(im)
     side = shot("side")
     metre = side.height / 5.2                 # lens.Size in MosscrestShow.cs
-    k = 196 / metre                           # every full view shares one scale
+    k = 190 / metre                           # every full view shares one scale
     d.text((130, 96), "Mosscrest", INK, lora(150))
     d.text((138, 290), "Ground sloth concept, after Megatherium americanum", RUST, font(46))
     rows = (1090, 2120)
@@ -172,7 +172,7 @@ def sheet():
         d.line((x, y, x, y - h), fill=RUST, width=4)
         for e in (y, y - h):
             d.line((x - 14, e, x + 14, e), fill=RUST, width=4)
-        d.text((x + 24, y - h / 2), f"{h / 196:.1f} m", RUST, bold(36), "lm")
+        d.text((x + 24, y - h / 2), f"{h / 190:.1f} m", RUST, bold(36), "lm")
     height("side", 1500)
     height("upright", 2505)
     face = cover(shot("face"), (700, 620), (.44, .5), 1.12)
@@ -191,8 +191,10 @@ CUTS = (("walk", .3, 4.0, "Something old is walking\nthrough the woods."),
         ("forage", .9, 6.5, "It came for the termites."),
         ("rise", .6, 5.2, "It stands to look around."),
         ("meet", .5, 4.4, "Earn its trust."),
-        ("ride", .4, 5.1, "Then climb aboard."),
+        ("ride", .4, 4.2, "Then climb aboard."),
         ("rest", .4, 4.2, None))
+STINGER = "It can also do this."          # over the flip take, after the title
+FLIP, LANDING = 5.3, 2.8
 FPS, FADE = 30, 12
 STOMP = "stomp{}.wav"
 
@@ -250,6 +252,14 @@ def trailer(folder):
         im = Image.blend(tail[i], end, (i + 1) / (FADE + 1)) if i < FADE else end
         out = (FPS * 4 - 1 - i) / 15
         yield Image.blend(dark, im, out) if out < 1 else im
+    card, n = caption(size, STINGER), round(FLIP * FPS)
+    for i in range(n):
+        im = Image.open(folder / f"flip-{i:03}.jpg").convert("RGB")
+        u = max(0, min(1, (i - 14) / 10, (n - 10 - i) / 12))
+        im.paste(dark, (0, 0), card[2].point(lambda v: int(v * u * .8)))
+        im.paste(card[0], (0, 0), card[1].point(lambda v: int(v * u)))
+        out = min((i + 1) / 10, (n - 1 - i) / 12)
+        yield Image.blend(dark, im, out) if out < 1 else im
 
 
 def footfalls(take):
@@ -280,7 +290,7 @@ def soundtrack(path):
             data = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, w.getnchannels()) / 32768
             return np.repeat(data, 2, 1) if data.shape[1] == 1 else data, w.getframerate()
     bed, rate = load("Forest/forest.wav")
-    length = sum(round((b - a) * FPS) for _, a, b, _ in CUTS) - FADE * (len(CUTS) - 1) + FPS * 4 - FADE
+    length = sum(round((b - a) * FPS) for _, a, b, _ in CUTS) - FADE * (len(CUTS) - 1) + FPS * 4 - FADE + round(FLIP * FPS)
     n = round(length / FPS * rate)
     mix = np.resize(bed, (n, 2)) * 1.6
     stomps = [load(STOMP.format(i))[0] for i in range(3)]
@@ -291,6 +301,10 @@ def soundtrack(path):
             hit = stomps[i % 3][:n - at] * (.30 if take == "walk" else .42)
             mix[at:at + len(hit)] += hit
         start += (round((b - a) * FPS) - FADE) / FPS
+    at = round((length / FPS - FLIP + LANDING) * rate)
+    for stomp in stomps:                             # both feet and the tail
+        mix[at:at + len(stomp)] += stomp[:n - at] * .6
+        at += round(.05 * rate)
     ends = np.minimum(np.arange(n) / rate, (n - np.arange(n)) / rate / 2).clip(0, 1)
     mix = np.tanh(mix * ends[:, None])
     with wave.open(str(path), "wb") as w:
@@ -303,7 +317,7 @@ def soundtrack(path):
 
 
 # Same order and lengths as `reel` in MosscrestShow.cs.
-REEL = (("Idle", 3.6), ("Walk", 3.2), ("Trot", 2.2), ("Run", 2.4), ("Alert", 3.5), ("Reach", 3), ("Forage", 7), ("Rise", 1.8), ("Stand", 4), ("Rest", 4))
+REEL = (("Idle", 3.6), ("Walk", 3.2), ("Trot", 2.2), ("Run", 2.4), ("Alert", 3.5), ("Reach", 3), ("Forage", 7), ("Rise", 1.8), ("Stand", 4), ("Rest", 4), ("Backflip", 4))
 
 
 def reel(folder):
@@ -322,6 +336,7 @@ def main():
     elif sys.argv[1:] == ["film"]:
         folder = STAGE / "film"
         encode(trailer(folder), "mosscrest-trailer.mp4", Image.open(folder / "walk-000.jpg").size, soundtrack(STAGE / "trailer.wav"))
+        encode((Image.open(f).convert("RGB") for f in sorted(folder.glob("flip-*.jpg"))), "backflip.mp4", Image.open(folder / "flip-000.jpg").size)
         encode(reel(folder), "animation-reel.mp4", Image.open(folder / "clips-000.jpg").size)
     else:
         raise SystemExit(__doc__)

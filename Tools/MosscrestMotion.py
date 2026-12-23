@@ -38,7 +38,7 @@ def smooth(t):
 
 
 def mix(a, b, t):
-    return {k: a[k] * (1 - t) + b[k] * t for k in a}
+    return {k: a[k] * (1 - t) + b[k] * t for k in a if k in b}
 
 
 class Solver:
@@ -114,6 +114,11 @@ class Solver:
         R["Tongue1"] = R["Jaw"] @ rot(p["Tongue1"][0], p["Tongue1"][1])
         P["Tongue2"] = P["Tongue1"] + R["Tongue1"] @ (h["Tongue2"] - h["Tongue1"]) + R["Tongue1"] @ A(0, -p["Tongue1"][2] * .01, 0)
         R["Tongue2"] = R["Tongue1"] @ rot(p["Tongue2"][0], p["Tongue2"][1])
+        if "flip" in p:                                  # turn the finished pose about its middle
+            angle, high = p["flip"]
+            T, c = rot(angle), A(0, .30, 1.85)
+            for n in P:
+                P[n], R[n] = c + A(0, 0, high) + T @ (P[n] - c), T @ R[n]
         return R, P
 
 
@@ -363,6 +368,52 @@ def animate(rig, head, parent, names, scale):
             p["Hand" + side] += A(0, -.018 * b, .012 * b)
         return p
 
+    # ------------------------------------------------ for joy
+    def upright(root, body, tail, feet, hands, claw=0):
+        """A variation on the standing pose. Limbs are given for the left."""
+        p = {k: v.copy() for k, v in tall.items()}
+        p["root"] = A(*root)
+        for n, v in zip(("Pelvis", "Spine", "Chest", "Neck", "Nape", "Skull", "Jaw"), body):
+            p[n] = A(v, 0, 0)
+        for i, v in enumerate(tail, 1):
+            p[f"Tail{i}"] = A(v, 0, 0)
+        for side, m in ((".L", 1), (".R", -1)):
+            (x, y, z), turn = feet
+            p["Foot" + side] = head["Foot" + side] + A(x * m, y, z)
+            p["Foot" + side + "turn"] = A(turn, 8 * m, 0)
+            (x, y, z), turn = hands
+            p["Hand" + side] = A(x * m, y, z)
+            p["Hand" + side + "turn"] = A(turn, -14 * m, 0)
+            p["Claw" + side] = A(claw, 0, 0)
+        return p
+
+    still = ((.06, -.06, 0), 0)
+    squat = upright((0, .16, -.42), (-34, -4, 8, 12, 16, 10, 2), (42, 22, 2, -6), still, ((.86, -.42, 1.05), 40), 10)
+    spring = upright((0, .04, .02), (-60, -12, -6, 4, 6, 6, 8), (58, 26, 8, 0), ((.06, -.02, .18), 26), ((.66, -.62, 3.40), -75))
+    tuck = upright((0, .10, -.10), (-50, 10, 18, 24, 26, 20, 4), (66, 34, 22, 14), ((.02, -.62, .86), 10), ((.52, -1.00, 1.42), 20), 30)
+    spot = upright((0, .06, -.06), (-46, -6, 2, 14, 20, 26, 6), (52, 28, 10, 0), still, ((1.10, -.70, 2.20), -10))
+    proud = upright((0, .10, -.08), (-55, -12, -6, 6, 12, 14, 9), (44, 27, 7, -10), still, ((1.24, -.52, 3.20), -80), -10)
+
+    def backflip(t):
+        """Squat, spring, one tucked turn and a proud landing. Starts and ends in Stand."""
+        f = t * 240
+        if f < 44:
+            return mix(stand(0), squat, smooth(f / 34))
+        if f < 54:
+            return mix(squat, spring, ((f - 44) / 10) ** 1.6)
+        if f <= 144:
+            u = (f - 54) / 90
+            p = mix(spring, tuck, smooth(u / .32)) if u < .6 else mix(tuck, spot, smooth((u - .6) / .34))
+            p["flip"] = A(-360 * (.22 * u + .78 * smooth(u)), 9.6 * u * (1 - u))
+            return p
+        if f < 160:
+            return mix(spot, squat, 1 - (1 - (f - 144) / 16) ** 2.4)
+        if f < 216:
+            p = mix(squat, proud, smooth((f - 160) / 24))
+            p["Skull"] += A(0, 0, 8 * sin(pi * np.clip((f - 180) / 36, 0, 1)))
+            return p
+        return mix(proud, stand(0), smooth((f - 216) / 24))
+
     bones = rig.data.bones
     B = {n: np.array(bones[n].matrix_local) for n in names}
     local = {n: np.linalg.inv(B[parent[n]]) @ B[n] if parent[n] else B[n] for n in names}
@@ -420,6 +471,7 @@ def animate(rig, head, parent, names, scale):
     bake("Rest", 240, rest)
     bake("Rise", 110, rise, False)
     bake("Stand", 240, stand)
+    bake("Backflip", 240, backflip, False)
     rig.animation_data.action = bpy.data.actions["Idle"]
     bpy.context.scene.frame_start, bpy.context.scene.frame_end = 0, 216
     bpy.context.scene.frame_set(0)

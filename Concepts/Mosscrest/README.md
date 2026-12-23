@@ -60,6 +60,7 @@ All actions are sampled at 60 Hz. Gaits play in place.
 | Rise | 110 | Plays once, from all fours to standing |
 | Stand | 240 | Upright, braced on the tail |
 | Rest | 240 | Sits back on its haunches |
+| Backflip | 240 | Plays once, starting and ending in Stand. A joke for the trailer, not a proposed ability |
 
 ## Rebuild and photograph
 
@@ -78,13 +79,13 @@ blender -b Models/Mosscrest.blend --python-exit-code 1 -P Tools/MakeMosscrest.py
 python3 -B Concepts/Mosscrest/shoot.py key face family meet rest ride@2.4 forage@4.81 rise@4 walk
 python3 -B Concepts/Mosscrest/shoot.py --reuse --size 1440x1728 tall
 python3 -B Concepts/Mosscrest/shoot.py --reuse --size 3000x2000 side front rear quarter upright upfront tack sit
-python3 -B Concepts/Mosscrest/shoot.py --reuse --film --size 1920x1080 --out Builds/Mosscrest/film walk forage rise meet ride rest
+python3 -B Concepts/Mosscrest/shoot.py --reuse --film --size 1920x1080 --out Builds/Mosscrest/film walk forage rise meet ride rest flip
 python3 -B Concepts/Mosscrest/shoot.py --reuse --film --size 1280x720 --out Builds/Mosscrest/film clips
 python3 -B Concepts/Mosscrest/compose.py stills
 python3 -B Concepts/Mosscrest/compose.py film
 ```
 
-The images, trailer and animation reel land in `Builds/Mosscrest/marketing/`, which Git ignores.
+The images, trailer, backflip and animation reel land in `Builds/Mosscrest/marketing/`, which Git ignores.
 
 ## Before it goes in the game
 

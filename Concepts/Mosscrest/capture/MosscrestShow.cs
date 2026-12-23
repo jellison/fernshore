@@ -121,6 +121,15 @@ public partial class Expedition
                 Aim(skull+new Vector3(-1.45f+.1f*t,.02f,2.75f),skull+new Vector3(-.22f,-.10f,.1f),33);
             },()=>moss.Plant(Land,home+new Vector2(1.6f,-1),1.95f)),
             ["family"]=Family(),
+            // The camera drops a little with the landing.
+            ["flip"]=new(5.3f,t=>{
+                float began=.4f,flip=moss.Length("Backflip");
+                if(t<began)moss.Pose("Stand",(t-began)/moss.Length("Stand"));
+                else if(t<began+flip)moss.Pose("Backflip",Math.Min((t-began)/flip,.9999f));
+                else moss.Pose("Stand",(t-began-flip)/moss.Length("Stand"));
+                float s=t-began-2.4f,jolt=s<0?0:.10f*Mathf.Exp(-7*s)*Mathf.Cos(s*34);
+                Look(home+new Vector2(-2.3f,10.2f),1.25f-jolt,home+new Vector2(-.1f,-1.6f),3.35f-jolt,50);
+            },()=>{moss.Plant(Land,home+new Vector2(1.1f,-1.9f),1.75f);Wren(home+new Vector2(-3.1f,.9f),new Vector2(3.2f,-2.6f));}),
             // The key image leaves the left side of a wide frame open for the title.
             ["key"]=new(1,t=>{},()=>{
                 moss.Plant(Land,home+new Vector2(2.6f,-1.9f),1.92f);moss.Pose("Stand",.93f);
@@ -152,11 +161,12 @@ public partial class Expedition
         takes["quarter"]=Turn("Idle",0,-42);takes["upright"]=Turn("Stand",0,-90);takes["upfront"]=Turn("Stand",0,-28);
         takes["tack"]=Turn("Idle",0,-90,true);takes["sit"]=Turn("Rest",0,-40);
         // Every clip in turn from one fixed view, for judging the animation alone.
-        var reel=new (string Clip,float Seconds)[]{("Idle",3.6f),("Walk",3.2f),("Trot",2.2f),("Run",2.4f),("Alert",3.5f),("Reach",3),("Forage",7),("Rise",1.8f),("Stand",4),("Rest",4)};
+        var reel=new (string Clip,float Seconds)[]{("Idle",3.6f),("Walk",3.2f),("Trot",2.2f),("Run",2.4f),("Alert",3.5f),("Reach",3),("Forage",7),("Rise",1.8f),("Stand",4),("Rest",4),("Backflip",4)};
         takes["clips"]=new(reel.Sum(r=>r.Seconds),t=>{
             int i=0;
             while(i<reel.Length-1&&t>=reel[i].Seconds-.001f)t-=reel[i++].Seconds;
             moss.Pose(reel[i].Clip,t/moss.Length(reel[i].Clip));
+            if(reel[i].Clip=="Backflip"){lens.Size=8.4f;lens.Position=new(lens.Position.X,moss.Position.Y+6.4f,lens.Position.Z);}
         },()=>Turn("Idle",0,-62).Setup());
         async Task Save(string file){
             RenderingServer.RenderLoopEnabled=true;
