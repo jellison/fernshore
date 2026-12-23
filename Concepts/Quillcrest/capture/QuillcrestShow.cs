@@ -63,8 +63,8 @@ public partial class Expedition
             // Breakfast. One wanders through, the rest keep eating.
             ["graze"]=new(5,()=>{
                 star.Put(P(3.0f,-.2f),West+.12f,"Walk");star.Go(.57f,West+.12f);
-                flock[1].Put(P(-2.5f,-1.5f),-1.9f,"Peck",.05f);flock[2].Put(P(1.9f,-2.6f),2.2f,"Peck",.45f);
-                flock[3].Put(P(-.5f,-3.4f),-2.5f,"Idle",.1f);flock[4].Put(P(4.4f,-3.2f),1.1f,"Peck",.7f);flock[5].Put(P(-4.1f,-3.7f),-.9f,"Idle",.6f);
+                flock[1].Put(P(-2.5f,-1.5f),-1.9f,"Peck",.05f);flock[2].Put(P(-.7f,-2.5f),2.2f,"Peck",.45f);
+                flock[3].Put(P(1.3f,-4.6f),-2.5f,"Idle",.1f);flock[4].Put(P(4.4f,-3.2f),1.1f,"Peck",.7f);flock[5].Put(P(-4.1f,-3.7f),-.9f,"Idle",.6f);
                 return (t,d)=>{if(At(t,3.3f))star.Halt("Peck",.02f);All(d);};
             },t=>Look(P(.9f-.22f*t,4.1f),.62f,P(.45f-.22f*t,-1),.62f,42)),
             // Everyone freezes at the same instant.
@@ -87,7 +87,7 @@ public partial class Expedition
                     hunter.Position=Surface(P(2.75f,-1.0f),.012f);
                     raptor.Pose(d,0,"distracted",0);All(d);
                 };
-            },t=>Look(P(-1.2f+.1f*t,4.6f),.66f,P(.5f,-.6f),.92f,44)),
+            },t=>Look(P(-1.15f+.1f*t,3.7f),.60f,P(.35f,-.6f),.86f,48)),
             // A shared startle, then six different plans.
             ["scatter"]=new(3.4f,()=>{
                 var spots=new[]{P(.1f,-.5f),P(1.5f,-1.5f),P(-1.4f,-1.3f),P(.5f,-2.7f),P(2.7f,-.5f),P(-2.5f,-2.6f)};
@@ -101,20 +101,20 @@ public partial class Expedition
                     }
                     All(d);
                 };
-            },t=>Look(P(-.1f,5.0f),.74f,P(0,-1),.72f,48)),
+            },t=>Look(P(-.1f,4.5f),.70f,P(0,-1),.68f,49)),
             // The reason for the hurry comes into frame late.
             ["dash"]=new(4.2f,()=>{
                 float w=West+.06f;
                 star.Put(P(8.4f,-1.2f),w,"Run");flock[1].Put(P(9.5f,-2.2f),w,"Run",.35f);flock[3].Put(P(7.4f,-2.4f),w,"Run",.6f);flock[2].Put(P(10.5f,-1.1f),w,"Run",.8f);
                 foreach(int i in new[]{0,1,2,3})flock[i].Go(3.75f,w);
-                var at=P(16.0f,-1.9f);var way=new Vector2(-1,.06f).Normalized();
+                var at=P(15.3f,-2.1f);var way=new Vector2(-1,.06f).Normalized();
                 hunter.Show();hunter.Rotation=new(0,Face(way),0);
                 return (t,d)=>{
                     at+=way*4.35f*d;hunter.Position=Surface(at,.012f);
                     raptor.Pose(d,4.35f,"chase",0);All(d);
                 };
             },t=>{var p=P(8.4f-3.75f*t,-1.2f);
-                Look(p+new Vector2(.5f+.55f*Ease(.8f,3,t),4.3f),.70f,p+new Vector2(.3f+1.35f*Ease(.8f,3,t),-.4f),.74f,46);}),
+                Look(p+new Vector2(.5f+.55f*Ease(.8f,3,t),4.3f),.70f,p+new Vector2(.3f+1.5f*Ease(.8f,3,t),-.4f),.80f,52);}),
             ["sleep"]=new(4.4f,()=>{
                 star.Put(P(.35f,-.3f),2.35f,"Sleep");flock[1].Put(P(1.45f,-.9f),2.9f,"Sleep",.3f);flock[2].Put(P(-.75f,-1.2f),-2.7f,"Sleep",.6f);
                 flock[3].Put(P(.5f,-1.7f),1.2f,"Sleep",.45f);flock[4].Put(P(2.4f,-2.0f),2.0f,"Idle",.05f);
@@ -136,7 +136,7 @@ public partial class Expedition
                     All(d);
                 };
             },t=>{float k=Ease(4.3f,5.6f,t);
-                Look(P(-.35f+.5f*k,4.4f-1.9f*k),1.0f+.15f*k,P(-.35f+.6f*k,-.4f),.78f-.55f*k,44);}),
+                Look(P(-.35f+.5f*k,4.4f-2.5f*k),1.0f-.05f*k,P(-.35f+.62f*k,-.4f),.78f-.55f*k,44);}),
             // The key image leaves the left side of a wide frame open for the title.
             ["key"]=Still(()=>{
                 star.Put(P(1.2f,.9f),1.95f,"Alert",.1f);

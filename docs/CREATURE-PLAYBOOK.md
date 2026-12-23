@@ -1,6 +1,6 @@
 # Designing a new creature
 
-What helped with [Mosscrest](../Concepts/Mosscrest/README.md) and would be costly to rediscover. It is an example, not a template. Shape, style, motion, tools, shot list and layout are the next creature's own decisions, within the [art direction](ART-DIRECTION.md).
+What helped with [Mosscrest](../Concepts/Mosscrest/README.md), then [Quillcrest](../Concepts/Quillcrest/README.md), and would be costly to rediscover. They are examples, not templates. Shape, style, motion, tools, shot list and layout are the next creature's own decisions, within the [art direction](ART-DIRECTION.md).
 
 ## Start with a short brief
 
@@ -13,6 +13,9 @@ Give the traits, the limits and room to design. For example
 - **Keep a concept out of `Game/`.** Give it a folder under `Concepts/` and render it in a disposable copy of the game. [shoot.py](../Concepts/Mosscrest/shoot.py) shows one way.
 - **Judge drafts in the real game renderer, early and often.** Mosscrest's first draft read as a badger. Seeing it under the game's paint and ink shaders led to a blunter muzzle, a drooping eye stripe and hanging moss. Make drafts quick enough to repeat. Its drafts took about 20 seconds.
 - **Look at the whole film before sending it.** Stills missed a ride that ended in a tree.
+- **Borrow the machinery, not the animal.** Quillcrest imports sculpting, painting and layout helpers from the Mosscrest files. Its anatomy, colors, rig and motion are its own.
+- **Match the ink to the size.** The outline width is in metres. Mosscrest's 0.05 swallowed a waist-high animal, which needed 0.03.
+- **Key what stays still too.** Shut eyelids leaked into the next action because their constant tracks had been skipped.
 - **Measure motion as well as watching it.** Claws dipped 31 cm underground during a walk whose planted feet did not slide at all.
 
 ```sh
