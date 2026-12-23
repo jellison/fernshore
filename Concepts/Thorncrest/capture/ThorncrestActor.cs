@@ -60,16 +60,27 @@ internal partial class ThorncrestActor : Node3D
     internal Vector3 Ahead=>-frame.GlobalBasis.Z;
 
     /// <summary>Phases are in cycles, so a gait can be driven by distance.</summary>
-    internal void Pose(string a,float phase,float dt=1/30f,float time=0)
+    internal void Pose(string a,float phase,string b=null,float other=0,float weight=0,float dt=1/30f,float run=0,float time=0)
     {
-        for(int j=0;j<Rig.GetBoneCount();j++)Rig.SetBonePose(j,clips[a].Clip.Sample(j,phase));
+        for(int j=0;j<Rig.GetBoneCount();j++){
+            var pose=clips[a].Clip.Sample(j,phase);
+            if(b!=null && weight>0)pose=pose.InterpolateWith(clips[b].Clip.Sample(j,other),weight);
+            Rig.SetBonePose(j,pose);
+        }
         if(seat==null)return;
         var back=Rig.GetBoneGlobalPose(spine)*spineRest;
         var front=Rig.GetBoneGlobalPose(chest)*chestRest;
         // MountedTraveler reads its lean from the seat, which must face the actor's way.
         var local=frame.GlobalTransform.AffineInverse()*Rig.GlobalTransform;
         seat.Transform=local*back.InterpolateWith(front,.4f)*Seat;
-        Rider?.Ride(dt,0,time);
+        Rider?.Ride(dt,run,time);
+    }
+
+    /// <summary>Where a point on the resting skin has moved to.</summary>
+    internal Vector3 Skin(string bone,Vector3 rest)
+    {
+        int j=Rig.FindBone(bone);
+        return Rig.GlobalTransform*(Rig.GetBoneGlobalPose(j)*(Rig.GetBoneGlobalRest(j).AffineInverse()*rest));
     }
 
     internal void Level()=>frame.Rotation=Vector3.Zero;
