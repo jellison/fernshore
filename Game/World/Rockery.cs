@@ -14,9 +14,12 @@ public partial class Flora
     const int CobblesEach=3,StonesEach=4,CobbleBeds=7,CobblesPerBed=4,StrayStones=48;
     const int FirstCobble=Solids,FirstBed=FirstCobble+Solids*CobblesEach,
         FirstStone=FirstBed+CobbleBeds*CobblesPerBed,FirstStray=FirstStone+Solids*StonesEach,
-        // Rolls for whole groups follow the last slot here. See FaceRocks.cs for the rest.
-        FirstFace=FirstStray+StrayStones,Groups=FirstFace;
+        // See FaceRocks.cs for the rest.
+        FirstFace=FirstStray+StrayStones;
     internal const int RockSlots=FirstFace+FaceSolids+Scree;
+    // Rolls that belong to no single rock. A roll may never share its number
+    // with a rock, or the two would come out alike.
+    const int Groups=RockSlots,Edges=4096;
 
     private sealed class LaidRock
     {
@@ -285,7 +288,7 @@ public partial class Flora
         foreach(var item in _rocks)
         {
             if(!item.Rock.Solid || item.Rock.InFace)continue;
-            var roll=new Roll(seed,Rock.TileOf(item.Rock.Id),4096+item.Rock.Slot);
+            var roll=new Roll(seed,Rock.TileOf(item.Rock.Id),Edges+item.Rock.Slot);
             int count=2+roll.Below(4);
             for(int i=0;i<count;i++)
             {
