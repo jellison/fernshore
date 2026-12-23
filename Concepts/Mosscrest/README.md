@@ -60,7 +60,7 @@ All actions are sampled at 60 Hz. Gaits play in place.
 | Rise | 110 | Plays once, from all fours to standing |
 | Stand | 240 | Upright, braced on the tail |
 | Rest | 240 | Sits back on its haunches |
-| Backflip | 240 | Plays once, starting and ending in Stand. A joke for the trailer, not a proposed ability |
+| Backflip | 240 | Plays once, starting and ending in Stand. Its proposed unique emote. The game has no emotes yet |
 
 ## Rebuild and photograph
 

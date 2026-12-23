@@ -1,6 +1,6 @@
 # Designing a new creature
 
-What helped with [Mosscrest](../Concepts/Mosscrest/README.md), then [Quillcrest](../Concepts/Quillcrest/README.md), and would be costly to rediscover. They are examples, not templates. Shape, style, motion, tools and shot list are the next creature's own decisions, within the [art direction](ART-DIRECTION.md). The [design sheet](#finish-with-a-design-sheet) is the one fixed format.
+What helped with [Mosscrest](../Concepts/Mosscrest/README.md), [Quillcrest](../Concepts/Quillcrest/README.md) and [Thorncrest](../Concepts/Thorncrest/README.md), and would be costly to rediscover. They are examples, not templates. Shape, style, motion, tools and shot list are the next creature's own decisions, within the [art direction](ART-DIRECTION.md). The [design sheet](#finish-with-a-design-sheet) is the one fixed format.
 
 ## Start with a short brief
 
@@ -17,12 +17,18 @@ Give the traits, the limits and room to design. For example
 - **Match the ink to the size.** The outline width is in metres. Mosscrest's 0.05 swallowed a waist-high animal, which needed 0.03.
 - **Key what stays still too.** Shut eyelids leaked into the next action because their constant tracks had been skipped.
 - **Measure motion as well as watching it.** Claws dipped 31 cm underground during a walk whose planted feet did not slide at all.
+- **Mind which way a broad surface leans.** The paint shader turns anything facing back towards the sun gold. Thorncrest's crimson frill stayed mostly crimson once its normals were set upright.
+- **Let the mesh carry a roll.** Taking height and sideways travel from the body's lowest point gave the belly roll its weight and kept it on the ground.
 
 ```sh
 blender -b Models/Mosscrest.blend --python-exit-code 1 -P Tools/check_motion.py -- --gait Walk=1.740 --gait Trot=2.842 --gait Run=4.118 --feet Toe Claw
 ```
 
 [check_motion.py](../Tools/check_motion.py) reports foot slide and the lowest skin in each action. `--sheet` draws the poses side by side.
+
+## A unique emote, sometimes
+
+Some creatures, not all, get one proposed emote that shows personality. Mosscrest does a backflip. Thorncrest rolls onto its back and waits for a belly scratch. The game has no emotes yet.
 
 ## Finish with a design sheet
 
