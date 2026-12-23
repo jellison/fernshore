@@ -41,7 +41,7 @@ public partial class Expedition
         var opening=new HashSet<Vector2I>();
         for(int z=-4;z<4;z++)
         for(int x=-4;x<4;x++)opening.Add(new(x,z));
-        Land.Foresee(opening);
+        Trees.Foresee(opening,Seed,Land,!Dedicated);
         foreach(var key in opening)LoadGround(key);
     }
 
@@ -110,7 +110,7 @@ public partial class Expedition
                 Trees.Unload(key);
                 Land.UnloadTile(key);
             }
-            Land.Foresee(retain);
+            Trees.Foresee(retain,Seed,Land,!Dedicated);
             foreach(var (key,distance) in wanted.OrderBy(pair=>pair.Value))
             {
                 if(distance==0)LoadGround(key);

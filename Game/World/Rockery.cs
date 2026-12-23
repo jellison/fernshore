@@ -127,18 +127,27 @@ public partial class Flora
     void Raise(Rock rock,Vector3[] circles)
     {
         foreach(var c in circles)Index(new Obstacle(c.X,c.Y,c.Z,-1));
-        var points=(Vector3[])ShapeOf(rock).Hull.Clone();
-        for(int i=0;i<points.Length;i++)points[i]=rock.Basis*points[i];
-        var hit=new CollisionShape3D{Shape=new ConvexPolygonShape3D{Points=points}};
-        // Seated first, so that physics takes it in once.
-        Lay(rock,hit);
-        _solids.AddChild(hit);
+        Lay(rock);
+    }
+
+    void EmbodyRocks()
+    {
+        foreach(var item in _rocks)
+        {
+            if(!item.Rock.Solid)continue;
+            var points=(Vector3[])ShapeOf(item.Rock).Hull.Clone();
+            var basis=item.Rock.Basis;
+            for(int i=0;i<points.Length;i++)points[i]=basis*points[i];
+            // In place first, so that physics takes it in once.
+            _solids.AddChild(item.Hit=new CollisionShape3D{
+                Shape=new ConvexPolygonShape3D{Points=points},Position=item.Pose.Origin});
+        }
     }
 
     // Called on a tile that already has its trees. Rocks have their own random
     // stream and never move a tree. A solid rock keeps half a passage inside its
     // own tile, so two tiles agree on the gap between them in any load order.
-    void PlaceRocks(Vector2I key,int seed,Coast land)
+    void PlaceRocks(Vector2I key,int seed,Coast.Survey land)
     {
         var corner=(Vector2)key*Coast.Tile;
         float Stony(Vector2 p)=>_outcrop.Density(p.X,p.Y);
@@ -203,7 +212,7 @@ public partial class Flora
             if(!Inside(at,0) || Blocked(at.X,at.Y,rock.Reach*.35f) || !land.RockGround(at.X,at.Y,rock.Reach,kind))return;
             foreach(var other in _rocks)
                 if(!other.Rock.Solid && other.Rock.Position.DistanceTo(at)<.72f*(other.Rock.Reach+rock.Reach))return;
-            Lay(rock,null);
+            Lay(rock);
         }
         Scatter(key,seed,land,Drop);
         for(int slot=FirstCobble;slot<FirstBed;slot++)
@@ -236,9 +245,9 @@ public partial class Flora
         }
     }
 
-    void Lay(Rock rock,CollisionShape3D hit)
+    void Lay(Rock rock)
     {
-        var item=new LaidRock{Rock=rock,Hit=hit};
+        var item=new LaidRock{Rock=rock};
         _rocks.Add(item);
         Seat(item);
     }

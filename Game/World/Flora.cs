@@ -61,6 +61,7 @@ public partial class Flora : Node3D
     }
 
     private readonly Dictionary<(Form, int, int), Batch> _batches = new();
+    private readonly List<(Batch Batch,int Slot,float Radius,float Height)> _bodies = new();
     private Dictionary<Form, Mesh> _library = new();
     // Index solid footprints separately from render batches. A route search
     // probes many successive points, typically within the same few metres.
@@ -199,6 +200,7 @@ public partial class Flora : Node3D
             }
         }
 
+        Embody();
         Details(-111,-111,111,111,phase,Forest,clear,trailDistance);
         DrawBatches();
     }
@@ -323,24 +325,31 @@ public partial class Flora : Node3D
             rotation = new Basis(new Quaternion(Up, normal)) * rotation;
         }
         var pose = new Transform3D(rotation.Scaled(Vector3.One * size), point);
-        CollisionShape3D hit = null;
-        if (radius > 0)
-        {
-            var h = height * size;
-            hit = new CollisionShape3D
-            {
-                Shape = new CylinderShape3D { Radius = radius * size, Height = h + .45f },
-                Position = point + Up * ((h - .45f) * .5f)
-            };
-            Index(new Obstacle(x, z, size * radius,form<Form.Boulder?trunks.Count:-1));
-            _solids.AddChild(hit);
-        }
+        if (radius > 0)Index(new Obstacle(x, z, size * radius,form<Form.Boulder?trunks.Count:-1));
         int cx = (int)Floor(x / Cell), cz = (int)Floor(z / Cell);
         var key = (form, cx, cz);
         if (!_batches.TryGetValue(key, out Batch batch))
             _batches.Add(key, batch = new Batch());
         if(form<Form.Boulder)trunks.Add((batch,batch.Items.Count));
-        batch.Items.Add(new Plant(pose, hit));
+        if (radius > 0) _bodies.Add((batch,batch.Items.Count,radius * size,height * size));
+        batch.Items.Add(new Plant(pose, null));
+    }
+
+    // Planting only decides. The bodies are made afterwards on the main thread.
+    private void Embody()
+    {
+        foreach (var (batch,slot,radius,height) in _bodies)
+        {
+            var plant = batch.Items[slot];
+            var hit = new CollisionShape3D
+            {
+                Shape = new CylinderShape3D { Radius = radius, Height = height + .45f },
+                Position = plant.Pose.Origin + Up * ((height - .45f) * .5f)
+            };
+            batch.Items[slot] = plant with { Hit = hit };
+            _solids.AddChild(hit);
+        }
+        _bodies.Clear();
     }
 
     // Preserve the actual seeded plant below overlapping buildings. Removing a

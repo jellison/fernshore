@@ -13,7 +13,7 @@ public partial class Flora
 
     // Rocks in one face may touch. There is nothing behind them to reach, and
     // the strip in front of each is checked by FaceGround.
-    void FaceRocks(Vector2I key,int seed,Coast land)
+    void FaceRocks(Vector2I key,int seed,Coast.Survey land)
     {
         var corner=(Vector2)key*Coast.Tile;
         var built=new List<(Rock Rock,Vector3[] Circles)>();
@@ -27,7 +27,7 @@ public partial class Flora
             if(up.Length()<Coast.Climbable)continue;
             up=up.Normalized();
             var (foot,rim)=(Follow(land,on,-up),Follow(land,on,up));
-            float low=land.WorldHeight(foot.X,foot.Y,true),rise=land.WorldHeight(rim.X,rim.Y,true)-low;
+            float low=land.Height(foot.X,foot.Y),rise=land.Height(rim.X,rim.Y)-low;
             // Near a way up the face runs out into a bank. Leave it bare.
             if(rise<2.4f)continue;
 
@@ -46,7 +46,7 @@ public partial class Flora
             var center=edge+up*(.5f*deep-proud);
             // The long side follows the face.
             float yaw=Atan2(-up.X,-up.Y)+roll.In(-.16f,.16f);
-            rock=rock with {Position=center,Yaw=yaw,Sunk=land.WorldHeight(center.X,center.Y,true)-(low+level)};
+            rock=rock with {Position=center,Yaw=yaw,Sunk=land.Height(center.X,center.Y)-(low+level)};
 
             var circles=Footprint(rock);
             bool fits=true;
@@ -67,32 +67,32 @@ public partial class Flora
     }
 
     // Walk straight up or down to where the ground turns gentle.
-    static Vector2 Follow(Coast land,Vector2 p,Vector2 way)
+    static Vector2 Follow(Coast.Survey land,Vector2 p,Vector2 way)
     {
-        float h=land.WorldHeight(p.X,p.Y,true);
+        float h=land.Height(p.X,p.Y);
         for(int i=0;i<24;i++)
         {
             var next=p+way*.25f;
-            float y=land.WorldHeight(next.X,next.Y,true);
+            float y=land.Height(next.X,next.Y);
             if(Abs(y-h)<.25f*Coast.Climbable)break;
             p=next;h=y;
         }
         return p;
     }
-    static float Along(Coast land,Vector2 foot,Vector2 rim,float height)
+    static float Along(Coast.Survey land,Vector2 foot,Vector2 rim,float height)
     {
         float low=0,high=1;
         for(int i=0;i<7;i++)
         {
             float middle=(low+high)*.5f;
             var p=foot.Lerp(rim,middle);
-            if(land.WorldHeight(p.X,p.Y,true)<height)low=middle;else high=middle;
+            if(land.Height(p.X,p.Y)<height)low=middle;else high=middle;
         }
         return low;
     }
 
     delegate void Dropped(ref Roll roll,int slot,RockKind kind,Vector2 at,float size);
-    void Scatter(Vector2I key,int seed,Coast land,Dropped drop)
+    void Scatter(Vector2I key,int seed,Coast.Survey land,Dropped drop)
     {
         var corner=(Vector2)key*Coast.Tile;
         for(int slot=FirstFace+FaceSolids;slot<RockSlots;slot++)

@@ -50,19 +50,26 @@ public partial class Coast
     /// <summary>
     /// The untouched ground of one tile with a margin, so that normals, plants
     /// and rocks near its border never wait for a neighbour. It is a pure
-    /// function of the seed and is usually finished on another thread before
-    /// the tile is needed.
+    /// function of the seed and never touches the engine, so a tile can be
+    /// prepared on another thread. Ground outside it is sampled directly.
     /// </summary>
-    private sealed class Survey
+    internal sealed partial class Survey
     {
         public const int Margin=4,Row=Tile+2*Margin+1;
         const byte Path=1,Face=2;
+        readonly Coast _land;
         readonly int _left,_top;
-        readonly float[] _heights=new float[Row*Row];
-        readonly byte[] _marks=new byte[Row*Row];
+        readonly float[] _heights;
+        readonly byte[] _marks;
+        // The unedited surface, until the tile is built.
+        public Surface Ready;
 
+        public Survey(Coast land)=>_land=land;
         public Survey(Coast land,Vector2I key)
         {
+            _land=land;
+            _heights=new float[Row*Row];
+            _marks=new byte[Row*Row];
             _left=key.X*Tile-Margin;_top=key.Y*Tile-Margin;
             for(int j=0,n=0;j<Row;j++)
             for(int i=0;i<Row;i++,n++)
@@ -78,12 +85,48 @@ public partial class Coast
             }
         }
         int At(int x,int z)=>(z-_top)*Row+x-_left;
-        public bool Holds(int x,int z)=>(uint)(x-_left)<Row && (uint)(z-_top)<Row;
-        public bool HoldsCell(int x,int z)=>(uint)(x-_left)<Row-1 && (uint)(z-_top)<Row-1;
-        public float this[int x,int z]=>_heights[At(x,z)];
-        public bool IsPath(int x,int z)=>(_marks[At(x,z)]&Path)!=0;
+        bool Holds(int x,int z)=>_heights!=null && (uint)(x-_left)<Row && (uint)(z-_top)<Row;
+        public float this[int x,int z]=>Holds(x,z)?_heights[At(x,z)]:_land.NaturalVertex(x,z);
+        bool IsPath(int x,int z)
+        {
+            if(Holds(x,z))return (_marks[At(x,z)]&Path)!=0;
+            _land.NaturalVertex(x,z,out bool path);
+            return path;
+        }
         // A mark belongs to the cell whose low corner it is.
-        public bool IsFace(int x,int z)=>(_marks[At(x,z)]&Face)!=0;
+        bool IsFace(int x,int z)=>Holds(x,z) && Holds(x+1,z+1)?(_marks[At(x,z)]&Face)!=0:
+            Grade(this[x,z],this[x+1,z],this[x,z+1],this[x+1,z+1])>Climbable;
+
+        public float Height(float x,float z)
+        {
+            int i=(int)MathF.Floor(x),j=(int)MathF.Floor(z);
+            float u=x-i,v=z-j,a=this[i,j];
+            return u==0 && v==0?a:Across(a,this[i+1,j],this[i,j+1],this[i+1,j+1],u,v);
+        }
+        public bool Clear(float x,float z)=>_land.Clear(x,z);
+
+        /// <summary>Whether ground too steep to climb lies within this distance.</summary>
+        public bool NearFace(float x,float z,float reach)
+        {
+            for(int j=Mathf.FloorToInt(z-reach);j<=Mathf.FloorToInt(z+reach);j++)
+            for(int i=Mathf.FloorToInt(x-reach);i<=Mathf.FloorToInt(x+reach);i++)
+            {
+                float dx=x-Math.Clamp(x,i,i+1),dz=z-Math.Clamp(z,j,j+1);
+                if(dx*dx+dz*dz<=reach*reach && IsFace(i,j))return true;
+            }
+            return false;
+        }
+        /// <summary>Whether a way between two levels passes within this distance.</summary>
+        public bool NearPath(float x,float z,float reach)
+        {
+            for(int j=Mathf.CeilToInt(z-reach);j<=Mathf.FloorToInt(z+reach);j++)
+            for(int i=Mathf.CeilToInt(x-reach);i<=Mathf.FloorToInt(x+reach);i++)
+            {
+                float dx=x-i,dz=z-j;
+                if(dx*dx+dz*dz<=reach*reach && IsPath(i,j))return true;
+            }
+            return false;
+        }
     }
 
     private readonly Dictionary<Vector2I,Chunk> _chunks=new();
@@ -101,7 +144,7 @@ public partial class Coast
 
     // Survey tiles that will be wanted soon. The result never depends on when or
     // where this runs. Asking for a tile early only saves waiting for it later.
-    internal void Foresee(IReadOnlyCollection<Vector2I> keys)
+    internal void Foresee(IReadOnlyCollection<Vector2I> keys,bool draw)
     {
         List<Vector2I> stale=null;
         foreach(var key in _surveys.Keys)
@@ -109,15 +152,26 @@ public partial class Coast
         if(stale!=null)foreach(var key in stale)_surveys.Remove(key);
         foreach(var key in keys)
             if(!_chunks.ContainsKey(key) && !_surveys.ContainsKey(key))
-                _surveys.Add(key,Task.Run(()=>new Survey(this,key)));
+                _surveys.Add(key,Task.Run(()=>Prepare(key,draw)));
     }
+
+    private Survey Prepare(Vector2I key,bool draw)
+    {
+        var survey=new Survey(this,key);
+        survey.Ready=Shape(key.X*Tile,key.Y*Tile,draw,true,(x,z)=>survey[x,z]);
+        return survey;
+    }
+    // Work that needs the ground of a tile foreseen earlier.
+    internal Task<T> After<T>(Vector2I key,Func<Survey,T> work)=>
+        _surveys[key].ContinueWith(done=>work(done.GetAwaiter().GetResult()),TaskScheduler.Default);
 
     internal bool LoadTile(Vector2I key,bool draw)
     {
         if(_chunks.ContainsKey(key))return false;
-        var natural=_surveys.Remove(key,out var ahead)?ahead.GetAwaiter().GetResult():new Survey(this,key);
+        var natural=_surveys.Remove(key,out var ahead)?ahead.GetAwaiter().GetResult():Prepare(key,draw);
         _chunks.Add(key,new Chunk{Visible=draw,Natural=natural});
         BuildTile(key.X,key.Y);
+        natural.Ready=null;
         return true;
     }
 
@@ -140,6 +194,10 @@ public partial class Coast
         }
         return _recent?.Natural;
     }
+    // Ground queries near a point, from its own tile if that is loaded.
+    internal Survey GroundAt(float x,float z)=>
+        SurveyAt(Mathf.FloorToInt(x),Mathf.FloorToInt(z))??(_unsurveyed??=new Survey(this));
+    private Survey _unsurveyed;
 
     private float Vertex(int x,int z,bool natural=false)
     {
@@ -167,46 +225,28 @@ public partial class Coast
         float u=x-ix,v=z-iz;
         float a=Vertex(ix,iz,natural);
         if(u==0 && v==0)return a;
-        float b=Vertex(ix+1,iz,natural),c=Vertex(ix,iz+1,natural),d=Vertex(ix+1,iz+1,natural);
+        return Across(a,Vertex(ix+1,iz,natural),Vertex(ix,iz+1,natural),Vertex(ix+1,iz+1,natural),u,v);
+    }
+    private static float Across(float a,float b,float c,float d,float u,float v)
+    {
         if(Crossed(a,b,c,d))
             return u+v<1 ? a+(b-a)*u+(c-a)*v : d+(c-d)*(1-u)+(b-d)*(1-v);
         return u>v ? a*(1-u)+b*(u-v)+d*v
                    : a*(1-v)+c*(v-u)+d*u;
     }
 
-    /// <summary>Whether untouched ground too steep to climb lies within this distance.</summary>
-    internal bool NearFace(float x,float z,float reach)
+    internal bool NearFace(float x,float z,float reach)=>GroundAt(x,z).NearFace(x,z,reach);
+    internal bool NearPath(float x,float z,float reach)=>GroundAt(x,z).NearPath(x,z,reach);
+
+    // Whether any sample a tile is drawn from has been changed.
+    private bool Edited(int left,int top)
     {
-        var survey=SurveyAt(Mathf.FloorToInt(x),Mathf.FloorToInt(z));
-        for(int j=Mathf.FloorToInt(z-reach);j<=Mathf.FloorToInt(z+reach);j++)
-        for(int i=Mathf.FloorToInt(x-reach);i<=Mathf.FloorToInt(x+reach);i++)
-        {
-            float dx=x-Math.Clamp(x,i,i+1),dz=z-Math.Clamp(z,j,j+1);
-            if(dx*dx+dz*dz<=reach*reach && FaceCell(survey,i,j))return true;
-        }
+        if(_edits.Count==0)return false;
+        for(int z=top-1;z<=top+Tile+1;z++)
+        for(int x=left-1;x<=left+Tile+1;x++)
+            if(_edits.ContainsKey(SampleKey(x,z)))return true;
         return false;
     }
-    private bool FaceCell(Survey survey,int i,int j)=>survey?.HoldsCell(i,j)==true
-        ? survey.IsFace(i,j)
-        : Grade(Vertex(i,j,true),Vertex(i+1,j,true),Vertex(i,j+1,true),Vertex(i+1,j+1,true))>Climbable;
-
-    /// <summary>Whether a way between two levels passes within this distance.</summary>
-    internal bool NearPath(float x,float z,float reach)
-    {
-        var survey=SurveyAt(Mathf.FloorToInt(x),Mathf.FloorToInt(z));
-        for(int j=Mathf.CeilToInt(z-reach);j<=Mathf.FloorToInt(z+reach);j++)
-        for(int i=Mathf.CeilToInt(x-reach);i<=Mathf.FloorToInt(x+reach);i++)
-        {
-            float dx=x-i,dz=z-j;
-            if(dx*dx+dz*dz>reach*reach)continue;
-            bool path;
-            if(survey?.Holds(i,j)==true)path=survey.IsPath(i,j);
-            else NaturalVertex(i,j,out path);
-            if(path)return true;
-        }
-        return false;
-    }
-
     internal bool ChangedCell(float x,float z)
     {
         if(_edits.Count==0)return false;

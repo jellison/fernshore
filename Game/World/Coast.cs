@@ -210,37 +210,49 @@ public partial class Coast : Node3D
         return new Color(earth.R*tint,earth.G*tint,earth.B*tint);
     }
 
-    private void BuildTile(int tx,int tz)
+    // Everything the engine needs to draw and collide with a tile.
+    internal sealed record Surface(Vector3[] Points,Vector3[] Normals,Color[] Colors,int[] Corners,Vector3[] Faces);
+
+    private Surface Shape(int left,int top,bool visible,bool tiled,Func<int,int,float> at)
     {
         const int count=(Tile+1)*(Tile+1);
         var pos=new Vector3[count];
-        var chunk=Continental?_chunks[new(tx,tz)]:null;
-        bool visible=chunk?.Visible??true;
         var normals=visible?new Vector3[count]:null;
         var colors=visible?new Color[count]:null;
-        int left=tx*Tile-(Continental?0:Half), top=tz*Tile-(Continental?0:Half);
-        // A loaded tile has its own margin. Reading past an edge never samples a neighbour.
-        float At(int x,int z)=>chunk==null?Height(x,z):
-            _edits.Count>0 && _edits.TryGetValue(SampleKey(x,z),out float edit)?edit:chunk.Natural[x,z];
         int n=0;
         for (int j=0; j<=Tile; j++)
         for (int i=0; i<=Tile; i++)
         {
             int x=left+i, z=top+j;
-            float h=At(x,z);
+            float h=at(x,z);
             pos[n]=new Vector3(x,h,z);
             if(visible)
             {
-                var normal=new Vector3(At(x-1,z)-At(x+1,z),2,At(x,z-1)-At(x,z+1)).Normalized();
+                float west=at(x-1,z),east=at(x+1,z),north=at(x,z-1),south=at(x,z+1);
+                var normal=new Vector3(west-east,2,north-south).Normalized();
                 normals[n]=normal;
                 colors[n]=Pigment(x,z,h,normal);
                 // Alpha is the bend of the ground, dark at the foot of a face
                 // and bright along its rim.
-                if(chunk!=null)colors[n].A=Math.Clamp(.5f+.22f*(h-.25f*(At(x-1,z)+At(x+1,z)+At(x,z-1)+At(x,z+1))),0,1);
+                if(tiled)colors[n].A=Math.Clamp(.5f+.22f*(h-.25f*(west+east+north+south)),0,1);
             }
             n++;
         }
-        var corners=chunk==null?_faces:Triangles(pos);
+        var corners=tiled?Triangles(pos):_faces;
+        var faces=new Vector3[corners.Length];
+        for (int i=0; i<corners.Length;i++) faces[i]=pos[corners[i]];
+        return new(pos,normals,colors,corners,faces);
+    }
+
+    private void BuildTile(int tx,int tz)
+    {
+        var chunk=Continental?_chunks[new(tx,tz)]:null;
+        bool visible=chunk?.Visible??true;
+        int left=tx*Tile-(Continental?0:Half), top=tz*Tile-(Continental?0:Half);
+        // A loaded tile has its own margin. Reading past an edge never samples a neighbour.
+        var surface=chunk==null?Shape(left,top,true,false,(x,z)=>Height(x,z)):
+            chunk.Natural.Ready is {} ready && !Edited(left,top)?ready:
+            Shape(left,top,visible,true,(x,z)=>_edits.TryGetValue(SampleKey(x,z),out float edit)?edit:chunk.Natural[x,z]);
         if (Continental ? chunk.Draw==null : !_built)
         {
             var node=new MeshInstance3D { Name=$"Ground_{tx}_{tz}" };
@@ -254,13 +266,11 @@ public partial class Coast : Node3D
         }
         var draw=chunk?.Draw??_draw[tx,tz];
         var floor=chunk?.Floor??_floor[tx,tz];
-        if(visible){draw.MaterialOverride=_ground;draw.Mesh=MeshOf(pos,normals,colors,corners);}
+        if(visible){draw.MaterialOverride=_ground;draw.Mesh=MeshOf(surface.Points,surface.Normals,surface.Colors,surface.Corners);}
         var collider=new ConcavePolygonShape3D();
-        var faces=new Vector3[corners.Length];
-        for (int i=0; i<corners.Length;i++) faces[i]=pos[corners[i]];
-        collider.SetFaces(faces);
+        collider.SetFaces(surface.Faces);
         floor.Shape=collider;
-        if(Continental && visible)chunk.UpdateWater(left,top,pos);
+        if(Continental && visible)chunk.UpdateWater(left,top,surface.Points);
     }
 
     // The shared triangles, or a copy with some cells split the other way.
