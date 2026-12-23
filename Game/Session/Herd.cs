@@ -107,8 +107,10 @@ public partial class Expedition {
         if(Down(op.Id))return "This animal cannot stand";
         var a=b.State;
         float d=Flat(u.Body.Position).DistanceTo(b.Pos);
-        if(d>18 || Abs(u.Body.Position.Y-b.Body.Position.Y)>5 || !Sight(u,b.Body.Position+Vector3.Up*1.2f))
+        float above=Abs(u.Body.Position.Y-b.Body.Position.Y);
+        if(d>18 || above>8.5f || !Sight(u,b.Body.Position+Vector3.Up*1.2f))
             return "Move into clear view";
+        if(above>5)return a.Trait==null && op.Op=="offer"?b.Name+" can't get to you   ·   Meet it on its own level":"Move into clear view";
         if(op.Op is "lead" or "stay"){
             if(a.Trait==null)return "That animal is still wild";
             if(a.Rider!=null)return b.Name+" has a rider";
@@ -146,11 +148,31 @@ public partial class Expedition {
         if(d<OfferMin||a.BackOff)return "Step back to give it space";
         if(d>OfferMax)return "Walk to within 4–6 m";
         if(Flat(u.Body.Velocity).Length()>.55f)return "Stand still to offer a Sunbloom";
-        a.Mood="approach";a.Timer=7;a.Visitor=u.Id;
+        var here=Flat(u.Body.Position);
+        if(FeedingWay(b,here) is not {} way)return b.Name+(Cliff(b.Pos,here)?
+            " can't get to you   ·   Meet it on its own level":" can't get to you   ·   Move to open ground");
+        b.Way=way;
+        float length=b.Pos.DistanceTo(way.Count>0?way[^1]:here);
+        for(int i=1;i<way.Count;i++)length+=way[i].DistanceTo(way[i-1]);
+        // Time to walk there, turn and eat.
+        a.Mood="approach";a.Timer=Max(7,3.5f+length/1.2f);a.Visitor=u.Id;
         a.Destination=new Point(u.Body.Position);
         note="Hold still   ·   Let "+b.Name+" come to you";
         return null;
     }
+    // The walk to an outstretched hand, empty when nothing is in between, or
+    // null when it would be a long way round. The animal stops at arm's length.
+    const float LongestOffer=13,ArmsLength=2.85f;
+    List<Vector2> FeedingWay(Beast b,Vector2 to){
+        var from=b.Pos;
+        var stop=to.MoveToward(from,ArmsLength);
+        if(Meets(stop,to) && ClearStride(from,stop,null,Brush))return new();
+        var found=footing.Now(new(){From=from,To=to,Room=DinoRadius,Limit=LongestOffer,Near=ArmsLength,
+            Meets=p=>Meets(p,to),Leaves=p=>StepsClear(from,p,.5f)});
+        return found.Found?found.Way:null;
+    }
+    bool Meets(Vector2 animal,Vector2 hand)=>
+        Abs(Land.Height(animal.X,animal.Y)-Land.Height(hand.X,hand.Y))<1.6f && ClearStride(animal,hand,null,.2f);
     void Scatter(Beast focus,Vector2 origin,bool externalAlarm,bool rush=false){
         foreach(var b in herd){
             var a=b.State;
@@ -244,6 +266,10 @@ public partial class Expedition {
                 return Vector2.Zero;
             }
             var diff=origin-b.Pos;
+            var way=b.Way??=FeedingWay(b,origin)??new();
+            while(way.Count>0 && (b.Pos.DistanceSquaredTo(way[^1])<.16f ||
+                way.Count==1 && diff.Length()<2.9f && Meets(b.Pos,origin)))way.RemoveAt(way.Count-1);
+            if(way.Count>0)return (way[^1]-b.Pos).Normalized()*1.38f;
             if(diff.Length()>2.95f)return diff.Normalized()*1.38f;
             // The offer reserves the method, never food. Debit only on contact.
             if(a.Timer<6.15f && Sight(u,b.Body.Position+Vector3.Up)){
@@ -286,7 +312,7 @@ public partial class Expedition {
             var move=a.Trait==null?WildMotion(b,dt):Companion(b,dt);
             if(Impaired(a.Id))move=move.LimitLength(2.7f);
             Vector2 aim=move;
-            if(a.Mood=="approach")aim=Flat(a.Destination.Vec())-b.Pos;
+            if(a.Mood=="approach" && !(b.Way?.Count>0))aim=Flat(a.Destination.Vec())-b.Pos;
             if(aim.LengthSquared()>.01f){
                 a.Angle=Mathf.LerpAngle(a.Angle,Face(aim),1-Exp(-4.6f*dt));
                 // Turn before taking a full stride.

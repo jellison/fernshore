@@ -18,6 +18,8 @@ public partial class Expedition {
         // Where a grazing animal came to rest, until it moves again.
         public Vector3? Settled;
         public int Rested;
+        // The way to somebody with a flower, with the next corner last.
+        public List<Vector2> Way;
         public Vector2 Pos=>Flat(Body.Position);
         public string Name=>State.Name;
     }
