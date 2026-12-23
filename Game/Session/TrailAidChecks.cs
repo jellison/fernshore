@@ -48,7 +48,7 @@ public partial class Expedition {
         me.NextCall=Seconds+3;
         Check(!CueText().StartsWith("Z "),"A whistle on cooldown is never offered");
         me.NextCall=0;State("patrol");SetCamera(Mathf.Pi/2,-.1f);Target();
-        Check(!HunterVisible() && !CueText().Contains("hunter") && !CueText().StartsWith("Z ") &&
+        Check(!HunterVisible(hunters[0]) && !CueText().Contains("hunter") && !CueText().StartsWith("Z ") &&
             !Hint.StartsWith("Z ") && !Hint.Contains("Utahraptor"),
             "An unseen patrol has no whistle hint");
         MoveHunter(new(0,-40));Target();

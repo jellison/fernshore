@@ -7,14 +7,15 @@ public partial class Expedition {
     // Resolve the camera ray on the host. A client supplies input angles and
     // perspective, never a successful hit, a muzzle position or a victim.
     Beast TracePipe(Member u,Vector3 eye,Vector3 dir)=>TraceAnimal(u,eye,dir,false,out _);
-    Beast TraceAnimal(Member u,Vector3 eye,Vector3 dir,bool melee,out bool hitHunter){
-        hitHunter=false;
+    Beast TraceAnimal(Member u,Vector3 eye,Vector3 dir,bool melee,out Stalker hitHunter){
+        hitHunter=null;
         var start=u.Body.Position+Vector3.Up*1.65f;
         float nearest=ShotMax+eye.DistanceTo(start)+2.5f;
         using var wall=PhysicsRayQueryParameters3D.Create(eye,eye+dir*nearest,7|32);
         var obstruction=GetWorld3D().DirectSpaceState.IntersectRay(wall);
         if(obstruction.Count!=0)nearest=eye.DistanceTo((Vector3)obstruction["position"]);
-        bool raptor=melee&&!baselineRun&&obstruction.Count!=0&&obstruction["collider"].AsGodotObject()==hunter;
+        var blocker=obstruction.Count==0?null:obstruction["collider"].AsGodotObject();
+        var raptor=melee&&!baselineRun?hunters.Find(s=>s.Body==blocker):null;
         Beast match=null;
         // Intersect a body, neck and head oriented along the animal's own axis.
         // The rounded walking collider alone misses the long neck and snout.
@@ -31,7 +32,7 @@ public partial class Expedition {
                 var t=(-b-Mathf.Sqrt(disc))/a;
                 if(melee&&c<=0)t=0;
                 if(t<0||t>=nearest)return;
-                nearest=t;match=beast;raptor=false;
+                nearest=t;match=beast;raptor=null;
             }
             Test(new(0,low?.93f:1.46f,.06f),new(.75f,.78f,1.58f));
             Test(new(0,low?.85f:1.63f,-1.1f),new(.49f,.69f,.76f));
@@ -41,7 +42,7 @@ public partial class Expedition {
         if(!Survival&&!Dead(DinoId))Animal(Dino,null,Down(DinoId));
         foreach(var b in herd)if(!Dead(b.State.Id))Animal(b.Body,b,b.State.Mood=="resting"||Down(b.State.Id));
         var contact=eye+dir*nearest;
-        if((match==null&&!raptor)||!Sight(u,contact))return null;
+        if((match==null&&raptor==null)||!Sight(u,contact))return null;
         if(melee && (start.DistanceTo(contact)>JabReach || (contact-start).Dot(dir)<0))return null;
         hitHunter=raptor;
         return match;

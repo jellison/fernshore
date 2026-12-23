@@ -18,7 +18,7 @@ public readonly record struct Point(float X,float Y,float Z) {
 public record UserPose(string Id, Point Pos, float Angle, float Pitch, float Energy, bool Tired, float Speed, Dictionary<string,int> Bag=null, float Health=100,double LastHurt=-30,double NextDodge=0,double NextCall=0,int Deaths=0, string[] Belt=null, int Selected=-1,double LastShot=-30,bool Focus=false);
 public record AnimalPose(string Id, Point Pos, float Angle, float Speed, string Rider, string Leader, PackData Pack=null);
 public record SceneFrame(AnimalPose Dino, UserPose[] Users, bool Finished, bool Blocked, double Seconds, HerdPose[] Herd=null,DangerState Danger=null,Dictionary<string,string> Trouble=null);
-public record CoastState(int Version,string World,int Seed,long Revision,CampData Camp,Dictionary<long,float> Terrain,SceneFrame Frame, FieldData Field=null,string WorldName=null);
+public record CoastState(int Version,string World,int Seed,long Revision,CampData Camp,Dictionary<long,float> Terrain,SceneFrame Frame, FieldData Field=null,string WorldName=null,RegionState[] Regions=null);
 public record Receipt(string Player, long Seq, bool Ok,string Note,string Op);
 public record DiskWorld(CoastState State, Receipt[] History, DateTime SavedUtc);
 public record Stroke(float X,float Z,float Height);
@@ -30,10 +30,9 @@ public record Operation(string Op,string Id=null, float X=0,float Z=0,Piece Kind
 public record Packet(string Type, string Profile=null, string Player=null,long Seq=0, Operation Action=null,
     InputState Input=null, Receipt Result=null, CoastState State=null, SceneFrame Frame=null, Edit Change=null,string Note=null);
 public static class RecordFormat {
-    // The save version pins both geography and terrain sample addressing.
-    public const int Version=7, WildernessVersion=8, ContinentVersion=9, ShoreVersion=10;
-    public static bool IsContinental(int version)=>version is ContinentVersion or ShoreVersion;
-    public static bool IsNamed(int version)=>version==WildernessVersion || IsContinental(version);
+    // Bump this whenever a save or a snapshot changes shape, or when the same
+    // seed no longer produces the same ground. Older worlds are not converted.
+    public const int Version=11;
     public static bool ValidName(string name)=>name is {Length:>0 and <=28}
         && name.Trim()==name && !name.Any(c=>char.IsControl(c) || c is '\u2028' or '\u2029');
     public static readonly JsonSerializerOptions Json = new() {
@@ -43,23 +42,20 @@ public static class RecordFormat {
     public static T Decode<T>(string text)=>JsonSerializer.Deserialize<T>(text,Json);
     public static string Id()=>Guid.NewGuid().ToString("N");
     public static bool IsId(string s)=>Guid.TryParseExact(s,"N",out _);
-    public static bool Valid(SceneFrame f,int version=Version,bool survival=false){
+    public static bool Valid(SceneFrame f,bool continental=false,bool survival=false){
         if(f?.Users==null || f.Users.Length>256 || !double.IsFinite(f.Seconds) || f.Seconds<0)return false;
-        bool continental=IsContinental(version);
         var a=f.Dino;
         if(survival){
-            if(version<7 || a!=null || f.Finished || f.Blocked)return false;
+            if(a!=null || f.Finished || f.Blocked)return false;
         }else if(a==null || !IsId(a.Id) || !a.Pos.Valid() || !float.IsFinite(a.Angle) ||
                  !(a.Speed is >=0 and <=100) || a.Leader!=null && a.Rider!=null)return false;
         var ids=new HashSet<string>();
         foreach(var u in f.Users) {
             if(u==null || !Expedition.ValidBindings(u) || !IsId(u.Id) || !ids.Add(u.Id) || !u.Pos.Valid(continental) || !float.IsFinite(u.Angle) ||
-               !(u.Health is >0 and <=100)||!double.IsFinite(u.LastHurt)||!double.IsFinite(u.NextDodge)||!double.IsFinite(u.NextCall)||u.Deaths<0||!float.IsFinite(u.Pitch) || u.Energy is <0 or >1 || u.Speed is <0 or >100 || !(version==1 ? u.Bag==null : CoastKit.ValidBag(u.Bag))) return false;
+               !(u.Health is >0 and <=100)||!double.IsFinite(u.LastHurt)||!double.IsFinite(u.NextDodge)||!double.IsFinite(u.NextCall)||u.Deaths<0||!float.IsFinite(u.Pitch) || u.Energy is <0 or >1 || u.Speed is <0 or >100 || !CoastKit.ValidBag(u.Bag)) return false;
         }
         if(a?.Leader!=null && !ids.Contains(a.Leader) || a?.Rider!=null && !ids.Contains(a.Rider))return false;
-        if(version==1)return f.Herd==null && a.Pack==null;
         if(!CoastKit.ValidHerd(f.Herd,ids,continental)||f.Herd.Any(h=>h.Id==a?.Id))return false;
-        if(version==2)return a.Pack==null && f.Herd.All(h=>h.Pack==null && h.Rider==null);
         if(f.Trouble!=null && (f.Trouble.Count>5 || f.Trouble.Any(t=>
             t.Value is not ("Open the gate" or "Widen the gate" or "Clear a path") ||
             !(t.Key==a?.Id && a.Leader!=null || f.Herd.Any(h=>h.Id==t.Key && h.Leader!=null)))))return false;
@@ -71,11 +67,18 @@ public static class RecordFormat {
             var user=f.Users.First(u=>u.Id==rider);
             return Cargo.Weight(user.Bag)+Cargo.Weight(pack.Items)<=Cargo.Capacity("saddle",animal);
         }
-        return (version==3?f.Danger==null:f.Danger?.Valid(f,continental)==true) && (survival||ValidSeat(a.Pack,a.Rider)) && f.Herd.All(h=>ValidSeat(h.Pack,h.Rider,h));
+        return f.Danger?.Valid(f,continental)==true && (survival||ValidSeat(a.Pack,a.Rider)) && f.Herd.All(h=>ValidSeat(h.Pack,h.Rider,h));
     }
-    public static bool Valid(CoastState s)=>s!=null && (IsNamed(s.Version) ? s.Camp?.Survival==true && ValidName(s.WorldName)
-            : s.Version is 3 or 4 or 5 or 6 or Version && s.WorldName==null) && IsId(s.World) && s.Revision>=0 &&
-        Camp.Valid(s.Camp,IsContinental(s.Version)) && Valid(s.Frame,s.Version,s.Camp.Survival) && CoastKit.ValidField(s.Field,IsContinental(s.Version)) &&
-        s.Field.Spots.Count(p=>p.Kind=="timber"&&!p.Shore)>=4 &&
-        s.Field.Spots.Count(p=>p.Shore)==(s.Camp.Survival?4:0) && Coast.ValidEdits(s.Terrain,IsContinental(s.Version));
+    // A named world is always a continent. The rest are the fixed coast used
+    // by practice and by the regression scenarios.
+    public static bool Valid(CoastState s){
+        if(s==null || s.Version!=Version || !IsId(s.World) || s.Revision<0 || s.Camp==null)return false;
+        bool continental=s.WorldName!=null;
+        return (!continental || s.Camp.Survival && ValidName(s.WorldName)) &&
+            Camp.Valid(s.Camp,continental) && Valid(s.Frame,continental,s.Camp.Survival) && CoastKit.ValidField(s.Field,continental) &&
+            s.Field.Spots.Count(p=>p.Kind=="timber"&&!p.Shore)>=4 &&
+            s.Field.Spots.Count(p=>p.Shore)==(s.Camp.Survival?4:0) && Coast.ValidEdits(s.Terrain,continental) &&
+            (s.Regions==null || continental && s.Regions.Length<=65536 && s.Regions.All(r=>r?.Valid()==true) &&
+                s.Regions.DistinctBy(r=>r.At).Count()==s.Regions.Length);
+    }
 }

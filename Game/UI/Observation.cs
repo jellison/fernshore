@@ -37,7 +37,7 @@ public partial class FieldGuide {
         Box(x,y,303,tame?190:Game.Wilderness?122:139,Shade(.86f),7);
         void Text(string s,Font f,int sz,float dx,float dy,Color c)=>Ink(s,f,sz,x+dx,y+dy,c,false,false);
         float distance=Expedition.Flat(a.Pos.Vec()).DistanceTo(Expedition.Flat(Game.Walker.Position));
-        Text(CoastKit.Names[a.Pattern],title,24,18,34,parchment);
+        Text(a.Name,title,24,18,34,parchment);
         string range=$"{distance:0.0} m";
         Text(range,bold,17,285-Width(range,bold,17),33,accent);
         Text((tame?a.Trait:"Wild Parasaur")+"   ·   "+motion,body,17,18,61,accent);

@@ -10,7 +10,7 @@ def items(f):
                   "Pair Flint with [wood] for a set of basic tools."),
         "reed": ("Material", "Gather the blue reed heads. They often grow in dips. Save at least one Fiber in your own "
                  "bag with a [bloom] for [rescue]. Quick stash can put your spare Fiber in a chest."),
-        "bloom": ("Material", "Look for clusters of bright yellow flowers near the clearing or a herd’s starting ground. "
+        "bloom": ("Material", "Look for clusters of bright yellow flowers near your starting clearing and across the woodland. "
                   "Face a calm [parasaur] and press `E`, or equip a flower and left-click. Keep another in your bag "
                   "with [reed] for [rescue]."),
         "poppy": ("Material", "Pick the purple, bell-shaped flowers by hand. Each [dart] also needs [reed]. "
@@ -79,11 +79,16 @@ def creatures(f):
                       "Riding": "[saddle]", "Freight": "[harness]"},
             "sections": [
                 ("Finding the herd",
-                 f"A new woodland world starts with {len(f.Names)} wild Parasaurs in total, split between two groups "
-                 "near your starting area. Exploring farther reveals new terrain and supplies without adding more "
-                 "herds. Search clearings and listen for calls. A raised crest signals alarm. Stop running and "
+                 f"Parasaurs live across the woodland in groups of {f.herdLeast} to {f.herdMost}. Some areas are busy "
+                 "and others are nearly empty. If your start is quiet, keep walking. Search clearings and listen for "
+                 "calls. A raised crest signals alarm. Stop running and "
                  "give them room until their heads lower. "
-                 "They roam from wherever a chase ends. Match the crest and markings to find the same animal again."),
+                 "They roam from wherever a chase ends. Look for the name and markings to find the same animal again."),
+                ("When herds return",
+                 f"Each area of about {f.Region} m supports a set number of animals. A tame leaves room behind. When "
+                 "more than a third of the animals are gone, new ones start to move in, away from players and buildings. "
+                 f"That is slow: about {f.refill} minutes for each new group on average. Waiting, leaving or "
+                 "reloading never swaps out a healthy population. Travel to find different animals."),
                 ("Gentle feeding · Contented",
                  f"Bring three [bloom] flowers. Walk up on foot, stop {f.OfferMin}–{f.OfferMax} m away and press `E`. "
                  "Stand still while the Parasaur approaches. A flower leaves your bag only when the animal eats it. "
@@ -113,7 +118,11 @@ def creatures(f):
                 ("Spotting danger",
                  "Watch for scattering Parasaurs and listen for a warning call. The hunter needs a clear view. "
                  "Sprinting and carrying a heavy load make you easier to detect. It favors tames, especially loaded ones. "
-                 "A wild chase can move the hunter and herd far from their starting clearings."),
+                 "A wild chase can move the hunter and herd far from where you first saw them."),
+                ("More than one",
+                 "Hunters live alone, but an area can hold several and you may meet two at once. Each one hunts for "
+                 "itself. A whistle draws every hunter within range that has not started its leap. They cannot be "
+                 "tamed and never leave for good, so an area where you tame many Parasaurs can fill with hunters."),
                 ("Surviving a lunge",
                  f"A warning lasts {f.Warning} seconds. When its head drops you have a {f.Windup}-second windup before "
                  f"a straight {f.Leap}-second leap. Hold `A` or `D` and tap `Ctrl` to dodge sideways. On a mount, steer "

@@ -4,9 +4,9 @@ using System.Collections.Generic;
 using static System.MathF;
 
 public partial class Expedition {
-    // Choose sites on the unedited terrain. The seed fixes geography, while
-    // persistent identities and all later movement belong to each saved world.
-    FieldData OpenHabitat(List<HerdPose> animals){
+    // Choose starting supplies on the unedited terrain. Wildlife follows the same
+    // regional rules here as anywhere else. See Population.cs.
+    FieldData OpenHabitat(){
         var random=new System.Random(Seed^0x371EE);
         var origin=Land.Landing;
         var plants=new List<Patch>(120);
@@ -39,54 +39,10 @@ public partial class Expedition {
             throw new InvalidOperationException("No suitable clearing for seed "+Seed);
         }
 
-        // Keep the P4.10 seed sequence for the spawn clearing, spacing
-        // and groves. These four samples are never movement destinations.
-        var best=-1;
-        var loop=new Vector2[4];
-        for(int trial=0;trial<160 && best<4;trial++){
-            var middle=Beyond(origin,50,79);
-            var side=Offset(trial<100?9:5,trial<100?16:9);
-            var cross=side.Orthogonal()*Roll(.56f,1.18f);
-            loop[0]=middle+side;
-            loop[1]=middle+cross;
-            loop[2]=middle-side*Roll(.76f,1.08f);
-            loop[3]=middle-cross*Roll(.82f,1.14f);
-            if(Array.Exists(loop,p=>Abs(p.X)>102 || Abs(p.Y)>102 ||
-                p.DistanceTo(origin)<35 || Trees.Blocked(p.X,p.Y,.9f)))continue;
-            int clear=0;
-            for(int i=0;i<4;i++)if(ClearStride(loop[i],loop[(i+1)%4],null,.82f))clear++;
-            if(clear>best){best=clear;loop.CopyTo(spawnSamples,0);}
-        }
-        if(best<0){
-            var center=Beyond(origin,55,75);
-            for(int i=0;i<4;i++)spawnSamples[i]=Clearing(center+Vector2.FromAngle(i*PI/2)*8,.9f,
-                p=>p.DistanceTo(origin)>35 && Array.FindIndex(spawnSamples,0,i,q=>q.DistanceTo(p)<6)<0);
-        }
-
-        // One family grazes within a short walk. A second clearing can be
-        // on any bearing and may bring the herd close enough to see a hunt.
-        var first=Beyond(origin,20,30);
-        var second=Beyond(origin,44,86);
-        for(int i=0;i<18 && first.DistanceTo(second)<38;i++)second=Beyond(origin,44,86);
-        int localCount=random.Next(1,4);
-        for(int i=0;i<4;i++){
-            var cluster=i<localCount?first:second;
-            var desired=i==0||i==localCount?cluster:cluster+Offset(9,15);
-            var site=Clearing(desired,2.4f,p=>p.DistanceTo(origin)>=14 && (i!=0||p.DistanceTo(origin)<=37)
-                && !animals.Exists(a=>p.DistanceTo(Flat(a.Home.Vec()))<8.25f)
-                && !Array.Exists(spawnSamples,q=>p.DistanceTo(q)<(i<localCount?19:9)));
-            var here=new Point(Surface(site,.035f));
-            animals.Add(new HerdPose{Pack=new(),Id=RecordFormat.Id(),Pattern=i,Pos=here,Home=here,
-                Destination=here,Angle=Roll(-PI,PI),Timer=Roll(7,20),
-                Wild=new[]{random.Next(3,11),random.Next(3,11),random.Next(3,11)}});
-        }
-
         void Add(string kind,Vector2 near,bool light=false){
             float radius=kind=="timber"?1.55f:.75f;
             var site=Clearing(near,radius,p=>p.DistanceTo(origin)>radius+1 &&
-                !plants.Exists(q=>Xz(q).DistanceTo(p)<radius+(q.Kind=="timber"?1.55f:.75f)+.6f) &&
-                !animals.Exists(a=>Flat(a.Home.Vec()).DistanceTo(p)<radius+2.2f)
-                && p.DistanceTo(spawnSamples[0])>radius+1);
+                !plants.Exists(q=>Xz(q).DistanceTo(p)<radius+(q.Kind=="timber"?1.55f:.75f)+.6f));
             plants.Add(new Patch(RecordFormat.Id(),kind,site.X,site.Y,Shore:light));
         }
         // A little loose material in every starting glade. The serialized
@@ -98,12 +54,13 @@ public partial class Expedition {
         for(int i=0;i<3;i++)Add("timber",origin+Offset(11,23),true);
         foreach(var kind in new[]{"bloom","reed","wood","stone","reed","poppy","wood","reed","bloom","reed","reed"})
             Add(kind,origin+Offset(4,16));
-        foreach(var a in animals)Add("bloom",Flat(a.Home.Vec())+Offset(4,8));
+        // Enough spare flowers nearby to feed the first animal somebody finds.
+        for(int i=0;i<4;i++)Add("bloom",origin+Offset(16,45));
 
         // Widely dispersed groves give players several choices of base site.
-        // One section of the forest overlaps the predator's spawn clearing. The
-        // others span the map independently and include smaller mixed stands.
-        var centers=new List<Vector2>{origin,first,second};
+        // Two stay within a short walk. The others span the area independently
+        // and include smaller mixed stands.
+        var centers=new List<Vector2>{origin};
         Vector2 FreshGrove(){
             Vector2 chosen=default;
             float bestGap=-1;
@@ -117,7 +74,7 @@ public partial class Expedition {
             return chosen;
         }
         for(int i=0;i<6;i++){
-            var center=i switch {0=>spawnSamples[1],1=>Beyond(origin,31,48),_=>FreshGrove()};
+            var center=i switch {0=>Beyond(origin,50,79),1=>Beyond(origin,31,48),_=>FreshGrove()};
             for(int j=0;j<(i<2?4:2);j++)Add("timber",center+Offset(3,12));
         }
         string[] kinds={"wood","stone","reed","bloom","poppy"};

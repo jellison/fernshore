@@ -79,8 +79,8 @@ public partial class Expedition
         var key=Coast.TileAt(far);
         MoveTo(far);await Step(3);
         Check(Land.Loaded.Count()<=180 && !Land.Loaded.Contains(oldView) &&
-            herd.All(b=>Land.Loaded.Contains(Coast.TileAt(b.Pos))) && Walker.IsOnFloor(),
-            "A distant arrival drops the former view and preserves footing for the herd");
+            herd.All(b=>Land.Loaded.Contains(Coast.TileAt(b.Pos))) && hunters.All(s=>Land.Loaded.Contains(Coast.TileAt(s.Pos))) && Walker.IsOnFloor(),
+            "A distant arrival drops the former view and preserves footing for nearby wildlife");
         bool[] Trunks()=>Enumerable.Range(0,1024).Select(i=>Trees.Blocked(far.X+i%32,far.Y+i/32,.68f)).ToArray();
         var trees=Trunks();
         var patch=_forage.Where(pair=>pair.Key.DistanceTo(key)<2).SelectMany(pair=>pair.Value)
@@ -135,18 +135,8 @@ public partial class Expedition
         Check(Trees.HasTree(trunk) && !Trees.Blocked(tree.X,tree.Z,.01f) && KitAction(me,chop,out _)!=null &&
             RecordFormat.Valid(Snapshot(true)),"A saved clearing stays open and pays no duplicate timber");
 
-        Rebuild(11209,true,"Old continent",RecordFormat.ContinentVersion);
-        var inland=DiskImage();
-        Rebuild(inland.State);
-        LoadDisk(inland);
-        Check(Land.Continental && !Land.ShoreStart && Land.Landing==new Vector2(6,-9) &&
-            Land.Height(-297,-134)<-.5f && Land.Height(-40,-20)>1 && Snapshot(true).Version==9,
-            "Format 9 reloads with its original inland landing and coastline");
-        Rebuild(11209,true,"Old valley",RecordFormat.WildernessVersion);
-        var legacy=DiskImage();
-        Check(!Land.Continental && !Land.OnMap(111,0) && RecordFormat.Valid(legacy.State) &&
-              legacy.State.Version==8 && !RecordFormat.Valid(save.State with {Version=8}),
-              "Legacy woodland keeps its bounded generator and rejects continental coordinates");
+        Check(!RecordFormat.Valid(save.State with {WorldName=null}) && !RecordFormat.Valid(save.State with {Version=RecordFormat.Version-1}),
+            "The practice coast rejects continental coordinates and no world opens under an older format");
         if(shooting)RenderingServer.RenderLoopEnabled=true;
         return checks;
     }

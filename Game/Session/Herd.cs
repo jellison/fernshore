@@ -6,18 +6,46 @@ using static System.MathF;
 using static CoastKit;
 
 public partial class Expedition {
-    HerdPose[] RecordHerd()=>herd.Select(b=>b.State).ToArray();
+    // A guest gets every tame and the wildlife around their own character.
+    // A save has everything, including the animals that have no body now.
+    HerdPose[] RecordHerd(Member viewer=null)=>viewer==null?
+        herd.Select(b=>b.State).Concat(dormantHerd).ToArray():
+        herd.Where(b=>b.State.Trait!=null||Near(viewer,b.Body)).Select(b=>b.State).ToArray();
+    List<HunterState> RecordHunters(Member viewer=null)=>viewer==null?
+        hunters.Select(s=>s.State).Concat(dormantHunters).ToList():
+        hunters.Where(s=>Near(viewer,s.Body)).Select(s=>s.State).ToList();
+    bool Near(Member u,CharacterBody3D body)=>!Land.Continental || u.Body.Position.DistanceTo(body.Position)<=SleepRange;
+
+    Beast AddBeast(HerdPose a){
+        var actor=Person(Names[a.Pattern],DinoRadius,2.38f,16,31,Flat(a.Pos.Vec()));
+        BrackenVisual skin=null;
+        if(!Dedicated){
+            skin=new BrackenVisual();
+            skin.SetGear(null,0);
+            actor.AddChild(skin);
+            skin.SetWild(a.Pattern);
+            foreach(var node in skin.FindChildren("*","MeshInstance3D",true,false))((MeshInstance3D)node).Layers=3;
+        }
+        actor.Position=a.Pos.Vec();actor.Rotation=new(0,a.Angle,0);
+        var b=new Beast{Body=actor,Skin=skin,State=a,PrevMood=a.Mood,PrevTrait=a.Trait};
+        herd.Add(b);
+        ResetFollower(a.Id);
+        return b;
+    }
+    void RemoveBeast(Beast b){
+        if(subject==b)ClearSelection();
+        if(b.Skin!=null)b.Skin.CallsMuted=true;
+        herd.Remove(b);
+        ResetFollower(b.State.Id);
+        island.RemoveChild(b.Body);b.Body.QueueFree();
+    }
     void ReceiveHerd(SceneFrame f,bool first){
+        foreach(var b in herd.ToArray())if(first||!f.Herd.Any(a=>a.Id==b.State.Id))RemoveBeast(b);
         foreach(var a in f.Herd){
-            var b=herd[a.Pattern];
-            if(!first && b.State.Id!=a.Id)throw new System.IO.InvalidDataException("Animal identity changed");
-            b.State=a;
-            if(first){
-                b.Body.Position=a.Pos.Vec();b.Body.Rotation=new(0,a.Angle,0);
-                b.Body.Velocity=Vector3.Zero;
-                b.PrevMood=a.Mood;b.PrevTrait=a.Trait;
-                ResetFollower(a.Id);
-            }
+            // Wildlife in a save wakes only when a player is near.
+            if(first && !IsGuest && Land.Continental && a.Trait==null){dormantHerd.Add(a);continue;}
+            var b=herd.Find(b=>b.State.Id==a.Id);
+            if(b==null)AddBeast(a);else b.State=a;
         }
     }
     void BlendHerd(float alpha){
@@ -176,13 +204,13 @@ public partial class Expedition {
             if(a.Timer>0&&escape.Length()>.55f){
                 var dir=escape.Normalized();
                 if(ClearWildStep(b,b.Pos+dir*.5f,Land.Height(b.Pos.X,b.Pos.Y))){
-                    bool chased=RushingHunter && hunter.Position.DistanceSquaredTo(b.Body.Position)<24*24;
+                    bool chased=ChargingHunter(b.Body.Position,24)!=null;
                     return dir*Min(chased?8.3f:5.15f,escape.Length()*4);
                 }
             }
             // Check for a pursuing hunter at the end of a clear run. Only a
             // cornered animal should pause while a predator is closing in.
-            if(escape.Length()<=.55f && RushingHunter){
+            if(escape.Length()<=.55f && ChargingHunter(b.Body.Position)!=null){
                 a.Mood="alert";a.Timer=0;
                 if(WatchHunter(b,dt))return Vector2.Zero;
             }

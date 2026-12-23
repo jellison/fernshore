@@ -21,6 +21,7 @@ public partial class FieldCheck : Node
                 if(OS.GetCmdlineUserArgs().Contains("--forage-only")){checkedCount+=await Game.CheckForage();}
                 else if(OS.GetCmdlineUserArgs().Contains("--tools-only")){checkedCount+=await Game.CheckFieldTools();}
                 else if(OS.GetCmdlineUserArgs().Contains("--roaming-only")){checkedCount+=await Game.CheckRoaming();}
+                else if(OS.GetCmdlineUserArgs().Contains("--wildlife-only"))checkedCount+=await Game.CheckPopulation();
                 else if(OS.GetCmdlineUserArgs().Contains("--flight-only"))checkedCount+=await Game.CheckFlight();
                 else if(OS.GetCmdlineUserArgs().Contains("--continents-only"))checkedCount+=await Game.CheckContinents();
                 else if(OS.GetCmdlineUserArgs().Contains("--wild-only")){await Worlds();}
@@ -189,6 +190,7 @@ public partial class FieldCheck : Node
         checkedCount+=await Game.CheckWilderness(OS.GetCmdlineUserArgs().Contains("--many-worlds")?42:6);
         checkedCount+=Game.CatalogTests();
         checkedCount+=await Game.CheckContinents();
+        checkedCount+=await Game.CheckPopulation();
         checkedCount+=await Game.CheckFlight();
     }
     async Task Trail(){
@@ -411,7 +413,7 @@ public partial class FieldCheck : Node
             Game.PredatorFrame(true);await Advance(18);
             await Capture(folder,"utahraptor.png");
             Game.PredatorFrame(false);await Advance(26);
-            Check(Game.Danger.Hunter.Mode=="warning","Practice starts with ordinary detection and a visible warning");
+            Check(Game.Threat?.Mode=="warning","Practice starts with ordinary detection and a visible warning");
             await Capture(folder,"warning.png");
             Game.ByCasualty();await Advance(68);
             await Capture(folder,"rescue.png");

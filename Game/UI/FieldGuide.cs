@@ -89,8 +89,8 @@ public partial class FieldGuide : Control {
         Box(cx-w/2,baseline-26,w,38,Shade(.88f));
         Ink(txt,bold,18,cx,baseline,c,true,false);
     }
-    void DrawGoal(bool threat){
-        bool urgent=threat && Game.Danger.Hunter.Mode is "warning" or "chase" or "windup" or "lunge";
+    void DrawGoal(){
+        bool urgent=threat!=null && threat.Mode is "warning" or "chase" or "windup" or "lunge";
         var aid=urgent?null:Game.TrailAid();
         string id=urgent || aid!=null?null:Game.BlockedId;
         bool tamed=Game.TameCount>0;
@@ -98,7 +98,7 @@ public partial class FieldGuide : Control {
         Vector2? target=null;
         int load=-1;
         Color color;
-        if(urgent || threat && !Game.Survival && id==null){
+        if(urgent || threat!=null && !Game.Survival && id==null){
             heading="Danger on the trail";goal=ThreatTip();color=dangerRed;
         }else if(aid is {} help){
             (heading,goal,target)=help;color=amber;
@@ -195,13 +195,13 @@ public partial class FieldGuide : Control {
         if(BuildOpen){
             Compass();
             DrawBuild();DrawBelt();
-            if(ThreatVisible())DrawThreat();
+            if(FindThreat())DrawThreat();
             return;
         }
         if(SatchelOpen){
             Compass();
             DrawInventory();
-            bool alarm=ThreatVisible();
+            bool alarm=FindThreat();
             if(alarm)DrawThreat();
             DrawTrackers();DrawAid();
             if(Game.Danger!=null&&(alarm||Game.Health<100))DrawVitals(alarm);
@@ -211,15 +211,15 @@ public partial class FieldGuide : Control {
         if(!Game.ShowHud)return;
         Backdrop(true,135);Backdrop(false,178);
         float h=Size.Y,w=Size.X;
-        bool threat=ThreatVisible();
+        bool danger=FindThreat();
         // Only the original coasts use the expedition route. Avoid solving
         // it at all for free play, including during a rescue.
-        if(!Game.Wilderness)DrawGoal(threat);
+        if(!Game.Wilderness)DrawGoal();
         Compass();
         DrawObservation();
-        if(threat)DrawThreat();
+        if(danger)DrawThreat();
         DrawTrackers();
-        if(Game.Danger!=null)DrawVitals(threat);
+        if(Game.Danger!=null)DrawVitals(danger);
         float right=w-29,guideX=right-90;
         Box(guideX,27,90,45,Shade(.78f));
         Ink("H",bold,17,guideX+14,56,amber,false,false);
@@ -269,10 +269,10 @@ public partial class FieldGuide : Control {
         }
         string instructions=!Game.Wilderness && Game.Tip.Length==0?"WASD   Move   ·   Alt   Walk   ·   Shift   Sprint":Game.Tip;
         if(Game.Mounted && transfer!=null)instructions=transfer+"     ·     "+instructions;
-        if(!Game.Wilderness && threat && !Game.Mounted && Game.Danger.Hunter.Mode is "warning" or "chase" && Game.Danger.Hunter.Target==Game.PlayerId)
+        if(!Game.Wilderness && danger && !Game.Mounted && threat.Mode is "warning" or "chase" && threat.Target==Game.PlayerId)
             instructions=Searching?"Use trees and walls for cover":CanStep?"Find cover     ·     Ctrl   Dodge":"Move across its path";
-        if(Game.Wilderness && threat && !Game.Mounted && Game.Danger.Hunter is {Mode:"warning" or "chase",Target:{} prey}
-            && prey!=Game.PlayerId && Game.WhistleCooldown==0 && Game.Walker.Position.DistanceTo(Game.Danger.Hunter.Pos.Vec())<=24)
+        if(Game.Wilderness && danger && !Game.Mounted && threat is {Mode:"warning" or "chase",Target:{} prey}
+            && prey!=Game.PlayerId && Game.WhistleCooldown==0 && Game.Walker.Position.DistanceTo(threat.Pos.Vec())<=24)
             instructions="Z   Whistle";
         if(instructions.Length==0)return;
         float available=Game.Mounted?w-420:cx-325;

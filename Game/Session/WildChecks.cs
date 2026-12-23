@@ -29,7 +29,7 @@ public partial class Expedition {
         State("distracted",60);await Step(5);
         Put(hunter,1,9);
         await Step(6);
-        Check(Stock.Parts.Count==1 && !See(b.Body.Position) && a.Mood=="graze",
+        Check(Stock.Parts.Count==1 && !See(hunters[0],b.Body.Position) && a.Mood=="graze",
             "A grazer does not spot a Utahraptor through a solid palisade");
         a.Trust=1;
         Issue(new Operation("offer",a.Id));

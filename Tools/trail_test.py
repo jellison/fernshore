@@ -32,7 +32,7 @@ def run():
             assert user["Bag"]["axe"] == 1 and not user["Bag"].get("timber")
             assert tame["Id"] == origin["Herd"][0]["Id"] and tame["Leader"] == user["Id"]
             assert tame["Trait"] == "Contented" and tame["Pack"] == {"Gear": "harness", "Items": {}}
-            assert danger["Hunter"]["Id"] == origin["Danger"]["Hunter"]["Id"]
+            assert danger["Hunters"][0]["Id"] == origin["Danger"]["Hunters"][0]["Id"]
             assert not danger["Caches"] and danger["Wounds"].get(tame["Id"], {}).get("Hp", 100) == 100
             # Check the order of the live encounter independent of other sound effects.
             cues = [sound["Kind"] for sound in danger["Sounds"]]

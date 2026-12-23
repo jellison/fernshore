@@ -15,7 +15,8 @@ public partial class Expedition
         {
             var args=OS.GetCmdlineUserArgs();
             // The chest and demonstration patches are laid out for the original clearing.
-            Rebuild(11209,true,"Alderfall Grove",RecordFormat.WildernessVersion);
+            Rebuild(11209,true,"Alderfall Grove",valley:true);
+            StageWildlife();
             var origin=Land.Landing;
             var spots=field.Spots.ToArray();
             int Place(string kind,float x,float z,bool shore=false)

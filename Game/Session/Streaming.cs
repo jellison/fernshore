@@ -36,7 +36,7 @@ public partial class Expedition
         // Saved positions may be on another continent. Restore edits into
         // the empty stream first and go straight to the live actors there.
         if(restoring)return;
-        // The seeded wildlife and starter supplies are chosen in this area.
+        // The starter supplies are chosen in this area.
         // They need the real trunk footprints before OpenHabitat runs.
         for(int z=-4;z<4;z++)
         for(int x=-4;x<4;x++)LoadGround(new(x,z));
@@ -61,10 +61,12 @@ public partial class Expedition
         for(int x=-1;x<=1;x++)LoadGround(center+new Vector2I(x,z));
     }
 
-    // Authority keeps collision around *every* live actor, including a tame
-    // left behind. Guests only need the view around their own character.
+    // Authority keeps collision around *every* actor with a body, including a
+    // tame left behind. Distant wildlife has none and needs no ground.
+    // Guests only need the view around their own character.
     void StreamWorld(bool immediate=false)
     {
+        UpdateWildlife(immediate);
         _observers.Clear();
         foreach(var player in players.Values)
             if(!IsGuest || player==me)
@@ -73,7 +75,7 @@ public partial class Expedition
         {
             foreach(var animal in herd)
                 if(!Dead(animal.State.Id))_observers.Add((Coast.TileAt(animal.Pos),1));
-            _observers.Add((Coast.TileAt(Flat(hunter.Position)),1));
+            foreach(var s in hunters)_observers.Add((Coast.TileAt(s.Pos),1));
         }
         // Do not show a partial view after a respawn or an abrupt relocation.
         if(!Dedicated && (_previous.Count==0 || _previous[0].Center.DistanceSquaredTo(_observers[0].Center)>4))

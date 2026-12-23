@@ -34,7 +34,7 @@ public partial class Expedition {
         u.Hp=100;u.Energy=1;u.Tired=false;u.StepEnd=0;u.Deaths++;u.Control=new();
         EnsureSpace(u);
         if(me==u)AfterDeath();
-        State("distracted",7);
+        foreach(var s in hunters)if(s.State.Target==u.Id)State(s,"distracted",7);
         autosave=30;
     }
     void LoseTame(string id,string cause){
@@ -50,13 +50,13 @@ public partial class Expedition {
             c.Pack.Gear=null;
         }
         DropBag(id,c.Body.Position,c.Pack.Items);
-        if(Hunt.Target==id)State("distracted",7);
+        foreach(var s in hunters)if(s.State.Target==id)State(s,"distracted",7);
         ApplyCasualties();
         if(!Dedicated)Tell(AnimalName(id)+" died   ·   "+cause,7);
         Cue("cry",c.Body.Position);
         autosave=30;
     }
-    void Collapse(string id,Wound w){
+    void Collapse(Stalker attacker,string id,Wound w){
         var c=FindPack(id);
         if(c.Rider!=null&&players.TryGetValue(c.Rider,out var rider)){
             if(Seat(rider,false)!=null){
@@ -72,10 +72,10 @@ public partial class Expedition {
         w.Stage="critical";w.Until=Seconds+BleedTime;w.Hp=0;
         Cue("collapse",c.Body.Position);
         if(!Dedicated)Tell(AnimalName(id)+" is down   ·   Z   Draw the hunter away",4);
-        State("recover",9);
+        State(attacker,"recover",9);
         autosave=30;
     }
-    void Bite(string id){
+    void Bite(Stalker attacker,string id){
         if(players.TryGetValue(id,out var u)){
             u.LastHurt=Seconds;u.Hp=Max(0,u.Hp-55);StopAid(u.Id);
             Cue("hurt",u.Body.Position);
@@ -90,24 +90,27 @@ public partial class Expedition {
             w.Until-=35;
             if(w.Until<=Seconds)LoseTame(id,"A second strike");
             else{
-                State("distracted",7);Cue("cry",c.Body.Position);
+                State(attacker,"distracted",7);Cue("cry",c.Body.Position);
                 if(!Dedicated)Tell(AnimalName(id)+" hurt again   ·   Lost 35 seconds",4);
             }
         }else if(w.Stage is "stable" or "wounded")LoseTame(id,"Struck during recovery");
         else{
             int vitality=c.Animal==null?6:c.Animal.Wild[0]+c.Animal.Bonus[0];
             w.Hp=Max(0,w.Hp-Max(28,40-vitality*.8f));
-            if(w.Hp==0)Collapse(id,w);
+            if(w.Hp==0)Collapse(attacker,id,w);
             else Cue("cry",c.Body.Position);
         }
     }
+    // The hunter that has to move before anyone can treat this animal.
+    Stalker HunterNear(string id)=>hunters.Where(s=>s.Pos.DistanceTo(Flat(AnimalPosition(id)))<8)
+        .MinBy(s=>s.Pos.DistanceTo(Flat(AnimalPosition(id))));
     string AidIssue(Member u,string id){
         var w=InjuryOf(id);
         if(w?.Stage!="critical"||Seconds>=w.Until)return "No active bleeding to treat";
         var pos=AnimalPosition(id);
         if(Riding(u)||u.Body.Position.DistanceTo(pos)>3.5f||!Sight(u,pos+Vector3.Up*.78f))
             return "Stand beside "+AnimalName(id);
-        if(Flat(hunter.Position-pos).Length()<8)return "Z   Draw the Utahraptor at least 8 m away";
+        if(HunterNear(id)!=null)return "Z   Draw the Utahraptor at least 8 m away";
         if(u.Bag.GetValueOrDefault("reed")<1||u.Bag.GetValueOrDefault("bloom")<1)
             return "Treatment needs 1 Fiber and 1 Sunbloom";
         return null;
@@ -129,7 +132,7 @@ public partial class Expedition {
             }else if(w.Stage=="wounded"&&Seconds>=w.Until){
                 w.Stage="well";w.Until=0;w.Hp=Max(w.Hp,55);
             }
-            if(w.Stage!="stable"&&w.Hp<100&&Hunt.Target!=id&&Seconds-w.LastHit>10)
+            if(w.Stage!="stable"&&w.Hp<100&&!Hunted(id)&&Seconds-w.LastHit>10)
                 w.Hp=Min(w.Stage=="wounded"?55:100,w.Hp+dt*(Stock.Sheltered(Flat(at))?5:1.6f));
         }
         // Expiry wins ties. Re-check range and payment every step. Two helpers
@@ -153,12 +156,16 @@ public partial class Expedition {
         switch(op.Op){
             case "lure":
                 if(Seconds<u.NextCall)return "Give your voice a moment";
-                if(hunter.Position.DistanceTo(u.Body.Position)>24)return "The hunter is out of earshot";
-                if(Hunt.Mode is "lunge" or "windup")return "It has committed   ·   Dodge now";
+                // Every hunter in earshot comes, except one that is already leaping.
+                var called=hunters.Where(s=>s.Body.Position.DistanceTo(u.Body.Position)<=24).ToArray();
+                if(called.Length==0)return "The hunter is out of earshot";
+                if(called.All(s=>s.Committed))return "It has committed   ·   Dodge now";
                 u.NextCall=Seconds+5;
                 Cue("lure",u.Body.Position);
-                Hunt.Target=u.Id;Hunt.Pursuit=0;Hunt.Lost=0;Hunt.Misses=0;
-                State("chase");RememberPrey(u.Body.Position);
+                foreach(var s in called.Where(s=>!s.Committed)){
+                    s.State.Target=u.Id;s.State.Pursuit=0;s.State.Lost=0;s.State.Misses=0;
+                    State(s,"chase");s.Remember(u.Body.Position);
+                }
                 note="You have its attention   ·   Lead it away";return null;
             case "dodge":
                 if(Seconds<u.NextDodge||u.Energy<.18f)return "Recover before dodging";
@@ -214,7 +221,7 @@ public partial class Expedition {
         // Allow gathering missing supplies on the same patch as a casualty.
         if(TargetMeadow(Camera.Position,-Camera.Basis.Z,6)&&plant!=null){recoveryTarget=null;return true;}
         subject=null;
-        Hint=Survival && Flat(hunter.Position-AnimalPosition(recoveryTarget)).Length()<8 ?
+        Hint=Survival && HunterNear(recoveryTarget)!=null ?
             DiversionCue(recoveryTarget)??"Wait for a safe opening" : AidIssue(me,recoveryTarget);
         return true;
     }

@@ -42,9 +42,17 @@ For a regular build, launch with `-- --fps` to show the counter immediately, `--
 
 Wild animals keep their identities as they travel. A chase can move the Utahraptor and a wild Parasaur into another clearing. When the chase ends each animal chooses its next walk from where it stopped. A whistle can draw the hunter away from camp. It can still wander back.
 
+### Where animals live
+
+Continents are divided into 512 m regions. The seed makes each one quiet, normal or busy, with room for **5, 10 or 15** wild animals of any kind. A region that is partly sea holds proportionally fewer. You will not see the borders. Animals cross them freely and always count toward the region they came from.
+
+A region fills just before you first arrive. After that, wildlife returns only when a region runs low: below 3, 7 or 10 animals. Once per minute of play the game checks each species that can live there in random order until one appears. In woodland that is a **4%** chance of three to five Parasaurs and a **2%** chance of a lone Utahraptor. Most minutes bring nothing. A group arrives about every 17 minutes on average until the region is full. New animals appear at least 120 m from every player and 40 m from any building.
+
+Taming is currently the only way an animal leaves the wild. Walking away, waiting and reloading never replace a healthy population. Wildlife holds still while no player is within about 160 m.
+
 An unarmed traveler has 100 health. A bite costs 55. The Utahraptor chases at 10 m/s, faster than your 7.5 m/s sprint. Get behind a solid barrier, turn out of sight or dodge sideways when its head drops. Its warning lasts 0.5 seconds and the crouch before a leap lasts 0.28 seconds.
 
-This version has four wild Parasaurs at the start. Wild hunts scatter them and can displace the whole group. Injuries and death still apply to tames and players only. The normal HUD shows **H Guide** in the upper right. Open the hammer menu to see available timber.
+Wild hunts scatter Parasaurs and can displace a whole group. Injuries and death still apply to tames and players only. The normal HUD shows **H Guide** in the upper right. Open the hammer menu to see available timber.
 
 ## Your first tools
 
@@ -57,7 +65,7 @@ All eight hotbar slots start empty. **Q** puts the equipped item away and leaves
 
 ## Woodland continents
 
-Choose **New world** to play on a continent. The seed fixes the coastline first. Woodland fills the land, with a level starting clearing, supplies, two groups of wild Parasaurs and a Utahraptor. There are still four wild Parasaurs and one hunter in the world. Exploration brings more woodland and supplies without respawning wildlife.
+Choose **New world** to play on a continent. The seed fixes the coastline first. Woodland fills the land, with a level starting clearing and supplies. Exploration brings more woodland, supplies and [wildlife](#where-animals-live). The area around your start follows the same rules as anywhere else, so the first herd may be a short walk away or over the next ridge.
 
 The playtest targets landmasses roughly 2–4 km across. You start facing the water in a level clearing about **30 m from shore**. Walk straight ahead to reach the shallows. Turn around to explore inland. You can wade about half a meter deep. Deeper water stops walkers and mounts until water travel is available.
 
@@ -156,7 +164,7 @@ Aim at a chest on foot and press **F**. In Explore, **E** also works. Drag a sta
 
 Press **V** to see your character on foot. Hold **W** and change pace with **Alt** (**Option** on Mac) for a walk, no modifier for a run and **Shift** for a sprint. Jump with **Space**. Aim the reed pipe and strafe to see how the shoulders and feet turn independently. The same traveler rides every saddled Parasaur.
 
-The Utahraptor lifts its head to warn, lowers it before a strike and lands in a recovery pose. Watch its head when deciding when to dodge. The four wild Parasaurs keep their own markings. Look for the head dip that invites a feeding attempt. Walk in too close and the animal lifts its crest.
+The Utahraptor lifts its head to warn, lowers it before a strike and lands in a recovery pose. Watch its head when deciding when to dodge. Wild Parasaurs come in four coats and each one keeps its own name and markings. Look for the head dip that invites a feeding attempt. Walk in too close and the animal lifts its crest.
 
 Breaking line of sight briefly pauses a warning. Stay hidden for more than 0.35 seconds and the warning ends. Once the chase begins, duck behind a wall or a large rock and change direction. The hunter searches near the last place it saw you or heard your whistle. Stay out of sight for more than 2.2 seconds to end the chase. A solid obstacle can stop a lunge.
 
@@ -203,9 +211,9 @@ Each tame has one saddle slot. On foot, open its pack with **F**. Drag a harness
 
 Use the same build on the host and guests. Open **Esc → World & co-op → Host this world**. Friends select **Join LAN game** on the title and type your local address. Solo pauses in the menu. A co-op session continues while players are connected. The host saves everyone's shared progress. Keep TCP 27417 private. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups, transfers and recovery.
 
-Back up your saves before upgrading. Existing tools and assigned slots carry over. Older builds cannot read saves containing a hammer or hoe.
+**Worlds from builds before save format 11 do not open.** The Load world list counts them as unreadable and leaves their files alone. Start a new world for this version. Back up your saves before upgrading.
 
-Named worlds have a stable ID under `user://coasts/worlds/`. New worlds use format 10. Format 9 continents keep their inland starts and format 8 woodlands keep their bounded terrain. Existing saves retain their original format. Older clients cannot join format 10 worlds. Keep your private profile on your own machine when sharing worlds. From a terminal the arguments below go **after** the Godot `--` separator. A dedicated server uses `user://server` by default.
+Named worlds have a stable ID under `user://coasts/worlds/`. Every world uses format 11. The host and guests need the same format. Keep your private profile on your own machine when sharing worlds. From a terminal the arguments below go **after** the Godot `--` separator. A dedicated server uses `user://server` by default.
 
 | Purpose | Example | Save path relative to the chosen folder |
 | --- | --- | --- |
@@ -213,7 +221,7 @@ Named worlds have a stable ID under `user://coasts/worlds/`. New worlds use form
 | Reopen that continent | `--world=<id>` using the 32-character filename stem | `worlds/<id>.json` |
 | Classic Survival | `--survival --seed=417` | `survival-417.json` |
 
-The first command creates a new world on every invocation. Reuse the ID to continue it. A bare `--seed` opens classic Survival. Classic P4.7 through P4.10 worlds already use format 7 and keep the usual rotating backup.
+The first command creates a new world on every invocation. Reuse the ID to continue it. A bare `--seed` opens classic Survival.
 
 ## Run from source
 
@@ -233,22 +241,17 @@ dotnet build Fernshore.sln
 
 ### Check world creation and saving
 
-From `Game`, run the following to check streaming, sample 42 seeds, exercise the graphical menu in a fresh disposable save directory, and test dedicated creation and a returning LAN guest. The menu test requires a graphical display.
+From `Game`, run the following to check streaming, sample 42 seeds, exercise the graphical menu in a fresh disposable save directory, and test dedicated creation and a returning LAN guest. The menu test requires a graphical display. `--wildlife-only` checks spawn odds, region limits, refills, reloads and several hunters at once.
 
 ```sh
 "$GODOT" --headless --fixed-fps 60 -- --verify --continents-only
+"$GODOT" --headless --fixed-fps 60 -- --verify --wildlife-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --flight-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --wild-only --many-worlds
 folder=$(mktemp -d)
 FERNSHORE_MENU_SHOTS="$folder/images" "$GODOT" --resolution 1440x810 --fixed-fps 60 -- --loopback --save-dir="$folder/save" --menu-test
 python3 -B ../Tools/worlds_test.py
 ```
-
-For a P4.11 upgrade, set `FERN_P411` to the older executable and `FERN_EXE` to this build. Run `python3 -B ../Tools/p411_save_test.py`. The test uses a temporary save and a separate branch with an old return order.
-
-To check a named woodland save from P4.10, set `FERN_P410` to that release's executable and run `python3 -B ../Tools/p410_save_test.py`. The test equips an axe on an old host, switches builds, crafts a hammer and restarts again with both tools.
-
-To check a P4.9 upgrade set `FERN_P49` to its standalone executable and run `python3 -B ../Tools/p49_save_test.py`. The old executable is external. The check creates and resumes a disposable coastal save.
 
 ### Reproduce the checks
 
@@ -286,8 +289,6 @@ python3 -B ../Tools/cargo_lan_test.py
 python3 -B ../Tools/mounted_transfer_test.py
 python3 -B ../Tools/build_stock_test.py
 ```
-
-To check a completed expedition across releases, point `FERN_P48` at the old build and run `python3 -B ../Tools/p48_save_test.py`. To reopen mounted saves from P4.7, set `FERN_P47` to that executable and run `python3 -B ../Tools/p47_save_test.py`. Use fresh temporary saves for these tests.
 
 The follower test stages two tames at the starter gate in a disposable test world. Two guests then exercise individual and group orders, blocked movement and recovery under server control.
 
@@ -370,10 +371,7 @@ This is the same script used by [GitHub Actions](.github/workflows/release.yml).
 
 The build reads the GitHub tag or a local version tag on the current commit. Untagged builds use the Godot project version. For example, `v0.1.13` produces both ZIPs and `SHA256SUMS.txt` under `Builds/v0.1.13/`. Each ZIP contains `VERSION.txt`. The optional `--version v0.1.13` asserts the expected version. A mismatch fails the build before compilation. Use the [release script](docs/REPOSITORY.md#desktop-releases) to update the game and create the matching Git tag.
 
-Two extra checks need resources outside the default headless build. Combine their flags when both are available.
-
-- `--menu-test` exercises the graphical menu on a display using a disposable save.
-- `--migration-tests` runs all historical save checks. Set absolute executable paths in `FERN_P1`, `FERN_P2`, `FERN_P3`, `FERN_P4`, `FERN_P44` through `FERN_P49`, `FERN_P410` and `FERN_P411`. For example, `FERN_P410` points to P4.10.
+Add `--menu-test` to exercise the graphical menu on a display using a disposable save.
 
 ### Export desktop builds
 
@@ -388,9 +386,11 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 
 ## Where to work
 
-The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are in `Game/Session/WorldSessions.cs`, `WorldStore.cs` and `WorldCatalog.cs`. Format 8 keeps the original generator in `Game/World/Wilderness.cs`. For formats 9 and 10, see `Continents.cs` for the land mask, spawn selection and biome sampling, `WorldTiles.cs` for terrain and edits, and `Game/Session/Streaming.cs` for tile lifetime. The opening encounters and supplies come from `Habitat.cs`. Outside the starting area, `WoodlandTiles.cs` and `WoodlandForage.cs` use independent tile seeds and natural heights. Preserve the layout for each save version when changing generation.
+The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are in `Game/Session/WorldSessions.cs`, `WorldStore.cs` and `WorldCatalog.cs`. See `Continents.cs` for the land mask, spawn selection and biome sampling, `WorldTiles.cs` for terrain and edits, and `Game/Session/Streaming.cs` for tile lifetime. The opening supplies come from `Habitat.cs`. The bounded valley in `Game/World/Wilderness.cs` now only frames art studies. Outside the starting area, `WoodlandTiles.cs` and `WoodlandForage.cs` use independent tile seeds and natural heights. Raise `RecordFormat.Version` when a change to generation would move the ground under a saved world.
 
-The player view covers four tiles in each direction. One more ring is retained on reversal. The host also keeps collision near other players and animals. Ordinary movement loads one pending tile per physics tick, nearest first. Arrival and reload fill the immediate view synchronously. Only changed heights are stored, keyed by the two signed 32-bit vertex coordinates packed into a 64-bit integer. The exploration distance does not increase the saved terrain size. Construction and edits still count towards the existing save and network size limits.
+`Game/Session/Wildlife.cs` holds the spawn table and region sizes. A new species or biome starts with a row there. `Population.cs` runs the loop, picks gathering places and gives animals a body near players. Spawn rolls depend on the world seed, the region and a saved counter, so a reload cannot reroll one. Scenarios that need a fixed cast call `StageWildlife` in `Staging.cs`.
+
+The player view covers four tiles in each direction. One more ring is retained on reversal. The host also keeps collision near other players and every animal that has a body. Ordinary movement loads one pending tile per physics tick, nearest first. Arrival and reload fill the immediate view synchronously. Only changed heights are stored, keyed by the two signed 32-bit vertex coordinates packed into a 64-bit integer. The exploration distance does not increase the saved terrain size. Construction and edits still count towards the existing save and network size limits.
 
 World sampling is procedural in every direction. The scene uses single-precision coordinates with a safety limit of ±8,388,608 m per axis. Precision degrades well before this limit. Long-range sailing would need a floating origin or equivalent coordinate handling.
 
@@ -408,6 +408,7 @@ World sampling is procedural in every direction. The scene uses single-precision
 | Game/Session/CoastKit.cs | Recipe quantities, names, interaction ranges, durations, recovery rates and save validation |
 | Game/Session/Meadow.cs, Herd.cs and FieldInteraction.cs | Resource sites, discovery, individual persistence, behavior and interaction prompts |
 | Game/Session/Cargo.cs and Hauling.cs | Mass, carrying capacity, individual pack transactions, construction debits and refunds |
+| Game/Session/Wildlife.cs and Population.cs | Spawn table, regions, refills and waking distant animals |
 | Game/Session/Hunt.cs, Rescue.cs and DangerState.cs | Roaming, pursuit, committed lunges, aid, injury deadlines and gear caches |
 | Game/Session/Drill.cs and Game/UI/DangerHud.cs | Practice island, threat cues and casualty markers |
 | Game/Art/RaptorVisual.cs and Game/Audio/CoastAudio.cs | Hunter animation and positional sound |

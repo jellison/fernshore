@@ -37,7 +37,7 @@ public partial class Expedition {
         FaceOff(new(-2,-2.35f),2.95f);
         Hunt.Target=PlayerId;State("windup",Windup);
         await Until(()=>Hunt.Mode=="recover",90);
-        Check(Hunt.Mode=="recover"&&!Hunt.Struck&&Health==100&&hunter.Position.Z< -3&&!See(Walker.Position),
+        Check(Hunt.Mode=="recover"&&!Hunt.Struck&&Health==100&&hunter.Position.Z< -3&&!See(hunters[0],Walker.Position),
             "A closed gate stops a committed lunge and shields the player");
 
         var trail=new Vector2(Land.Trail(-43),-43);

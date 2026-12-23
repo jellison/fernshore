@@ -176,7 +176,7 @@ public partial class Expedition {
         Check(Hunt.Health.Hp==0&&Hunt.Mode=="distracted"&&Hunt.Target==null,
             "Four spear hits break the hunt and drive off the Utahraptor");
         var saved=RecordFormat.Decode<DiskWorld>(RecordFormat.Encode(DiskImage()));
-        Check(RecordFormat.Valid(saved.State)&&saved.State.Frame.Danger.Hunter.Health.Hp==0,
+        Check(RecordFormat.Valid(saved.State)&&saved.State.Frame.Danger.Hunters.Single().Health.Hp==0,
             "Spear equipment and wild health survive save serialization");
         Tap(Key.V);await Step(24);
         var wild=herd[0];

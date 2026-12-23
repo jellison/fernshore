@@ -31,13 +31,18 @@ WOODLAND SURVIVAL
   Walk straight ahead about 30 m to reach the shore. You can wade
   in the shallows. Turn around to explore inland.
   The terrain loads as you move. Leave a chest behind, travel a few
-  hundred meters and return to check your camp. Existing saves keep
-  their original landscapes. Choose New world to try a coastal start.
+  hundred meters and return to check your camp. Worlds saved by earlier
+  builds do not open in this version. Choose New world to start.
 
   Start on foot with an empty bag. Where to go and what to build are
-  up to you. Each seed changes the terrain, trees, clearings, supplies,
-  grazers and the initial predator location. There is no marked trail
-  or objective arrow. The compass still gives you directions.
+  up to you. Each seed changes the terrain, trees, clearings, supplies
+  and wildlife. There is no marked trail or objective arrow. The
+  compass still gives you directions.
+
+  Parasaurs live in groups of three to five across the woodland. Some
+  areas are busy and some are nearly empty. If your start is quiet,
+  keep walking. New animals move in slowly after you tame several from
+  one area. They never appear close to a player or a building.
   Use H for controls or H then J for optional field notes.
 
   E gathers nearby plants and loose resources. C opens known recipes.
@@ -269,9 +274,10 @@ PRACTICE A RESCUE   /   CLASSIC ONLY
 
 THE UTAHRAPTOR
 
-  Wild animals start in seeded clearings. When a chase ends they
-  explore from wherever they stopped. An animal can wander back into
-  an old clearing by chance. Luring it away can buy time for your camp.
+  Hunters live alone, but there is more than one and you may meet two
+  at once. When a chase ends, wild animals explore from wherever they
+  stopped and can wander back by chance. Luring a hunter away can buy
+  time for your camp.
 
   The Utahraptor can chase wild Parasaurs. Watch where they run and
   listen for their calls. The hunter outruns a sprinting person. Two
@@ -284,11 +290,11 @@ THE UTAHRAPTOR
   its heads before feeding again. If the hunter interrupts your offer,
   you keep the flower, the animal's trust and its taming quality.
 
-  • To divert it, get within 24 m on foot and press Z to whistle. Run
-    away from your animal. In co-op, a friend can move in to give aid.
-    Alone, sprint for cover and change direction out of sight. The
-    hunter searches near the last place it saw you or heard your
-    whistle. Stay hidden for at least 3 seconds before circling back.
+  • To divert it, get within 24 m on foot and press Z to whistle. Every
+    hunter in range comes to you. Run away from your animal. In co-op,
+    a friend can move in to give aid. Alone, sprint for cover and change
+    direction out of sight. The hunter searches near the last place it
+    saw you or heard your whistle. Stay hidden for at least 3 seconds before circling back.
   • To dodge, face the hunter with the mouse. As it commits to a lunge,
     hold A or D and tap Ctrl to step across its path. It lunges straight
     ahead. Ctrl with no movement key steps backward. On a mount, steer

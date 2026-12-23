@@ -11,6 +11,7 @@ public partial class Expedition
         int count=0;
         void Check(bool ok,string message){Expect(ok,message);count++;}
         Rebuild(11209,true,"Flight");
+        StageWildlife();
         SetPause(false);
         await Step(4);
         var takeoff=Walker.Position;

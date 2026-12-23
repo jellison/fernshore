@@ -276,7 +276,7 @@ class Wiki:
             kind, image, stats = "Creature", entry["image"], creature["stats"]
             body = "".join(self.section(*section) for section in creature["sections"])
             if key == "parasaur":
-                extra += '<h3>Herd markings</h3><div class="coats">' + "".join(
+                extra += '<h3>Coats</h3><p>Every animal has its own name and one of these coats.</p><div class="coats">' + "".join(
                     f'<figure>{img(f"coat{i}.webp",animal)}<figcaption>{escape(animal)}</figcaption></figure>'
                     for i, animal in enumerate(self.f.Names)) + '</div>'
             extra += img(creature["scene"], entry["name"]+" in the woodland", "photo", True)

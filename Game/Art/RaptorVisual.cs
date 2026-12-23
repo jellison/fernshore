@@ -96,7 +96,7 @@ public partial class RaptorVisual : Node3D
         phase=(phase+Min(travel/stride,dt*2.6f))%1f;
         turn=Approach(turn,reset||dt<=0?0:Clamp(swivel/(dt*5.9f),-1,1),14);
         lag=Approach(lag,turn,7);
-        scan=Approach(scan,action switch{"patrol" or "return"=>.12f,"distracted"=>.39f,_=>0},7);
+        scan=Approach(scan,action switch{"patrol"=>.12f,"distracted"=>.39f,_=>0},7);
         lower=Approach(lower,action=="distracted"?1:0,6);
         if(Ground!=null){
             float Y(float x,float z){

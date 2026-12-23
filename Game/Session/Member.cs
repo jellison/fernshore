@@ -77,7 +77,7 @@ public partial class Expedition
         body.AddChild(visual);
         var person=new Member(id,body,visual);
         if(sleeping.Remove(id,out var prior))person.Apply(prior);
-        else if(Land.ShoreStart){person.Angle=LandingYaw;person.Look=-.075f;}
+        else if(Land.Continental){person.Angle=LandingYaw;person.Look=-.075f;}
         if(!IsGuest)EnsureSpace(person);
         players.Add(id,person);
         return person;

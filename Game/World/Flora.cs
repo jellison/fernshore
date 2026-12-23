@@ -303,6 +303,9 @@ public partial class Flora : Node3D
             At(.04f*x,.04f*z)*1.76f + At(.098f*z+13,.098f*x+7)*.66f;
     }
 
+    // Tree cover before any tile is loaded. Negative ground is open.
+    internal float Cover(float x,float z)=>_grove.Density(x,z);
+
     private void Place(Form form, float x, float z, float size,
         float radius = 0, float height = 0, float? angle = null)
     {
