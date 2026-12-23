@@ -24,7 +24,7 @@ public partial class Expedition {
             for(int i=0;i<4000;i++){
                 var p=Land.Landing+Vector2.FromAngle(rng.NextSingle()*Mathf.Tau)*(lo+(hi-lo)*rng.NextSingle());
                 if(Math.Abs(p.X)>105 || Math.Abs(p.Y)>105 || Land.Height(p.X,p.Y)<.8f || Trees.Blocked(p.X,p.Y,2.4f) ||
-                    WildNear(p,gap) || Math.Abs(Land.Height(p.X+2,p.Y)-Land.Height(p.X,p.Y))>1)continue;
+                    WildNear(p,gap) || Land.Steep(p,2,.5f))continue;
                 return p;
             }
             throw new InvalidOperationException("No staging ground on "+Seed);

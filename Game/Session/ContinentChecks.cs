@@ -117,7 +117,9 @@ public partial class Expedition
         long trunk=nearbyTrees.OrderBy(i=>Trees.TreePose(i).Origin.DistanceTo(Walker.Position))
             .First(i=>Flat(Trees.TreePose(i).Origin).DistanceTo(far)>8);
         var tree=ForestTree(trunk);
-        var stance=Xz(tree)+Vector2.Down*1.7f;
+        // Stand on whichever side has room. The ground may drop away on some.
+        var stance=Enumerable.Range(0,16).Select(i=>Xz(tree)+Vector2.Down.Rotated(i*Mathf.Tau/16)*1.7f)
+            .First(p=>ClearFor(me,p,.5f) && !Land.Steep(p,.5f) && Math.Abs(Land.Height(p.X,p.Y)-Land.Height(tree.X,tree.Z))<.6f);
         MoveTo(stance);await Step(3);
         await AimAt(Surface(Xz(tree),1));
         Check(plant?.Id==tree.Id,"A distant Alderfall tree is selectable by its persistent ID");

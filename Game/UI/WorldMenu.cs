@@ -64,6 +64,7 @@ public partial class WorldMenu : Control {
             worlds=Game.Catalog(out var issue);first=0;
             if(issue!=null)Feedback(issue,true);
             else if(Game.MissingEntries>0)Feedback("Some saves could not be read. Their files are intact.",true);
+            else if(next==Page.Home && Newest==null && worlds.Count>0)Feedback("Earlier worlds no longer open. Load world lists them.");
         }
         if(next==Page.New){
             string stem="Fern Hollow",initial=stem;int i=1;
@@ -74,7 +75,9 @@ public partial class WorldMenu : Control {
             HostEntry.Show();HostEntry.GrabFocus();
         }
     }
-    bool Taken(string name)=>worlds.Any(w=>string.Equals(w.Name,name,StringComparison.OrdinalIgnoreCase));
+    // A name is free again once the world that held it is retired.
+    WorldEntry Newest=>worlds.Find(w=>!w.Retired);
+    bool Taken(string name)=>worlds.Any(w=>!w.Retired && string.Equals(w.Name,name,StringComparison.OrdinalIgnoreCase));
     void Back(){
         if(Game.Connecting){Game.DisconnectSession();return;}
         if(page==Page.Pause)Game.ResumeSession();
@@ -124,7 +127,10 @@ public partial class WorldMenu : Control {
         }
         Game.RequestExit();
     }
-    void Load(WorldEntry world)=>Start("Opening world…",()=>Game.LoadSession(world));
+    void Load(WorldEntry world){
+        if(world.Retired)Feedback(RetiredWorldException.Reason,true);
+        else Start("Opening world…",()=>Game.LoadSession(world));
+    }
     void Turn(int count){
         if(first+count<0||first+count>=worlds.Count)return;
         first+=count;targets.Clear();hover=null;QueueRedraw();
@@ -175,12 +181,12 @@ public partial class WorldMenu : Control {
         DrawPolyline(new Vector2[]{new(a-7,b-7),new(a,b),new(a-7,b+7)},c,2,true);
     }
     void Button(string id,string text,float top,Action action,bool primary=false,string sub=null,
-                float width=374,float left=0,bool small=false,string hint=null){
+                float width=374,float left=0,bool small=false,string hint=null,bool faded=false){
         bool hot=hover==id;
         float h=small?52:sub!=null?78:56;
         var r=new Rect2(x+left,y+top,width,h);
         targets.Add((r,id,action));
-        var fg=primary?ink:hot?gold:paper;
+        var fg=primary?ink:faded?new Color(sage,.75f):hot?gold:paper;
         if(primary)Fill(r,hot?new Color("ffda9a"):gold);
         else if(small||hot||sub!=null) Fill(r,hot?new Color("37534fe8"):new Color("274743c9"));
         float inset=primary||small||sub!=null?20:5;
@@ -188,7 +194,7 @@ public partial class WorldMenu : Control {
         Label(text,left+inset,mid+(sub==null?7:-2),small?18:22,fg,bold,width-inset-(hint==null?42:145));
         if(sub!=null)Label(sub,left+inset,mid+23,16,primary?new Color("34504b"):sage,regular,width-inset-41);
         if(hint!=null)Label(hint,left+width-(sub==null?47:134),mid+(sub==null?6:-3),15,sage,regular,129);
-        else if(!small&&(primary||hot||sub!=null))Arrow(r.End.X-23,r.GetCenter().Y,fg);
+        else if(!small&&!faded&&(primary||hot||sub!=null))Arrow(r.End.X-23,r.GetCenter().Y,fg);
     }
     void Backdrop(){
         if(Game.AtTitle){
@@ -216,12 +222,11 @@ public partial class WorldMenu : Control {
         DrawLine(new(x,y+198),new(x+378,y+198),new Color(gold,.50f),1,true);
         DrawColoredPolygon(new Vector2[]{new(x+382,y+198),new(x+391,y+194),new(x+400,y+198),new(x+391,y+202)},gold);
         float row=236;
-        if(worlds.Count>0){
-            var last=worlds[0];
+        if(Newest is {} last){
             Button("continue","Continue",row,()=>Load(last),true,last.Name+"   ·   Seed "+last.Seed,400);
             row+=101;
         }
-        Button("new","New world",row,()=>Open(Page.New),worlds.Count==0,width:400);row+=64;
+        Button("new","New world",row,()=>Open(Page.New),Newest==null,width:400);row+=64;
         Button("load","Load world",row,()=>Open(Page.Load),width:400);row+=64;
         Button("join","Join LAN game",row,()=>Open(Page.Join),width:400);row+=74;
         DrawLine(new(x,y+row),new(x+400,y+row),new Color(sage,.26f));
@@ -278,8 +283,9 @@ public partial class WorldMenu : Control {
             var w=worlds[i];
             string kind=w.Continental?"Continent":"Classic coast";
             string details=$"{kind}   ·   Seed {w.Seed}   ·   {w.Tames} tame{(w.Tames==1?"":"s")}   ·   {w.Pieces} piece{(w.Pieces==1?"":"s")}";
+            if(w.Retired)details="Made before the land changed   ·   Can't be opened   ·   File kept";
             Button("slot"+(i-first),w.Name,211+(i-first)*86,()=>Load(w),false,details,567,
-                hint:w.SavedUtc.ToLocalTime().ToString("MMM d, HH:mm"));
+                hint:w.SavedUtc.ToLocalTime().ToString("MMM d, HH:mm"),faded:w.Retired);
         }
         Button("back","Back",645,Back,width:180);
         if(first>0) Button("prev","Previous",645,()=>Turn(-PerPage),width:129,left:300,small:true);

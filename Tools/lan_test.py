@@ -36,7 +36,7 @@ def conserved(camp):
             "Stack or part identity was duplicated")
 
 
-FORMAT = 12  # RecordFormat.Version
+FORMAT = 13  # RecordFormat.Version
 
 
 class Client:

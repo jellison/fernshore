@@ -1,6 +1,8 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 
 public partial class Flora
 {
@@ -48,26 +50,83 @@ public partial class Flora
         _grove=new Grove(seed);
         _phase=new Random(seed^0x1FE427B).NextSingle()*120-60;
         CreateLibrary();
+        StartRocks(seed);
+    }
+
+    // Tiles being planted on other threads, beside the survey of their ground.
+    // The node exists from the start but nothing in the engine sees it until
+    // Grow adds it, and planting only fills in its lists.
+    private readonly Dictionary<Vector2I,(Flora Section,Task<bool> Ready)> _nursery=new();
+
+    internal void Foresee(IReadOnlyCollection<Vector2I> keys,int seed,Coast land,bool draw)
+    {
+        land.Foresee(keys,draw);
+        foreach(var key in new List<Vector2I>(_nursery.Keys))
+            if(!keys.Contains(key) && _nursery.Remove(key,out var stale))stale.Section.Free();
+        foreach(var key in keys)
+        {
+            if(_sections.ContainsKey(key) || _nursery.ContainsKey(key))continue;
+            var section=Sow();
+            _nursery.Add(key,(section,land.After(key,ground=>section.Sprout(key,seed,ground,_grove,_phase,draw))));
+        }
+    }
+    public override void _Notification(int what)
+    {
+        if(what!=NotificationPredelete)return;
+        foreach(var (section,_) in _nursery.Values)section.Free();
+        _nursery.Clear();
+    }
+
+    private Flora Sow()=>new(){_library=_library,_shapes=_shapes,_outcrop=_outcrop};
+
+    // A pure function of the seed. It must not call the engine.
+    private bool Sprout(Vector2I key,int seed,Coast.Survey ground,Grove grove,float phase,bool draw)
+    {
+        _rng=new Random(unchecked(seed ^ (key.X*73856093) ^ (key.Y*19349663)));
+        _height=ground.Height;
+        int left=key.X*Coast.Tile,top=key.Y*Coast.Tile;
+        Trees(left,top,grove,ground);
+        PlaceRocks(key,seed,ground);
+        if(!draw)return true;
+        EdgePlants(seed,ground);
+        Details(left,top,left+Coast.Tile,top+Coast.Tile,phase,grove.Density,ground.Clear,null,ground.OnFace);
+        return true;
+    }
+
+    // Footprints of all trunks and solid rocks in a tile, loaded or not.
+    internal List<Vector3> SolidsIn(Vector2I key,int seed,Coast.Survey ground)
+    {
+        var section=Sow();
+        section.Sprout(key,seed,ground,_grove,_phase,false);
+        var found=section._obstacles.Values.SelectMany(b=>b).Distinct().Select(o=>new Vector3(o.X,o.Z,o.Radius)).ToList();
+        section.Free();
+        return found;
     }
 
     internal void Grow(Vector2I key,int seed,Coast land,List<Segment> buildings,bool draw)
     {
-        var section=new Flora {
-            _library=_library,
-            _rng=new Random(unchecked(seed ^ (key.X*73856093) ^ (key.Y*19349663))),
-            _height=(x,z)=>land.WorldHeight(x,z,true),
-            _solids=new StaticBody3D { CollisionLayer=2,CollisionMask=0 }
-        };
+        Flora section;
+        if(_nursery.Remove(key,out var ahead))
+        {
+            section=ahead.Section;
+            ahead.Ready.GetAwaiter().GetResult();
+        }
+        else
+        {
+            section=Sow();
+            section.Sprout(key,seed,land.GroundAt(key.X*Coast.Tile,key.Y*Coast.Tile),_grove,_phase,draw);
+        }
         _sections.Add(key,section);
-        AddChild(section);
-        section.AddChild(section._solids);
-        int left=key.X*Coast.Tile,top=key.Y*Coast.Tile;
-        section.Trees(left,top,_grove,land);
+        section._solids=new StaticBody3D { CollisionLayer=2,CollisionMask=0 };
+        section.Embody();
+        section.EmbodyRocks();
         if(draw)
         {
-            section.Details(left,top,left+Coast.Tile,top+Coast.Tile,_phase,_grove.Density,land.Clear,null);
+            section.DrawRocks();
             section.DrawBatches();
         }
+        section.AddChild(section._solids);
+        AddChild(section);
         section._height=land.Height;
         land.AlignFlora(section);
         foreach(var part in buildings)section.Cover(part.Site,1);
@@ -81,7 +140,7 @@ public partial class Flora
         section.QueueFree();
     }
 
-    private void Trees(int left,int top,Grove grove,Coast land)
+    private void Trees(int left,int top,Grove grove,Coast.Survey land)
     {
         // Insetting a jittered candidate in its own cell leaves a pack-width
         // passage even across tile edges. No neighbouring load order matters.
@@ -95,14 +154,17 @@ public partial class Flora
             float y=_height(x,z);
             if(y<.6f || land.Clear(x,z))continue;
             float density=grove.Density(x,z),roll=Pick(0,1);
-            if(roll<.07f+.05f*Math.Max(0,-density))
-                Place(_rng.Next(2)==0?Form.Boulder:Form.Granite,x,z,Pick(.52f,1.22f),.87f,.84f);
-            else if(y>=1.8f && roll<.56f+.53f*density)
+            // Leave some cells open. Rockery fills the space between the trees.
+            if(roll<.07f+.05f*Math.Max(0,-density))continue;
+            if(y>=1.8f && roll<.56f+.53f*density)
             {
+                // Roll for the tree first, so that a rejected one moves no other.
                 bool broad=grove.Density(z,-x)+Pick(-.62f,.62f)>.30f+.035f*(y-12);
                 var kind=broad?(Form)_rng.Next((int)Form.Oak,(int)Form.Birch+1)
                               :(Form)_rng.Next((int)Form.Pine,(int)Form.Fir+1);
-                Place(kind,x,z,Pick(.65f,1.35f),broad?.31f:.23f,broad?4.1f:6.7f);
+                float size=Pick(.65f,1.35f),turn=Pick(0,MathF.Tau),girth=broad?.31f:.23f;
+                if(!land.SolidGround(x,z,girth*size))continue;
+                Place(kind,x,z,size,girth,broad?4.1f:6.7f,turn);
             }
         }
     }

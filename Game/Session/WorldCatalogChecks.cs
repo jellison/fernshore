@@ -21,7 +21,7 @@ public static class WorldCatalogChecks
         bool Refused(Action operation)
         {
             try { operation(); }
-            catch (InvalidDataException) { return true; }
+            catch (Exception ex) when (ex is InvalidDataException or RetiredWorldException) { return true; }
             return false;
         }
         var dir=Directory.CreateTempSubdirectory("fernshore-catalog-");
@@ -87,30 +87,78 @@ public static class WorldCatalogChecks
             Check(reopened.UnreadableCount==2 && usable.Count==2 && usable.First().Id==b &&
                 reopened.ListWorlds().Count==2 && reopened.UnreadableCount==2,
                 "The catalog ignores retired coast files and counts only damaged playable slots");
-            var retired=first with {State=first.State with {World=RecordFormat.Id(),Version=RecordFormat.Oldest-1}};
-            string old=RecordFormat.Encode(retired);
-            File.WriteAllText(FileFor(retired.State.World),old);
-            Check(reopened.ListWorlds().Count==2 && reopened.UnreadableCount==3 &&
-                Refused(()=>reopened.ReadNamed(retired.State.World)) && Refused(()=>reopened.Write(retired)) &&
-                File.ReadAllText(FileFor(retired.State.World))==old,
-                "A world from an earlier build is listed as unreadable and its file is left alone");
+            // Continents from before the land changed. The files themselves are sound.
+            var plain=new System.Text.Json.JsonSerializerOptions{DefaultIgnoreCondition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull};
+            var kept=new Dictionary<string,(byte[] Bytes,DateTime Written)>();
+            void Leave(string path,string text)
+            {
+                File.WriteAllText(path,text);
+                File.SetLastWriteTimeUtc(path,time);
+                kept[path]=(File.ReadAllBytes(path),File.GetLastWriteTimeUtc(path));
+            }
+            bool Untouched()=>kept.All(f=>File.ReadAllBytes(f.Key).SequenceEqual(f.Value.Bytes) && File.GetLastWriteTimeUtc(f.Key)==f.Value.Written);
+            var retired=new List<DiskWorld>();
+            foreach(int version in new[]{10,11,12})
+            {
+                var past=first with {SavedUtc=time.AddYears(1),State=first.State with {World=RecordFormat.Id(),Version=version,WorldName="Old "+version}};
+                retired.Add(past);
+                // Up to format 11 every animal was written out in full.
+                Leave(FileFor(past.State.World),version<12?System.Text.Json.JsonSerializer.Serialize(past,plain):RecordFormat.Encode(past));
+                Leave(FileFor(past.State.World)+".bak","backup "+version);
+            }
+            var listed=reopened.ListWorlds();
+            Check(listed.Count==5 && reopened.UnreadableCount==2 && listed.Take(2).All(w=>!w.Retired) && listed[0].Id==b &&
+                listed.Skip(2).All(w=>w.Retired && w.Continental) &&
+                retired.All(w=>listed.Exists(e=>e.Id==w.State.World && e.Name==w.State.WorldName)),
+                "Earlier continents stay in the list, marked as retired and below every world that opens");
+            bool Reported(Action open)
+            {
+                try { open();return false; }
+                catch (RetiredWorldException ex) { return ex.Message==RetiredWorldException.Reason; }
+            }
+            Check(retired.All(w=>Reported(()=>reopened.ReadNamed(w.State.World)) &&
+                Reported(()=>reopened.Read(listed.Find(e=>e.Id==w.State.World)))),
+                "Continents from formats 10, 11 and 12 refuse to open and say why");
+            Check(retired.All(w=>Refused(()=>reopened.Write(w)) &&
+                Refused(()=>reopened.Write(w with {State=w.State with {Version=RecordFormat.Version,Revision=w.State.Revision+1}}))) && Untouched(),
+                "Nothing can be saved over a retired continent, and its file and backup are left alone");
+
             Check(Refused(()=>reopened.Read(latest)) && Refused(()=>reopened.Write(later)) &&
                 File.ReadAllText(FileFor(a))=="{broken" && File.Exists(FileFor(a)+".bak"),
                 "Damaged primary files and backups survive failed reads and writes");
-            // A world from the previous format spells out every animal. It opens as
-            // it is and takes the current form with its next save.
-            var plain=new System.Text.Json.JsonSerializerOptions{DefaultIgnoreCondition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull};
-            var eleven=first with {State=first.State with {World=RecordFormat.Id(),Version=11}};
-            string written=System.Text.Json.JsonSerializer.Serialize(eleven,plain);
-            File.WriteAllText(FileFor(eleven.State.World),written);
-            var opened=reopened.ReadNamed(eleven.State.World);
+            // The classic coast never changed, so it still opens from formats 11
+            // and 12 and takes the current form with its next save.
             string Animals(DiskWorld w)=>System.Text.Json.JsonSerializer.Serialize(w.State.Frame,plain);
-            Check(opened.State.Version==RecordFormat.Version && opened.State.Frame.Herd.Length>0 && Animals(opened)==Animals(eleven) &&
-                opened.State.Regions.SequenceEqual(eleven.State.Regions,EqualityComparer<RegionState>.Create((x,y)=>
-                    x.At==y.At && x.Capacity==y.Capacity && x.Turn==y.Turn)),"A format 11 world opens with the same animals and regions");
-            reopened.Write(opened);
-            Check(Animals(reopened.ReadNamed(eleven.State.World))==Animals(eleven) &&
-                new FileInfo(FileFor(eleven.State.World)).Length<written.Length*.8,"Saving it again keeps every animal in a smaller file");
+            var herd=first with {State=first.State with {WorldName=null,Regions=null,Terrain=new(),
+                Frame=first.State.Frame with {Danger=new(),
+                Herd=first.State.Frame.Herd.Take(4).Select((h,i)=>{
+                    // The same animals, brought onto the smaller map.
+                    var copy=RecordFormat.Decode<HerdPose>(RecordFormat.Encode(h));
+                    copy.Region=null;copy.Call??=i;copy.Pos=copy.Home=copy.Destination=new Point(20+6*i,5,-12);
+                    return copy;}).ToArray()}}};
+            foreach(int version in new[]{11,12})
+            {
+                int seed=700+version;
+                var classic=herd with {State=herd.State with {World=RecordFormat.Id(),Seed=seed,Version=version}};
+                string file=Path.Combine(root,$"survival-{seed}.json");
+                string text=version<12?System.Text.Json.JsonSerializer.Serialize(classic,plain):RecordFormat.Encode(classic);
+                File.WriteAllText(file,text);
+                var row=reopened.ListWorlds().Find(w=>w.Id==classic.State.World);
+                var opened=reopened.Read(row);
+                Check(!row.Retired && !row.Continental && opened.State.Version==RecordFormat.Version &&
+                    opened.State.Frame.Herd.Length==classic.State.Frame.Herd.Length && opened.State.Frame.Herd.Length>0 &&
+                    Animals(opened)==Animals(classic) && File.ReadAllText(file)==text,
+                    $"A format {version} classic coast opens with the same animals");
+                reopened.Write(opened);
+                Check(Animals(reopened.Read(seed,true))==Animals(classic) && File.ReadAllText(file+".bak")==text,
+                    $"Saving it again keeps every animal, and the format {version} file as a backup");
+            }
+            var ancient=herd with {State=herd.State with {World=RecordFormat.Id(),Seed=710,Version=RecordFormat.Oldest-1}};
+            string relic=Path.Combine(root,"survival-710.json");
+            File.WriteAllText(relic,RecordFormat.Encode(ancient));
+            Check(!reopened.ListWorlds().Exists(w=>w.Id==ancient.State.World) && reopened.UnreadableCount==3 &&
+                Refused(()=>reopened.Read(710,true)) && File.ReadAllText(relic)==RecordFormat.Encode(ancient),
+                "A classic coast from before format 11 is counted as unreadable and left alone");
             return n;
         }
         finally { dir.Delete(true); }

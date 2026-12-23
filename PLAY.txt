@@ -31,9 +31,15 @@ WOODLAND SURVIVAL
   Walk straight ahead about 30 m to reach the shore. You can wade
   in the shallows. Turn around to explore inland.
   The terrain loads as you move. Leave a chest behind, travel a few
-  hundred meters and return to check your camp. A world from the build
-  before this one opens, but land you have already visited keeps its
-  few animals. Start a New world to meet the larger herds everywhere.
+  hundred meters and return to check your camp.
+
+  Inland, the ground steps up and down between levels. Rock faces are
+  too steep to climb or jump on foot or on a mount. Every level has a
+  way up. Follow the foot of the face until the ground slopes. Trees
+  and boulders never stand on the ways. Some areas have no faces.
+
+  Continents made before the land changed can't be opened. Load world
+  still lists them and leaves their files alone. Classic coasts open.
 
   Start on foot with an empty bag. Where to go and what to build are
   up to you. Each seed changes the terrain, trees, clearings, supplies
@@ -69,7 +75,7 @@ YOUR FIRST TOOLS
 
 CLASSIC WORLDS
 
-  Load world lists continents, earlier woodlands and classic coasts.
+  Load world lists continents and classic coasts.
   Only classic coasts have fixed landmarks. Only classic
   Survival has the optional 24-timber route and N bearing. Sections
   mentioning the beach or paths north refer to those
@@ -99,7 +105,8 @@ FROM EMPTY HANDS TO A SADDLE
   compass can point you to the next supply. On woodland seeds, explore
   near the clearing and look for the resource prompts.
 
-  1   Gather 2 Driftwood and 2 Flint with E. Collect blue reeds for
+  1   Gather 2 Driftwood and 2 Flint with E. Flint is blue and sharp.
+      The tan rocks around it are scenery. Collect blue reeds for
       Fiber. Press C, then 6 for a flint axe and 7 for a Stone hammer.
       In Inventory, assign the hammer to a slot. Close with Tab.
       Your group learns recipes by discovering the materials.
@@ -514,5 +521,7 @@ Modular buildings support one storey. Place a single roof tile on
 each cell you want to shelter.
 
 New worlds load more terrain as you travel. Deep water blocks walkers and
-mounts. Earlier woodlands and classic coasts keep their boundaries. If a
-follower gets caught on a rock, guide it around in smaller steps or ride it clear.
+mounts. Classic coasts keep their boundaries. Rock faces also stop animals.
+Followers do not look for the way around a face. Lead them along the slope
+you use yourself. If one gets caught on a rock or a face, guide it around in
+smaller steps or ride it clear.

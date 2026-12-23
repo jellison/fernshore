@@ -98,7 +98,7 @@ public partial class Expedition
         foreach(var center in new[]{orig,Land.Landing}) {
             for(int ring=1;ring<=16;ring++)for(int j=0;j<16;j++) {
                 var p=center+Vector2.FromAngle(j*Tau/16)*ring*1.8f;
-                if(ClearFor(u,p,.42f)){u.Body.Position=Surface(p,.045f);return;}
+                if(ClearFor(u,p,.42f) && !Land.Steep(p,.42f)){u.Body.Position=Surface(p,.045f);return;}
             }
         }
     }

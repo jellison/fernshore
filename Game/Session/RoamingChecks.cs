@@ -106,7 +106,9 @@ public partial class Expedition {
             chosen.DistanceTo(Flat(grazer.State.Home.Vec()))>12,"A partly fed grazer walks locally after fleeing and keeps its trust");
         var before=grazer.State.Destination;
         Reload();
-        Check(herd[0].State.Mood=="roam"&&herd[0].State.Destination==before,
+        // Animals wake in the order of the regions they stand in.
+        var resumed=herd.Single(b=>b.State.Id==grazer.State.Id).State;
+        Check(resumed.Mood=="roam"&&resumed.Destination==before,
             "A save made mid-walk keeps the displaced grazer's destination");
         return passed;
     }

@@ -100,6 +100,14 @@ Inspect the staged files under `Builds/Forage/`. Copy the GLB to `Game/World/` a
 
 `ForageArt.cs` swaps the mesh on an existing site. Gate prompts on `Gatherable` because depleted sites remain visible. The server keeps the original deadlines, yields and tool checks. Every successful chop and live gathering edit can start a short burst within 24 m, up to eight at a time. Save restoration and join snapshots skip this effect. `Cuttings.cs` uses one MultiMesh per burst and at most 32 pieces. Recreate the six positional cues with `python3 Tools/gather_audio.py` using the Python standard library.
 
+## Rocks
+
+Rocks should look worth mining from a distance. Build them as **a block split by a few flat fractures**, then break the bedding away in places. Beds vary in thickness and share one slope. Slabs lose whole corners and overhang where a bed is soft, because they may be seen from below against a rock face. Keep the stone warm tan with cool shade so that it never competes with blue Flint. Shape and broad planes of tone carry the weathering, over faint level streaks, some iron stain and a darker damp base. Pale lichen forms a few solid, ragged patches near upper edges and leaves most of the rock bare. Avoid outlined rings, evenly spaced dots, level stacks of boxes and cones on a wide plinth.
+
+`RockShape.cs` generates 81 shapes: 36 boulders, 18 knee-high rocks, nine flat slabs and 18 small stones. `Rockery.cs` gives each group of 3 × 3 tiles its own shapes, so one shape is at least two tiles from its next use outside its own tile. Each rock adds its own turn, proportions, stain and lichen from its ID. Collision is the convex hull of the visible vertices, so it bridges broken ledges. Rocks that block are at least 0.65 m tall. The rest are at most 0.40 m tall and can be walked through. Check changes at eye level from 2, 8 and 25 m in both sun and shade, and look up at the slabs from close to the ground.
+
+Faces between levels should read as **broken outcrops of the same stone**. `Heath.gdshader` paints the bare ground with the colors and strata of `Rock.gdshader`, so change both together. `FaceRocks.cs` sets slabs and blocks into each face at the foot, half way up and along the rim, and lets the upper ones lean. Ways up stay grassy with rock at their sides, so that a player can pick them out from below. Check a face from its foot, from the rim and in shade. Long bare stretches between slabs still look like a wall.
+
 ## Field gear and first aid
 
 ![Dropped pouch and recovery kit beside a Parasaur with a fitted neck dressing](Recovery.jpg)

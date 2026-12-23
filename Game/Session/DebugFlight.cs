@@ -66,11 +66,7 @@ public partial class Expedition
         float y=Land.Height(p.X,p.Y);
         if(y<.05f)return false;
         // Reject a cliff edge or an abrupt cut from the leveling tool.
-        for(int i=0;i<4;i++){
-            var edge=p+Vector2.FromAngle(i*Mathf.Pi/2)*.48f;
-            if(Math.Abs(Land.Height(edge.X,edge.Y)-y)>.42f)return false;
-        }
-        return true;
+        return !Land.Steep(p,.48f,.875f);
     }
 
     void LandFlight()

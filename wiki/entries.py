@@ -7,6 +7,7 @@ def items(f):
         "wood": ("Material", "Look for loose, crossed branches in the starting glade. Pick them up by hand. "
                  "Chopping standing trees gives [timber], a separate building material."),
         "stone": ("Material", "Look for angular blue-grey rocks on the ground. Search higher ground in mixed groves. "
+                  "The tan boulders and stones all over the woodland are not Flint and cannot be picked up. "
                   "Pair Flint with [wood] for a set of basic tools."),
         "reed": ("Material", "Gather the blue reed heads. They often grow in dips. Save at least one Fiber in your own "
                  "bag with a [bloom] for [rescue]. Quick stash can put your spare Fiber in a chest."),
@@ -218,15 +219,19 @@ def guides(f, pieces, items):
              "and supplies load as you travel. Walk along the shore "
              "or head inland. You can wade in the shallows, but deeper water stops you and your mount. "
              "Your buildings, leveled ground and felled forest trees persist when you return."),
+            ("Finding a way up", "Inland, the ground rises in levels. Rock faces between them are too steep to "
+             "climb or jump, on foot or on a mount. Every level has a way up. Follow the foot of the face until the "
+             "ground slopes. Trees and boulders never stand on these ways. A follower does not look for its own way "
+             "around a face, so lead it along the slope or ride it."),
             ("Solo debug flight", f"Every build has flight for now. Press `{f.flightKey}` on foot "
              "in solo play to explore the coast or cross the ocean. The world keeps running. See [controls] for "
              "movement and landing. Saves made in flight resume on foot on the last clear ground you flew over. "
              "Animals appear only within about 128 m of the ground below you, so fly low to look for herds. "
              "Land before hosting or joining a game."),
             ("Seeds and saves", "Each named world has its own character, bag, structures and tames. Reusing a seed "
-             "in the same version repeats the landscape. A world from the build before this one opens, but land you "
-             "have already visited keeps its few animals. Start a new world to meet larger herds everywhere. Continue resumes your latest local save. "
-             "Load world keeps your earlier landscapes, including [classic] coasts. Choose New world for a coastal "
+             "in the same version repeats the landscape. Continue resumes your latest local save. "
+             "Load world lists your continents and [classic] coasts. Continents made before the land changed "
+             "can't be opened. They stay in the list and their files are kept. Choose New world for a coastal "
              "start. Press `F5` to save or choose Save game in the `Esc` menu."),
             ("Host a session", "In a world open `Esc`, then World & co-op and Host this world. Friends choose Join LAN game "
              "and enter your local address. Only use a trusted private network. TCP port 27417 has no authentication "

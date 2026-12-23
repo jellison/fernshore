@@ -4,7 +4,15 @@ using System.IO;
 using System.Linq;
 
 public sealed record WorldEntry(string Id, string Name, int Seed, bool Continental,
-    DateTime SavedUtc, double Seconds, int Tames, int Pieces);
+    DateTime SavedUtc, double Seconds, int Tames, int Pieces, bool Retired=false);
+
+// A continent from before its land was reshaped. The file is sound and stays
+// where it is, but this version cannot open it.
+public sealed class RetiredWorldException(DiskWorld save) : IOException(Reason)
+{
+    public const string Reason="Made before the land changed. Can't be opened. File kept.";
+    public DiskWorld World => save;
+}
 
 public sealed partial class WorldStore
 {
@@ -46,11 +54,12 @@ public sealed partial class WorldStore
     static WorldEntry Describe(DiskWorld save)
     {
         var s=save.State;
-        bool alive(string id) => s.Frame.Danger?.Wounds.GetValueOrDefault(id)?.Stage!="dead";
-        int tames=s.Frame.Herd?.Count(a=>a.Trait!=null && alive(a.Id))??0;
-        if (s.Frame.Dino is {} starter && alive(starter.Id)) tames++;
+        bool alive(string id) => s.Frame.Danger?.Wounds?.GetValueOrDefault(id)?.Stage!="dead";
+        int tames=s.Frame?.Herd?.Count(a=>a.Trait!=null && alive(a.Id))??0;
+        if (s.Frame?.Dino is {} starter && alive(starter.Id)) tames++;
         return new WorldEntry(s.World,s.WorldName??$"Survival · {s.Seed}",s.Seed,
-            s.WorldName!=null,save.SavedUtc,s.Frame.Seconds,tames,s.Camp.Parts.Length);
+            s.WorldName!=null,save.SavedUtc,s.Frame?.Seconds??0,tames,s.Camp?.Parts?.Length??0,
+            s.Version!=RecordFormat.Version);
     }
 
     // Read only primary save files. Opening a menu never converts a save,
@@ -77,6 +86,11 @@ public sealed partial class WorldStore
                         throw new InvalidDataException("World filename mismatch.");
                     entries.Add(Describe(save));
                 }
+                catch (RetiredWorldException ex) when (named && RecordFormat.IsId(ex.World.State.World) &&
+                    Path.GetFileName(NamedPath(ex.World.State.World))==name)
+                {
+                    entries.Add(Describe(ex.World));
+                }
                 catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
                 {
                     UnreadableCount++;
@@ -85,7 +99,7 @@ public sealed partial class WorldStore
         }
         Scan(root,false);
         if (Directory.Exists(WorldsPath)) Scan(WorldsPath,true);
-        return entries.OrderByDescending(w=>w.SavedUtc)
+        return entries.OrderBy(w=>w.Retired).ThenByDescending(w=>w.SavedUtc)
             .ThenBy(w=>w.Name,StringComparer.OrdinalIgnoreCase).ThenBy(w=>w.Id,StringComparer.Ordinal).ToList();
     }
 }
