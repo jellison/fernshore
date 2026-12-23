@@ -69,7 +69,7 @@ Choose **New world** to play on a continent. The seed fixes the coastline first.
 
 The playtest targets landmasses roughly 2–4 km across. You start facing the water in a level clearing about **30 m from shore**. Walk straight ahead to reach the shallows. Turn around to explore inland. You can wade about half a meter deep. Deeper water stops walkers and mounts until water travel is available.
 
-Inland, the ground rises and falls in levels of about six meters. The faces between them are too steep to climb on foot or on a mount, and you cannot jump up them. Every level has a way up. Follow the foot of a face until you find the slope. Trees, boulders and supplies stay off these ways. Between 15 and 21% of the inland tiles we measured have no face, so there is open ground for a camp. Followers and wild animals do not plan a way around a face yet.
+Inland, the ground rises and falls in levels of about six meters. The faces between them are too steep to climb on foot or on a mount, and you cannot jump up them. Every level has a way up. Follow the foot of a face until you find the slope. Trees, boulders and supplies stay off these ways. Between 15 and 21% of the inland tiles we measured have no face, so there is open ground for a camp. Animals use the same ways. A follower finds its own way round to you, up to about 170 m. The Utahraptor runs round a face if that takes it about seven seconds or less. Otherwise it paces and leaves. A wild Parasaur turns down food that it can't walk to.
 
 Terrain, vegetation and supplies load in 32 m squares as you move. On returning, you should find the same trees, buildings, leveled ground and harvest timers. To test this, build near shore, walk several hundred meters inland, then retrace your steps. Try saving and continuing while away from the starting clearing.
 
@@ -170,7 +170,7 @@ Press **V** to see your character on foot. Hold **W** and change pace with **Alt
 
 The Utahraptor lifts its head to warn, lowers it before a strike and lands in a recovery pose. Watch its head when deciding when to dodge. Wild Parasaurs come in four coats and each one keeps its own name and markings. Look for the head dip that invites a feeding attempt. Walk in too close and the animal lifts its crest.
 
-Breaking line of sight briefly pauses a warning. Stay hidden for more than 0.35 seconds and the warning ends. Once the chase begins, duck behind a wall or a large rock and change direction. The hunter searches near the last place it saw you or heard your whistle. Stay out of sight for more than 2.2 seconds to end the chase. A solid obstacle can stop a lunge.
+Breaking line of sight briefly pauses a warning. Stay hidden for more than 0.35 seconds and the warning ends. Once the chase begins, duck behind a wall or a large rock and change direction. The hunter searches near the last place it saw you or heard your whistle. Stay out of sight for more than 2.2 seconds to end the chase. This does not count while the hunter is on its way round a rock face. A solid obstacle can stop a lunge.
 
 ## Ride a Parasaur
 
@@ -252,6 +252,7 @@ From `Game`, run the following to check streaming, sample 42 seeds, exercise the
 ```sh
 "$GODOT" --headless --fixed-fps 60 -- --verify --continents-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --terrain-only
+"$GODOT" --headless --fixed-fps 60 -- --verify --faces-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --rocks-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --wildlife-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --flight-only
@@ -398,11 +399,15 @@ The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are
 
 `Relief.cs` gives continents their levels. Neighboring points of a 58 m lattice each stand on a level, and the ways between them are kept at a slope anything can climb before faces are cut, so no level can be shut off. Tiles are prepared on worker threads in `WorldTiles.cs` and `WoodlandTiles.cs`. Only meshes, colliders and bodies are made on the main thread. Code that needs the ground should ask `Coast` for `Steep`, `NearFace` or `NearPath` instead of comparing two heights. `FaceRocks.cs` builds ledges into the faces.
 
+`Game/Session/Footing.cs` finds the way round for followers, hunters and wild animals coming to feed. It measures the room at every half metre of the loaded ground as it is now, with trunks, rocks, buildings and hoe work, and knows nothing about how the ways were made. The classic coast uses it too. Searches count steps instead of time, so a world plays the same on any machine, and all of them together get a fixed number of steps per tick. `TrailRoute.cs` still handles gates, neighbors and short detours.
+
 `Game/Session/Wildlife.cs` holds the spawn table and region sizes. A new species or biome starts with a row there. `Population.cs` runs the loop, picks gathering places and gives animals a body near players. Spawn rolls depend on the world seed, the region and a saved counter, so a reload cannot reroll one. Scenarios that need a fixed cast call `StageWildlife` in `Staging.cs`.
 
 The player view covers four tiles in each direction. One more ring is retained on reversal. The host also keeps collision near other players and every animal that has a body. Ordinary movement loads one pending tile per physics tick, nearest first. Arrival and reload fill the immediate view synchronously. Only changed heights are stored, keyed by the two signed 32-bit vertex coordinates packed into a 64-bit integer. The exploration distance does not increase the saved terrain size. Every discovered animal is saved, at about 110 bytes each while nobody has touched it (see `WildRow` in `Records.cs`). An hour of fast flight in a straight line finds about 28,000 animals and saves in 3 MB. The limits are 512 MB and two million animals.
 
 `--verify --terrain-only` maps 33 hectares around the landing on three seeds with every trunk and rock in place. It checks that a dinosaur can reach all of it and that nothing stands on the ways between levels. A player and a ridden Parasaur then go up and down 12 of these ways and run at 12 faces.
+
+`--verify --faces-only` tries followers, hunters, food and grazers at faces on the same three seeds. The faces are picked by a fixed die, so a failure names the spot and does not call for a better one.
 
 World sampling is procedural in every direction. The scene uses single-precision coordinates with a safety limit of ±8,388,608 m per axis. Precision degrades well before this limit. Long-range sailing would need a floating origin or equivalent coordinate handling.
 

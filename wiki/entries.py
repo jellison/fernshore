@@ -100,6 +100,9 @@ def creatures(f):
                  f"Stand on foot within {f.WatchDistance} m in clear sight for {f.WatchSeconds} seconds and feed one "
                  "[bloom] with `E`. If everyone steps away, watch progress pauses while the wake timer keeps running. "
                  f"Resilient cuts exhaustion from {f.fatigue} to {f.resilient} seconds."),
+                ("Near a rock face",
+                 "A wild animal only accepts food it can walk to. If you stand above or below it, the offer is turned down "
+                 "and you keep the flower. Meet it on its own level."),
                 ("Trust and quality",
                  "To switch from feeding to darts, face the animal and press `G` to end feeding. This clears trust "
                  "and leaves spent flowers and lost quality behind. Moving during an offer or letting a sleeper wake "
@@ -125,6 +128,10 @@ def creatures(f):
                  "you may meet two at once. Each one hunts for "
                  "itself. A whistle draws every hunter within range that has not started its leap. They cannot be "
                  "tamed and never leave for good, so an area where you tame many Parasaurs can fill with hunters."),
+                ("Rock faces",
+                 "A hunter cannot climb a face, but it knows the way round. If that takes it only a few seconds, it runs there "
+                 "and comes at you on your own level. If the way is long, it paces for a moment and leaves. "
+                 "A ledge buys time to see where the slope is. It is not a safe place on its own."),
                 ("Surviving a lunge",
                  f"A warning lasts {f.Warning} seconds. When its head drops you have a {f.Windup}-second windup before "
                  f"a straight {f.Leap}-second leap. Hold `A` or `D` and tap `Ctrl` to dodge sideways. On a mount, steer "
@@ -221,8 +228,9 @@ def guides(f, pieces, items):
              "Your buildings, leveled ground and felled forest trees persist when you return."),
             ("Finding a way up", "Inland, the ground rises in levels. Rock faces between them are too steep to "
              "climb or jump, on foot or on a mount. Every level has a way up. Follow the foot of the face until the "
-             "ground slopes. Trees and boulders never stand on these ways. A follower does not look for its own way "
-             "around a face, so lead it along the slope or ride it."),
+             "ground slopes. Trees and boulders never stand on these ways. Animals use them too. A follower "
+             "finds its own way round to you, even after you drop down a face. If the way is too long or blocked, it "
+             "waits and the tracker shows `No way round` or `Path blocked`. Go back and lead it, or ride it."),
             ("Solo debug flight", f"Every build has flight for now. Press `{f.flightKey}` on foot "
              "in solo play to explore the coast or cross the ocean. The world keeps running. See [controls] for "
              "movement and landing. Saves made in flight resume on foot on the last clear ground you flew over. "
