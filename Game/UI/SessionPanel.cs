@@ -239,7 +239,8 @@ public partial class FieldGuide
     }
     private void Footer(){
         if(Game.Wilderness){
-            Ink(Online?"The world stays live during co-op.":Game.DisplayName+"    ·    Autosave every 30 seconds",body,17,cx,Top+551,muted,true,false);
+            Ink("Rock faces can't be climbed. There is always a way round.",body,17,cx,Top+535,parchment,true,false);
+            Ink(Online?"The world stays live during co-op.":Game.DisplayName+"    ·    Autosave every 30 seconds",body,16,cx,Top+561,muted,true,false);
             Button(34,579,240,"Esc   Resume",()=>Game.SetPause(false),true);
             Button(293,579,256,"World & co-op",()=>Page(true));
             Button(568,579,262,"Game menu",()=>Game.PauseMenu());
