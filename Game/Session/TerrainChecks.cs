@@ -127,6 +127,55 @@ public partial class Expedition
         }
     }
 
+    // The foot of a face, the rim above it, and the way round between them.
+    sealed record Climb(Vector2 Foot,Vector2 Rim,Vector2 Up,List<Vector2> Way);
+
+    List<Climb> FindClimbs(WalkMap map,int count,Random rng,float apart=45)
+    {
+        var climbs=new List<Climb>();
+        for(int tries=0;tries<60000 && climbs.Count<count;tries++)
+        {
+            var p=map.Corner+new Vector2(rng.NextSingle(),rng.NextSingle())*(map.Side-1)*WalkMap.Pitch;
+            if(p.DistanceTo(map.Corner+Vector2.One*(map.Side-1)*.25f)>250 || !Land.GroundAt(p.X,p.Y).OnFace(p.X,p.Y))continue;
+            var up=Land.GroundAt(p.X,p.Y).Rise(p).Normalized();
+            Vector2? Stand(Vector2 way){
+                for(float d=1.5f;d<8;d+=.5f)if(map.Piece[map.Near(p+way*d)]==1)return map.At(map.Near(p+way*d));
+                return null;
+            }
+            if(up==default || Stand(-up) is not {} foot || Stand(up) is not {} rim)continue;
+            float rise=Land.Height(rim.X,rim.Y)-Land.Height(foot.X,foot.Y);
+            if(rise<4 || climbs.Exists(c=>c.Foot.DistanceTo(foot)<apart))continue;
+            if(map.Route(foot,rim,170) is {} way)climbs.Add(new(foot,rim,up,way));
+        }
+        return climbs;
+    }
+
+    // Steer the camera along the way with W held, as a player would.
+    async Task<string> WalkWay(WalkMap map,CharacterBody3D body,List<Vector2> way)
+    {
+        Input.ActionPress("walk_w");
+        int at=0,still=0;
+        var last=Flat(body.Position);
+        string stuck=null;
+        for(int tick=0;tick<60*120;tick++)
+        {
+            var here=Flat(body.Position);
+            while(at<way.Count-1 && here.DistanceTo(way[at])<.6f)at++;
+            // Look ahead, but only where the straight line there is open.
+            for(int k=Math.Min(at+4,way.Count-1);k>at;k--)
+                if(Enumerable.Range(1,12).All(i=>map.Open[map.Near(here.Lerp(way[k],i/12f))])){at=k;break;}
+            if(here.DistanceTo(way[^1])<.8f)break;
+            SetCamera(Face(way[at]-here),-.05f);
+            await Step();
+            if(tick%60!=59)continue;
+            still=here.DistanceTo(last)<.25f?still+1:0;
+            last=here;
+            if(still>3){stuck=$"stuck at {body.Position} after {at} of {way.Count} toward {way[at]}";break;}
+        }
+        Input.ActionRelease("walk_w");await Step(8);
+        return stuck??(Flat(body.Position).DistanceTo(way[^1])<1.6f?null:$"ran out of time at {body.Position}");
+    }
+
     public async Task<int> CheckTerrain()
     {
         if(!IsTesting)throw new InvalidOperationException();
@@ -203,49 +252,10 @@ public partial class Expedition
         foreach(var b in herd.ToArray())RemoveBeast(b);
         foreach(var s in hunters.ToArray())RemoveHunter(s);
         for(int z=-12;z<=12;z++)for(int x=-12;x<=12;x++)regions[new(x,z)]=new RegionState{At=new(x,z)};
-        var climbs=new List<(Vector2 Foot,Vector2 Rim,Vector2 Up,List<Vector2> Way)>();
-        var rng=new Random(4021);
-        for(int tries=0;tries<60000 && climbs.Count<12;tries++)
-        {
-            var p=map.Corner+new Vector2(rng.NextSingle(),rng.NextSingle())*(map.Side-1)*WalkMap.Pitch;
-            if(p.DistanceTo(map.Corner+Vector2.One*(map.Side-1)*.25f)>250 || !Land.GroundAt(p.X,p.Y).OnFace(p.X,p.Y))continue;
-            var up=Land.GroundAt(p.X,p.Y).Rise(p).Normalized();
-            Vector2? Stand(Vector2 way){
-                for(float d=1.5f;d<8;d+=.5f)if(map.Piece[map.Near(p+way*d)]==1)return map.At(map.Near(p+way*d));
-                return null;
-            }
-            if(up==default || Stand(-up) is not {} foot || Stand(up) is not {} rim)continue;
-            float rise=Land.Height(rim.X,rim.Y)-Land.Height(foot.X,foot.Y);
-            if(rise<4 || climbs.Exists(c=>c.Foot.DistanceTo(foot)<45))continue;
-            if(map.Route(foot,rim,170) is {} way)climbs.Add((foot,rim,up,way));
-        }
+        var climbs=FindClimbs(map,12,new Random(4021));
+        var rng=new Random(77);
         Check(climbs.Count==12,$"{climbs.Count} faces of 4 m or more each have a way round within 170 m. The longest is {climbs.Max(c=>c.Way.Count)*.5f:0} m or more");
 
-        // Steer the camera along the way with W held, as a player would.
-        async Task<string> Follow(CharacterBody3D body,List<Vector2> way)
-        {
-            Input.ActionPress("walk_w");
-            int at=0,still=0;
-            var last=Flat(body.Position);
-            string stuck=null;
-            for(int tick=0;tick<60*120;tick++)
-            {
-                var here=Flat(body.Position);
-                while(at<way.Count-1 && here.DistanceTo(way[at])<.6f)at++;
-                // Look ahead, but only where the straight line there is open.
-                for(int k=Math.Min(at+4,way.Count-1);k>at;k--)
-                    if(Enumerable.Range(1,12).All(i=>map.Open[map.Near(here.Lerp(way[k],i/12f))])){at=k;break;}
-                if(here.DistanceTo(way[^1])<.8f)break;
-                SetCamera(Face(way[at]-here),-.05f);
-                await Step();
-                if(tick%60!=59)continue;
-                still=here.DistanceTo(last)<.25f?still+1:0;
-                last=here;
-                if(still>3){stuck=$"stuck at {body.Position} after {at} of {way.Count} toward {way[at]}";break;}
-            }
-            Input.ActionRelease("walk_w");await Step(8);
-            return stuck??(Flat(body.Position).DistanceTo(way[^1])<1.6f?null:$"ran out of time at {body.Position}");
-        }
         // Run straight at the face and keep jumping. Returns the height gained.
         int leaps=0;float fastest=0;
         async Task<float> Charge(CharacterBody3D body,Vector2 up,bool leap)
@@ -278,8 +288,8 @@ public partial class Expedition
             {
                 Stamina=1;
                 MoveTo(body,c.Foot);await Step(6);
-                if(await Follow(body,c.Way) is {} problem)trouble.Add(problem);else up++;
-                if(await Follow(body,Enumerable.Reverse(c.Way).ToList()) is {} other)trouble.Add("down: "+other);else down++;
+                if(await WalkWay(map,body,c.Way) is {} problem)trouble.Add(problem);else up++;
+                if(await WalkWay(map,body,Enumerable.Reverse(c.Way).ToList()) is {} other)trouble.Add("down: "+other);else down++;
                 MoveTo(body,c.Foot);await Step(6);
                 Stamina=1;
                 float rise=Land.Height(c.Rim.X,c.Rim.Y)-Land.Height(c.Foot.X,c.Foot.Y);
