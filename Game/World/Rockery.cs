@@ -14,9 +14,12 @@ public partial class Flora
     const int CobblesEach=3,StonesEach=4,CobbleBeds=7,CobblesPerBed=4,StrayStones=48;
     const int FirstCobble=Solids,FirstBed=FirstCobble+Solids*CobblesEach,
         FirstStone=FirstBed+CobbleBeds*CobblesPerBed,FirstStray=FirstStone+Solids*StonesEach,
-        // Rolls for whole groups follow the last slot here. See FaceRocks.cs for the rest.
-        FirstFace=FirstStray+StrayStones,Groups=FirstFace;
+        // See FaceRocks.cs for the rest.
+        FirstFace=FirstStray+StrayStones;
     internal const int RockSlots=FirstFace+FaceSolids+Scree;
+    // Rolls that belong to no single rock. A roll may never share its number
+    // with a rock, or the two would come out alike.
+    const int Groups=RockSlots,Edges=4096;
 
     private sealed class LaidRock
     {
@@ -69,7 +72,7 @@ public partial class Flora
         public float Unit()=>(Next()>>40)*(1f/(1<<24));
         public float In(float lo,float hi)=>lo+(hi-lo)*Unit();
         public int Below(int n)=>(int)((Next()>>33)*(ulong)n>>31);
-        public Vector2 Around(float lo,float hi)=>Vector2.FromAngle(Unit()*Tau)*In(lo,hi);
+        public Vector2 Around(float lo,float hi)=>Steady.FromAngle(Unit()*Tau)*In(lo,hi);
     }
 
     void StartRocks(int seed)
@@ -189,7 +192,7 @@ public partial class Flora
                 {
                     var p=center+roll.Around(0,i==0?2.5f:3+.32f*attempt);
                     // Mostly small, with an occasional giant.
-                    float size=slab?roll.In(2.7f,3.7f):1.05f+1.45f*Pow(roll.Unit(),i==0?1f:1.9f);
+                    float size=slab?roll.In(2.7f,3.7f):1.05f+1.45f*Steady.Pow(roll.Unit(),i==0?1f:1.9f);
                     var rock=Cut(ref roll,key,slot,slab?RockKind.Slab:RockKind.Boulder,p,size*(1-.022f*attempt));
                     if(Settle(rock))solids[slot]=rock;
                 }
@@ -242,7 +245,7 @@ public partial class Flora
         {
             var roll=new Roll(seed,key,slot);
             var p=Anywhere(ref roll,.2f);
-            if(roll.Unit()<.72f+.22f*Stony(p))Drop(ref roll,slot,RockKind.Stone,p,.11f+.24f*Pow(roll.Unit(),1.6f));
+            if(roll.Unit()<.72f+.22f*Stony(p))Drop(ref roll,slot,RockKind.Stone,p,.11f+.24f*Steady.Pow(roll.Unit(),1.6f));
         }
     }
 
@@ -265,7 +268,7 @@ public partial class Flora
         else if(rock.Solid)
         {
             float low=y;
-            for(int i=0;i<8;i++)low=Min(low,_height(x+.8f*rock.Reach*Cos(i*Tau/8),z+.8f*rock.Reach*Sin(i*Tau/8)));
+            for(int i=0;i<8;i++)low=Min(low,_height(x+.8f*rock.Reach*Steady.Cos(i*Tau/8),z+.8f*rock.Reach*Steady.Sin(i*Tau/8)));
             y=low;
         }
         else
@@ -285,7 +288,7 @@ public partial class Flora
         foreach(var item in _rocks)
         {
             if(!item.Rock.Solid || item.Rock.InFace)continue;
-            var roll=new Roll(seed,Rock.TileOf(item.Rock.Id),4096+item.Rock.Slot);
+            var roll=new Roll(seed,Rock.TileOf(item.Rock.Id),Edges+item.Rock.Slot);
             int count=2+roll.Below(4);
             for(int i=0;i<count;i++)
             {

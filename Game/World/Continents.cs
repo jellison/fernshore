@@ -58,11 +58,11 @@ public partial class Coast
     private void StartBySea()
     {
         var core=Core(0,0);
-        Landing=(Vector2I)(Vector2.FromAngle(PI*Hash(619,413))*(18+10*Hash(731,942)));
+        Landing=(Vector2I)(Steady.FromAngle(PI*Hash(619,413))*(18+10*Hash(731,942)));
         float best=float.PositiveInfinity;
         for(int i=0;i<16;i++)
         {
-            var dir=Vector2.FromAngle(PI*Hash(782,618)+i*Tau/16);
+            var dir=Steady.FromAngle(PI*Hash(782,618)+i*Tau/16);
             int r=800;
             for(;r<1980;r+=8)
             {

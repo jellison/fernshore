@@ -29,6 +29,7 @@ public partial class Expedition
         const int tiles=18,faces=4;
         int walks=0,walked=0,gaps=0,closed=0,near=0,caught=0,far=0,left=0,offers=0,refused=0,meals=0,fed=0,grazers=0,stuck=0,cornered=0,driven=0,standing=0;
         double pacing=0,longest=0;
+        int asked=0,late=0,slowest=0,busy=0;
         foreach(int seed in new[]{417,-72977,11209})
         {
             Rebuild(seed,true,"Ledger");SetPause(false);
@@ -140,6 +141,24 @@ public partial class Expedition
                     pacing=Math.Max(pacing,stood);
                 }
 
+            // A short way must not wait for long ones that are being looked for.
+            Clean();MoveTo(climbs[0].Foot);await Step(3);
+            var winding=climbs.Where(c=>c.Way.Count>170).ToArray();
+            foreach(int others in new[]{0,8,20})
+                foreach(var c in climbs.Where(c=>c.Way.Count<90).Take(2)){
+                    Footing.Quest Look(Vector2 a,Vector2 b)=>footing.Ask(new(){From=a,To=b,Room=DinoRadius,Limit=170,Near=3.1f,
+                        Meets=p=>ClearStride(p,b,null,.3f),Leaves=_=>true});
+                    var crowd=Enumerable.Range(0,others).Select(i=>Look(winding[i%winding.Length].Foot,winding[i%winding.Length].Rim)).ToArray();
+                    await Step(2);
+                    if(crowd.Count(q=>!q.Done)>=Math.Min(others,3))busy++;
+                    var quick=Look(c.Foot,c.Rim);
+                    int ticks=0;
+                    while(!quick.Done && ticks<600){await Step();ticks++;}
+                    asked++;slowest=Math.Max(slowest,ticks);
+                    if(ticks>8){late++;GD.Print($"NOTE  the way from {c.Foot} to {c.Rim} took {ticks} ticks behind {others} others   ·   {seed}");}
+                    foreach(var q in crowd)q.Dropped=true;
+                }
+
             // Leave a few grazers at the foot of a face for a minute, then
             // send a hunter after one with its back to the rock.
             foreach(var c in climbs.Take(faces))
@@ -179,6 +198,7 @@ public partial class Expedition
         Check(offers>=3 && refused==offers,$"A wild animal across a face turns down food it can't walk to, or walks there, in {refused} of {offers} offers");
         Check(meals>=8 && fed==meals,$"A wild animal on the same level comes and eats in {fed} of {meals} offers beside a face");
         Check(grazers>=24 && stuck==0 && standing==0,$"{grazers-stuck} of {grazers} grazers left at the foot of faces keep moving, and {standing} end up on one");
+        Check(asked>=18 && busy==asked && late==0,$"A short way is found within {slowest} ticks in {asked-late} of {asked} searches, with up to 20 long ones running");
         Check(driven>=4 && cornered==0,$"{driven-cornered} of {driven} grazers hunted against a face get away along it");
         return checks;
     }

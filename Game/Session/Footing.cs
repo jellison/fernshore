@@ -9,11 +9,16 @@ using static System.MathF;
 // and nothing here knows how the land was made. Only the authority uses it.
 //
 // A search costs steps, never time, so the same world gives the same answer on
-// any machine. Long ones share a fixed number of steps in each tick.
+// any machine. All of them share a fixed number of steps in each tick.
 sealed class Footing {
-    // One tick may spend this many steps. A search that is already running
-    // leaves the rest to short ones that can finish at once.
+    // One tick may spend this many steps. Searches from earlier ticks leave the
+    // rest to new ones, so that a short way is found as soon as it is asked for.
     const int StepsPerTick=2600,Continued=1700,MapCost=350;
+    // No number of long searches may hold up a short one. The search with the
+    // fewest steps so far goes next, a turn at a time, and the latest one also
+    // gets what is left of the tick while it is brief. The oldest has its own
+    // part of every tick, so long ones always get done as well.
+    const int Turn=300,Brief=4500,Oldest=600,Spares=3;
     const float Pitch=.5f;
     const int Row=(int)(Coast.Tile/Pitch),Shift=6;
     // Room is kept in centimetres up to this limit.
@@ -49,6 +54,9 @@ sealed class Footing {
     sealed class Desk {
         public Quest Job;
         public int X,Z,Stamp,Version,Spent;
+        // Everything the search has cost, including what it had to start over.
+        public int Used;
+        public bool Begun;
         public readonly Plot[] Maps=new Plot[Plots*Plots];
         public readonly float[] Cost=new float[Span*Span];
         public readonly int[] Seen=new int[Span*Span],Goal=new int[Span*Span];
@@ -60,10 +68,11 @@ sealed class Footing {
     readonly Flora trees;
     readonly Camp stock;
     readonly Dictionary<Vector2I,Plot> plots=new();
-    readonly Desk[] desks={new(),new(),new()};
-    readonly Queue<Quest> waiting=new();
+    // Searches in the order they were asked for, and desks nobody is using.
+    readonly List<Desk> running=new();
+    readonly Stack<Desk> idle=new();
     readonly Queue<int> pool=new();
-    int budget=StepsPerTick,turn;
+    int budget=StepsPerTick;
     public Footing(Coast ground,Flora flora,Camp camp){land=ground;trees=flora;stock=camp;}
 
     int Version=>unchecked(land.GroundVersion*31+stock.LayoutVersion*17+trees.CutVersion);
@@ -76,37 +85,42 @@ sealed class Footing {
     }
 
     public void Tick(){
+        foreach(var desk in running.FindAll(d=>d.Job.Dropped))Clear(desk);
         budget=Continued;
-        for(int i=0;i<desks.Length && budget>0;i++){
-            var desk=desks[turn++%desks.Length];
-            if(desk.Job!=null)Work(desk);
+        if(running.Count>0)Work(running[0],Oldest);
+        while(budget>0 && running.Count>0){
+            var next=running[0];
+            foreach(var desk in running)if(desk.Used<next.Used)next=desk;
+            Work(next,Turn);
         }
         budget=Math.Max(0,budget)+StepsPerTick-Continued;
-        Assign();
+        if(running.Count>0 && running[^1].Used<Brief)Work(running[^1],budget);
     }
     // Starts at once if this tick has steps left, so a short way is usually
     // there on return.
     public Quest Ask(Quest q){
-        waiting.Enqueue(q);
-        Assign();
+        var desk=Seat(q);
+        running.Add(desk);
+        Work(desk,budget);
         return q;
     }
     // An animal waiting for an answer to an offer cannot be told later.
     public Quest Now(Quest q){
-        var (kept,desk)=(budget,Array.Find(desks,d=>d.Job==null)??new Desk());
+        int kept=budget;
         budget=int.MaxValue;
-        desk.Job=q;Begin(desk);Work(desk);
+        Work(Seat(q),budget);
         budget=kept;
         return q;
     }
-    void Assign(){
-        while(budget>0 && waiting.TryPeek(out var q)){
-            if(q.Dropped){waiting.Dequeue();continue;}
-            var desk=Array.Find(desks,d=>d.Job==null || d.Job.Dropped);
-            if(desk==null)return;
-            waiting.Dequeue();
-            desk.Job=q;Begin(desk);Work(desk);
-        }
+    Desk Seat(Quest q){
+        if(!idle.TryPop(out var desk))desk=new();
+        desk.Job=q;desk.Used=0;desk.Begun=false;
+        return desk;
+    }
+    void Clear(Desk d){
+        d.Job=null;
+        running.Remove(d);
+        if(idle.Count<Spares)idle.Push(d);
     }
 
     // Whether there is room all along a line. The first steps don't count,
@@ -132,7 +146,7 @@ sealed class Footing {
 
     void Begin(Desk d){
         var q=d.Job;
-        d.Version=Version;d.Spent=0;d.Stamp+=2;d.Open.Clear();
+        d.Begun=true;d.Version=Version;d.Spent=0;d.Stamp+=2;d.Open.Clear();
         Array.Clear(d.Maps);
         var middle=(q.From+q.To)*.5f/Pitch;
         d.X=Mathf.RoundToInt(middle.X)-Span/2;d.Z=Mathf.RoundToInt(middle.Y)-Span/2;
@@ -188,15 +202,18 @@ sealed class Footing {
     static readonly (int X,int Z,float Cost)[] Side={
         (1,0,1),(-1,0,1),(0,1,1),(0,-1,1),(1,1,1.4142f),(1,-1,1.4142f),(-1,1,1.4142f),(-1,-1,1.4142f)};
 
-    void Work(Desk d){
+    // Search on until there is an answer or this many steps are gone.
+    void Work(Desk d,int steps){
+        int start=budget,stop=Math.Max(0,budget-steps);
+        if(budget>0)Search(d,stop);
+        d.Used+=start-budget;
+    }
+    void Search(Desk d,int stop){
         var q=d.Job;
-        if(q==null)return;
-        if(q.Dropped){d.Job=null;return;}
-        if(q.Done)return;
-        // Somebody built, dug or felled something. Look again from the start.
-        if(d.Version!=Version){Begin(d);if(d.Job==null)return;}
+        // Start, or start over if somebody built, dug or felled something.
+        if(!d.Begun || d.Version!=Version){Begin(d);if(q.Done)return;}
         int need=(int)Ceiling(q.Room*100);
-        while(budget>0){
+        while(budget>stop){
             if(!d.Open.TryDequeue(out int n,out _)){
                 // Ran out of ground within a few steps. It is walled in.
                 q.Sealed=d.Spent<400;
@@ -226,7 +243,7 @@ sealed class Footing {
             }
         }
     }
-    void End(Desk d){d.Job.Done=true;d.Job=null;}
+    void End(Desk d){d.Job.Done=true;Clear(d);}
 
     void Trace(Desk d,int n){
         var q=d.Job;

@@ -3,10 +3,24 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json.Nodes;
 
 // Only disposable copies of this sample reach the filesystem.
 public static class WorldCatalogChecks
 {
+    // Every value in a document, as its parent and its place there.
+    static List<(JsonNode Parent,string Key,int Index)> Nodes(JsonNode root)
+    {
+        var found=new List<(JsonNode,string,int)>();
+        void Visit(JsonNode node)
+        {
+            if(node is JsonObject o)foreach(var (key,value) in o){found.Add((o,key,-1));Visit(value);}
+            else if(node is JsonArray list)for(int i=0;i<list.Count;i++){found.Add((list,null,i));Visit(list[i]);}
+        }
+        Visit(root);
+        return found;
+    }
+
     public static int Run(DiskWorld sample)
     {
         if (sample.State.WorldName==null || !RecordFormat.Valid(sample.State))
@@ -123,6 +137,26 @@ public static class WorldCatalogChecks
                 Refused(()=>reopened.Write(w with {State=w.State with {Version=RecordFormat.Version,Revision=w.State.Revision+1}}))) && Untouched(),
                 "Nothing can be saved over a retired continent, and its file and backup are left alone");
 
+            // Nothing has checked a retired file, so any part of it may be missing.
+            string Damaged(int version,Func<HerdPose[],HerdPose[]> change,DangerState danger=null)
+            {
+                var save=retired[version-10];
+                save=save with {State=save.State with {World=RecordFormat.Id(),Frame=save.State.Frame with {
+                    Herd=change(save.State.Frame.Herd.Take(2).ToArray()),Danger=danger??save.State.Frame.Danger}}};
+                Leave(FileFor(save.State.World),System.Text.Json.JsonSerializer.Serialize(save,plain));
+                return save.State.World;
+            }
+            HerdPose Tame(string id)=>new(){Id=id,Trait="Contented"};
+            var hurt=new[]{Damaged(12,_=>new HerdPose[]{null}),Damaged(11,h=>h.Append(Tame(null)).ToArray()),
+                Damaged(12,h=>new[]{null,Tame(null),Tame(a)},new(){Wounds=null}),
+                Damaged(12,_=>new[]{Tame(a),Tame(b)},new(){Wounds=new(){[a]=null,[b]=new(){Stage="dead"}}})};
+            var shown=reopened.ListWorlds();
+            Check(shown.Count==9 && reopened.UnreadableCount==2 && shown[0].Id==b && Untouched() &&
+                hurt.Select(id=>shown.Find(w=>w.Id==id)).All(w=>w is {Retired:true}) &&
+                hurt.Select(id=>shown.Find(w=>w.Id==id).Tames).SequenceEqual(new[]{0,1,2,1}),
+                "A retired continent with damaged animals keeps its row and hides no other world");
+            foreach(string id in hurt){File.Delete(FileFor(id));kept.Remove(FileFor(id));}
+
             Check(Refused(()=>reopened.Read(latest)) && Refused(()=>reopened.Write(later)) &&
                 File.ReadAllText(FileFor(a))=="{broken" && File.Exists(FileFor(a)+".bak"),
                 "Damaged primary files and backups survive failed reads and writes");
@@ -159,6 +193,35 @@ public static class WorldCatalogChecks
             Check(!reopened.ListWorlds().Exists(w=>w.Id==ancient.State.World) && reopened.UnreadableCount==3 &&
                 Refused(()=>reopened.Read(710,true)) && File.ReadAllText(relic)==RecordFormat.Encode(ancient),
                 "A classic coast from before format 11 is counted as unreadable and left alone");
+            // Take every single value out of a save in turn, first by blanking it
+            // and then by leaving it out. The healthy world beside it stays.
+            string lone=Path.Combine(root,"alone");
+            using var narrow=new WorldStore(lone);
+            var small=first with {State=first.State with {World=RecordFormat.Id(),Regions=first.State.Regions?.Take(1).ToArray(),
+                Frame=first.State.Frame with {Danger=new(){Wounds=new(){[a]=new()}},
+                Herd=first.State.Frame.Herd.Take(2).Append(Tame(a)).ToArray()}}};
+            narrow.Write(second);
+            int broken=0,rowed=0,lost=0;
+            foreach(int version in new[]{12,RecordFormat.Version})
+            {
+                string victim=Path.Combine(lone,"worlds",small.State.World+".json");
+                string whole=System.Text.Json.JsonSerializer.Serialize(small with {State=small.State with {Version=version}},plain);
+                int nodes=Nodes(JsonNode.Parse(whole)).Count;
+                for(int i=0;i<nodes*2;i++)
+                {
+                    var json=JsonNode.Parse(whole);
+                    var (parent,key,index)=Nodes(json)[i/2];
+                    if(parent is JsonObject o){if(i%2==0)o[key]=null;else o.Remove(key);}
+                    else if(i%2==0)parent[index]=null;else ((JsonArray)parent).RemoveAt(index);
+                    File.WriteAllText(victim,json.ToJsonString());
+                    var rows=narrow.ListWorlds();
+                    broken++;
+                    if(rows.Exists(w=>w.Id==small.State.World))rowed++;
+                    if(rows.Count(w=>w.Id==b && !w.Retired)!=1 || rows.Count+narrow.UnreadableCount is not (1 or 2))lost++;
+                }
+            }
+            Check(broken>400 && rowed>broken/4 && lost==0,
+                $"{broken} saves with one value missing never hide the world beside them. {rowed} still have a row");
             return n;
         }
         finally { dir.Delete(true); }

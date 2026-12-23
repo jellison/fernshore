@@ -18,8 +18,36 @@ public partial class Expedition
         var view=GetViewport().GetCamera3D();
         var start=Seconds;
         var wildlife=RecordFormat.Encode(RecordHerd());
+        // The haze may only lift once there is distant land all round.
+        float near=view.Far,gap=float.PositiveInfinity;
+        void Watch(){if(Flying && HazeLifted)gap=Math.Min(gap,Land.HorizonGap(Flat(Walker.Position)));}
+        async Task Glide(int ticks){for(int i=0;i<ticks;i++){await Step();Watch();}}
+        async Task<bool> Lifts(){
+            ulong limit=Time.GetTicksMsec()+20000;
+            while(!HazeLifted && Time.GetTicksMsec()<limit)await Glide(1);
+            return HazeLifted;
+        }
         Tap(Key.F3);
         Check(Flying && view.Current,"F3 keeps the player camera");
+        bool waited=!HazeLifted && view.Far==near;
+        Tap(Key.F3);
+        bool dropped=!Flying && !HazeLifted && view.Far==near;
+        Tap(Key.F3);
+        Rebuild(8017,true,"Elsewhere");
+        SetPause(false);await Step(2);
+        var other=GetViewport().GetCamera3D();
+        dropped&=!Flying && !HazeLifted;
+        Tap(Key.F3);
+        Check(waited && dropped && await Lifts() && other.Far>FlightView && gap>=FlightView,
+            "Flight starts at once and shows the distance when it is ready, also after landing or changing worlds in between");
+        Rebuild(11209,true,"Flight");
+        StageWildlife();
+        SetPause(false);
+        await Step(4);
+        view=GetViewport().GetCamera3D();
+        takeoff=Walker.Position;start=Seconds;
+        wildlife=RecordFormat.Encode(RecordHerd());
+        Tap(Key.F3);
         Input.ActionPress("flight_up");await Step(61);Input.ActionRelease("flight_up");
         Check(Walker.Position.Y-takeoff.Y is >23 and <25 && Camera.Position.Y>takeoff.Y+24,
             "Space raises the player and camera at 24 m/s");
@@ -32,7 +60,7 @@ public partial class Expedition
             "Time advances and wildlife updates during flight");
 
         Input.ActionPress("run");Input.ActionPress("walk_w");
-        await Step(212);Input.ActionRelease("walk_w");Input.ActionRelease("run");
+        await Glide(212);Input.ActionRelease("walk_w");Input.ActionRelease("run");
         await Step(18);
         var remote=Flat(Walker.Position);
         var tile=Coast.TileAt(remote);
@@ -49,12 +77,13 @@ public partial class Expedition
         // Continue in the launch direction across the channel to actual land.
         Input.ActionPress("walk_w");
         int frames=0;
-        do {await Step(8);frames+=8;} while(frames<5600 && (Land.Height(Walker.Position.X,Walker.Position.Z)<3 ||
+        do {await Glide(8);frames+=8;} while(frames<5600 && (Land.Height(Walker.Position.X,Walker.Position.Z)<3 ||
             !CanLand(Flat(Walker.Position)) || !ClearStride(Flat(Walker.Position),Flat(Walker.Position+Facing*3),null,.5f)));
         Input.ActionRelease("walk_w");Input.ActionRelease("run");
         var destination=Flat(Walker.Position);
         Check(frames<5600 && !Land.Loaded.Contains(tile) && Land.Loaded.Contains(Coast.TileAt(destination)),
             $"Reached new land {destination.DistanceTo(Flat(takeoff)):0} m away by flying");
+        Check(HazeLifted && gap>=FlightView,$"The distant land has no gap within {FlightView:0} m anywhere on the way");
         var overLand=Snapshot(true);
         Check(RecordFormat.Valid(overLand) && Flat(overLand.Frame.Users.Single().Pos.Vec())==destination,
             "An airborne save follows the new continent");

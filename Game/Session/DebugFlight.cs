@@ -29,19 +29,26 @@ public partial class Expedition
         me.StepEnd=0;
         Walker.Velocity=Vector3.Zero;
         flightSavePoint=Walker.Position;
-        if(Land.Continental)
-        {
-            var lens=GetViewport().GetCamera3D();
-            walkingEnvironment=lens.Environment;
-            walkingFar=lens.Far;
-            var env=(Godot.Environment)Camera.Environment.Duplicate();
-            env.FogDepthBegin=60;
-            env.FogDepthEnd=1450;
-            lens.Environment=env;
-            lens.Far=1600;
-            Land.UpdateHorizon(Flat(Walker.Position));
-        }
+        ShowHorizon(Flat(Walker.Position));
         Hud.QueueRedraw();
+    }
+
+    // The haze stays as close as it is on foot until there is something behind
+    // it. That takes a moment, and flight does not wait for it.
+    const float FlightView=1450;
+    internal bool HazeLifted {get;private set;}
+    void ShowHorizon(Vector2 eye)
+    {
+        if(!Land.Continental || !Land.UpdateHorizon(eye,HazeLifted?FlightView:0) || HazeLifted)return;
+        var lens=GetViewport().GetCamera3D();
+        walkingEnvironment=lens.Environment;
+        walkingFar=lens.Far;
+        var env=(Godot.Environment)Camera.Environment.Duplicate();
+        env.FogDepthBegin=60;
+        env.FogDepthEnd=FlightView;
+        lens.Environment=env;
+        lens.Far=1600;
+        HazeLifted=true;
     }
 
     void StopFlight()
@@ -50,10 +57,14 @@ public partial class Expedition
         Flying=false;
         if(Land.Continental)
         {
-            var lens=GetViewport().GetCamera3D();
-            lens.Environment=walkingEnvironment;
-            lens.Far=walkingFar;
-            walkingEnvironment=null;
+            if(HazeLifted)
+            {
+                var lens=GetViewport().GetCamera3D();
+                lens.Environment=walkingEnvironment;
+                lens.Far=walkingFar;
+                walkingEnvironment=null;
+                HazeLifted=false;
+            }
             Land.ClearHorizon();
         }
         pitch=Math.Clamp(pitch,-1.32f,1.10f);
@@ -115,7 +126,7 @@ public partial class Expedition
         float floor=Math.Max(0,Land.Height(p.X,p.Z));
         p.Y=Math.Clamp(p.Y,floor+.12f,Land.Continental?600:105);
         Walker.Position=p;
-        if(Land.Continental)Land.UpdateHorizon(Flat(p));
+        ShowHorizon(Flat(p));
         // Saves load on foot, even when an autosave occurs high over open sea.
         if(CanLand(Flat(p)))flightSavePoint=Surface(Flat(p),.045f);
     }

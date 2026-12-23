@@ -22,7 +22,7 @@ public partial class Coast
         PathHalf=3.2f, PathCore=2.4f, PathSide=2.6f, Junction=6, Cliffs=-.5f, Smooth=.44f, Skew=1.2f;
     // Steeper than this and a loaded animal is not expected to climb it.
     internal const float Climbable=.74f;
-    private static readonly float SkewCos=Cos(Skew), SkewSin=Sin(Skew);
+    private static readonly float SkewCos=Steady.Cos(Skew), SkewSin=Steady.Sin(Skew);
 
     private sealed class Patch
     {
@@ -49,8 +49,8 @@ public partial class Coast
     {
         _survey++;
         float turn=PI*Hash(3301,-877);
-        _ax=Cos(turn)*Spacing;_az=Sin(turn)*Spacing;
-        _bx=Cos(turn+Skew)*Spacing;_bz=Sin(turn+Skew)*Spacing;
+        _ax=Steady.Cos(turn)*Spacing;_az=Steady.Sin(turn)*Spacing;
+        _bx=Steady.Cos(turn+Skew)*Spacing;_bz=Steady.Sin(turn+Skew)*Spacing;
         _inverse=1/(_ax*_bz-_az*_bx);
     }
     private Memo Recall()
@@ -148,8 +148,8 @@ public partial class Coast
             int k=(int)Floor(level/Step);
             if(level>=Tread(k))k++;
             if(Abs(level-Break(k))>.42f*(Tread(k)-Tread(k-1)))continue;
-            c.PassX[c.Passes]=p+.5f-Sin(Asin(1-2*u)/3);
-            c.PassZ[c.Passes++]=q+.5f-Sin(Asin(1-2*v)/3);
+            c.PassX[c.Passes]=p+.5f-Steady.Sin(Steady.Asin(1-2*u)/3);
+            c.PassZ[c.Passes++]=q+.5f-Steady.Sin(Steady.Asin(1-2*v)/3);
         }
         return c;
     }
