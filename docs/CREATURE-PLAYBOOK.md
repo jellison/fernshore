@@ -24,6 +24,10 @@ blender -b Models/Mosscrest.blend --python-exit-code 1 -P Tools/check_motion.py 
 
 [check_motion.py](../Tools/check_motion.py) reports foot slide and the lowest skin in each action. `--sheet` draws the poses side by side.
 
+## A unique emote, sometimes
+
+Some creatures, not all, get one proposed emote that shows personality. Mosscrest does a backflip. Thorncrest, a Triceratops concept in progress, rolls onto its back and waits for a belly scratch. The game has no emotes yet.
+
 ## Finish with a design sheet
 
 Every creature gets one in the same style, so they read as a set. This one is the reference.
