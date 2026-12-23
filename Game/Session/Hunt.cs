@@ -21,6 +21,19 @@ public partial class Expedition {
         // Short-lived sensory history belongs to the authority. If a chase is
         // restored behind cover, wait for sight or a call before moving again.
         public Vector2? LastPrey;
+        // A way round a face, with the next corner last. It is worked out again
+        // after a restore, like everything else here.
+        public readonly List<Vector2> Way=new();
+        public Footing.Quest Quest;
+        public Vector2 Toward;
+        public bool Open;
+        public double Look,Rough;
+        // Where the prey stood that it could not get to.
+        public Vector2? Shunned;
+        public void Forget(){
+            if(Quest!=null)Quest.Dropped=true;
+            Quest=null;Way.Clear();
+        }
         public Vector2 Pos=>Flat(Body.Position);
         public Vector2 Heading=>new(-Sin(State.Angle),-Cos(State.Angle));
         public bool Rushing=>State.Mode is "chase" or "windup" or "lunge";
@@ -61,7 +74,7 @@ public partial class Expedition {
         return s;
     }
     void RemoveHunter(Stalker s){
-        hunters.Remove(s);
+        s.Forget();hunters.Remove(s);
         island.RemoveChild(s.Body);s.Body.QueueFree();
     }
     void StartDanger(){
@@ -155,6 +168,7 @@ public partial class Expedition {
     void State(Stalker s,string mode,float time=0){
         var h=s.State;
         h.Mode=mode;h.Time=time;h.Blocked=0;h.RoamGoal=null;
+        s.Forget();s.Shunned=null;s.Look=0;
         if(mode=="warning"||mode=="windup")Cue(mode,s.Body.Position);
         if(mode=="lunge"){h.Struck=false;Cue("snap",s.Body.Position);}
         if(mode is "patrol" or "distracted"){
@@ -198,16 +212,86 @@ public partial class Expedition {
         var preferred=s.Heading.Rotated((rng.NextSingle()-.5f)*3.6f);
         float length=7+10*rng.NextSingle();
         float side=rng.Next(2)==0?1:-1;
-        for(int i=0;i<24;i++){
-            // Try both sides before turning around, then shorter paths in tight spaces.
-            int n=i%12;
-            var dir=preferred.Rotated(((n+1)/2)*(n%2==0?side:-side)*PI/6);
-            var at=here+dir*(i<12?length:3.5f);
-            if(!ClearStride(here,at,null,.62f))continue;
-            h.RoamGoal=new Point(Surface(at));
-            return at-here;
-        }
+        if(Stroll(s,preferred,length,side,12))return Flat(h.RoamGoal.Value.Vec())-here;
         h.Time=1.25f; // Recheck a blocked pen without scanning every frame.
+        return default;
+    }
+    // Pick a clear walk near this heading.
+    bool Stroll(Stalker s,Vector2 preferred,float length,float side,int turns){
+        var here=s.Pos;
+        for(int i=0;i<2*turns;i++){
+            // Try both sides before turning around, then shorter paths in tight spaces.
+            int n=i%turns;
+            var dir=preferred.Rotated(((n+1)/2)*(n%2==0?side:-side)*PI/6);
+            var at=here+dir*(i<turns?length:3.5f);
+            if(!ClearStride(here,at,null,.62f))continue;
+            s.State.RoamGoal=new Point(Surface(at));
+            return true;
+        }
+        s.State.RoamGoal=null;
+        return false;
+    }
+
+    // About seven seconds at a run. A hunter leaves prey that is farther round.
+    const float LongestHunt=70,HunterRoom=.62f;
+    enum Course { Open,Round,Unsure,None }
+    // A face stops a hunter as surely as it stops the player, so it takes the
+    // way round if there is one. Trees and walls are left to its footwork.
+    Course Approach(Stalker s,Vector2 to,float longest,out Vector2 next){
+        next=to;
+        var here=s.Pos;
+        bool look=Seconds>=s.Look;
+        if(look){
+            s.Look=Seconds+.1;
+            // A bank may be gentle enough and still have ledges built into it.
+            if(s.State.Blocked>.3f && ByFace(here))s.Rough=Seconds+6;
+            s.Open=ClearStride(here,to,null,.55f) && footing.Clear(here,to,.2f,1.2f) ||
+                s.Way.Count==0 && Seconds>=s.Rough && !Cliff(here,to,Coast.Climbable+.06f);
+            if(s.Open)s.Forget();
+        }
+        if(s.Open)return Course.Open;
+        var way=s.Way;
+        while(way.Count>0 && here.DistanceSquaredTo(way[^1])<.7f)way.RemoveAt(way.Count-1);
+        if(look && way.Count>1 && footing.Clear(here,way[^2],HunterRoom+.2f))way.RemoveAt(way.Count-1);
+        else if(look && way.Count>0 && !footing.Clear(here,way[^1],.5f))way.Clear();
+        if(s.Quest==null && (way.Count==0 || s.Toward.DistanceTo(to)>Max(3,.25f*here.DistanceTo(way[0])))){
+            s.Toward=to;
+            s.Quest=footing.Ask(new(){From=here,To=to,Room=HunterRoom,Limit=longest,Near=3.1f,
+                Meets=p=>ClearStride(p,to,null,.3f),Leaves=p=>StepsClear(here,p,.4f)});
+        }
+        if(s.Quest is {Done:true} found){
+            s.Quest=null;
+            if(found.Found){way.Clear();way.AddRange(found.Way);}
+            else if(way.Count==0)return Cliff(here,to)?Course.None:Course.Open;
+        }
+        if(way.Count==0)return Course.Unsure;
+        next=way[^1];
+        return Course.Round;
+    }
+    bool ByFace(Vector2 at){
+        for(int i=0;i<8;i++)
+            if(Land.Steep(at+Vector2.FromAngle(i*PI/4)*1.2f,.4f,Coast.Climbable))return true;
+        return false;
+    }
+    // Out of reach. Pace once below the prey, then turn and walk off.
+    void Abandon(Stalker s,Vector2 prey){
+        var h=s.State;
+        State(s,"distracted",8);
+        s.Shunned=prey;
+        h.RoamStep=h.RoamStep==int.MaxValue?1:h.RoamStep+1;
+        float side=h.RoamStep%2==0?1:-1;
+        Stroll(s,(prey-s.Pos).Normalized().Rotated(side*1.5f),4.5f,side,5);
+    }
+    // The rest of the time after giving up. An ordinary distraction stands.
+    Vector2 WalkOff(Stalker s){
+        var h=s.State;
+        if(h.RoamGoal is not {} goal)return default;
+        var leg=Flat(goal.Vec())-s.Pos;
+        if(leg.LengthSquared()>.64f && h.Blocked<.5f)return leg;
+        h.Blocked=0;
+        if(s.Shunned is not {} prey){h.RoamGoal=null;return default;}
+        s.Shunned=null;
+        Stroll(s,(s.Pos-prey).Normalized(),12,1,7);
         return default;
     }
     void Detect(Stalker s){
@@ -259,16 +343,22 @@ public partial class Expedition {
         void Turn(Vector2 dir,float rate){
             if(dir.LengthSquared()>.001f)h.Angle=Mathf.RotateToward(h.Angle,Face(dir),dt*rate);
         }
-        void Go(Vector2 diff,float speed){
+        void Go(Vector2 diff,float speed,bool charted=false){
             var heading=diff.Normalized();
+            // Don't run off a face or into one. Already on it, any way will do.
+            bool onFace=Land.Steep(here,.3f,1.1f);
             bool Clear(Vector2 dir){
+                float level=Land.Height(here.X,here.Y);
                 for(float step=.62f;step<Min(2.3f,diff.Length()+.05f);step+=.55f){
                     var at=here+dir*step;
+                    float rise=Land.Height(at.X,at.Y);
+                    if(Abs(rise-level)>1.1f*(step>.62f?.55f:.62f)+.05f && !onFace)return false;
+                    level=rise;
                     if(Trees.Blocked(at.X,at.Y,.59f)||!Stock.Passable(at,.54f)||!Dry(at))return false;
                 }
                 return true;
             }
-            if(!Clear(heading)){
+            if(!charted && !Clear(heading)){
                 float turn=Sign(heading.AngleTo(s.Heading))>=0?1:-1;
                 for(int n=1;n<=5;n++){
                     var v=heading.Rotated(turn*n*.36f);
@@ -320,9 +410,26 @@ public partial class Expedition {
                 break;
             case "chase":
                 h.Pursuit=Min(60,h.Pursuit+dt);
+                // Close enough to leap comes first, whatever lies between.
+                bool near=h.Lost==0 && prey==null && range<=3.65f && Abs(hunter.Position.Y-target.Y)<2.35f;
+                Vector2 next=default;
+                var course=near?Course.Open:Approach(s,here+offset,
+                    prey!=null?Max(4,(2.6f-h.Pursuit)*ChaseSpeed):LongestHunt,out next);
+                if(course is Course.Round or Course.Unsure){
+                    // It loses sight of the prey on the way and may first run
+                    // away from it. Look around for a moment on arrival.
+                    h.Lost=Min(h.Lost,1.2f);
+                    if(h.Blocked>1.2f||range>40||(prey!=null&&h.Pursuit>=2.6f)){State(s,"distracted",5.5f);break;}
+                    if(course==Course.Unsure){Turn(offset,6);break;}
+                    var leg=next-here;
+                    float bend=s.Way.Count>1?1-leg.Normalized().Dot((s.Way[^2]-next).Normalized()):0;
+                    Go(leg,Min(ChaseSpeed,Max(4.5f,ChaseSpeed-5*bend+1.6f*(leg.Length()-1))),true);
+                    break;
+                }
                 if(h.Lost>2.2f||h.Blocked>1.2f||range>26||(prey!=null&&h.Pursuit>=2.6f)){
                     State(s,"distracted",5.5f);break;
                 }
+                if(course==Course.None){Abandon(s,here+offset);break;}
                 if(h.Lost>0){
                     // Search only as far as the last observed or heard point.
                     // Slow down there and stop short of a closed passage.
@@ -339,7 +446,7 @@ public partial class Expedition {
                         Scatter(prey,here,true,true);
                         State(s,"distracted",4);
                     }else Go(offset,ChaseSpeed);
-                }else if(range<=3.65f&&Abs(hunter.Position.Y-target.Y)<2.35f){
+                }else if(near){
                     // Lead a running player only before committing. A change
                     // of direction after the crouch can still evade the leap.
                     var aim=offset;
@@ -372,6 +479,7 @@ public partial class Expedition {
                 break;
             case "distracted":
                 if(h.Health.Hp==0 && h.Time>7)Go(s.Heading*10,5.5f);
+                else if(WalkOff(s) is var path && path!=Vector2.Zero)Go(path,2.6f);
                 if(h.Time<=0)State(s,"patrol");
                 break;
         }
