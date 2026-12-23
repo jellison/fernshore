@@ -11,7 +11,7 @@ Use the [Alderfall art direction](docs/ART-DIRECTION.md) for new work. Keep the 
 - All eight hotbar slots are assignable. Q stows the tool, J toggles a follower, Shift + J calls or stops the group. A hammer opens the build menu with right click. The hoe levels terrain. [PLAY.txt](PLAY.txt) has controls and field instructions.
 - All worlds use save format 11. Older saves are not converted. Named worlds start near shore on streamed woodland continents. The classic coast remains for practice and regression checks with four Parasaurs and one Utahraptor. Use `--verify --continents-only` for streaming and coastal checks and `--verify --wildlife-only` for populations.
 - Characters and saves belong to a world. Check existing saves and guest behavior when changing persistence, gear or simulation. [HOSTING.txt](HOSTING.txt) describes LAN play and recovery.
-- F3 toggles live solo player flight and lands at the destination in the editor and exports with the `debug_flight` feature. Check it with `--verify --flight-only`.
+- F3 toggles live solo player flight and lands at the destination. Every build has it for now. The switch is `FlightForEveryone` in `DebugFlight.cs`. Check it with `--verify --flight-only`.
 - F2 toggles the FPS counter. Use the [1440p playtest](README.md#checking-performance) to check the 100 FPS goal on native Windows hardware.
 
 ## Before handoff or merge

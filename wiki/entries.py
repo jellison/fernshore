@@ -217,10 +217,11 @@ def guides(f, pieces, items):
              "and supplies load as you travel. Walk along the shore "
              "or head inland. You can wade in the shallows, but deeper water stops you and your mount. "
              "Your buildings, leveled ground and felled forest trees persist when you return."),
-            ("Solo debug flight", f"If the title screen shows {f.flightKey} Player flight, press `{f.flightKey}` on foot "
+            ("Solo debug flight", f"Every build has flight for now. Press `{f.flightKey}` on foot "
              "in solo play to explore the coast or cross the ocean. The world keeps running. See [controls] for "
              "movement and landing. Saves made in flight resume on foot on the last clear ground you flew over. "
              "Land before hosting or joining a game."),
+             "Animals appear only within about 128 m of the ground below you, so fly low to look for herds. "
             ("Seeds and saves", "Each named world has its own character, bag, structures and tames. Reusing a seed "
              "in the same version repeats the landscape. Continue resumes your latest local save. "
              "Load world keeps your earlier landscapes, including [classic] coasts. Choose New world for a coastal "
@@ -241,10 +242,10 @@ def guides(f, pieces, items):
             ("Bring home a load", f"The optional goal is {f.Haul} [timber] from a single pack. Follow the trail north, "
              "take an [axe] and watch for the [utahraptor]. Return with the pack and unload it as described in [hauling]."),
         ]),
-        "controls": ("Controls", "cache.jpg", f"Keyboard and mouse commands, including optional {f.flightKey} flight.", [
+        "controls": ("Controls", "cache.jpg", f"Keyboard and mouse commands, including {f.flightKey} flight.", [
             ("Context matters", "Close open panels with `Tab` and stow your tool with `Q`. Number keys equip "
              "the hotbar while exploring, choose recipes during crafting and select pieces in the hammer menu."),
-            ("Solo debug flight", f"Look for {f.flightKey} Player flight on the title screen. In solo play, close your "
+            ("Solo debug flight", f"In solo play, close your "
              f"panels and press `{f.flightKey}` on foot to take off. Move with `WASD` and look with the mouse. "
              "Use `Space` to climb and `Ctrl` to descend. Hold `Shift` to speed up or `Alt` to slow down. "
              f"Toggle the overlay with `F1`. Press `{f.flightKey}` again to land and keep walking. Over water or "

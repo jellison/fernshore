@@ -77,7 +77,7 @@ public partial class Expedition : Node3D
         bool rideTake=args.Contains("--ride-take")||args.Contains("--ride-test");
         bool trailTake=args.Contains("--trail-take")||args.Contains("--trail-test");
         IsTesting=trailTake||rideTake||args.Contains("--verify")||args.Contains("--shoot");
-        FlightEnabled=OS.IsDebugBuild() || OS.HasFeature("debug_flight") || args.Contains("--debug-flight") || IsTesting;
+        FlightEnabled=FlightForEveryone || OS.IsDebugBuild() || OS.HasFeature("debug_flight") || args.Contains("--debug-flight") || IsTesting;
         // Interpolate live actors only. Keep the simulation, test fixtures,
         // procedural coast and independent art review on their own timelines.
         if (!IsTesting && !args.Contains("--dedicated") && DisplayServer.GetName()!="headless")

@@ -73,13 +73,15 @@ Terrain, vegetation and supplies load in 32 m squares as you move. On returning,
 
 ### Solo debug flight
 
-In solo play, press **F3** on foot to take off. The world keeps running. Use the mouse to look, **WASD** to move horizontally and **Space / Ctrl** to climb or descend. Normal speed is 24 m/s. Hold **Shift** for 96 m/s or **Alt** for 5 m/s. **F1** hides the overlay.
+For now every build has flight. In solo play, press **F3** on foot to take off. The world keeps running. Use the mouse to look, **WASD** to move horizontally and **Space / Ctrl** to climb or descend. Normal speed is 24 m/s. Hold **Shift** for 96 m/s or **Alt** for 5 m/s. **F1** hides the overlay.
 
 Press **F3** again to land and continue on foot. If there is no clear ground below you, stay airborne and try again over land. A save made in flight puts you on foot on the last clear ground you flew over.
 
 On continents, fly up to 600 m above sea level and cross open water. Normal tiles stream around your character. A simplified surface shows the distant coastline, so descend and move closer to check trees, supplies or the precise waterline. Older maps retain their boundaries.
 
-The editor enables flight automatically. To make a flight playtest, add the Godot custom feature `debug_flight` to the playtest export preset. Normal release presets leave flight off. To opt into it for one run of a regular executable, append `-- --debug-flight`. Co-op and practice always block flight.
+Animals appear only within about 128 m of the point below you, at any height. Stay low and slow to look for herds. Tree cover hides many of them from above.
+
+Hosting, visiting a friend and practice always block flight. To take it out of release builds later, set `FlightForEveryone` to `false` in `Game/Session/DebugFlight.cs`. The editor would keep it, and so would exports with the custom feature `debug_flight` and runs with `-- --debug-flight`.
 
 ## Your worlds
 
@@ -390,7 +392,7 @@ The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are
 
 `Game/Session/Wildlife.cs` holds the spawn table and region sizes. A new species or biome starts with a row there. `Population.cs` runs the loop, picks gathering places and gives animals a body near players. Spawn rolls depend on the world seed, the region and a saved counter, so a reload cannot reroll one. Scenarios that need a fixed cast call `StageWildlife` in `Staging.cs`.
 
-The player view covers four tiles in each direction. One more ring is retained on reversal. The host also keeps collision near other players and every animal that has a body. Ordinary movement loads one pending tile per physics tick, nearest first. Arrival and reload fill the immediate view synchronously. Only changed heights are stored, keyed by the two signed 32-bit vertex coordinates packed into a 64-bit integer. The exploration distance does not increase the saved terrain size. Construction and edits still count towards the existing save and network size limits.
+The player view covers four tiles in each direction. One more ring is retained on reversal. The host also keeps collision near other players and every animal that has a body. Ordinary movement loads one pending tile per physics tick, nearest first. Arrival and reload fill the immediate view synchronously. Only changed heights are stored, keyed by the two signed 32-bit vertex coordinates packed into a 64-bit integer. The exploration distance does not increase the saved terrain size. Every discovered animal is saved, at about 110 bytes each while nobody has touched it (see `WildRow` in `Records.cs`). An hour of fast flight in a straight line finds about 28,000 animals and saves in 3 MB. The limits are 512 MB and two million animals.
 
 World sampling is procedural in every direction. The scene uses single-precision coordinates with a safety limit of ±8,388,608 m per axis. Precision degrades well before this limit. Long-range sailing would need a floating origin or equivalent coordinate handling.
 
