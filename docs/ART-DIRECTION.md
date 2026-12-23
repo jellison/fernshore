@@ -102,9 +102,9 @@ Inspect the staged files under `Builds/Forage/`. Copy the GLB to `Game/World/` a
 
 ## Rocks
 
-Rocks should look worth mining from a distance. Build them from **a few thick beds cut by flat fractures**, broad at the base and broken at the top. Keep them warm tan with cool shade so that they never compete with blue Flint. Pits, pale lichen and moss sit in patches with bare stone between them. Avoid smooth domes, even stacks of rings and spots over the whole surface.
+Rocks should look worth mining from a distance. Build them as **a block split by a few flat fractures**, then break the bedding away in places. Beds vary in thickness and share one slope. Slabs lose whole corners and overhang where a bed is soft, because they may be seen from below against a rock face. Keep the stone warm tan with cool shade so that it never competes with blue Flint. Shape and broad planes of tone carry the weathering, over faint level streaks, some iron stain and a darker damp base. Pale lichen forms a few solid, ragged patches near upper edges and leaves most of the rock bare. Avoid outlined rings, evenly spaced dots, level stacks of boxes and cones on a wide plinth.
 
-`RockShape.cs` generates 81 shapes: 36 boulders, 18 knee-high rocks, nine flat slabs and 18 small stones. `Rockery.cs` gives each group of 3 × 3 tiles its own shapes, so one shape is at least two tiles from its next use outside its own tile. Each rock adds its own turn, proportions, stain and lichen from its ID. The picture and the collision use the same vertices. Check changes at eye level from 3, 7 and 40 m in both sun and shade.
+`RockShape.cs` generates 81 shapes: 36 boulders, 18 knee-high rocks, nine flat slabs and 18 small stones. `Rockery.cs` gives each group of 3 × 3 tiles its own shapes, so one shape is at least two tiles from its next use outside its own tile. Each rock adds its own turn, proportions, stain and lichen from its ID. Collision is the convex hull of the visible vertices, so it bridges broken ledges. Rocks that block are at least 0.65 m tall. The rest are at most 0.40 m tall and can be walked through. Check changes at eye level from 2, 8 and 25 m in both sun and shade, and look up at the slabs from close to the ground.
 
 ## Field gear and first aid
 

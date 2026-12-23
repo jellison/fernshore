@@ -8,7 +8,7 @@ public partial class Flora
     // Room for a pack animal between any two solids. The route planner asks for
     // 2.01 m, and a check on a coarse grid still finds a gap of this width.
     internal const float Passage=2.3f;
-    internal const float LowestSolid=.65f,TallestLoose=.48f;
+    internal const float LowestSolid=.65f,TallestLoose=.40f;
     // Fixed ranges of slots. Changing one group cannot renumber another.
     const int Outcrops=4,PerOutcrop=4,LooseBoulders=6,Solids=Outcrops*PerOutcrop+LooseBoulders;
     const int CobblesEach=3,StonesEach=4,CobbleBeds=7,CobblesPerBed=4,StrayStones=48;
@@ -146,8 +146,9 @@ public partial class Flora
             var points=(Vector3[])ShapeOf(rock).Hull.Clone();
             for(int i=0;i<points.Length;i++)points[i]=rock.Basis*points[i];
             var hit=new CollisionShape3D{Shape=new ConvexPolygonShape3D{Points=points}};
-            _solids.AddChild(hit);
+            // Seated first, so that physics takes it in once.
             Lay(rock,hit);
+            _solids.AddChild(hit);
             return true;
         }
 
@@ -248,7 +249,7 @@ public partial class Flora
         else
         {
             float step=Max(.15f,rock.Reach*.8f);
-            var normal=new Vector3(_height(x-step,z)-_height(x+step,z),2*step,_height(x,z-step)-_height(x,z+step)).Normalized();
+            var normal=new Vector3(y-_height(x+step,z),step,y-_height(x,z+step)).Normalized();
             basis=new Basis(new Quaternion(Up,normal))*basis;
         }
         item.Pose=new(basis,new(x,y,z));

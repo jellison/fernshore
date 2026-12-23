@@ -150,9 +150,9 @@ public partial class Expedition
             }
         }
         Check(contained && error<.1f,
-            $"Collision follows the visible rock within {error*100:0.0} cm, and routes go around all of it");
+            $"Collision meets the outermost corners of the visible rock within {error*100:0.0} cm, and routes go around all of it");
         Check(solids.All(r=>r.Size*r.Proportions.Y*Trees.ShapeOf(r).Height>.64f) &&
-            rocks.Where(r=>!r.Solid).All(r=>r.Size*r.Proportions.Y*Trees.ShapeOf(r).Height<.49f && !SolidAt(r)),
+            rocks.Where(r=>!r.Solid).All(r=>r.Size*r.Proportions.Y*Trees.ShapeOf(r).Height<.41f && !SolidAt(r)),
             "Rocks that stop a player stand above the knee, and those below it do not");
         bool SolidAt(Rock r){
             var p=Surface(r.Position);
