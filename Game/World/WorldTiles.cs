@@ -217,6 +217,16 @@ public partial class Coast
             : MathF.Max(Slope(b-a,d-b),Slope(d-c,c-a)));
     }
 
+    // The steeper of the two triangles in a cell, split as the ground splits it.
+    internal float CellGrade(float a,float b,float c,float d)
+    {
+        if(Continental)return Grade(a,b,c,d);
+        return MathF.Sqrt(MathF.Max((b-a)*(b-a)+(d-b)*(d-b),(d-c)*(d-c)+(c-a)*(c-a)));
+    }
+    // Whether the ground of a tile is here to be walked on.
+    internal bool Holds(Vector2I tile)=>Continental?_chunks.ContainsKey(tile):
+        tile.X>=-TileCount/2 && tile.Y>=-TileCount/2 && tile.X<TileCount/2 && tile.Y<TileCount/2;
+
     // Rendering, the two collision faces and all gameplay queries use the
     // same diagonal. Off-screen samples don't instantiate a scene or a cache.
     internal float WorldHeight(float x,float z,bool natural=false)

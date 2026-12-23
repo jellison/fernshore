@@ -155,6 +155,7 @@ public partial class Expedition : Node3D
         if(!Dedicated)LiveLens.Attach(this,Camera).AddChild(handGear=new HandGear{Visible=false});
         ResetMembers();
         Stock=new Camp(island,Land,Trees,Occupied,Survival);
+        footing=new Footing(Land,Trees,Stock);
         if(!Survival){
             Starter=Stock.Place(new Site(new(-2,-3),false,Piece.FootGate));
             foreach(int x in new[]{-5,-7,1})Stock.Place(new Site(new(x,-3),false,Piece.Wall));
@@ -422,6 +423,7 @@ public partial class Expedition : Node3D
         } else {
             Seconds+=delta;
             me.Control=input;me.LastInput=Seconds;
+            footing.Tick();
             MoveParty(dt);
             MoveHerd(dt);
             RiskTick(dt);

@@ -68,7 +68,7 @@ public static class RecordFormat {
         if(a?.Leader!=null && !ids.Contains(a.Leader) || a?.Rider!=null && !ids.Contains(a.Rider))return false;
         if(!CoastKit.ValidHerd(f.Herd,ids,continental)||f.Herd.Any(h=>h.Id==a?.Id))return false;
         if(f.Trouble!=null && (f.Trouble.Count>5 || f.Trouble.Any(t=>
-            t.Value is not ("Open the gate" or "Widen the gate" or "Clear a path") ||
+            t.Value is not ("Open the gate" or "Widen the gate" or "Clear a path" or "No way round nearby") ||
             !(t.Key==a?.Id && a.Leader!=null || f.Herd.Any(h=>h.Id==t.Key && h.Leader!=null)))))return false;
         var seats=new HashSet<string>();
         bool ValidSeat(PackData pack,string rider,HerdPose animal=null){

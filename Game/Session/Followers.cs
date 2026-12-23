@@ -13,26 +13,40 @@ public partial class Expedition {
         public float Side, Stall;
         public int Layout=-1, Ground=-1;
         public double Joined, Recheck;
-        public bool Settled, Failed, Skirt;
+        public bool Settled, Failed, Skirt, Waiting;
         public float Wanted;
         public Vector2 Goal;
         public readonly List<Vector2> Corners=new();
+        // A longer way round, where it leads, and what to say without one.
+        public Footing.Quest Quest;
+        public bool Round;
+        public Vector2 Toward;
+        public string Reason;
+        public double Retry;
         public void Replan(){
-            Corners.Clear(); Recheck=0; Failed=false; Settled=false;
+            Straight(); Recheck=0; Settled=false; Retry=0;
+        }
+        public void Straight(){
+            Corners.Clear(); Failed=false; Round=false; Forget();
+        }
+        public void Forget(){
+            if(Quest!=null)Quest.Dropped=true;
+            Quest=null;
         }
     }
     sealed class Column {
         public Vector2 Heading, Last;
-        public readonly List<Vector2> Tracks=new(36);
+        public readonly List<Vector2> Tracks=new(TrailLength);
         public readonly List<Follower> Members=new(5);
     }
+    const int TrailLength=160,GateMemory=36;
     readonly Dictionary<string,Follower> followers=new();
     Dictionary<string,string> guestTrouble;
 
     void ResetRoutes(){followers.Clear();guestTrouble=null;}
     void ResetFollower(string id){
         if(id==null)return;
-        followers.Remove(id);
+        if(followers.Remove(id,out var f))f.Forget();
         if(id==DinoId)Blocked=false;
     }
     public int FollowingCount=>CountFollowers(PlayerId);
@@ -74,7 +88,7 @@ public partial class Expedition {
                     column.Heading.Lerp(heading,.43f).Normalized();
                 column.Last=p;
                 if(column.Tracks[^1].DistanceSquaredTo(p)>1){
-                    if(column.Tracks.Count==36)column.Tracks.RemoveAt(0);
+                    if(column.Tracks.Count==TrailLength)column.Tracks.RemoveAt(0);
                     column.Tracks.Add(p);
                 }
             }
@@ -82,7 +96,7 @@ public partial class Expedition {
         }
         void Assign(string id,string leader,Vector2 at){
             if(leader==null || !players.TryGetValue(leader,out var owner)){
-                if(id!=null && followers.Count!=0)followers.Remove(id);
+                if(id!=null && followers.Remove(id,out var old))old.Forget();
                 return;
             }
             if(!followers.TryGetValue(id,out var f)||f.Leader!=leader)
@@ -141,7 +155,7 @@ public partial class Expedition {
         f.Joined=Seconds;f.Replan();
     }
     static bool UsedGate(Column group,Site site,float side){
-        for(int i=group.Tracks.Count-1;i>0;i--){
+        for(int i=group.Tracks.Count-1;i>Math.Max(0,group.Tracks.Count-GateMemory);i--){
             var a=site.Local(group.Tracks[i]);var b=site.Local(group.Tracks[i-1]);
             if(a.Y*side>=0 && b.Y*side<0)return Abs(a.X)<2;
         }
@@ -224,13 +238,18 @@ public partial class Expedition {
         else f.Stall=0;
         if(f.Stall>.5f && !f.Skirt){f.Skirt=true;f.Replan();}
         if(f.Stall>1.3f){f.Stall=0;f.Replan();}
+        if(MakeWay(f,leader) is {} aside){
+            f.Settled=false;f.Problem=null;f.Wanted=0;
+            return aside;
+        }
         if(f.Settled && goal.DistanceTo(p)<stop+.5f && f.Goal.DistanceTo(goal)<.55f){
             f.Problem=obstacle;f.Wanted=0;return Vector2.Zero;
         }
         f.Settled=false;
         if(!NextTurn(f,leader,goal,stop,out var next)){
-            f.Problem=obstacle??"Clear a path";f.Wanted=0;return Vector2.Zero;
+            f.Problem=obstacle??f.Reason??"Clear a path";f.Wanted=0;return Vector2.Zero;
         }
+        if(f.Waiting){f.Wanted=0;return Vector2.Zero;}
         f.Problem=f.Stall>1.0f?obstacle??"Clear a path":null;
         var diff=next-p;
         float dist=diff.Length();
@@ -239,9 +258,27 @@ public partial class Expedition {
             f.Settled=true;f.Goal=goal;f.Problem=obstacle;
             f.Wanted=0;f.Skirt=false;return Vector2.Zero;
         }
-        float speed=direct?(dist-stop)*(id==DinoId?2f:2.2f):Min(4.6f,Sqrt(29*dist));
+        // Take a long way round at a run, but slow down for its bends.
+        float speed=direct?(dist-stop)*(id==DinoId?2f:2.2f):Min(f.Round?cap:4.6f,Sqrt(29*dist));
         if(obstacle!=null && direct && dist<.5f)f.Problem=obstacle;
         f.Wanted=Math.Clamp(speed,0,cap);
         return diff.Normalized()*f.Wanted;
+    }
+
+    // A pack animal fills a gap between two rocks. When its leader walks into
+    // it, it steps aside, or backs off where there is no room beside it.
+    Vector2? MakeWay(Follower f,Member leader){
+        var wish=new Vector2(leader.Control.X,leader.Control.Z);
+        if(wish.LengthSquared()<.09f || Seconds-leader.LastInput>.5)return null;
+        var ride=RideBody(leader);
+        var apart=f.Position-Flat((ride??leader.Body).Position);
+        if(apart.Length()>DinoRadius+(ride==null?PlayerRadius:DinoRadius)+.4f || apart.Dot(wish)<.6f*apart.Length()*wish.Length())return null;
+        wish=wish.Normalized();
+        float side=wish.Cross(apart)>=0?1:-1;
+        for(int i=0;i<5;i++){
+            var way=wish.Rotated(i switch{0=>side*1.35f,1=>side*.8f,2=>-side*1.35f,3=>-side*.8f,_=>0});
+            if(ClearStride(f.Position,f.Position+way*1.3f,f,DinoRadius-.05f))return way*(i<4?3.4f:5);
+        }
+        return null;
     }
 }

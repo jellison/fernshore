@@ -34,10 +34,18 @@ public partial class Expedition {
         return true;
     }
 
+    Footing footing;
+    // Some way up or down nearly every face is shorter than this. An animal
+    // that would have to go farther stays and says so.
+    const float LongestWay=170;
+    // Corners were placed with full clearance. Allow for a wide turn.
+    const float Brush=DinoRadius-.08f;
+
     bool NextTurn(Follower f,Member leader,Vector2 goal,float stop,out Vector2 next){
         var pos=f.Position;
         var avoid=f.Skirt?f:null;
         next=goal;
+        f.Waiting=false;
         // Bypass the planner on a clear run. Revisit a moving goal on a
         // short cadence and invalidate immediately when ground or gates change.
         bool moved=f.Goal.DistanceSquaredTo(goal)>2.25f;
@@ -45,29 +53,38 @@ public partial class Expedition {
         if(f.Failed && !update)return false;
         if(update){
             f.Goal=goal;f.Recheck=Seconds+.18;
-            if(ClearStride(pos,goal,avoid)){
-                f.Failed=false;f.Corners.Clear();return true;
-            }
+            // A line may be clear for one stride at a time and still run along
+            // the shoulder of a face, where a wide body slides off.
+            if(ClearStride(pos,goal,avoid) && footing.Clear(pos,goal,.3f,1.2f)){f.Straight();return true;}
         }
         var path=f.Corners;
-        if(path.Count>0 && (moved || update && !ClearStride(pos,path[^1],avoid,DinoRadius)))
+        if(f.Round)KeepRound(f,goal,stop,update);
+        else if(path.Count>0 && (moved || update && !ClearStride(pos,path[^1],avoid,DinoRadius)))
             path.Clear();
         bool turning=path.Count>0;
         while(path.Count>0 && pos.DistanceSquaredTo(path[^1])<.18f)path.RemoveAt(path.Count-1);
         if(path.Count==0){
-            if(!update && (!turning || ClearStride(pos,goal,avoid)))return true;
-            f.Failed=false;
-            // Try recent footsteps before searching around a bend. Never
-            // direct a mount to a point suitable only for the walker.
-            if(f.Gate==null && pos.DistanceTo(goal)>7){
-                var marks=leader.Escort.Tracks;
-                for(int i=marks.Count-1;i>=0;i--){
-                    var trail=marks[i];
-                    if(goal.DistanceTo(trail)+1.25f>=goal.DistanceTo(pos))continue;
-                    if(ClearStride(pos,trail,avoid)){path.Add(trail);break;}
+            if(f.Quest is {Done:false}){f.Waiting=true;return true;}
+            if(!update && f.Quest==null && (!turning || ClearStride(pos,goal,avoid)))return true;
+            f.Failed=f.Round=false;f.Reason=null;
+            // Neighbours move and a gate has a queue, so search those locally.
+            if(path.Count==0 && (f.Gate!=null || f.Skirt))FindDetour(f,goal,stop,avoid);
+            if(path.Count==0 && f.Gate==null && Seconds>=f.Retry){
+                var found=f.Quest??AskRound(f,goal,stop);
+                if(!found.Done){f.Waiting=true;return true;}
+                f.Quest=null;
+                if(found.Found)TakeRound(f,found);
+                else {
+                    // The land may also be shaped a little steeper than any
+                    // way the seed made. Check that close by.
+                    if(Abs(Land.Height(pos.X,pos.Y)-Land.Height(goal.X,goal.Y))<3.5f)FindDetour(f,goal,stop,avoid);
+                    f.Reason=found.Sealed?"Clear a path":"No way round nearby";
+                    if(path.Count==0 && !found.Sealed)f.Retry=Seconds+3;
                 }
             }
-            if(path.Count==0 && !FindDetour(f,goal,stop,avoid)){
+            // The leader's own steps still lead there, however far that is.
+            if(path.Count==0 && f.Gate==null)Retrace(f,leader,avoid);
+            if(path.Count==0){
                 // A player can stand closer to a wall than an animal. If we
                 // can approach on this side, stop in reach instead of pacing.
                 if(stop>2 && pos.DistanceTo(goal)<stop+.4f && ClearStride(pos,goal,null,PlayerRadius))return true;
@@ -77,6 +94,63 @@ public partial class Expedition {
         }
         if(path.Count>0)next=path[^1];
         return true;
+    }
+
+    // Join the newest footprint in reach, even one that first leads away. At
+    // the last one before a leap or a narrow gap there is nothing left to
+    // follow. Never direct a mount to a point suitable only for the walker.
+    void Retrace(Follower f,Member leader,Follower avoid){
+        var pos=f.Position;
+        var marks=leader.Escort.Tracks;
+        for(int i=marks.Count-1;i>=0;i--){
+            if(marks[i].DistanceSquaredTo(pos)>100 || !ClearStride(pos,marks[i],avoid))continue;
+            if(marks[i].DistanceSquaredTo(pos)>.5f)f.Corners.Add(marks[i]);
+            return;
+        }
+    }
+
+    Footing.Quest AskRound(Follower f,Vector2 goal,float stop){
+        f.Toward=goal;
+        var from=f.Position;
+        return f.Quest=footing.Ask(new(){From=from,To=goal,Room=DinoRadius,Limit=LongestWay,Near=3.1f,
+            Meets=p=>ClearStride(p,goal,null,Brush) || stop>2 && p.DistanceTo(goal)<stop && ClearStride(p,goal,null,PlayerRadius),
+            Leaves=p=>StepsClear(from,p,.5f)});
+    }
+    // From the top of a ledge or the shoulder of a face, any step that isn't
+    // a drop is better than staying.
+    bool StepsClear(Vector2 from,Vector2 to,float radius)=>ClearStride(from,to,null,radius) ||
+        (!ClearFootprint(from,null,radius) || Land.Steep(from,.5f)) &&
+        Abs(Land.Height(from.X,from.Y)-Land.Height(to.X,to.Y))<1.05f*from.DistanceTo(to)+.3f;
+    // Whether the ground between two points climbs or drops more steeply than
+    // anything on legs can take.
+    bool Cliff(Vector2 a,Vector2 b,float grade=1.05f){
+        int steps=Math.Max(1,(int)Ceiling(a.DistanceTo(b)/.5f));
+        float most=a.DistanceTo(b)/steps*grade+.02f,last=Land.Height(a.X,a.Y);
+        for(int i=1;i<=steps;i++){
+            var p=a.Lerp(b,(float)i/steps);
+            float h=Land.Height(p.X,p.Y);
+            if(Abs(h-last)>most)return true;
+            last=h;
+        }
+        return false;
+    }
+    void TakeRound(Follower f,Footing.Quest found){
+        f.Corners.Clear();f.Corners.AddRange(found.Way);
+        f.Round=true;
+    }
+    // The way holds while the leader moves on. Look again once it leads to
+    // somewhere the leader has left, and keep walking until the answer comes.
+    void KeepRound(Follower f,Vector2 goal,float stop,bool update){
+        var path=f.Corners;
+        if(f.Quest is {Done:true} found){
+            f.Quest=null;
+            if(found.Found)TakeRound(f,found);
+        }
+        if(!update || path.Count==0)return;
+        // Cut corners only on ground with room to stand.
+        if(path.Count>1 && footing.Clear(f.Position,path[^2],DinoRadius))path.RemoveAt(path.Count-1);
+        else if(!footing.Clear(f.Position,path[^1],.8f)){path.Clear();return;}
+        if(f.Quest==null && f.Toward.DistanceTo(goal)>Max(3,.25f*f.Position.DistanceTo(path[0])))AskRound(f,goal,stop);
     }
 
     // A bounded local A* search around obstructions. Grid origin is the

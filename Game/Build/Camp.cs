@@ -460,23 +460,23 @@ public sealed class Camp {
     public bool Passable(Vector2 p,float r) {
         // Even a four-metre shelter fits inside a three-metre radius.
         float limit=(3+r)*(3+r);
-        foreach(var part in Parts) {
-            if(part.Site.IsDeck || part.Site.Xz.DistanceSquaredTo(p)>limit)continue;
-            if(part.Site.Kind==Piece.Roof){
-                if(r>.65f&&part.Site.Near(p,r))return false;
-                continue;
-            }
-            var local=part.Site.Local(p);
-            if(part.Site.Kind==Piece.Shelter){
-                foreach(var (center,half) in Walls){
-                    var delta=((local-center).Abs()-half).Max(Vector2.Zero);
-                    if(delta.LengthSquared()<r*r)return false;
-                }
-                continue;
-            }
-            if(part.Site.Near(p,r)&&(!part.Open || Math.Abs(local.X)+r>part.Gap*.5f))return false;
-        }
+        foreach(var part in Parts)
+            if(!part.Site.IsDeck && part.Site.Xz.DistanceSquaredTo(p)<=limit && !Fits(part,p,r))return false;
         return true;
+    }
+    // Whether somebody this wide has room beside or inside one piece.
+    internal static bool Fits(Segment part,Vector2 p,float r) {
+        if(part.Site.IsDeck)return true;
+        if(part.Site.Kind==Piece.Roof)return !(r>.65f&&part.Site.Near(p,r));
+        var local=part.Site.Local(p);
+        if(part.Site.Kind==Piece.Shelter){
+            foreach(var (center,half) in Walls){
+                var delta=((local-center).Abs()-half).Max(Vector2.Zero);
+                if(delta.LengthSquared()<r*r)return false;
+            }
+            return true;
+        }
+        return !part.Site.Near(p,r) || part.Open && Math.Abs(local.X)+r<=part.Gap*.5f;
     }
     public string CanLevel(Vector2 p,float radius) {
         if(!ground.OnMap(p.X,p.Y)||ground.Height(p.X,p.Y)<.5f)return "Needs dry land";

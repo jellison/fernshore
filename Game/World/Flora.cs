@@ -31,8 +31,11 @@ public partial class Flora : Node3D
         return batch.Items[slot].Pose;
     }
     internal void SetFelled(long key,bool down,bool animate){
+        CutVersion++;
         TreeOwner(key,out int id)?.SetLocalFelled(id,down,animate);
     }
+    // Counts every change to the standing trunks.
+    internal int CutVersion {get;private set;}
     void SetLocalFelled(int id,bool down,bool animate){
         if(down==felled.Contains(id))return;
         if(down)felled.Add(id);else felled.Remove(id);
@@ -103,6 +106,29 @@ public partial class Flora : Node3D
             foreach(var o in bucket)
                 if(o.Tree>=0&&Bin(o.X)==i&&Bin(o.Z)==j&&!felled.Contains(o.Tree))
                     result.Add(start+o.Tree);
+        }
+    }
+
+    // Everything solid whose middle lies in a square or this close to it.
+    internal void EachSolid(Vector2 corner,float side,float margin,Action<float,float,float> visit)
+    {
+        var low=corner-Vector2.One*margin;
+        var high=corner+Vector2.One*(side+margin);
+        if(_sections!=null)
+        {
+            var min=Coast.TileAt(low);
+            var max=Coast.TileAt(high);
+            for(int j=min.Y;j<=max.Y;j++)
+            for(int i=min.X;i<=max.X;i++)
+                if(_sections.TryGetValue(new(i,j),out var section))section.EachSolid(corner,side,margin,visit);
+            return;
+        }
+        for(int i=Bin(low.X);i<=Bin(high.X);i++)
+        for(int j=Bin(low.Y);j<=Bin(high.Y);j++)
+        {
+            if(!_obstacles.TryGetValue((i,j),out var bucket))continue;
+            foreach(var o in bucket)
+                if(Bin(o.X)==i && Bin(o.Z)==j && (o.Tree<0 || !felled.Contains(o.Tree)))visit(o.X,o.Z,o.Radius);
         }
     }
 

@@ -52,6 +52,7 @@ public partial class Expedition
         // Supply candidates use the original forest even after a tree is cut.
         GrowForage(key);
         Trees.RestoreCuts(key,field?.Cuts);
+        footing?.Forget(key);
     }
 
     void PrimeGround(Vector2 p)
@@ -109,6 +110,7 @@ public partial class Expedition
                 UnloadForage(key);
                 Trees.Unload(key);
                 Land.UnloadTile(key);
+                footing.Forget(key);
             }
             Trees.Foresee(retain,Seed,Land,!Dedicated);
             foreach(var (key,distance) in wanted.OrderBy(pair=>pair.Value))
