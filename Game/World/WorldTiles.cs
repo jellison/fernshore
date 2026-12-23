@@ -87,14 +87,14 @@ public partial class Coast
         int At(int x,int z)=>(z-_top)*Row+x-_left;
         bool Holds(int x,int z)=>_heights!=null && (uint)(x-_left)<Row && (uint)(z-_top)<Row;
         public float this[int x,int z]=>Holds(x,z)?_heights[At(x,z)]:_land.NaturalVertex(x,z);
-        bool IsPath(int x,int z)
+        internal bool IsPath(int x,int z)
         {
             if(Holds(x,z))return (_marks[At(x,z)]&Path)!=0;
             _land.NaturalVertex(x,z,out bool path);
             return path;
         }
         // A mark belongs to the cell whose low corner it is.
-        bool IsFace(int x,int z)=>Holds(x,z) && Holds(x+1,z+1)?(_marks[At(x,z)]&Face)!=0:
+        internal bool IsFace(int x,int z)=>Holds(x,z) && Holds(x+1,z+1)?(_marks[At(x,z)]&Face)!=0:
             Grade(this[x,z],this[x+1,z],this[x,z+1],this[x+1,z+1])>Climbable;
 
         public float Height(float x,float z)

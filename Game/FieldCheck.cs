@@ -24,6 +24,7 @@ public partial class FieldCheck : Node
                 else if(OS.GetCmdlineUserArgs().Contains("--wildlife-only"))checkedCount+=await Game.CheckPopulation();
                 else if(OS.GetCmdlineUserArgs().Contains("--flight-only"))checkedCount+=await Game.CheckFlight();
                 else if(OS.GetCmdlineUserArgs().Contains("--continents-only"))checkedCount+=await Game.CheckContinents();
+                else if(OS.GetCmdlineUserArgs().Contains("--terrain-only"))checkedCount+=await Game.CheckTerrain();
                 else if(OS.GetCmdlineUserArgs().Contains("--rocks-only"))checkedCount+=await Game.CheckRocks();
                 else if(OS.GetCmdlineUserArgs().Contains("--wild-only")){await Worlds();}
                 else if(OS.GetCmdlineUserArgs().Contains("--trail-only")){
@@ -191,6 +192,7 @@ public partial class FieldCheck : Node
         checkedCount+=await Game.CheckWilderness(OS.GetCmdlineUserArgs().Contains("--many-worlds")?42:6);
         checkedCount+=Game.CatalogTests();
         checkedCount+=await Game.CheckContinents();
+        checkedCount+=await Game.CheckTerrain();
         checkedCount+=await Game.CheckRocks();
         checkedCount+=await Game.CheckPopulation();
         checkedCount+=await Game.CheckFlight();
