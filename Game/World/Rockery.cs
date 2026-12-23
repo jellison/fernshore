@@ -13,8 +13,10 @@ public partial class Flora
     const int Outcrops=4,PerOutcrop=4,LooseBoulders=6,Solids=Outcrops*PerOutcrop+LooseBoulders;
     const int CobblesEach=3,StonesEach=4,CobbleBeds=7,CobblesPerBed=4,StrayStones=48;
     const int FirstCobble=Solids,FirstBed=FirstCobble+Solids*CobblesEach,
-        FirstStone=FirstBed+CobbleBeds*CobblesPerBed,FirstStray=FirstStone+Solids*StonesEach;
-    internal const int RockSlots=FirstStray+StrayStones;
+        FirstStone=FirstBed+CobbleBeds*CobblesPerBed,FirstStray=FirstStone+Solids*StonesEach,
+        // Rolls for whole groups follow the last slot here. See FaceRocks.cs for the rest.
+        FirstFace=FirstStray+StrayStones,Groups=FirstFace;
+    internal const int RockSlots=FirstFace+FaceSolids+Scree;
 
     private sealed class LaidRock
     {
@@ -78,60 +80,70 @@ public partial class Flora
         foreach(var kind in Enum.GetValues<RockKind>())_shapes[kind]=RockShape.Pool(kind,stone);
     }
 
+    Rock Cut(ref Roll roll,Vector2I key,int slot,RockKind kind,Vector2 at,float size,int turn=0)
+    {
+        // Take turns, so that a loose group never holds two of a kind.
+        int set=Mathf.PosMod(key.X,3)+3*Mathf.PosMod(key.Y,3);
+        int choices=RockShape.PerTile(kind);
+        int shape=(set+turn)%RockShape.Sets*choices+(slot+slot/choices)%choices;
+        float yaw=roll.In(0,Tau);
+        var stretch=new Vector3(roll.In(.88f,1.12f),roll.In(.84f,1.1f),roll.In(.88f,1.12f));
+        // Anything that blocks the way has to look like it does, and
+        // anything that doesn't stays below the knee.
+        float tall=size*_shapes[kind][shape].Height;
+        if(kind>=RockKind.Boulder)stretch.Y=Max(stretch.Y,LowestSolid/tall);
+        else stretch.Y=Min(stretch.Y,TallestLoose/tall);
+        return new(Rock.IdAt(key,slot),kind,shape,at,yaw,size,stretch);
+    }
+
+    // A few circles cover the hull. Passage and routes use the same ones.
+    Vector3[] Footprint(Rock rock)
+    {
+        var shape=ShapeOf(rock);
+        int count=shape.Width>.86f?1:shape.Width>.62f?2:3;
+        var basis=rock.Basis;
+        var circles=new Vector3[count];
+        for(int i=0;i<count;i++)
+        {
+            var c=basis*new Vector3((count==1?0:i/(count-1f)-.5f)*(1-shape.Width),0,0);
+            circles[i]=new(rock.Position.X+c.X,rock.Position.Y+c.Z,0);
+        }
+        foreach(var point in shape.Hull)
+        {
+            var p=basis*point;
+            var flat=rock.Position+new Vector2(p.X,p.Z);
+            int nearest=0;
+            float gap=float.PositiveInfinity;
+            for(int i=0;i<count;i++)
+            {
+                float d=flat.DistanceTo(new(circles[i].X,circles[i].Y));
+                if(d<gap){gap=d;nearest=i;}
+            }
+            circles[nearest].Z=Max(circles[nearest].Z,gap);
+        }
+        return circles;
+    }
+
+    void Raise(Rock rock,Vector3[] circles)
+    {
+        foreach(var c in circles)Index(new Obstacle(c.X,c.Y,c.Z,-1));
+        var points=(Vector3[])ShapeOf(rock).Hull.Clone();
+        for(int i=0;i<points.Length;i++)points[i]=rock.Basis*points[i];
+        var hit=new CollisionShape3D{Shape=new ConvexPolygonShape3D{Points=points}};
+        _solids.AddChild(hit);
+        Lay(rock,hit);
+    }
+
     // Called on a tile that already has its trees. Rocks have their own random
     // stream and never move a tree. A solid rock keeps half a passage inside its
     // own tile, so two tiles agree on the gap between them in any load order.
     void PlaceRocks(Vector2I key,int seed,Coast land)
     {
         var corner=(Vector2)key*Coast.Tile;
-        int set=Mathf.PosMod(key.X,3)+3*Mathf.PosMod(key.Y,3);
         float Stony(Vector2 p)=>_outcrop.Density(p.X,p.Y);
         Vector2 Anywhere(ref Roll roll,float inset)=>corner+new Vector2(roll.In(inset,Coast.Tile-inset),roll.In(inset,Coast.Tile-inset));
         bool Inside(Vector2 p,float inset)=>p.X-corner.X>=inset && p.Y-corner.Y>=inset &&
             p.X-corner.X<Coast.Tile-inset && p.Y-corner.Y<Coast.Tile-inset;
-
-        Rock Cut(ref Roll roll,int slot,RockKind kind,Vector2 at,float size)
-        {
-            // Take turns, so that a loose group never holds two of a kind.
-            int choices=RockShape.PerTile(kind);
-            int shape=set*choices+(slot+slot/choices)%choices;
-            float yaw=roll.In(0,Tau);
-            var stretch=new Vector3(roll.In(.88f,1.12f),roll.In(.84f,1.1f),roll.In(.88f,1.12f));
-            // Anything that blocks the way has to look like it does, and
-            // anything that doesn't stays below the knee.
-            float tall=size*_shapes[kind][shape].Height;
-            if(kind>=RockKind.Boulder)stretch.Y=Max(stretch.Y,LowestSolid/tall);
-            else stretch.Y=Min(stretch.Y,TallestLoose/tall);
-            return new(Rock.IdAt(key,slot),kind,shape,at,yaw,size,stretch);
-        }
-
-        // A few circles cover the hull. Passage and routes use the same ones.
-        Vector3[] Footprint(Rock rock)
-        {
-            var shape=ShapeOf(rock);
-            int count=shape.Width>.86f?1:shape.Width>.62f?2:3;
-            var basis=rock.Basis;
-            var circles=new Vector3[count];
-            for(int i=0;i<count;i++)
-            {
-                var c=basis*new Vector3((count==1?0:i/(count-1f)-.5f)*(1-shape.Width),0,0);
-                circles[i]=new(rock.Position.X+c.X,rock.Position.Y+c.Z,0);
-            }
-            foreach(var point in shape.Hull)
-            {
-                var p=basis*point;
-                var flat=rock.Position+new Vector2(p.X,p.Z);
-                int nearest=0;
-                float gap=float.PositiveInfinity;
-                for(int i=0;i<count;i++)
-                {
-                    float d=flat.DistanceTo(new(circles[i].X,circles[i].Y));
-                    if(d<gap){gap=d;nearest=i;}
-                }
-                circles[nearest].Z=Max(circles[nearest].Z,gap);
-            }
-            return circles;
-        }
 
         bool Settle(Rock rock)
         {
@@ -142,20 +154,18 @@ public partial class Flora
                 if(!Inside(new(c.X,c.Y),c.Z+Passage*.5f) || Blocked(c.X,c.Y,c.Z+Passage))return false;
             foreach(var c in circles)
                 if(!land.RockGround(c.X,c.Y,c.Z,rock.Kind))return false;
-            foreach(var c in circles)Index(new Obstacle(c.X,c.Y,c.Z,-1));
-            var points=(Vector3[])ShapeOf(rock).Hull.Clone();
-            for(int i=0;i<points.Length;i++)points[i]=rock.Basis*points[i];
-            var hit=new CollisionShape3D{Shape=new ConvexPolygonShape3D{Points=points}};
-            _solids.AddChild(hit);
-            Lay(rock,hit);
+            Raise(rock,circles);
             return true;
         }
+
+        // Faces first, so that free rocks keep their distance from them.
+        FaceRocks(key,seed,land);
 
         var solids=new Rock?[Solids];
         for(int group=0;group<Outcrops;group++)
         {
             // The group has its own roll, separate from any rock in it.
-            var plan=new Roll(seed,key,RockSlots+group);
+            var plan=new Roll(seed,key,Groups+group);
             var center=Anywhere(ref plan,3);
             if(plan.Unit()>.66f+.30f*Stony(center))continue;
             int members=1+plan.Below(PerOutcrop);
@@ -169,7 +179,7 @@ public partial class Flora
                     var p=center+roll.Around(0,i==0?2.5f:3+.32f*attempt);
                     // Mostly small, with an occasional giant.
                     float size=slab?roll.In(2.7f,3.7f):1.05f+1.45f*Pow(roll.Unit(),i==0?1f:1.9f);
-                    var rock=Cut(ref roll,slot,slab?RockKind.Slab:RockKind.Boulder,p,size*(1-.022f*attempt));
+                    var rock=Cut(ref roll,key,slot,slab?RockKind.Slab:RockKind.Boulder,p,size*(1-.022f*attempt));
                     if(Settle(rock))solids[slot]=rock;
                 }
             }
@@ -180,7 +190,7 @@ public partial class Flora
             if(roll.Unit()>.86f)continue;
             for(int attempt=0;attempt<20 && solids[slot]==null;attempt++)
             {
-                var rock=Cut(ref roll,slot,RockKind.Boulder,Anywhere(ref roll,2),roll.In(1.05f,1.8f)*(1-.018f*attempt));
+                var rock=Cut(ref roll,key,slot,RockKind.Boulder,Anywhere(ref roll,2),roll.In(1.05f,1.8f)*(1-.018f*attempt));
                 if(Settle(rock))solids[slot]=rock;
             }
         }
@@ -188,12 +198,13 @@ public partial class Flora
         // Loose rock is not solid, so it may lie anywhere a boulder is not.
         void Drop(ref Roll roll,int slot,RockKind kind,Vector2 at,float size)
         {
-            var rock=Cut(ref roll,slot,kind,at,size);
+            var rock=Cut(ref roll,key,slot,kind,at,size);
             if(!Inside(at,0) || Blocked(at.X,at.Y,rock.Reach*.35f) || !land.RockGround(at.X,at.Y,rock.Reach,kind))return;
             foreach(var other in _rocks)
                 if(!other.Rock.Solid && other.Rock.Position.DistanceTo(at)<.72f*(other.Rock.Reach+rock.Reach))return;
             Lay(rock,null);
         }
+        Scatter(key,seed,land,Drop);
         for(int slot=FirstCobble;slot<FirstBed;slot++)
             if(solids[(slot-FirstCobble)/CobblesEach] is {} solid)
             {
@@ -203,7 +214,7 @@ public partial class Flora
             }
         for(int slot=FirstBed;slot<FirstStone;slot++)
         {
-            var plan=new Roll(seed,key,RockSlots+Outcrops+(slot-FirstBed)/CobblesPerBed);
+            var plan=new Roll(seed,key,Groups+Outcrops+(slot-FirstBed)/CobblesPerBed);
             var center=Anywhere(ref plan,1.5f);
             if(plan.Unit()>.84f+.2f*Stony(center))continue;
             var roll=new Roll(seed,key,slot);
@@ -216,7 +227,7 @@ public partial class Flora
                 Drop(ref roll,slot,RockKind.Stone,
                     solid.Position+roll.Around(solid.Size*.5f,solid.Size*.5f+1.9f),.12f+.22f*roll.Unit());
             }
-        for(int slot=FirstStray;slot<RockSlots;slot++)
+        for(int slot=FirstStray;slot<FirstFace;slot++)
         {
             var roll=new Roll(seed,key,slot);
             var p=Anywhere(ref roll,.2f);
@@ -239,7 +250,8 @@ public partial class Flora
         var (x,z)=(rock.Position.X,rock.Position.Y);
         float y=_height(x,z);
         var basis=rock.Basis;
-        if(rock.Solid)
+        if(rock.InFace && rock.Solid)y-=rock.Sunk;
+        else if(rock.Solid)
         {
             float low=y;
             for(int i=0;i<8;i++)low=Min(low,_height(x+.8f*rock.Reach*Cos(i*Tau/8),z+.8f*rock.Reach*Sin(i*Tau/8)));
@@ -261,8 +273,8 @@ public partial class Flora
     {
         foreach(var item in _rocks)
         {
-            if(!item.Rock.Solid)continue;
-            var roll=new Roll(seed,Rock.TileOf(item.Rock.Id),4096+(int)(item.Rock.Id&255));
+            if(!item.Rock.Solid || item.Rock.InFace)continue;
+            var roll=new Roll(seed,Rock.TileOf(item.Rock.Id),4096+item.Rock.Slot);
             int count=2+roll.Below(4);
             for(int i=0;i<count;i++)
             {

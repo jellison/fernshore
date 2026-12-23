@@ -44,7 +44,7 @@ public partial class Expedition
 
         Check(rocks.Length>1000 && rocks.Select(r=>r.Id).Distinct().Count()==rocks.Length &&
             map.All(pair=>pair.Value.All(r=>Rock.TileOf(r.Id)==pair.Key && Coast.TileAt(r.Position)==pair.Key &&
-                (r.Id&255)<Flora.RockSlots && r.Size>0)),
+                r.Slot<Flora.RockSlots && r.Size>0)),
             "Every rock has its own ID naming the tile it stands in, with a kind, place and size");
         Check(Rock.TileOf(Rock.IdAt(new(-262144,262143),211))==new Vector2I(-262144,262143) &&
             Rock.IdAt(new(-1,0),255)!=Rock.IdAt(new(0,-1),255),

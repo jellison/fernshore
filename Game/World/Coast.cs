@@ -234,6 +234,9 @@ public partial class Coast : Node3D
                 var normal=new Vector3(At(x-1,z)-At(x+1,z),2,At(x,z-1)-At(x,z+1)).Normalized();
                 normals[n]=normal;
                 colors[n]=Pigment(x,z,h,normal);
+                // Alpha is the bend of the ground, dark at the foot of a face
+                // and bright along its rim.
+                if(chunk!=null)colors[n].A=Math.Clamp(.5f+.22f*(h-.25f*(At(x-1,z)+At(x+1,z)+At(x,z-1)+At(x,z+1))),0,1);
             }
             n++;
         }
