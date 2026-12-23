@@ -112,7 +112,7 @@ public partial class Expedition
             ("wall","Guard",.2f,-42,false),("wallfront","Guard",0,0,false),("wallside","Guard",.2f,-90,false),("wallride","Guard",.2f,-75,true),
             ("flat","Belly",.1f,-60,false),("flatside","Belly",.1f,-90,false),("flatfront","Belly",.1f,0,false)})
             takes[name]=Still(()=>Turn(clip,phase,yaw,tack,yaw%90==0?0:clip=="Belly"?.4f:.13f));
-        foreach(string clip in new[]{"Idle","Walk","Guard","Belly"})
+        foreach(string clip in new[]{"Idle","Walk","Trot","Charge","Push","Graze","Guard","Thrust","Shake","Flop","Belly","Scratch","Rise"})
             takes[clip.ToLowerInvariant()+"clip"]=new(star.Length(clip),t=>Turn(clip,t/star.Length(clip),-58,false,.13f));
         async Task Save(string file){
             RenderingServer.RenderLoopEnabled=true;

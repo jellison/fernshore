@@ -6,7 +6,8 @@ using System.Collections.Generic;
 internal partial class ThorncrestActor : Node3D
 {
     // Ground covered by one cycle. Keep in step with GAITS and SCALE in Tools/.
-    internal static readonly Dictionary<string,float> Stride=new(){["Walk"]=1.841f};
+    internal static readonly Dictionary<string,float> Stride=new(){["Walk"]=1.841f,["Trot"]=2.336f,["Charge"]=3.493f,["Push"]=1.487f};
+    static readonly HashSet<string> Once=new(){"Thrust","Shake","Flop","Rise"};
     static readonly Transform3D Seat=new Transform3D(new Basis(Vector3.Up,Mathf.Pi),new Vector3(0,2.306f,-.059f)).TranslatedLocal(Vector3.Up*.150f);
     readonly Dictionary<string,(MotionClip Clip,float Seconds)> clips=new();
     internal Skeleton3D Rig;
@@ -26,7 +27,7 @@ internal partial class ThorncrestActor : Node3D
         var player=(AnimationPlayer)model.FindChildren("*","AnimationPlayer",true,false)[0];
         player.CallbackModeProcess=AnimationMixer.AnimationCallbackModeProcess.Manual;
         foreach(string name in player.GetAnimationList())
-            clips[name]=(new MotionClip(player,Rig,name,true),(float)player.GetAnimation(name).Length);
+            clips[name]=(new MotionClip(player,Rig,name,!Once.Contains(name)),(float)player.GetAnimation(name).Length);
         player.Stop();player.Active=false;
         foreach(MeshInstance3D mesh in model.FindChildren("*","MeshInstance3D",true,false)){
             mesh.Layers=3;mesh.ExtraCullMargin=3;

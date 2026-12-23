@@ -430,7 +430,11 @@ def frill(out, atlas):
         da, dr = at(aa + .02, r) - at(aa - .02, r), at(aa, r + .02) - at(aa, r - .02)
         n = unit(np.cross(da, dr))
         n *= np.sign((n * OUT_).sum(-1, keepdims=True)) * face
-        ripple = np.sin(aa / SPAN * pi * (THORNS - .5) * 2) * .30 * s
+        if face > 0:
+            # The paint shader adds its gold rim to anything that faces back towards
+            # the sun, and this dish leans back. Shade it as an upright shallow bowl.
+            n = unit(np.stack([.5 * np.tanh(p[..., 0] / .3), -np.ones_like(r), -.2 * np.ones_like(r)], -1))
+        ripple = np.sin(aa / SPAN * pi * (THORNS - .5) * 2) * (.13 if face > 0 else .30) * s
         n = unit(n + ripple[..., None] * unit(da) * face + ((s > .97) * .8)[..., None] * unit(dr))
         uv = np.stack([(i + .01 + .98 * np.abs(aa) / SPAN) / 2, 1 - STRIP + SHEET * (.02 + .96 * s)], -1)
         ink = np.interp(stops, [0, .3, .8, 1], [0, .3, .55, .60])[:, None] * np.ones((1, cols))
