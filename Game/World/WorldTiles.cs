@@ -108,11 +108,31 @@ public partial class Coast
         /// <summary>Whether ground too steep to climb lies within this distance.</summary>
         public bool NearFace(float x,float z,float reach)
         {
+            if(_heights==null && reach<3)return NearFaceAfar(x,z,reach);
             for(int j=Mathf.FloorToInt(z-reach);j<=Mathf.FloorToInt(z+reach);j++)
             for(int i=Mathf.FloorToInt(x-reach);i<=Mathf.FloorToInt(x+reach);i++)
             {
                 float dx=x-Math.Clamp(x,i,i+1),dz=z-Math.Clamp(z,j,j+1);
                 if(dx*dx+dz*dz<=reach*reach && IsFace(i,j))return true;
+            }
+            return false;
+        }
+        // The same without a map. Every sample is worked out from the seed, so
+        // take each one once instead of four times.
+        bool NearFaceAfar(float x,float z,float reach)
+        {
+            int left=Mathf.FloorToInt(x-reach),top=Mathf.FloorToInt(z-reach);
+            int wide=Mathf.FloorToInt(x+reach)-left+2,deep=Mathf.FloorToInt(z+reach)-top+2;
+            Span<float> above=stackalloc float[wide],here=stackalloc float[wide];
+            for(int j=0;j<deep;j++)
+            {
+                for(int i=0;i<wide;i++)here[i]=_land.NaturalVertex(left+i,top+j);
+                for(int i=0;j>0 && i+1<wide;i++)
+                {
+                    float dx=x-Math.Clamp(x,left+i,left+i+1),dz=z-Math.Clamp(z,top+j-1,top+j);
+                    if(dx*dx+dz*dz<=reach*reach && Grade(above[i],above[i+1],here[i],here[i+1])>Climbable)return true;
+                }
+                here.CopyTo(above);
             }
             return false;
         }
