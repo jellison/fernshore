@@ -38,8 +38,11 @@ public partial class Expedition
         if(restoring)return;
         // The starter supplies are chosen in this area.
         // They need the real trunk footprints before OpenHabitat runs.
+        var opening=new HashSet<Vector2I>();
         for(int z=-4;z<4;z++)
-        for(int x=-4;x<4;x++)LoadGround(new(x,z));
+        for(int x=-4;x<4;x++)opening.Add(new(x,z));
+        Land.Foresee(opening);
+        foreach(var key in opening)LoadGround(key);
     }
 
     void LoadGround(Vector2I key)
@@ -107,6 +110,7 @@ public partial class Expedition
                 Trees.Unload(key);
                 Land.UnloadTile(key);
             }
+            Land.Foresee(retain);
             foreach(var (key,distance) in wanted.OrderBy(pair=>pair.Value))
             {
                 if(distance==0)LoadGround(key);

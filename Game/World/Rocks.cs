@@ -39,6 +39,7 @@ public partial class Coast
     internal bool RockGround(float x,float z,float reach,RockKind kind)
     {
         bool solid=kind>=RockKind.Boulder;
+        if(solid && !SolidGround(x,z,reach))return false;
         float h=WorldHeight(x,z,true);
         if(h<(solid?.75f:.32f) || kind!=RockKind.Stone && Clear(x,z))return false;
         float low=h,high=h;
@@ -53,4 +54,16 @@ public partial class Coast
         }
         return high-low<(solid?.9f:1.6f)*reach;
     }
+
+    /// <summary>
+    /// Room for a trunk, a boulder or a supply of this radius on broken ground.
+    /// It keeps off the ways between levels. A pack animal must also be able to
+    /// walk right around it, so it can't close a gap between itself and a face.
+    /// </summary>
+    internal bool SolidGround(float x,float z,float radius)=>!Continental ||
+        !NearFace(x,z,radius+Flora.Passage) && !NearPath(x,z,radius);
+
+    /// <summary>Loose supplies block nobody, but never hang on a face or crowd a way up.</summary>
+    internal bool SupplyGround(float x,float z,bool timber)=>!Continental ||
+        (timber?SolidGround(x,z,.5f):!NearFace(x,z,1) && !NearPath(x,z,.5f));
 }

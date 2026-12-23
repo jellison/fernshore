@@ -24,6 +24,7 @@ public partial class Expedition
                 var p=new Vector2(key.X*Coast.Tile+4+rng.NextSingle()*24,key.Y*Coast.Tile+4+rng.NextSingle()*24);
                 if(Math.Abs(p.X)<110 && Math.Abs(p.Y)<110 || Land.WorldHeight(p.X,p.Y,true)<.75f ||
                     Trees.Blocked(p.X,p.Y,kind=="timber"?1.55f:.75f) || Trees.Stony(p.X,p.Y,.35f) ||
+                    !Land.SupplyGround(p.X,p.Y,kind=="timber") ||
                     sites.Exists(q=>Xz(q.Spot).DistanceSquaredTo(p)<16))continue;
                 string id=$"{Seed:x8}{key.X:x8}{key.Y:x8}{i:x8}";
                 var spot=new Patch(id,kind,p.X,p.Y);

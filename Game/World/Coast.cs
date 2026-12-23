@@ -219,21 +219,25 @@ public partial class Coast : Node3D
         var normals=visible?new Vector3[count]:null;
         var colors=visible?new Color[count]:null;
         int left=tx*Tile-(Continental?0:Half), top=tz*Tile-(Continental?0:Half);
+        // A loaded tile has its own margin. Reading past an edge never samples a neighbour.
+        float At(int x,int z)=>chunk==null?Height(x,z):
+            _edits.Count>0 && _edits.TryGetValue(SampleKey(x,z),out float edit)?edit:chunk.Natural[x,z];
         int n=0;
         for (int j=0; j<=Tile; j++)
         for (int i=0; i<=Tile; i++)
         {
             int x=left+i, z=top+j;
-            float h=Height(x,z);
+            float h=At(x,z);
             pos[n]=new Vector3(x,h,z);
             if(visible)
             {
-                var normal=new Vector3(Height(x-1,z)-Height(x+1,z),2,Height(x,z-1)-Height(x,z+1)).Normalized();
+                var normal=new Vector3(At(x-1,z)-At(x+1,z),2,At(x,z-1)-At(x,z+1)).Normalized();
                 normals[n]=normal;
                 colors[n]=Pigment(x,z,h,normal);
             }
             n++;
         }
+        var corners=chunk==null?_faces:Triangles(pos);
         if (Continental ? chunk.Draw==null : !_built)
         {
             var node=new MeshInstance3D { Name=$"Ground_{tx}_{tz}" };
@@ -247,13 +251,29 @@ public partial class Coast : Node3D
         }
         var draw=chunk?.Draw??_draw[tx,tz];
         var floor=chunk?.Floor??_floor[tx,tz];
-        if(visible){draw.MaterialOverride=_ground;draw.Mesh=MeshOf(pos,normals,colors,_faces);}
+        if(visible){draw.MaterialOverride=_ground;draw.Mesh=MeshOf(pos,normals,colors,corners);}
         var collider=new ConcavePolygonShape3D();
-        var faces=new Vector3[_faces.Length];
-        for (int i=0; i<_faces.Length;i++) faces[i]=pos[_faces[i]];
+        var faces=new Vector3[corners.Length];
+        for (int i=0; i<corners.Length;i++) faces[i]=pos[corners[i]];
         collider.SetFaces(faces);
         floor.Shape=collider;
         if(Continental && visible)chunk.UpdateWater(left,top,pos);
+    }
+
+    // The shared triangles, or a copy with some cells split the other way.
+    private int[] Triangles(Vector3[] pos)
+    {
+        var result=_faces;
+        for(int z=0,n=0;z<Tile;z++)
+        for(int x=0;x<Tile;x++,n+=6)
+        {
+            int a=z*(Tile+1)+x,b=a+1,c=a+Tile+1,d=c+1;
+            if(!Crossed(pos[a].Y,pos[b].Y,pos[c].Y,pos[d].Y))continue;
+            if(result==_faces)result=(int[])_faces.Clone();
+            result[n]=a;result[n+1]=b;result[n+2]=c;
+            result[n+3]=b;result[n+4]=d;result[n+5]=c;
+        }
+        return result;
     }
 
     private static ArrayMesh MeshOf(Vector3[] vertices,Vector3[] normals,Color[] colors,int[] indices=null)

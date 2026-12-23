@@ -1,6 +1,8 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 
 public partial class Coast
 {
@@ -8,7 +10,7 @@ public partial class Coast
     {
         // Only natural heights are cached. Edits are shared by all tiles
         // touching a sample, including when just one side is resident.
-        public readonly float[] Heights=new float[Tile*Tile];
+        public Survey Natural;
         public bool Visible;
         public MeshInstance3D Draw;
         public CollisionShape3D Floor;
@@ -45,7 +47,49 @@ public partial class Coast
         }
     }
 
+    /// <summary>
+    /// The untouched ground of one tile with a margin, so that normals, plants
+    /// and rocks near its border never wait for a neighbour. It is a pure
+    /// function of the seed and is usually finished on another thread before
+    /// the tile is needed.
+    /// </summary>
+    private sealed class Survey
+    {
+        public const int Margin=4,Row=Tile+2*Margin+1;
+        const byte Path=1,Face=2;
+        readonly int _left,_top;
+        readonly float[] _heights=new float[Row*Row];
+        readonly byte[] _marks=new byte[Row*Row];
+
+        public Survey(Coast land,Vector2I key)
+        {
+            _left=key.X*Tile-Margin;_top=key.Y*Tile-Margin;
+            for(int j=0,n=0;j<Row;j++)
+            for(int i=0;i<Row;i++,n++)
+            {
+                _heights[n]=land.NaturalVertex(_left+i,_top+j,out bool path);
+                if(path)_marks[n]=Path;
+            }
+            for(int j=0;j+1<Row;j++)
+            for(int i=0;i+1<Row;i++)
+            {
+                int n=j*Row+i;
+                if(Grade(_heights[n],_heights[n+1],_heights[n+Row],_heights[n+Row+1])>Climbable)_marks[n]|=Face;
+            }
+        }
+        int At(int x,int z)=>(z-_top)*Row+x-_left;
+        public bool Holds(int x,int z)=>(uint)(x-_left)<Row && (uint)(z-_top)<Row;
+        public bool HoldsCell(int x,int z)=>(uint)(x-_left)<Row-1 && (uint)(z-_top)<Row-1;
+        public float this[int x,int z]=>_heights[At(x,z)];
+        public bool IsPath(int x,int z)=>(_marks[At(x,z)]&Path)!=0;
+        // A mark belongs to the cell whose low corner it is.
+        public bool IsFace(int x,int z)=>(_marks[At(x,z)]&Face)!=0;
+    }
+
     private readonly Dictionary<Vector2I,Chunk> _chunks=new();
+    private readonly Dictionary<Vector2I,Task<Survey>> _surveys=new();
+    private Vector2I _recentKey;
+    private Chunk _recent;
     internal IEnumerable<Vector2I> Loaded => _chunks.Keys;
     internal static Vector2I TileAt(Vector2 p) => new(Mathf.FloorToInt(p.X/Tile),Mathf.FloorToInt(p.Y/Tile));
 
@@ -55,14 +99,24 @@ public partial class Coast
     private static bool ValidSample(long key) =>
         Math.Abs(key>>32)<=CoordinateLimit+4 && Math.Abs((long)(int)key)<=CoordinateLimit+4;
 
+    // Survey tiles that will be wanted soon. The result never depends on when or
+    // where this runs. Asking for a tile early only saves waiting for it later.
+    internal void Foresee(IReadOnlyCollection<Vector2I> keys)
+    {
+        List<Vector2I> stale=null;
+        foreach(var key in _surveys.Keys)
+            if(!keys.Contains(key))(stale??=new()).Add(key);
+        if(stale!=null)foreach(var key in stale)_surveys.Remove(key);
+        foreach(var key in keys)
+            if(!_chunks.ContainsKey(key) && !_surveys.ContainsKey(key))
+                _surveys.Add(key,Task.Run(()=>new Survey(this,key)));
+    }
+
     internal bool LoadTile(Vector2I key,bool draw)
     {
         if(_chunks.ContainsKey(key))return false;
-        var chunk=new Chunk{Visible=draw};
-        for(int z=0;z<Tile;z++)
-        for(int x=0;x<Tile;x++)
-            chunk.Heights[z*Tile+x]=NaturalVertex(key.X*Tile+x,key.Y*Tile+z);
-        _chunks.Add(key,chunk);
+        var natural=_surveys.Remove(key,out var ahead)?ahead.GetAwaiter().GetResult():new Survey(this,key);
+        _chunks.Add(key,new Chunk{Visible=draw,Natural=natural});
         BuildTile(key.X,key.Y);
         return true;
     }
@@ -71,16 +125,38 @@ public partial class Coast
     {
         var node=_chunks[key].Draw;
         _chunks.Remove(key);
+        if(_recentKey==key)_recent=null;
         RemoveChild(node);
         node.QueueFree();
     }
 
+    private Survey SurveyAt(int x,int z)
+    {
+        var key=SampleTile(x,z);
+        if(_recent==null || _recentKey!=key)
+        {
+            _chunks.TryGetValue(key,out _recent);
+            _recentKey=key;
+        }
+        return _recent?.Natural;
+    }
+
     private float Vertex(int x,int z,bool natural=false)
     {
-        if(!natural && _edits.TryGetValue(SampleKey(x,z),out var h))return h;
-        return _chunks.TryGetValue(SampleTile(x,z),out var tile)
-            ? tile.Heights[(z&(Tile-1))*Tile+(x&(Tile-1))]
-            : NaturalVertex(x,z);
+        if(!natural && _edits.Count>0 && _edits.TryGetValue(SampleKey(x,z),out var h))return h;
+        return SurveyAt(x,z) is {} survey?survey[x,z]:NaturalVertex(x,z);
+    }
+
+    // Split a cell along its flatter diagonal. A face then has a straight edge
+    // where one fixed diagonal would leave a row of teeth. Gentle ground keeps
+    // the same diagonal everywhere.
+    private static bool Crossed(float a,float b,float c,float d)=>MathF.Abs(a-d)>MathF.Abs(b-c)+.3f;
+    private static float Grade(float a,float b,float c,float d)
+    {
+        static float Slope(float x,float z)=>x*x+z*z;
+        return MathF.Sqrt(Crossed(a,b,c,d)
+            ? MathF.Max(Slope(b-a,c-a),Slope(d-c,d-b))
+            : MathF.Max(Slope(b-a,d-b),Slope(d-c,c-a)));
     }
 
     // Rendering, the two collision faces and all gameplay queries use the
@@ -91,9 +167,44 @@ public partial class Coast
         float u=x-ix,v=z-iz;
         float a=Vertex(ix,iz,natural);
         if(u==0 && v==0)return a;
-        float d=Vertex(ix+1,iz+1,natural);
-        return u>v ? a*(1-u)+Vertex(ix+1,iz,natural)*(u-v)+d*v
-                   : a*(1-v)+Vertex(ix,iz+1,natural)*(v-u)+d*u;
+        float b=Vertex(ix+1,iz,natural),c=Vertex(ix,iz+1,natural),d=Vertex(ix+1,iz+1,natural);
+        if(Crossed(a,b,c,d))
+            return u+v<1 ? a+(b-a)*u+(c-a)*v : d+(c-d)*(1-u)+(b-d)*(1-v);
+        return u>v ? a*(1-u)+b*(u-v)+d*v
+                   : a*(1-v)+c*(v-u)+d*u;
+    }
+
+    /// <summary>Whether untouched ground too steep to climb lies within this distance.</summary>
+    internal bool NearFace(float x,float z,float reach)
+    {
+        var survey=SurveyAt(Mathf.FloorToInt(x),Mathf.FloorToInt(z));
+        for(int j=Mathf.FloorToInt(z-reach);j<=Mathf.FloorToInt(z+reach);j++)
+        for(int i=Mathf.FloorToInt(x-reach);i<=Mathf.FloorToInt(x+reach);i++)
+        {
+            float dx=x-Math.Clamp(x,i,i+1),dz=z-Math.Clamp(z,j,j+1);
+            if(dx*dx+dz*dz<=reach*reach && FaceCell(survey,i,j))return true;
+        }
+        return false;
+    }
+    private bool FaceCell(Survey survey,int i,int j)=>survey?.HoldsCell(i,j)==true
+        ? survey.IsFace(i,j)
+        : Grade(Vertex(i,j,true),Vertex(i+1,j,true),Vertex(i,j+1,true),Vertex(i+1,j+1,true))>Climbable;
+
+    /// <summary>Whether a way between two levels passes within this distance.</summary>
+    internal bool NearPath(float x,float z,float reach)
+    {
+        var survey=SurveyAt(Mathf.FloorToInt(x),Mathf.FloorToInt(z));
+        for(int j=Mathf.CeilToInt(z-reach);j<=Mathf.FloorToInt(z+reach);j++)
+        for(int i=Mathf.CeilToInt(x-reach);i<=Mathf.FloorToInt(x+reach);i++)
+        {
+            float dx=x-i,dz=z-j;
+            if(dx*dx+dz*dz>reach*reach)continue;
+            bool path;
+            if(survey?.Holds(i,j)==true)path=survey.IsPath(i,j);
+            else NaturalVertex(i,j,out path);
+            if(path)return true;
+        }
+        return false;
     }
 
     internal bool ChangedCell(float x,float z)
