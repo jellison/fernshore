@@ -179,7 +179,9 @@ Keep the initial refuge small enough that scouting still matters. A new player c
 
 **Proposed.** Preserve the economic life of a settlement. One candidate is gradual replenishment of harvested deposits away from structures, roads and deliberate terrain edits. Another is a durable supply distributed across the region. Test what happens after repeated visits. A quarry should remain worth defending after its first haul.
 
-**Open.** Decide resource renewal, depletion, placement exclusions and how a player recognizes exhausted sites. Decide separately whether vegetation may regrow across cleared land. Record persistent changes so regeneration cannot bury buildings or undo excavation.
+**Agreed.** Harvested rocks grow back in the same place, at the same size. They return slowly, much slower than dinosaurs repopulate a region. A rock never reappears while any player is near enough to see it happen. It never returns while player-built objects are nearby, so a base keeps the ground it cleared. Rocks are scenery until harvesting is built.
+
+**Open.** Decide how much slower than wildlife rocks should return, and how far away players and buildings must be. Decide resource renewal, depletion, placement exclusions and how a player recognizes exhausted sites. Decide separately whether vegetation may regrow across cleared land. Record persistent changes so regeneration cannot bury buildings or undo excavation.
 
 ### Protection and absence
 
