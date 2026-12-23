@@ -31,7 +31,7 @@ public static class Wildlife {
     // One loop per minute of play while a region is refilling.
     public const double Interval=60;
     // A region with no water holds one of these. Each is equally likely.
-    public static readonly int[] Capacities={5,10,15};
+    public static readonly int[] Capacities={30,60,90};
     public static int Threshold(int capacity)=>(int)MathF.Round(capacity*2/3f);
 
     public enum Species { Parasaur, Utahraptor }

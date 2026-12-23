@@ -48,6 +48,7 @@ public partial class Expedition
                     harness = Cargo.Capacity("harness",new HerdPose { Wild = new int[3] }) / 10,
                     saddle = Cargo.Capacity("saddle",new HerdPose { Wild = new int[3] }) / 10,
                     Cargo.Haul, Wildlife.Region,
+                    quiet = Wildlife.Capacities[0], normal = Wildlife.Capacities[1], busy = Wildlife.Capacities[2],
                     herdLeast = Herds.Least, herdMost = Herds.Most,
                     refill = Math.Round(Wildlife.Interval / 60 / (1 - Wildlife.Table[Coast.Biome.Woodland].Aggregate(1.0,(p,s) => p * (1 - s.Chance))))
                 }

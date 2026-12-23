@@ -44,9 +44,9 @@ Wild animals keep their identities as they travel. A chase can move the Utahrapt
 
 ### Where animals live
 
-Continents are divided into 512 m regions. The seed makes each one quiet, normal or busy, with room for **5, 10 or 15** wild animals of any kind. A region that is partly sea holds proportionally fewer. You will not see the borders. Animals cross them freely and always count toward the region they came from.
+Continents are divided into 512 m regions. The seed makes each one quiet, normal or busy, with room for **30, 60 or 90** wild animals of any kind. A region that is partly sea holds proportionally fewer. You will not see the borders. Animals cross them freely and always count toward the region they came from. Walking inland you usually have a herd or a hunter within 100 m. Quiet stretches still happen, mostly near the coast.
 
-A region fills just before you first arrive. After that, wildlife returns only when a region runs low: below 3, 7 or 10 animals. Once per minute of play the game checks each species that can live there in random order until one appears. In woodland that is a **4%** chance of three to five Parasaurs and a **2%** chance of a lone Utahraptor. Most minutes bring nothing. A group arrives about every 17 minutes on average until the region is full. New animals appear at least 120 m from every player and 40 m from any building.
+A region fills just before you first arrive. After that, wildlife returns only when a region runs low: below 20, 40 or 60 animals. Once per minute of play the game checks each species that can live there in random order until one appears. In woodland that is a **4%** chance of three to five Parasaurs and a **2%** chance of a lone Utahraptor. Most minutes bring nothing. A group arrives about every 17 minutes on average until the region is full, which takes two to three hours of play. New animals appear at least 120 m from every player and 40 m from any building.
 
 Taming is currently the only way an animal leaves the wild. Walking away, waiting and reloading never replace a healthy population. Wildlife holds still while no player is within about 160 m.
 
@@ -213,9 +213,11 @@ Each tame has one saddle slot. On foot, open its pack with **F**. Drag a harness
 
 Use the same build on the host and guests. Open **Esc → World & co-op → Host this world**. Friends select **Join LAN game** on the title and type your local address. Solo pauses in the menu. A co-op session continues while players are connected. The host saves everyone's shared progress. Keep TCP 27417 private. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups, transfers and recovery.
 
-**Worlds from builds before save format 11 do not open.** The Load world list counts them as unreadable and leaves their files alone. Start a new world for this version. Back up your saves before upgrading.
+Worlds in save format 11 open in this version and take format 12 with their next save. Older builds cannot open them after that, so back up your saves before upgrading. Regions you have already visited keep the wildlife they had. Land you have not reached yet gets the new, larger numbers. Start a new world to have them everywhere.
 
-Named worlds have a stable ID under `user://coasts/worlds/`. Every world uses format 11. The host and guests need the same format. Keep your private profile on your own machine when sharing worlds. From a terminal the arguments below go **after** the Godot `--` separator. A dedicated server uses `user://server` by default.
+**Worlds from builds before save format 11 do not open.** The Load world list counts them as unreadable and leaves their files alone.
+
+Named worlds have a stable ID under `user://coasts/worlds/`. Every world uses format 12. The host and guests need the same format. Keep your private profile on your own machine when sharing worlds. From a terminal the arguments below go **after** the Godot `--` separator. A dedicated server uses `user://server` by default.
 
 | Purpose | Example | Save path relative to the chosen folder |
 | --- | --- | --- |
@@ -243,7 +245,7 @@ dotnet build Fernshore.sln
 
 ### Check world creation and saving
 
-From `Game`, run the following to check streaming, sample 42 seeds, exercise the graphical menu in a fresh disposable save directory, and test dedicated creation and a returning LAN guest. The menu test requires a graphical display. `--wildlife-only` checks spawn odds, region limits, refills, reloads and several hunters at once.
+From `Game`, run the following to check streaming, sample 42 seeds, exercise the graphical menu in a fresh disposable save directory, and test dedicated creation and a returning LAN guest. The menu test requires a graphical display. `--wildlife-only` checks spawn odds, region limits, refills, waking whole groups, saved animals, reloads and several hunters at once.
 
 ```sh
 "$GODOT" --headless --fixed-fps 60 -- --verify --continents-only
@@ -388,7 +390,7 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 
 ## Where to work
 
-The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are in `Game/Session/WorldSessions.cs`, `WorldStore.cs` and `WorldCatalog.cs`. See `Continents.cs` for the land mask, spawn selection and biome sampling, `WorldTiles.cs` for terrain and edits, and `Game/Session/Streaming.cs` for tile lifetime. The opening supplies come from `Habitat.cs`. The bounded valley in `Game/World/Wilderness.cs` now only frames art studies. Outside the starting area, `WoodlandTiles.cs` and `WoodlandForage.cs` use independent tile seeds and natural heights. Raise `RecordFormat.Version` when a change to generation would move the ground under a saved world.
+The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are in `Game/Session/WorldSessions.cs`, `WorldStore.cs` and `WorldCatalog.cs`. See `Continents.cs` for the land mask, spawn selection and biome sampling, `WorldTiles.cs` for terrain and edits, and `Game/Session/Streaming.cs` for tile lifetime. The opening supplies come from `Habitat.cs`. The bounded valley in `Game/World/Wilderness.cs` now only frames art studies. Outside the starting area, `WoodlandTiles.cs` and `WoodlandForage.cs` use independent tile seeds and natural heights. Raise `RecordFormat.Version` when a change to generation would move the ground under a saved world. Raise `Oldest` with it when older worlds can no longer be read as they are.
 
 `Game/Session/Wildlife.cs` holds the spawn table and region sizes. A new species or biome starts with a row there. `Population.cs` runs the loop, picks gathering places and gives animals a body near players. Spawn rolls depend on the world seed, the region and a saved counter, so a reload cannot reroll one. Scenarios that need a fixed cast call `StageWildlife` in `Staging.cs`.
 
@@ -437,7 +439,7 @@ World sampling is procedural in every direction. The scene uses single-precision
 | Game/UI and Game/Audio | Field guide, compass, tool hints and environmental and action sounds |
 | Game/FieldCheck.cs and Game/Session/GridChecks.cs | Reproducible physics, gameplay and input checks, plus frame captures |
 | Tools | Asset checks, Blender exporters, gameplay tests and sound builders. Blender provides the Python modules for model authoring. Some audio scripts use NumPy and SciPy. |
-| docs | Original design 0.39, art studies, initial implementation brief and blank expedition log |
+| docs | Original design 0.41, art studies, initial implementation brief and blank expedition log |
 | Notices | Engine, runtime and font notices |
 
 ## Continuing the project

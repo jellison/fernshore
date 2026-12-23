@@ -79,13 +79,13 @@ def creatures(f):
                       "Riding": "[saddle]", "Freight": "[harness]"},
             "sections": [
                 ("Finding the herd",
-                 f"Parasaurs live across the woodland in groups of {f.herdLeast} to {f.herdMost}. Some areas are busy "
-                 "and others are nearly empty. If your start is quiet, keep walking. Search clearings and listen for "
+                 f"Parasaurs live across the woodland in groups of {f.herdLeast} to {f.herdMost}. Head inland "
+                 "and you will usually have a herd or a hunter within 100 m. The coast is quieter. Search clearings and listen for "
                  "calls. A raised crest signals alarm. Stop running and "
                  "give them room until their heads lower. "
                  "They roam from wherever a chase ends. Look for the name and markings to find the same animal again."),
                 ("When herds return",
-                 f"Each area of about {f.Region} m supports a set number of animals. A tame leaves room behind. When "
+                 f"Each area of about {f.Region} m supports {f.quiet}, {f.normal} or {f.busy} animals, fewer beside the sea. A tame leaves room behind. When "
                  "more than a third of the animals are gone, new ones start to move in, away from players and buildings. "
                  f"That is slow: about {f.refill} minutes for each new group on average. Waiting, leaving or "
                  "reloading never swaps out a healthy population. Travel to find different animals."),
@@ -120,7 +120,8 @@ def creatures(f):
                  "Sprinting and carrying a heavy load make you easier to detect. It favors tames, especially loaded ones. "
                  "A wild chase can move the hunter and herd far from where you first saw them."),
                 ("More than one",
-                 "Hunters live alone, but an area can hold several and you may meet two at once. Each one hunts for "
+                 "Hunters live alone, but the woodland has many. Inland there is often one within 100 m and "
+                 "you may meet two at once. Each one hunts for "
                  "itself. A whistle draws every hunter within range that has not started its leap. They cannot be "
                  "tamed and never leave for good, so an area where you tame many Parasaurs can fill with hunters."),
                 ("Surviving a lunge",
@@ -220,10 +221,11 @@ def guides(f, pieces, items):
             ("Solo debug flight", f"Every build has flight for now. Press `{f.flightKey}` on foot "
              "in solo play to explore the coast or cross the ocean. The world keeps running. See [controls] for "
              "movement and landing. Saves made in flight resume on foot on the last clear ground you flew over. "
-             "Land before hosting or joining a game."),
              "Animals appear only within about 128 m of the ground below you, so fly low to look for herds. "
+             "Land before hosting or joining a game."),
             ("Seeds and saves", "Each named world has its own character, bag, structures and tames. Reusing a seed "
-             "in the same version repeats the landscape. Continue resumes your latest local save. "
+             "in the same version repeats the landscape. A world from the build before this one opens, but land you "
+             "have already visited keeps its few animals. Start a new world to meet larger herds everywhere. Continue resumes your latest local save. "
              "Load world keeps your earlier landscapes, including [classic] coasts. Choose New world for a coastal "
              "start. Press `F5` to save or choose Save game in the `Esc` menu."),
             ("Host a session", "In a world open `Esc`, then World & co-op and Host this world. Friends choose Join LAN game "

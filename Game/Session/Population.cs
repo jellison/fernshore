@@ -1,8 +1,49 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using static System.MathF;
+
+// Animals without a body, filed by the region they stand in. A long journey
+// leaves thousands behind, and only the few around a player ever matter.
+sealed class Dormant<T>:IEnumerable<T> where T:class {
+    readonly Func<T,Point> where;
+    readonly Func<T,Cell?> home;
+    readonly Dictionary<Cell,List<T>> cells=new();
+    // How many count toward each region, wherever they stand.
+    public readonly Dictionary<Cell,int> Homes=new();
+    public int Count {get;private set;}
+    public Dormant(Func<T,Point> at,Func<T,Cell?> region){where=at;home=region;}
+    void Tally(T a,int change){
+        Count+=change;
+        if(home(a) is {} cell)Homes[cell]=Homes.GetValueOrDefault(cell)+change;
+    }
+    Vector2 Place(T a)=>new(where(a).X,where(a).Z);
+    public void Add(T a){
+        var cell=Cell.At(Place(a));
+        if(!cells.TryGetValue(cell,out var here))cells[cell]=here=new();
+        here.Add(a);Tally(a,1);
+    }
+    public bool Remove(T a){
+        if(!cells.TryGetValue(Cell.At(Place(a)),out var here) || !here.Remove(a))return false;
+        Tally(a,-1);return true;
+    }
+    public void RemoveAll(Predicate<T> match){foreach(var a in this.Where(a=>match(a)).ToList())Remove(a);}
+    public void Clear(){cells.Clear();Homes.Clear();Count=0;}
+    public List<T> Near(Vector2 p,float range){
+        var found=new List<T>();
+        var low=Cell.At(p-Vector2.One*range);
+        var high=Cell.At(p+Vector2.One*range);
+        for(int z=low.Z;z<=high.Z;z++)
+        for(int x=low.X;x<=high.X;x++)
+            if(cells.TryGetValue(new(x,z),out var here))
+                foreach(var a in here)if(Place(a).DistanceTo(p)<=range)found.Add(a);
+        return found;
+    }
+    public IEnumerator<T> GetEnumerator()=>cells.Values.SelectMany(l=>l).GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator()=>GetEnumerator();
+}
 
 // Wild populations on a continent. Every animal is a saved individual that
 // counts toward the region it spawned in. Only those near a player have a body.
@@ -12,11 +53,14 @@ public partial class Expedition {
     const float WakeRange=128,SleepRange=160;
     // A region fills before its nearest edge can come into view.
     const float DiscoverRange=288;
-    const float SpawnGap=120,BuildingGap=40,SiteGap=80;
+    const float SpawnGap=120,BuildingGap=40;
+    // Space between gathering places, and from a new group's center to the
+    // next animal. A group is at most 28 m across, so two never merge.
+    const float SiteGap=48,GroupGap=36;
 
     readonly Dictionary<Cell,RegionState> regions=new();
-    readonly List<HerdPose> dormantHerd=new();
-    readonly List<HunterState> dormantHunters=new();
+    readonly Dormant<HerdPose> dormantHerd=new(a=>a.Pos,a=>a.Region);
+    readonly Dormant<HunterState> dormantHunters=new(h=>h.Pos,h=>h.Region);
     double nextCensus;
     int wildlifeTick;
 
@@ -42,10 +86,7 @@ public partial class Expedition {
             for(int z=low.Z;z<=high.Z;z++)
             for(int x=low.X;x<=high.X;x++){
                 var cell=new Cell(x,z);
-                if(!cell.Valid || regions.ContainsKey(cell) || cell.Distance(v)>DiscoverRange)continue;
-                Discover(cell);
-                // Ordinary travel meets one new region at a time.
-                if(!immediate)return;
+                if(cell.Valid && !regions.ContainsKey(cell) && cell.Distance(v)<=DiscoverRange)Discover(cell);
             }
         }
 
@@ -60,26 +101,32 @@ public partial class Expedition {
             s.State.Speed=0;
             RemoveHunter(s);dormantHunters.Add(s.State);
         }
-        // Building a rigged animal takes a while. Spread a herd over a few steps.
-        int budget=immediate?int.MaxValue:1;
-        for(int i=0;i<dormantHerd.Count && budget>0;i++){
-            var a=dormantHerd[i];
-            if(Range(Flat(a.Pos.Vec()))>WakeRange)continue;
-            dormantHerd.RemoveAt(i--);budget--;
+        // Everything in range wakes in this one update, so a herd never appears
+        // piece by piece. This happens beyond the end of the fog.
+        foreach(var v in viewers)foreach(var a in dormantHerd.Near(v,WakeRange)){
+            dormantHerd.Remove(a);
             var spot=Footing(Flat(a.Pos.Vec()),DinoRadius+.1f);
             if(spot is {} p){
                 if(a.Destination==a.Pos)a.Destination=new Point(Surface(p,.035f));
                 a.Pos=new Point(Surface(p,.035f));
             }
+            // Nobody has met this one before, so it can take a free name.
+            if(a.Region!=null)a.Call??=FreeName(a);
             AddBeast(a);
         }
-        for(int i=0;i<dormantHunters.Count && budget>0;i++){
-            var h=dormantHunters[i];
-            if(Range(Flat(h.Pos.Vec()))>WakeRange)continue;
-            dormantHunters.RemoveAt(i--);budget--;
+        foreach(var v in viewers)foreach(var h in dormantHunters.Near(v,WakeRange)){
+            dormantHunters.Remove(h);
             if(Footing(Flat(h.Pos.Vec()),.6f) is {} p)h.Pos=new Point(Surface(p,.04f));
             AddHunter(h);
         }
+    }
+    // Avoid every tame in the world, then the wildlife in view. A name repeats
+    // only once all 48 are in use around the party.
+    int FreeName(HerdPose a){
+        var used=herd.GroupBy(b=>b.Name).ToDictionary(g=>g.Key,g=>g.Sum(b=>b.State.Trait!=null?100:1));
+        var order=Enumerable.Range(0,CoastKit.Called.Length).ToArray();
+        new Random(a.Salt).Shuffle(order);
+        return order.MinBy(i=>used.GetValueOrDefault(CoastKit.Called[i]));
     }
 
     // Spawn sites are chosen before their trees exist. The first time an animal
@@ -104,7 +151,7 @@ public partial class Expedition {
     List<SpawnSite> SpawnSites(Cell cell){
         var rng=Wildlife.Dice(Seed^0x51735,cell,0);
         var sites=new List<SpawnSite>();
-        for(int i=0;i<220 && sites.Count<16;i++){
+        for(int i=0;i<600 && sites.Count<64;i++){
             var p=cell.Corner+new Vector2(8+rng.NextSingle()*(Wildlife.Region-16),8+rng.NextSingle()*(Wildlife.Region-16));
             if(sites.Exists(s=>s.At.DistanceTo(p)<SiteGap) || !SpawnGround(p))continue;
             float cover=0;
@@ -162,12 +209,11 @@ public partial class Expedition {
     }
     // Everything still wild counts, awake or not. A tame has left the region.
     Dictionary<Cell,int> Census(){
-        var counts=new Dictionary<Cell,int>();
+        var counts=new Dictionary<Cell,int>(dormantHerd.Homes);
+        foreach(var (cell,n) in dormantHunters.Homes)counts[cell]=counts.GetValueOrDefault(cell)+n;
         void Count(Cell? at){if(at is {} cell)counts[cell]=counts.GetValueOrDefault(cell)+1;}
         foreach(var b in herd)if(b.State.Trait==null)Count(b.State.Region);
-        foreach(var a in dormantHerd)Count(a.Region);
         foreach(var s in hunters)Count(s.State.Region);
-        foreach(var h in dormantHunters)Count(h.Region);
         return counts;
     }
 
@@ -178,13 +224,15 @@ public partial class Expedition {
         if(row==null)return 0;
         // A new group keeps to itself and appears where nobody could see it.
         var open=sites.Where(s=>Wildlife.Table[s.Biome].Contains(row) && SpawnClear(s.At,12) &&
-            !WildNear(s.At,SiteGap*.5f)).ToList();
+            !WildNear(s.At,GroupGap)).ToList();
         if(open.Count==0)return 0;
         var site=open.MaxBy(s=>row.Cover*s.Cover+rng.NextSingle());
         int size=Math.Min(rng.Next(row.Least,row.Most+1),region.Capacity-count);
         var placed=new List<Vector2>();
         for(int i=0;i<60 && placed.Count<size;i++){
             var p=placed.Count==0?site.At:site.At+Vector2.FromAngle(rng.NextSingle()*Tau)*(5+9*rng.NextSingle());
+            // Whole centimetres keep a save short.
+            p=p.Snapped(.01f);
             if(placed.Exists(q=>q.DistanceTo(p)<5) || !SpawnGround(p) || !SpawnClear(p,0))continue;
             placed.Add(p);
             Spawn(row.Kind,region.At,p,rng);
@@ -196,7 +244,7 @@ public partial class Expedition {
         !Stock.Parts.Any(part=>part.Site.Xz.DistanceTo(p)<BuildingGap+margin);
     bool WildNear(Vector2 p,float range)=>
         herd.Exists(b=>b.State.Trait==null && b.Pos.DistanceTo(p)<range) || hunters.Exists(s=>s.Pos.DistanceTo(p)<range) ||
-        dormantHerd.Exists(a=>Flat(a.Pos.Vec()).DistanceTo(p)<range) || dormantHunters.Exists(h=>Flat(h.Pos.Vec()).DistanceTo(p)<range);
+        dormantHerd.Near(p,range).Count>0 || dormantHunters.Near(p,range).Count>0;
 
     void Spawn(Wildlife.Species kind,Cell region,Vector2 p,Random rng){
         float angle=rng.NextSingle()*Tau-PI;
@@ -206,11 +254,6 @@ public partial class Expedition {
             return;
         }
         var a=NewGrazer(p,rng.Next(CoastKit.Names.Length),angle,rng,region,salt);
-        // Prefer a name nobody is using yet. Names repeat only once all are taken.
-        var used=herd.Select(b=>b.State).Concat(dormantHerd).CountBy(o=>o.Name).ToDictionary();
-        var order=Enumerable.Range(0,CoastKit.Called.Length).ToArray();
-        rng.Shuffle(order);
-        a.Call=order.MinBy(i=>used.GetValueOrDefault(CoastKit.Called[i]));
         dormantHerd.Add(a);
     }
     HerdPose NewGrazer(Vector2 p,int pattern,float angle,Random rng,Cell? region=null,int salt=0){

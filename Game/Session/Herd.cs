@@ -282,6 +282,7 @@ public partial class Expedition {
             var a=b.State;
             if(Down(a.Id)){a.Speed=0;continue;}
             if(a.Rider!=null)continue; // Already moved once by the rider in MoveParty.
+            var from=b.Body.Position;
             var move=a.Trait==null?WildMotion(b,dt):Companion(b,dt);
             if(Impaired(a.Id))move=move.LimitLength(2.7f);
             Vector2 aim=move;
@@ -292,7 +293,13 @@ public partial class Expedition {
                 move*=Math.Clamp(.25f+.75f*Cos(a.Angle-Face(aim)),.06f,1);
             }
             b.Body.Rotation=new(0,a.Angle,0);
+            // Most of a wild herd is grazing at any moment. An animal that has
+            // settled only checks its footing now and then, in case somebody
+            // digs or builds there. Collision is most of the cost of a herd.
+            bool still=a.Trait==null && move==Vector2.Zero && b.Settled==from;
+            if(still && ++b.Rested%20!=0){a.Speed=0;continue;}
             Drive(b.Body,new(move.X,0,move.Y),dt,false);
+            b.Settled=move==Vector2.Zero && b.Body.IsOnFloor() && b.Body.Position.DistanceSquaredTo(from)<1e-6f?b.Body.Position:null;
             a.Pos=new Point(b.Body.Position);a.Speed=Flat(b.Body.GetRealVelocity()).Length();
         }
     }

@@ -15,6 +15,9 @@ public partial class Expedition {
         public CharacterBody3D Body;
         public BrackenVisual Skin;
         public string PrevMood,PrevTrait;
+        // Where a grazing animal came to rest, until it moves again.
+        public Vector3? Settled;
+        public int Rested;
         public Vector2 Pos=>Flat(Body.Position);
         public string Name=>State.Name;
     }

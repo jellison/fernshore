@@ -11,6 +11,7 @@ public partial class RaptorVisual : Node3D
     sealed record Actions(MotionClip Idle, MotionClip Walk, MotionClip Trot, MotionClip Run,
                           MotionClip Warning, MotionClip Windup, MotionClip Lunge, MotionClip Recover);
     static Actions clips;
+    static PackedScene import;
     Node3D frame;
     Skeleton3D rig;
     LivePose display;
@@ -31,7 +32,8 @@ public partial class RaptorVisual : Node3D
     {
         inWorld=GetParent() is CharacterBody3D;
         AddChild(frame=new Node3D{Name="HuntPose"});
-        var model=GD.Load<PackedScene>("res://Art/Hunter.glb").Instantiate<Node3D>();
+        import??=GD.Load<PackedScene>("res://Art/Hunter.glb");
+        var model=import.Instantiate<Node3D>();
         model.RotateY(Pi);
         frame.AddChild(model);
         rig=(Skeleton3D)model.FindChildren("*","Skeleton3D",true,false)[0];

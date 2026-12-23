@@ -131,7 +131,9 @@ public partial class Expedition {
                 s.Body.Position=s.Body.Position.DistanceSquaredTo(target)>9?target:s.Body.Position.Lerp(target,k);
                 s.Body.Rotation=new(0,Mathf.LerpAngle(s.Body.Rotation.Y,h.Angle,k),0);
             }
-            s.Body.Visible=!baselineRun&&s.Body.Position.DistanceTo(Walker.Position)<=WatchRadius;
+            // On a continent it shows for as long as it has a body, past the end
+            // of the fog and from the air. It still acts only inside WatchRadius.
+            s.Body.Visible=!baselineRun&&(Land.Continental||s.Body.Position.DistanceTo(Walker.Position)<=WatchRadius);
             float duration=h.Mode switch{"warning"=>Warning,"windup"=>Windup,"lunge"=>Leap,"recover"=>h.Struck?HitPause:PauseAfter,_=>1};
             if(s.Body.Visible)s.Skin.Pose(dt,h.Speed,h.Mode,Math.Clamp(1-h.Time/duration,0,1));
         }
@@ -246,6 +248,7 @@ public partial class Expedition {
         // Hunters act only within view. Anything parked farther away is safe.
         foreach(var s in hunters)
             if(players.Values.Any(u=>u.Body.Position.DistanceSquaredTo(s.Body.Position)<=WatchRadius*WatchRadius))Stalk(s,dt);
+            else s.State.Speed=0;
     }
     void Stalk(Stalker s,float dt){
         var h=s.State;

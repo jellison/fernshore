@@ -56,7 +56,7 @@ public sealed class DangerState {
     public DangerState With(List<HunterState> hunters)=>new(){
         Hunters=hunters,Wounds=Wounds,Caches=Caches,Aid=Aid,Sounds=Sounds,Serial=Serial};
     public bool Valid(SceneFrame f,bool continental=false){
-        if(Hunters==null||Hunters.Count>32768||Hunters.Any(h=>h?.Valid(continental)!=true)||
+        if(Hunters==null||Hunters.Count>RecordFormat.MaxAnimals||Hunters.Any(h=>h?.Valid(continental)!=true)||
             Hunters.DistinctBy(h=>h.Id).Count()!=Hunters.Count||Wounds==null||Caches==null||Aid==null||Sounds==null||Sounds.Count>16||Aid.Count>10)return false;
         foreach(var (id,w) in Wounds){
             if(w?.Valid()!=true)return false;

@@ -44,7 +44,8 @@ public sealed class HerdPose {
     public Cell? Region {get;set;}
     // Keeps two animals with the same coat from choosing identical walks.
     public int Salt {get;set;}
-    // Index into CoastKit.Called. Without one, the coat supplies the name.
+    // Index into CoastKit.Called, chosen when the animal first comes into
+    // view. Without one, the coat supplies the name.
     public int? Call {get;set;}
     [System.Text.Json.Serialization.JsonIgnore] public string Name=>Call is {} i?CoastKit.Called[i]:CoastKit.Names[Pattern];
 }
@@ -89,7 +90,7 @@ public static class CoastKit {
         && f.Spots.DistinctBy(s=>s.Id).Count()==f.Spots.Length &&
         f.Discoveries.All(k=>k!=null&&Materials.ContainsKey(k)) && f.Discoveries.Distinct().Count()==f.Discoveries.Length;
     public static bool ValidHerd(HerdPose[] herd,HashSet<string> users,bool continental=false){
-        if(herd==null || herd.Length>32768)return false;
+        if(herd==null || herd.Length>RecordFormat.MaxAnimals)return false;
         foreach(var a in herd){
             if(a?.Health?.Valid()!=true||!RecordFormat.IsId(a.Id)||!a.Pos.Valid(continental)||!a.Home.Valid(continental)||!a.Destination.Valid(continental)||
                 a.Pattern is <0 or >3 || a.Call is {} call && (call<0 || call>=Called.Length) || !float.IsFinite(a.Angle)||!(a.Speed is >=0 and <100)

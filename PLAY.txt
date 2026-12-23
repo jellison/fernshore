@@ -31,18 +31,20 @@ WOODLAND SURVIVAL
   Walk straight ahead about 30 m to reach the shore. You can wade
   in the shallows. Turn around to explore inland.
   The terrain loads as you move. Leave a chest behind, travel a few
-  hundred meters and return to check your camp. Worlds saved by earlier
-  builds do not open in this version. Choose New world to start.
+  hundred meters and return to check your camp. A world from the build
+  before this one opens, but land you have already visited keeps its
+  few animals. Start a New world to meet the larger herds everywhere.
 
   Start on foot with an empty bag. Where to go and what to build are
   up to you. Each seed changes the terrain, trees, clearings, supplies
   and wildlife. There is no marked trail or objective arrow. The
   compass still gives you directions.
 
-  Parasaurs live in groups of three to five across the woodland. Some
-  areas are busy and some are nearly empty. If your start is quiet,
-  keep walking. New animals move in slowly after you tame several from
-  one area. They never appear close to a player or a building.
+  Parasaurs live in groups of three to five across the woodland. Head
+  inland and you will usually have a herd or a hunter within 100 m.
+  Some areas are busier than others and the coast is quieter. New
+  animals move in slowly after you tame a third of an area. They never
+  appear close to a player or a building.
   Use H for controls or H then J for optional field notes.
 
   E gathers nearby plants and loose resources. C opens known recipes.
@@ -274,8 +276,9 @@ PRACTICE A RESCUE   /   CLASSIC ONLY
 
 THE UTAHRAPTOR
 
-  Hunters live alone, but there is more than one and you may meet two
-  at once. When a chase ends, wild animals explore from wherever they
+  Hunters live alone, but the woodland has many and you may meet two
+  at once. Inland there is often one within 100 m, so keep looking
+  around. When a chase ends, wild animals explore from wherever they
   stopped and can wander back by chance. Luring a hunter away can buy
   time for your camp.
 
@@ -501,13 +504,13 @@ over open water, fly to a clear spot and try again. Saves made in
 flight resume on foot on the last clear ground you flew over.
 Flight is disabled in co-op and practice.
 
-WHAT TO EXPECT
-
-Modular buildings support one storey. Place a single roof tile on
 Animals appear only within about 128 m of the ground below you, however
 high you are. Fly low and slow to look for herds. Trees hide many of
 them from above.
 
+WHAT TO EXPECT
+
+Modular buildings support one storey. Place a single roof tile on
 each cell you want to shelter.
 
 New worlds load more terrain as you travel. Deep water blocks walkers and

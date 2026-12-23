@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -86,7 +87,7 @@ public static class WorldCatalogChecks
             Check(reopened.UnreadableCount==2 && usable.Count==2 && usable.First().Id==b &&
                 reopened.ListWorlds().Count==2 && reopened.UnreadableCount==2,
                 "The catalog ignores retired coast files and counts only damaged playable slots");
-            var retired=first with {State=first.State with {World=RecordFormat.Id(),Version=RecordFormat.Version-1}};
+            var retired=first with {State=first.State with {World=RecordFormat.Id(),Version=RecordFormat.Oldest-1}};
             string old=RecordFormat.Encode(retired);
             File.WriteAllText(FileFor(retired.State.World),old);
             Check(reopened.ListWorlds().Count==2 && reopened.UnreadableCount==3 &&
@@ -96,6 +97,20 @@ public static class WorldCatalogChecks
             Check(Refused(()=>reopened.Read(latest)) && Refused(()=>reopened.Write(later)) &&
                 File.ReadAllText(FileFor(a))=="{broken" && File.Exists(FileFor(a)+".bak"),
                 "Damaged primary files and backups survive failed reads and writes");
+            // A world from the previous format spells out every animal. It opens as
+            // it is and takes the current form with its next save.
+            var plain=new System.Text.Json.JsonSerializerOptions{DefaultIgnoreCondition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull};
+            var eleven=first with {State=first.State with {World=RecordFormat.Id(),Version=11}};
+            string written=System.Text.Json.JsonSerializer.Serialize(eleven,plain);
+            File.WriteAllText(FileFor(eleven.State.World),written);
+            var opened=reopened.ReadNamed(eleven.State.World);
+            string Animals(DiskWorld w)=>System.Text.Json.JsonSerializer.Serialize(w.State.Frame,plain);
+            Check(opened.State.Version==RecordFormat.Version && opened.State.Frame.Herd.Length>0 && Animals(opened)==Animals(eleven) &&
+                opened.State.Regions.SequenceEqual(eleven.State.Regions,EqualityComparer<RegionState>.Create((x,y)=>
+                    x.At==y.At && x.Capacity==y.Capacity && x.Turn==y.Turn)),"A format 11 world opens with the same animals and regions");
+            reopened.Write(opened);
+            Check(Animals(reopened.ReadNamed(eleven.State.World))==Animals(eleven) &&
+                new FileInfo(FileFor(eleven.State.World)).Length<written.Length*.8,"Saving it again keeps every animal in a smaller file");
             return n;
         }
         finally { dir.Delete(true); }

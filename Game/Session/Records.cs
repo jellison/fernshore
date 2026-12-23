@@ -32,13 +32,20 @@ public record Packet(string Type, string Profile=null, string Player=null,long S
 public static class RecordFormat {
     // Bump this whenever a save or a snapshot changes shape, or when the same
     // seed no longer produces the same ground. Older worlds are not converted.
-    public const int Version=11;
+    public const int Version=12;
+    // Format 11 wrote every animal out in full. It still reads as it is.
+    public const int Oldest=11;
+    // Far more than anybody can discover, even by air. A save that is refused
+    // would lose all progress, so keep these out of reach.
+    public const int MaxAnimals=2_000_000,MaxRegions=1<<20;
     public static bool ValidName(string name)=>name is {Length:>0 and <=28}
         && name.Trim()==name && !name.Any(c=>char.IsControl(c) || c is '\u2028' or '\u2029');
     public static readonly JsonSerializerOptions Json = new() {
-        DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull, MaxDepth=18
+        DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull, MaxDepth=18,
+        Converters={new GrazerRow(),new HunterRow()}
     };
     public static string Encode<T>(T msg)=>JsonSerializer.Serialize(msg,Json);
+    public static byte[] Bytes<T>(T msg)=>JsonSerializer.SerializeToUtf8Bytes(msg,Json);
     public static T Decode<T>(string text)=>JsonSerializer.Deserialize<T>(text,Json);
     public static string Id()=>Guid.NewGuid().ToString("N");
     public static bool IsId(string s)=>Guid.TryParseExact(s,"N",out _);
@@ -78,7 +85,96 @@ public static class RecordFormat {
             Camp.Valid(s.Camp,continental) && Valid(s.Frame,continental,s.Camp.Survival) && CoastKit.ValidField(s.Field,continental) &&
             s.Field.Spots.Count(p=>p.Kind=="timber"&&!p.Shore)>=4 &&
             s.Field.Spots.Count(p=>p.Shore)==(s.Camp.Survival?4:0) && Coast.ValidEdits(s.Terrain,continental) &&
-            (s.Regions==null || continental && s.Regions.Length<=65536 && s.Regions.All(r=>r?.Valid()==true) &&
+            (s.Regions==null || continental && s.Regions.Length<=MaxRegions && s.Regions.All(r=>r?.Valid()==true) &&
                 s.Regions.DistinctBy(r=>r.At).Count()==s.Regions.Length);
+    }
+}
+
+// A continent holds thousands of animals that nobody has touched. Each one is
+// a short row of values in a save and on the wire. An animal with anything
+// else to remember keeps the full form, so nothing is ever lost.
+abstract class WildRow<T>:JsonConverter<T> where T:class {
+    static readonly JsonSerializerOptions Full=new(){DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull,MaxDepth=18};
+    protected abstract bool Plain(T a);
+    protected abstract void Write(Utf8JsonWriter o,T a);
+    protected abstract T Read(ref Row row);
+    public override void Write(Utf8JsonWriter o,T a,JsonSerializerOptions options){
+        if(!Plain(a)){JsonSerializer.Serialize(o,a,Full);return;}
+        o.WriteStartArray();Write(o,a);o.WriteEndArray();
+    }
+    public override T Read(ref Utf8JsonReader from,Type type,JsonSerializerOptions options){
+        if(from.TokenType!=JsonTokenType.StartArray)return JsonSerializer.Deserialize<T>(ref from,Full);
+        var row=new Row();
+        while(from.Read() && from.TokenType!=JsonTokenType.EndArray){
+            if(from.TokenType==JsonTokenType.String && row.Id==null)row.Id=from.GetString();
+            else if(from.TokenType==JsonTokenType.Number && row.Id!=null)row.Values.Add(from.GetDouble());
+            else throw new JsonException("Unreadable animal");
+        }
+        return Read(ref row);
+    }
+    protected static void Put(Utf8JsonWriter o,Point p){o.WriteNumberValue(p.X);o.WriteNumberValue(p.Y);o.WriteNumberValue(p.Z);}
+    protected static void Put(Utf8JsonWriter o,Cell c){o.WriteNumberValue(c.X);o.WriteNumberValue(c.Z);}
+    protected struct Row {
+        public string Id;
+        public readonly List<double> Values=new(24);
+        int at=0;
+        public Row(){}
+        public readonly bool More=>at<Values.Count;
+        public float Float()=>at<Values.Count?(float)Values[at++]:throw new JsonException("Unreadable animal");
+        public int Int(){
+            double n=at<Values.Count?Values[at++]:double.NaN;
+            return n==Math.Floor(n) && Math.Abs(n)<=int.MaxValue?(int)n:throw new JsonException("Unreadable animal");
+        }
+        public Point Point()=>new(Float(),Float(),Float());
+        public Cell Cell()=>new(Int(),Int());
+    }
+}
+sealed class GrazerRow:WildRow<HerdPose> {
+    static readonly string[] Moods={"graze","roam","alert","flee"};
+    protected override bool Plain(HerdPose a)=>a.Region!=null && a.Trait==null && a.Trust==0 && a.Quality==100 && a.Guard==0 &&
+        a.Leader==null && a.Rider==null && a.Visitor==null && !a.BackOff && a.Energy==1 && a.Winded==0 &&
+        a.Health is {Hp:100,LastHit:-30} && a.Pack is {Gear:null,Items.Count:0} && a.Wild?.Length==3 &&
+        a.Bonus?.Length==3 && Array.TrueForAll(a.Bonus,n=>n==0) && Array.IndexOf(Moods,a.Mood)>=0;
+    protected override void Write(Utf8JsonWriter o,HerdPose a){
+        o.WriteStringValue(a.Id);o.WriteNumberValue(a.Pattern);o.WriteNumberValue(a.Call??-1);o.WriteNumberValue(a.Salt);
+        foreach(int n in a.Wild)o.WriteNumberValue(n);
+        Put(o,a.Region.Value);Put(o,a.Pos);o.WriteNumberValue(a.Angle);o.WriteNumberValue(a.Timer);
+        // The rest is only known once it has taken a walk.
+        if(a.Turn==0 && a.Speed==0 && a.Mood==Moods[0] && a.Home==a.Pos && a.Destination==a.Pos)return;
+        o.WriteNumberValue(a.Turn);o.WriteNumberValue(a.Speed);o.WriteNumberValue(Array.IndexOf(Moods,a.Mood));
+        Put(o,a.Home);Put(o,a.Destination);
+    }
+    protected override HerdPose Read(ref Row row){
+        var a=new HerdPose{Id=row.Id,Pack=new(),Pattern=row.Int()};
+        int call=row.Int();
+        if(call>=0)a.Call=call;
+        a.Salt=row.Int();
+        a.Wild=new[]{row.Int(),row.Int(),row.Int()};
+        a.Region=row.Cell();
+        a.Home=a.Destination=a.Pos=row.Point();
+        a.Angle=row.Float();a.Timer=row.Float();
+        if(!row.More)return a;
+        a.Turn=row.Int();a.Speed=row.Float();
+        int mood=row.Int();
+        a.Mood=mood>=0 && mood<Moods.Length?Moods[mood]:null;
+        a.Home=row.Point();a.Destination=row.Point();
+        return a;
+    }
+}
+sealed class HunterRow:WildRow<HunterState> {
+    protected override bool Plain(HunterState h)=>h.Region!=null && h.Mode=="patrol" && h.Target==null && h.Lost==0 &&
+        h.Pursuit==0 && h.Blocked==0 && h.Misses==0 && !h.Struck && h.Health is {Hp:100,LastHit:-30};
+    protected override void Write(Utf8JsonWriter o,HunterState h){
+        o.WriteStringValue(h.Id);o.WriteNumberValue(h.Salt);Put(o,h.Region.Value);Put(o,h.Pos);o.WriteNumberValue(h.Angle);
+        if(h.RoamStep==0 && h.RoamGoal==null && h.Time==0 && h.Speed==0 && h.PreyRest==0)return;
+        o.WriteNumberValue(h.RoamStep);o.WriteNumberValue(h.Time);o.WriteNumberValue(h.Speed);o.WriteNumberValue(h.PreyRest);
+        if(h.RoamGoal is {} goal)Put(o,goal);
+    }
+    protected override HunterState Read(ref Row row){
+        var h=new HunterState{Id=row.Id,Salt=row.Int(),Region=row.Cell(),Pos=row.Point(),Angle=row.Float()};
+        if(!row.More)return h;
+        h.RoamStep=row.Int();h.Time=row.Float();h.Speed=row.Float();h.PreyRest=row.Float();
+        if(row.More)h.RoamGoal=row.Point();
+        return h;
     }
 }

@@ -62,17 +62,28 @@ def visit(root, profile, *options, gather=False, interact=None):
         raise
 
 
+def animal(entry):
+    """Read either form of a wild animal. See WildRow in Records.cs."""
+    if isinstance(entry, dict):
+        return entry
+    row = {"Id": entry[0]}
+    if len(entry) in (14, 23):  # A Parasaur. A hunter has 8 values, or 12 to 15 once it has walked.
+        home = entry[17:20] or entry[9:12]
+        row |= {"Pattern": entry[1], "Salt": entry[3], "Wild": entry[4:7], "Home": dict(zip("XYZ", home))}
+    return row
+
+
 def layout(state):
     frame = state["Frame"]
     patches = [(p["Kind"], p["X"], p["Z"], p.get("Shore", False)) for p in state["Field"]["Spots"]]
-    grazers = sorted([a["Salt"], a["Pattern"], a["Wild"], *a["Home"].values()] for a in frame["Herd"])
+    grazers = sorted([a["Salt"], a["Pattern"], a["Wild"], *a["Home"].values()] for a in map(animal, frame["Herd"]))
     regions = [(r["At"], r["Capacity"]) for r in state["Regions"]]
     return frame["Users"][0]["Pos"], patches, grazers, regions
 
 
 def wildlife(state):
     frame = state["Frame"]
-    return {a["Id"] for a in frame["Herd"] + frame["Danger"]["Hunters"]}
+    return {animal(a)["Id"] for a in frame["Herd"] + frame["Danger"]["Hunters"]}
 
 
 def identities(state):

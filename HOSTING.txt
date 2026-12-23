@@ -16,8 +16,9 @@ including the playing host. Capacity and frame rate at ten are unmeasured.
 SAVES AND COMPANIONS
 
 Use the same build on every machine. Back up the save folder before upgrading.
-Worlds from builds before save format 11 do not open in this version.
-Their files are left alone. Start a new world.
+Worlds in save format 11 open in this version. After their next save, older
+builds cannot open them. Worlds from before format 11 do not open. Their
+files are left alone. Start a new world.
 
 Continents use worlds/<id>.json. The 32-character
 ID distinguishes different saves with the same seed. Your name for

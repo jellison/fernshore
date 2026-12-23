@@ -26,9 +26,9 @@ public partial class Expedition {
         Check(woods.Length==2 && woods.Single(s=>s.Kind==Wildlife.Species.Parasaur) is {Chance:.04f,Least:3,Most:5} &&
             woods.Single(s=>s.Kind==Wildlife.Species.Utahraptor) is {Chance:.02f,Least:1,Most:1} &&
             Wildlife.Table[Coast.Biome.Ocean].Length==0,"Woodland lists 4% Parasaur groups of 3 to 5 and 2% lone Utahraptors");
-        Check(Wildlife.Capacities.SequenceEqual(new[]{5,10,15}) &&
-            Wildlife.Capacities.Select(Wildlife.Threshold).SequenceEqual(new[]{3,7,10}),
-            "Quiet, normal and busy regions refill below 3, 7 and 10 animals");
+        Check(Wildlife.Capacities.SequenceEqual(new[]{30,60,90}) &&
+            Wildlife.Capacities.Select(Wildlife.Threshold).SequenceEqual(new[]{20,40,60}),
+            "Quiet, normal and busy regions refill below 20, 40 and 60 animals");
         const int rolls=200000;
         int grazers=0,raptors=0;
         for(int i=0;i<rolls;i++){
@@ -58,19 +58,51 @@ public partial class Expedition {
         var counts=Census();
         foreach(var r in regions.Values)GD.Print($"  {r.At.X,3},{r.At.Z,3} {counts.GetValueOrDefault(r.At)}/{r.Capacity} after {r.Turn} loops");
         Check(regions.Values.All(r=>counts.GetValueOrDefault(r.At)<=r.Capacity) && regions.Values.Any(r=>r.Capacity==0) &&
-            regions.Values.Count(r=>r.Capacity>=5)>=10 && regions.Values.Select(r=>r.Capacity).Distinct().Count()>=3,
+            regions.Values.Count(r=>r.Capacity>=30)>=10 && regions.Values.Select(r=>r.Capacity).Distinct().Count()>=3,
             "No region holds more than its capacity and open sea holds nothing");
         Check(regions.Values.Count(r=>r.Filling)<=regions.Count/10 && regions.Values.All(r=>!r.Filling || counts.GetValueOrDefault(r.At)<r.Capacity),
             "Nearly every region is full on the first visit");
         Check(RecordHunters().Count>1 && RecordHerd().Length>RecordHunters().Count,"The survey found several hunters among more grazers");
         Check(Wild().All(a=>a.Region is {} cell && cell.Distance(a.At)<16 && Dry(a.At)),
             "Every animal starts on dry ground in the region that counts it");
-        Check(RecordFormat.Valid(Snapshot(true)) && RecordHerd().Select(a=>a.Name).Distinct().Count()>=Math.Min(40,RecordHerd().Length),
-            "The population makes a valid save and shares few names");
+        // Every value of every animal survives the short form used in a save.
+        string Everything(IEnumerable<object> all)=>string.Join('\n',all.Select(a=>System.Text.Json.JsonSerializer.Serialize(a)));
+        var image=DiskImage();
+        string text=RecordFormat.Encode(image);
+        var back=RecordFormat.Decode<DiskWorld>(text).State.Frame;
+        int bytes=RecordFormat.Encode(image.State.Frame.Herd).Length/image.State.Frame.Herd.Length;
+        Check(RecordFormat.Valid(image.State) && Everything(back.Herd)==Everything(image.State.Frame.Herd) &&
+            Everything(back.Danger.Hunters)==Everything(image.State.Frame.Danger.Hunters) && bytes<160,
+            $"The population makes a valid save at {bytes} bytes an animal without losing a value");
+
+        // One ordinary update gives a body to everything in range, both on a
+        // first visit and when a group comes back into view.
+        void Arrive(Vector2 p){Walker.Position=Surface(p,.04f);wildlifeTick=0;UpdateWildlife(false);}
+        bool Asleep(Vector2 p)=>dormantHerd.Near(p,WakeRange).Count+dormantHunters.Near(p,WakeRange).Count>0;
+        // A traveler heads into land that nobody has seen. Each stop fills the
+        // regions ahead and must still wake everything already in range.
+        Vector2 inland=default;
+        int filled=0;
+        foreach(var p in Enumerable.Range(0,64).Select(i=>new Vector2(-24000+i%8*1200,-15968+i/8*1200)).Where(SpawnGround)){
+            Arrive(p);
+            int before=regions.Count;
+            inland=p+Vector2.Right*400;Arrive(inland);
+            filled=regions.Count-before;
+            if(filled>0 && herd.Count+hunters.Count>=8)break;
+        }
+        Check(filled>0 && herd.Count+hunters.Count>=8 && !Asleep(inland),
+            $"One update fills {filled} new regions and wakes all {herd.Count+hunters.Count} animals in range");
+        var grouped=dormantHerd.Where(a=>a.Region!=null).First(a=>dormantHerd.Near(Flat(a.Pos.Vec()),16).Count>=4 &&
+            herd.All(b=>b.Pos.DistanceTo(Flat(a.Pos.Vec()))>SleepRange));
+        var members=dormantHerd.Near(Flat(grouped.Pos.Vec()),16).Select(a=>a.Id).ToArray();
+        Arrive(Flat(grouped.Pos.Vec())+Vector2.Right*(WakeRange-20));
+        Check(members.All(m=>herd.Exists(b=>b.State.Id==m)) && !Asleep(Flat(Walker.Position)),
+            $"A group of {members.Length} comes into range together");
 
         // Distant wildlife has no body. Walking up wakes the same individuals.
         MoveTo(start);await Step(20);
-        var group=dormantHerd.Where(a=>a.Region is {} c && dormantHerd.Count(b=>b.Region==c)>=3)
+        var group=dormantHerd.Where(a=>a.Region is {} c && dormantHerd.Count(b=>b.Region==c)>=3 &&
+                Flat(a.Pos.Vec()).DistanceTo(start)>SleepRange+100)
             .MinBy(a=>Flat(a.Pos.Vec()).DistanceTo(start));
         var den=Flat(group.Pos.Vec());
         string id=group.Id;
@@ -86,24 +118,48 @@ public partial class Expedition {
         var stray=Enumerable.Range(1,400).Select(i=>den+Vector2.FromAngle(i*2.4f)*(20+i*.2f)).First(p=>SpawnGround(p) && ClearFootprint(p,null,.9f));
         woken.Body.Position=Surface(stray,.04f);woken.State.Pos=new Point(woken.Body.Position);
         MoveTo(start);await Step(10);
-        var asleep=dormantHerd.Find(a=>a.Id==id);
+        var asleep=dormantHerd.FirstOrDefault(a=>a.Id==id);
         Check(asleep!=null && Flat(asleep.Pos.Vec()).DistanceTo(stray)<1.5f && asleep.Region==home &&
             Wild().Select(a=>a.Id).Order().SequenceEqual(all),"Leaving freezes it where it stood and loses nobody");
         var still=asleep.Pos;
         await Step(120);
         Check(asleep.Pos==still,"Wildlife holds still while every player is away");
 
+        // Names are given on first sight and steer clear of the party's tames.
+        MoveTo(den+Vector2.Right*20);await Step(4);
+        Check(herd.Select(b=>b.Name).Distinct().Count()==herd.Count && herd.Count<=48,$"The {herd.Count} Parasaurs in view all have different names");
+        foreach(var b in herd.Take(6)){b.State.Trait="Contented";b.State.Mood="wait";b.State.Trust=3;b.State.Bonus=new[]{2,2,2};}
+        var party=herd.Where(b=>b.State.Trait!=null).Select(b=>b.State).ToArray();
+        var older=RecordHerd().Where(a=>a.Call!=null).Select(a=>a.Id).ToHashSet();
+        MoveTo(inland+new Vector2(512,0));await Step(4);
+        var newcomers=herd.Where(b=>!older.Contains(b.State.Id)).ToArray();
+        Check(newcomers.Length>4 && newcomers.All(b=>party.All(p=>p.Name!=b.Name)),"Newly met animals never share a name with a tame");
+        foreach(var p in party){p.Trait=null;p.Mood="graze";p.Trust=0;p.Bonus=new int[3];}
+        // A resting animal skips most of its collision work, but it notices
+        // when the ground below it changes.
+        var resting=herd.First(b=>b.State.Trait==null);
+        MoveTo(resting.Pos+Vector2.Right*12);
+        resting.State.Mood="graze";resting.State.Timer=900;await Step(40);
+        bool settled=resting.Settled!=null;
+        float ground=Land.Height(resting.Pos.X,resting.Pos.Y);
+        ShapeLand(new(resting.Pos.X,resting.Pos.Y,ground-.5f));await Step(60);
+        Check(settled && Land.Height(resting.Pos.X,resting.Pos.Y)<ground-.2f && resting.Body.Position.Y<ground-.1f,
+            "A grazing animal settles, then drops onto ground dug out below it");
+        MoveTo(start);await Step(8);
+
         // Healthy regions do not refill. Nothing regrows on a second visit.
         var turns=regions.Values.ToDictionary(r=>r.At,r=>r.Turn);
         foreach(var r in regions.Values)r.Filling=false;
-        var full=regions.Values.First(r=>r.Capacity>=10 && Census().GetValueOrDefault(r.At)==r.Capacity &&
+        // A sliver of coast with no room to spawn stays short and keeps trying.
+        var healthy=regions.Values.Where(r=>Census().GetValueOrDefault(r.At)>=r.Threshold).ToArray();
+        var full=regions.Values.First(r=>r.Capacity>=60 && Census().GetValueOrDefault(r.At)==r.Capacity &&
             dormantHerd.Count(a=>a.Region==r.At)>r.Capacity-r.Threshold && SpawnSites(r.At).Count>6);
         void Remove(int count){
             for(int i=0;i<count;i++)dormantHerd.Remove(dormantHerd.First(a=>a.Region==full.At));
         }
         Remove(full.Capacity-full.Threshold);
         Minutes(300);
-        Check(regions.Values.All(r=>r.Turn==turns[r.At]) && Census()[full.At]==full.Threshold,
+        Check(healthy.Length>=regions.Count*.9 && healthy.All(r=>r.Turn==turns[r.At]) && Census()[full.At]==full.Threshold,
             "A region at its threshold is healthy and stays quiet for five hours");
         Remove(1);
         Seconds+=2;TickPopulations();
@@ -126,7 +182,7 @@ public partial class Expedition {
         Rebuild(saved.State);LoadDisk(saved);SetPause(false);full=regions[full.At];
         Check(first==Outcome(),"Reloading repeats the pending spawn: "+first.Split(' ')[0]+" minutes");
         int guard=0;
-        while(full.Filling && guard++<2000)Minutes(1);
+        while(full.Filling && guard++<4000)Minutes(1);
         Check(!full.Filling && Census()[full.At]==full.Capacity,$"The region refills to {full.Capacity} and stops after about {guard} more minutes");
         int done=full.Turn;
         Minutes(60);
@@ -156,7 +212,7 @@ public partial class Expedition {
         foreach(var s in hunters.ToArray())RemoveHunter(s);
         var known=Wild().Select(a=>a.Id).ToHashSet();
         guard=0;
-        do{Minutes(1);}while(full.Filling && guard++<3000);
+        do{Minutes(1);}while(full.Filling && guard++<4000);
         var fresh=Wild().Where(a=>!known.Contains(a.Id) && a.Region==full.At).ToArray();
         Check(fresh.Length>=full.Capacity-3 && fresh.All(a=>a.At.DistanceTo(Flat(Walker.Position))>=SpawnGap && a.At.DistanceTo(hut.Xz)>=BuildingGap),
             $"All {fresh.Length} new arrivals spawn at least 120 m from the player and 40 m from a building");
@@ -193,6 +249,9 @@ public partial class Expedition {
         await Step(240);
         Check(Hunt.Mode=="patrol" && Hunt.Target==null && !Danger.Wounds.ContainsKey(parked.State.Id) && hunters.Count==1,
             "A tame parked out of view is safe from a hunter seven metres away");
+        PresentDanger(1/60f);
+        Check(hunters[0].Body.Visible && hunters[0].State.Speed==0 && Flat(hunter.Position).DistanceTo(Flat(Walker.Position))>WatchRadius,
+            "A distant hunter can still be seen, standing still");
         // The host tells each guest about every tame but only nearby wildlife.
         var visitor=MakeVisitor(RecordFormat.Id());
         visitor.Body.Position=Surface(here,.04f);
