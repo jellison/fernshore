@@ -253,6 +253,7 @@ From `Game`, run the following to check streaming, sample 42 seeds, exercise the
 "$GODOT" --headless --fixed-fps 60 -- --verify --continents-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --terrain-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --faces-only
+"$GODOT" --headless --fixed-fps 60 -- --verify --pinch-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --rocks-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --wildlife-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --flight-only
@@ -410,6 +411,8 @@ The player view covers four tiles in each direction. One more ring is retained o
 `--verify --terrain-only` maps 33 hectares around the landing on three seeds with every trunk and rock in place. It checks that a dinosaur can reach all of it and that nothing stands on the ways between levels. It repeats this for the ways where the coast rises fastest. It also checks that the drawn stone of each face stays close to its collider and that the chase camera keeps out of it. A player and a ridden Parasaur then go up and down 12 of these ways and run at 12 faces.
 
 `--verify --faces-only` tries followers, hunters, food and grazers at faces on the same three seeds. The faces are picked by a fixed die, so a failure names the spot and does not call for a better one.
+
+`Game/Session/Pinch.cs` eases a player or a ridden animal out of a crack narrower than its body, where the physics stops every move and even a jump. It acts after 0.4 s without progress, only on an overlap with land or rock or a body held from all sides, and never passes through buildings or animals. It never ends higher than a jump from the last footing would. Only the host or solo game does this. `--verify --pinch-only` builds its cracks from plain blocks, so moving rocks does not change it.
 
 World sampling is procedural in every direction. The scene uses single-precision coordinates with a safety limit of ±8,388,608 m per axis. Precision degrades well before this limit. Long-range sailing would need a floating origin or equivalent coordinate handling.
 
