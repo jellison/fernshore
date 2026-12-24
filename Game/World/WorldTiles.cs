@@ -61,6 +61,9 @@ public partial class Coast
         readonly int _left,_top;
         readonly float[] _heights;
         readonly byte[] _marks;
+        // How firmly grass holds on faces, for each corner of the tile. Above a half
+        // the face is a steep bank instead of stone. Only drawn tiles have it.
+        public Vector2[] Turf;
         // The unedited surface, until the tile is built.
         public Surface Ready;
 
@@ -104,6 +107,38 @@ public partial class Coast
             return u==0 && v==0?a:Across(a,this[i+1,j],this[i,j+1],this[i+1,j+1],u,v);
         }
         public bool Clear(float x,float z)=>_land.Clear(x,z);
+
+        // Long stretches with broad edges. The steepest ground within a few metres
+        // decides, so that a bank is grassy from its foot to its rim.
+        public void GrowTurf()
+        {
+            Turf=new Vector2[(Tile+1)*(Tile+1)];
+            int left=_left+Margin,top=_top+Margin;
+            for(int j=0,n=0;j<=Tile;j++)
+            for(int i=0;i<=Tile;i++,n++)
+            {
+                int x=left+i,z=top+j;
+                float hold=1.1f*_land.Noise(x*.03f+31,z*.03f-17)+.14f*_land.Noise(x*.13f-9,z*.13f+23)-.08f;
+                if(hold<-.45f)continue;
+                float steep=0;
+                for(int b=-3;b<=3;b++)
+                for(int a=-3;a<=3;a++)
+                {
+                    float far=MathF.Sqrt(a*a+b*b);
+                    if(far>3)continue;
+                    float dx=(this[x+a+1,z+b]-this[x+a-1,z+b])*.5f,dz=(this[x+a,z+b+1]-this[x+a,z+b-1])*.5f;
+                    steep=MathF.Max(steep,MathF.Sqrt(dx*dx+dz*dz)-.12f*far);
+                }
+                Turf[n].X=Math.Clamp(.5f+hold-.6f*MathF.Max(0,steep-1),0,1);
+            }
+        }
+        public float TurfAt(float x,float z)
+        {
+            float u=x-_left-Margin,v=z-_top-Margin;
+            int i=Math.Clamp((int)u,0,Tile-1),j=Math.Clamp((int)v,0,Tile-1),n=j*(Tile+1)+i;
+            u-=i;v-=j;
+            return Mix(Mix(Turf[n].X,Turf[n+1].X,u),Mix(Turf[n+Tile+1].X,Turf[n+Tile+2].X,u),v);
+        }
 
         /// <summary>Whether ground too steep to climb lies within this distance.</summary>
         public bool NearFace(float x,float z,float reach)
@@ -179,6 +214,7 @@ public partial class Coast
     {
         var survey=new Survey(this,key);
         survey.Ready=Shape(key.X*Tile,key.Y*Tile,draw,true,(x,z)=>survey[x,z]);
+        if(draw)survey.GrowTurf();
         return survey;
     }
     // Work that needs the ground of a tile foreseen earlier.

@@ -90,6 +90,7 @@ public partial class Flora
         if(!draw)return true;
         EdgePlants(seed,ground);
         Details(left,top,left+Coast.Tile,top+Coast.Tile,phase,grove.Density,ground.Clear,null,ground.OnFace);
+        BankPlants(key,seed,ground);
         return true;
     }
 

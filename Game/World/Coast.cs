@@ -266,7 +266,7 @@ public partial class Coast : Node3D
         }
         var draw=chunk?.Draw??_draw[tx,tz];
         var floor=chunk?.Floor??_floor[tx,tz];
-        if(visible){draw.MaterialOverride=_ground;draw.Mesh=MeshOf(surface.Points,surface.Normals,surface.Colors,surface.Corners);}
+        if(visible){draw.MaterialOverride=_ground;draw.Mesh=MeshOf(surface.Points,surface.Normals,surface.Colors,surface.Corners,chunk?.Natural.Turf);}
         var collider=new ConcavePolygonShape3D();
         collider.SetFaces(surface.Faces);
         floor.Shape=collider;
@@ -289,7 +289,7 @@ public partial class Coast : Node3D
         return result;
     }
 
-    private static ArrayMesh MeshOf(Vector3[] vertices,Vector3[] normals,Color[] colors,int[] indices=null)
+    private static ArrayMesh MeshOf(Vector3[] vertices,Vector3[] normals,Color[] colors,int[] indices=null,Vector2[] turf=null)
     {
         using var arrays=new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -297,6 +297,7 @@ public partial class Coast : Node3D
         arrays[(int)Mesh.ArrayType.Normal]=normals;
         arrays[(int)Mesh.ArrayType.Color]=colors;
         if (indices!=null) arrays[(int)Mesh.ArrayType.Index]=indices;
+        if (turf!=null) arrays[(int)Mesh.ArrayType.TexUV]=turf;
         var mesh=new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;

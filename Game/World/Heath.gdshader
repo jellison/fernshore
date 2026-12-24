@@ -10,8 +10,13 @@ void vertex(){
 }
 // A pattern on a wall, measured along and up it, because a face is far too
 // steep for the ground map to follow. The two sides blend around a corner.
-vec3 wall(vec3 p,float across,mat2 size,float from){
-    return mix(texture(strata,size*p.xy+from).rgb,texture(strata,size*p.zy+from+.37).rgb,across);
+// Elsewhere one side is enough. The caller passes how far the place moves from
+// pixel to pixel, because a texture read in a branch cannot tell.
+vec3 wall(vec3 p,vec3 px,vec3 py,float across,mat2 size,float from){
+    vec3 c=vec3(0.);
+    if(across<1.)c=textureGrad(strata,size*p.xy+from,size*px.xy,size*py.xy).rgb*(1.-across);
+    if(across>0.)c+=textureGrad(strata,size*p.zy+from+.37,size*px.zy,size*py.zy).rgb*across;
+    return c;
 }
 float chance(vec3 p){
     p=fract(p*.1031);
@@ -33,18 +38,21 @@ vec4 lumps(vec3 p){
 const mat3 askew=mat3(vec3(.36,.48,-.8),vec3(-.8,.6,0.),vec3(.48,.64,.6));
 // Weathered rock in the colors of Rock.gdshader. It swells, breaks and pits at
 // several scales. Nothing in it may repeat in rows or line up along the wall.
-vec3 bedrock(vec3 p,vec3 n,float sun,float bend){
+vec3 bedrock(vec3 p,vec3 px,vec3 py,vec3 n,float sun,float bend){
     float across=smoothstep(-.22,.22,abs(n.x)-abs(n.z));
-    vec3 huge=wall(p,across,mat2(vec2(.039,.021),vec2(-.021,.039)),.17);
-    vec3 broad=wall(p,across,mat2(vec2(.104,-.078),vec2(.078,.104)),.31);
-    vec3 patchy=wall(p,across,mat2(vec2(.27,.31),vec2(-.31,.27)),.53);
+    vec3 huge=wall(p,px,py,across,mat2(vec2(.039,.021),vec2(-.021,.039)),.17);
+    vec3 broad=wall(p,px,py,across,mat2(vec2(.104,-.078),vec2(.078,.104)),.31);
+    vec3 patchy=wall(p,px,py,across,mat2(vec2(.27,.31),vec2(-.31,.27)),.53);
     // The flakes are drawn long in the texture. Turn and squeeze them, so that
     // they come out even and never read as layers.
-    vec3 grain=wall(p,across,mat2(vec2(.40,.15),vec2(-.34,.17)),.71);
+    vec3 grain=wall(p,px,py,across,mat2(vec2(.40,.15),vec2(-.34,.17)),.71);
 
     // Light the wall as if it really had this relief.
     vec3 q=askew*p;
-    vec4 swell=lumps(q*.52),knob=lumps(askew*q*1.25+7.),chip=lumps(q.zxy*3.1+3.);
+    vec4 swell=lumps(q*.52),knob=lumps(askew*q*1.25+7.),chip=vec4(0.,0.,0.,.5);
+    // The chips are smaller than a pixel from afar.
+    float fine=1.-smoothstep(.08,.14,max(length(px),length(py)));
+    if(fine>0.)chip=mix(chip,lumps(q.zxy*3.1+3.),fine);
     vec3 rough=(swell.xyz*.62)*askew+(knob.xyz*.55)*(askew*askew)+(chip.yzx*.27)*askew;
     vec3 tilt=normalize(n-(rough-n*dot(rough,n))*.75);
     float height=.55*swell.w+.30*knob.w+.15*chip.w;
@@ -74,11 +82,21 @@ vec3 bedrock(vec3 p,vec3 n,float sun,float bend){
 void fragment(){
     // Follow Fernshore's local heath, scree and meadow colors. The study's
     // fixed path has no counterpart in a procedurally generated woodland.
-    vec3 flake=texture(strata,place.xz*.451).rgb;
-    vec3 fleck=texture(strata,place.xz*.137).rgb;
+    vec3 px=dFdx(place),py=dFdy(place),up=normalize(slope);
+    // Grass on a steep bank is measured along and up the bank as well.
+    bool bank=coastal && UV.x>.4 && up.y<.76;
+    bool east=abs(up.x)>abs(up.z);
+    vec2 lie=!bank?place.xz:east?place.zy:place.xy;
+    vec2 lx=!bank?px.xz:east?px.zy:px.xy,ly=!bank?py.xz:east?py.zy:py.xy;
+    vec3 flake=textureGrad(strata,lie*.451,lx*.451,ly*.451).rgb;
+    vec3 fleck=textureGrad(strata,lie*.137,lx*.137,ly*.137).rgb;
     float sun=sunlight(canopy(place));
+    // Light falling along a bank would draw long streaks down it.
+    if(bank)sun=mix(sun,.42+.5*(fleck.r-.4),.65);
     float dry=smoothstep(-.052,.067,COLOR.r-COLOR.g);
     float soil=smoothstep(.56,.68,fleck.r+.20*(flake.g-.5)+.15*dry);
+    // Little soil shows through on a bank.
+    if(bank)soil*=.45;
     vec3 grass=mix(vec3(.075,.222,.198),vec3(.497,.532,.213),
                    clamp(.19+.37*sun+.88*(fleck.r-.39)+.16*dry,0.,1.));
     grass+=vec3(.12,.094,.036)*smoothstep(.54,.59,flake.g)*fleck.r;
@@ -97,12 +115,10 @@ void fragment(){
     if(coastal){
         // Bare rock wherever the ground is too steep to hold soil. The edge
         // follows the texture instead of the metre grid beneath it.
-        vec3 up=normalize(slope);
         bare=smoothstep(.0,.085,.775-up.y+.20*(fleck.r-.5)+.13*(flake.g-.5));
-        // Some stretches keep their turf, however steep. Its edge is ragged.
-        float turf=texture(strata,place.xz*.017+.63).r+.16*(fleck.r-.5)+.10*(flake.g-.5)+.22*(up.y-.45);
-        bare*=1.-smoothstep(.53,.57,turf);
-        if(bare>0.)stone=bedrock(place,up,sun,(COLOR.a-.5)*2.);
+        // Some stretches keep their turf. See Survey.GrowTurf. Its edge is ragged.
+        bare*=1.-smoothstep(.49,.53,UV.x+.22*(fleck.r-.5)+.10*(flake.g-.5));
+        if(bare>0.)stone=bedrock(place,px,py,up,sun,(COLOR.a-.5)*2.);
         // Use the same sand, wet edge and fractured pigment as the classic coast.
         float dune=1.-smoothstep(.83,1.63,place.y+.45*(fleck.r-.5));
         float wet=1.-smoothstep(.03,.33,place.y+.17*(flake.g-.5));
