@@ -1,0 +1,89 @@
+shader_type spatial;
+render_mode unshaded, fog_disabled;
+#include "res://World/Woodland.gdshaderinc"
+#include "res://World/Haze.gdshaderinc"
+// PROTOTYPE. Ground beyond the detailed tiles.
+varying vec3 ground;
+varying vec3 smooth_up;
+varying vec4 tone;
+uniform vec4 detailed;
+uniform vec2 eye_at;
+uniform float ranges[5];
+uniform int level=0;
+uniform float tree_line=165.;
+uniform float snow_line=225.;
+float beyond(vec2 p){
+    vec2 out_by=max(detailed.xy-p,p-detailed.zw);
+    return max(out_by.x,out_by.y);
+}
+void vertex(){
+    vec3 p=VERTEX;
+    float reach=ranges[level];
+    float bend=level==4?0.:smoothstep(.83*reach,reach,distance(p.xz,eye_at));
+    p.y=mix(p.y,UV.x,bend);
+    vec2 slope=mix(-NORMAL.xz/max(NORMAL.y,.05),UV2,bend);
+    smooth_up=vec3(-slope.x,1.,-slope.y);
+    ground=p;
+    tone=COLOR;
+    VERTEX=vec3(p.x,max(0.,p.y)-.12-9.*(1.-smoothstep(-16.,0.,beyond(p.xz))),p.z);
+}
+void fragment(){
+    vec2 p=ground.xz;
+    if(beyond(p)<-16.)discard;
+    vec3 eye=CAMERA_POSITION_WORLD-ground;
+    float d=length(eye);
+    vec3 dir=-eye/d;
+    float h=ground.y;
+    vec3 fine=texture(strata,p*.041+h*vec2(.013,.021)).rgb;
+    vec3 broad=texture(strata,p*.0063+h*vec2(.004,.002)).rgb;
+    vec3 grove=texture(strata,p*.0018).rgb;
+    // Folded facets, as on the painted ranges, over the finer shape.
+    vec3 flat_up=normalize(cross(dFdy(ground),dFdx(ground)));
+    if(flat_up.y<0.)flat_up=-flat_up;
+    vec3 up=normalize(mix(normalize(smooth_up),flat_up,.45));
+    float steep=1.-up.y;
+
+    vec3 sun=normalize(mix(vec3(-.80,.42,.12),vec3(-.80,.17,-.35),dusk));
+    float lit=dot(up,sun);
+    float day=mix(smoothstep(-.10,.74,lit),smoothstep(.02,.16,lit)*.45+smoothstep(.26,.34,lit)*.35+smoothstep(.52,.60,lit)*.2,.55);
+    float hollow=smoothstep(.12,.62,tone.r);
+
+    // Woods, thinning to alpine grass.
+    float trees=(1.-smoothstep(tree_line*.55,tree_line*1.02,h+26.*(broad.r-.5)))*(1.-smoothstep(.20,.34,steep));
+    vec3 meadow=mix(vec3(.23,.37,.22),vec3(.56,.57,.29),clamp(.35+.9*(broad.r-.45)+.5*(fine.r-.5),0.,1.));
+    vec3 alp=mix(vec3(.37,.42,.27),vec3(.60,.57,.37),clamp(.5+1.2*(broad.g-.5)+.6*(fine.r-.5),0.,1.));
+    vec3 wood=mix(vec3(.085,.215,.185),vec3(.25,.38,.22),clamp(.30+.7*(fine.g-.45)+.8*(grove.g-.5),0.,1.));
+    float past=smoothstep(900.,1500.,d);
+    vec3 grass=mix(alp,mix(meadow,wood,clamp(tone.g*.8+.15+.35*past,0.,1.)),trees);
+    // Stone wherever soil cannot lie, and more of it higher up.
+    vec3 streak=texture(strata,vec2(p.x*.8+h*.7,p.y*.8-h*.6)*.013).rgb;
+    vec3 stone=mix(vec3(.40,.43,.475),vec3(.69,.63,.555),clamp(.42+1.1*(streak.r-.5)+.6*(broad.b-.5),0.,1.));
+    stone*=.86+.34*(fine.r-.4);
+    float bare=smoothstep(.17,.27,steep+.16*(fine.g-.5)+.10*(broad.r-.5)+.11*smoothstep(tree_line*.8,snow_line,h));
+    vec3 c=mix(grass,stone,bare);
+    // Snow rests on what is gentle enough and fills the gullies first.
+    vec3 grit=texture(strata,p*.13).rgb;
+    float cold=(h-snow_line+38.*(broad.r-.5)+26.*(fine.r-.5)+14.*(grit.r-.5)-24.*(tone.r-.5))/46.;
+    float hold=smoothstep(.52,.30,steep+.16*(fine.g-.5)+.10*(grit.g-.5)-.16*clamp(cold-.8,0.,1.));
+    c=mix(c,vec3(.93,.95,.965),smoothstep(-.10,.26,cold)*hold);
+
+    vec3 shade=mix(vec3(.40,.50,.68),vec3(.32,.32,.52),dusk),glow=mix(vec3(1.24,1.11,.92),vec3(1.30,.80,.56),dusk);
+    c*=mix(shade,glow,day)*mix(.80,1.05,hollow);
+    c+=vec3(.012,.022,.046)*(1.-day);
+
+    // Sea, as on the detailed tiles.
+    vec3 sea=mix(vec3(.059,.236,.325),vec3(.097,.50,.48),smoothstep(-6.,-1.,h))*mix(vec3(1.),vec3(.8,.55,.75),dusk);
+    vec3 swell=texture(strata,p*vec2(.054,.023)-vec2(.029,-.009)*TIME*.48).rgb;
+    float sheen=pow(1.-clamp(-dir.y,0.,1.),3.);
+    sea=mix(sea,air(dir,4200.),sheen*(.44+.30*swell.r));
+    sea+=vec3(.30,.19,.08)*pow(sunward(dir),18.)*smoothstep(.45,.62,swell.g)*(.5+dusk);
+    if(h<1.2){
+        vec3 sand=vec3(.74,.60,.40)*(.8+.4*fine.r)*mix(vec3(1.),vec3(.62,.47,.52),dusk);
+        c=mix(sand,c,smoothstep(.5,1.2,h+.4*(fine.r-.5)));
+        c=mix(sea,c,smoothstep(-.10,.14,h));
+    }
+    float veil=thickness(d,h);
+    veil=max(veil,smoothstep(ranges[4]*.80,ranges[4]*.97,distance(p,eye_at)));
+    vec3 shown=mix(linear(c),linear(air(dir,d)),veil);
+    ALBEDO=OUTPUT_IS_SRGB?pow(shown,vec3(1./2.2)):shown;
+}

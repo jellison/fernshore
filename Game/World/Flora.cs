@@ -248,6 +248,11 @@ public partial class Flora : Node3D
             float trail = trailDistance?.Invoke(x, z) ?? 20;
             if (trail < 1.32f) continue;
             float r = Pick(0, 1);
+            if (Coast.Mountainous && y > 30)
+            {
+                double luck=Math.Sin(x*78.233+z*12.9898)*43758.547;
+                if(luck-Math.Floor(luck) > Max(Growth(y), .30f*(1-Math.Clamp((y-Coast.TreeLine)/(Coast.SnowLine-Coast.TreeLine+10),0,1)))) continue;
+            }
             if (y < 1.42f)
             {
                 if (r < .0024f && y > .45f && !clear(x, z))

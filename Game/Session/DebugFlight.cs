@@ -39,7 +39,7 @@ public partial class Expedition
     internal bool HazeLifted {get;private set;}
     void ShowHorizon(Vector2 eye)
     {
-        if(!Land.Continental || !Land.UpdateHorizon(eye,HazeLifted?FlightView:0) || HazeLifted)return;
+        if(Coast.Mountainous || !Land.Continental || !Land.UpdateHorizon(eye,HazeLifted?FlightView:0) || HazeLifted)return;
         var lens=GetViewport().GetCamera3D();
         walkingEnvironment=lens.Environment;
         walkingFar=lens.Far;

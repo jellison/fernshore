@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded;
+global uniform vec3 evening;
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 // The coat index follows the saved animal. Bracken and coat 1 keep
 // Reedcrest's original teal. Limit recoloring to the blue-green feathers.
@@ -35,4 +36,5 @@ void fragment(){
  lit+=vec3(.103,.079,.031)*pow(max(d,0.),12.)*mask;
  // WorldEnvironment provides the same atmospheric perspective as the terrain.
  ALBEDO=OUTPUT_IS_SRGB ? lit : pow(max(lit,vec3(.0)),vec3(2.2));
+    ALBEDO*=evening;
 }

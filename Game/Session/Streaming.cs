@@ -32,6 +32,7 @@ public partial class Expedition
         env.FogDensity=1;
         Camera.Environment=env;
         Camera.Far=118;
+        if(Coast.Mountainous)OpenPeaks(env,sky);
 
         // Saved positions may be on another continent. Restore edits into
         // the empty stream first and go straight to the live actors there.
@@ -70,7 +71,7 @@ public partial class Expedition
     // Guests only need the view around their own character.
     void StreamWorld(bool immediate=false)
     {
-        UpdateWildlife(immediate);
+        if(!Coast.Mountainous || !IsTesting)UpdateWildlife(immediate);
         _observers.Clear();
         foreach(var player in players.Values)
             if(!IsGuest || player==me)
@@ -124,5 +125,6 @@ public partial class Expedition
         int budget=immediate?int.MaxValue:1;
         while(budget-->0 && _pending.TryDequeue(out var next))LoadGround(next);
         if(!Dedicated && _pending.Count==0)Land.Detailed(_observers[0].Center,ViewRadius);
+        if(Coast.Mountainous && !Dedicated)ShowPeaks(false);
     }
 }

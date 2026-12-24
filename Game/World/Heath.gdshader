@@ -2,6 +2,11 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 #include "res://World/Woodland.gdshaderinc"
 uniform bool coastal=false;
+global uniform vec3 evening;
+// PROTOTYPE, see PeaksDemo.cs.
+uniform bool mountain=false;
+uniform float tree_line=165.;
+uniform float snow_line=225.;
 varying vec3 place;
 varying vec3 slope;
 void vertex(){
@@ -115,7 +120,20 @@ void fragment(){
     if(coastal){
         // Bare rock wherever the ground is too steep to hold soil. The edge
         // follows the texture instead of the metre grid beneath it.
-        bare=smoothstep(.0,.085,.775-up.y+.20*(fleck.r-.5)+.13*(flake.g-.5));
+        float aloft=0.,snow=0.,rise=0.;
+        if(mountain){
+            vec3 broad=texture(strata,place.xz*.0063+place.y*vec2(.004,.002)).rgb;
+            aloft=smoothstep(tree_line*.62,tree_line*1.05,place.y+26.*(broad.r-.5));
+            rise=.10*smoothstep(tree_line*.4,snow_line,place.y);
+            // Thin turf and scree above the trees.
+            vec3 alp=mix(vec3(.40,.44,.26),vec3(.64,.60,.37),clamp(.5+1.3*(broad.g-.5)+1.1*(fleck.r-.45),0.,1.));
+            vec3 scree=mix(vec3(.50,.49,.48),vec3(.70,.64,.55),clamp(.5+1.1*(fleck.r-.5)+.7*(flake.b-.5),0.,1.));
+            alp=mix(alp,scree,smoothstep(.46,.60,fleck.g*.45+.4*broad.b+.45*smoothstep(tree_line,snow_line,place.y)-.10+.25*(1.-up.y)));
+            c=mix(c,alp*mix(vec3(.80,.90,1.02),vec3(1.12,1.05,.92),sun),aloft*.92);
+            float cold=(place.y-snow_line+38.*(broad.r-.5)+26.*(fleck.r-.5)+8.*(flake.g-.5)-10.*(COLOR.a-.5))/46.;
+            snow=smoothstep(-.06,.20,cold)*smoothstep(.50,.30,1.-up.y+.14*(fleck.g-.5)+.08*(flake.r-.5)-.14*clamp(cold-.8,0.,1.));
+        }
+        bare=smoothstep(.0,.085,.775+rise-up.y+.20*(fleck.r-.5)+.13*(flake.g-.5));
         // Some stretches keep their turf. See Survey.GrowTurf. Its edge is ragged.
         bare*=1.-smoothstep(.49,.53,UV.x+.22*(fleck.r-.5)+.10*(flake.g-.5));
         if(bare>0.)stone=bedrock(place,px,py,up,sun,(COLOR.a-.5)*2.);
@@ -127,9 +145,14 @@ void fragment(){
         c=mix(c,sand,dune);
         c=mix(c,c*vec3(.49,.64,.71)+vec3(.023,.06,.08),wet);
         // Loose rocks are not lit by the engine, so the bare share isn't either.
+        if(mountain){
+            stone=mix(stone,vec3(dot(stone,vec3(.34,.42,.24)))*vec3(1.05,1.,.95),.55*aloft);
+            c=mix(c,vec3(.95,.965,.98)*mix(vec3(.80,.90,1.04),vec3(1.05,1.02,.96),sun)*(.94+.10*flake.b),snow);
+            bare*=1.-snow;
+        }
         c*=1.-bare;
         stone*=bare;
-        EMISSION=OUTPUT_IS_SRGB?stone:pow(stone,vec3(2.2));
+        EMISSION=(OUTPUT_IS_SRGB?stone:pow(stone,vec3(2.2)))*evening;
     }
     ALBEDO=OUTPUT_IS_SRGB?c:pow(c,vec3(2.2));
 }

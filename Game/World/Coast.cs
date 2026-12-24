@@ -122,6 +122,7 @@ public partial class Coast : Node3D
 
         _ground = Woodland.Material(Wilderness ? "Heath" : "CoastGround");
         if(Continental)_ground.SetShaderParameter("coastal",true);
+        if(Continental && Mountainous){Dye(_ground);_ground.SetShaderParameter("mountain",true);}
         if (!_built)
         {
             int n = 0;

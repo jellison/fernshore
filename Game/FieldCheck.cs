@@ -363,12 +363,14 @@ public partial class FieldCheck : Node
 
     private async Task Shoot()
     {
+        if(OS.GetCmdlineUserArgs().Contains("--peaks-map")){Game.PeaksMap(OS.GetEnvironment("FERNSHORE_SHOTS"));return;}
         if (DisplayServer.GetName() == "headless")
             throw new InvalidOperationException("--shoot needs a rendering display");
         string folder = OS.GetEnvironment("FERNSHORE_SHOTS");
         if (string.IsNullOrWhiteSpace(folder)) folder = "user://";
         folder = ProjectSettings.GlobalizePath(folder);
         System.IO.Directory.CreateDirectory(folder);
+        if(OS.GetCmdlineUserArgs().Contains("--peaks-views")){await Game.PeaksViews(folder);return;}
         Game.ShowHud = true;
         if(OS.GetCmdlineUserArgs().Contains("--forage")){await Game.ForageStudy(folder);return;}
         if(OS.GetCmdlineUserArgs().Contains("--timber-yard")){await Game.TimberYard(folder);return;}

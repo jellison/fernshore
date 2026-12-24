@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded;
+global uniform vec3 evening;
 #include "res://World/Woodland.gdshaderinc"
 // One draw covers many rocks. Each instance carries its own stain, lichen
 // cover, pattern offset and brightness so equal shapes don't look alike.
@@ -65,4 +66,5 @@ void fragment(){
     c*=planes(normal)*(.90+.24*dot(normal,vec3(-.66,.36,-.66)))*mix(.36,1.,COLOR.a);
     c=mix(c*vec3(.74,.86,.98)+vec3(.012,.022,.046),c*vec3(1.30,1.13,.92)+vec3(.035,.018,.0),sun);
     ALBEDO=OUTPUT_IS_SRGB?c:pow(max(c,vec3(0.)),vec3(2.2));
+    ALBEDO*=evening;
 }

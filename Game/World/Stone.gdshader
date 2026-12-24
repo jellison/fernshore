@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded;
+global uniform vec3 evening;
 #include "res://World/Woodland.gdshaderinc"
 varying vec3 place;
 varying vec3 normal;
@@ -19,4 +20,5 @@ void fragment(){
     c=mix(c,c*vec3(1.47,1.19,.96)+vec3(.032,.014,.0),sun);
     c+=vec3(.015,.022,.046)*(1.-sun);
     ALBEDO=OUTPUT_IS_SRGB?c:pow(c,vec3(2.2));
+    ALBEDO*=evening;
 }

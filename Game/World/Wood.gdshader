@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+global uniform vec3 evening;
 #include "res://World/Woodland.gdshaderinc"
 uniform sampler2D bast : filter_linear_mipmap, repeat_enable;
 varying vec3 place;
@@ -28,4 +29,5 @@ void fragment(){
         c=leaf_light(c,sun);
     }
     ALBEDO=OUTPUT_IS_SRGB?c:pow(c,vec3(2.2));
+    ALBEDO*=evening;
 }

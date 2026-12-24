@@ -111,7 +111,7 @@ public partial class Coast
     internal Biome BiomeAt(int x,int z) => SelectBiome(CoastalField(x,z));
 
     private float NaturalVertex(int x,int z)=>NaturalVertex(x,z,out _);
-    private float NaturalVertex(int x,int z,out bool path)
+    private float NaturalVertex(int x,int z,out bool path,float finest=1)
     {
         path=false;
         float inland=CoastalField(x,z);
@@ -119,6 +119,7 @@ public partial class Coast
         float distance=Landing.DistanceTo(new(x,z));
         // A shallow apron meets sea level continuously on either side.
         float height=BrokenLand(x,z,inland,distance,out path);
+        if(Mountainous)height=Mountain(x,z,height,inland,finest);
         if(distance<24)
         {
             float pad=LandingHeight+.04f*Noise(x*.149f,z*.149f);

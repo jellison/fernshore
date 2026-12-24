@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+global uniform vec3 evening;
 
 // Corner pigment is linear in the GLB. Match the three planes of light on
 // Finch, preserving the deep trim even against a sunlit ridge.
@@ -17,4 +18,5 @@ void fragment() {
     lit=mix(lit,vec3(1.,.79,.40),.45*smoothstep(.45,.52,back)*edge);
     lit*=1.-.32*smoothstep(.70,.93,edge);
     ALBEDO=OUTPUT_IS_SRGB?lit:pow(max(lit,vec3(.0)),vec3(2.2));
+    ALBEDO*=evening;
 }

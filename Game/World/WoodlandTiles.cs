@@ -169,7 +169,7 @@ public partial class Flora
                 var kind=broad?(Form)_rng.Next((int)Form.Oak,(int)Form.Birch+1)
                               :(Form)_rng.Next((int)Form.Pine,(int)Form.Fir+1);
                 float size=Pick(.65f,1.35f),turn=Pick(0,MathF.Tau),girth=broad?.31f:.23f;
-                if(!land.SolidGround(x,z,girth*size))continue;
+                if(!land.SolidGround(x,z,girth*size) || Coast.Mountainous && !Survives(x,z,y))continue;
                 Place(kind,x,z,size,girth,broad?4.1f:6.7f,turn);
             }
         }

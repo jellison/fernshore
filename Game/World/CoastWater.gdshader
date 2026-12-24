@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+global uniform vec3 evening;
 #include "res://World/Woodland.gdshaderinc"
 uniform sampler2D sea_floor : filter_linear, repeat_disable;
 uniform float span=256.0;
@@ -37,4 +38,5 @@ void fragment(){
     float lace=1.-smoothstep(.019,.051,abs(lip-.36-.068*sin(TIME*1.33)));
     tint=mix(tint,vec3(.92,.97,.834),max(foam*(.52+.47*ripples.g),lace*smoothstep(.41,.62,crest))*fade);
     ALBEDO=OUTPUT_IS_SRGB?tint:pow(max(tint,vec3(0.)),vec3(2.2));
+    ALBEDO*=evening;
 }

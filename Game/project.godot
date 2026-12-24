@@ -32,3 +32,14 @@ anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=4096
 textures/default_filters/use_nearest_mipmap_filter=false
 textures/vram_compression/import_etc2_astc=true
+
+[shader_globals]
+
+dusk={
+"type": "float",
+"value": 0.0
+}
+evening={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
