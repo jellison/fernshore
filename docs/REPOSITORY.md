@@ -47,7 +47,7 @@ python3 release.py --commit-only v0.1.14
 
 Push the branch for review. Use **Actions → Desktop release → Run workflow** to test the branch. With **Publish** off, the run keeps a seven-day artifact and publishes nothing. Playtest the builds and record results in the [playtest log](Playtest-Log.md). The macOS app is ad hoc signed and unnotarized.
 
-After merging, publish from GitHub or from a checkout. On GitHub, which also works on a phone, open **Actions → Desktop release → Run workflow**, keep the branch on main, turn on **Publish** and run it. The run repeats all checks, creates the version tag on that commit and publishes the release and the wiki. It stops before building if the branch isn't main or the tag already exists.
+After merging, publish from GitHub or from a checkout. On GitHub, which also works on a phone, open **Actions → Desktop release → Run workflow**, keep the branch on main, turn on **Publish** and run it. The run repeats all checks, creates the version tag on that commit and publishes the release and the wiki. It stops before building if the branch isn't main or the tag already exists. Don't merge to main while it runs. If publishing is refused because main moved, start a new run.
 
 From a checkout, use the tested main commit and run
 

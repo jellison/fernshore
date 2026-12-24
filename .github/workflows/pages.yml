@@ -37,10 +37,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN: ${{ github.event.workflow_run.id }}/attempts/${{ github.event.workflow_run.run_attempt }}
         run: |
           # A trial build of a released commit has a preview of the wiki.
-          published=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" \
+          published=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" \
             --jq '.jobs[] | select(.name == "publish") | .conclusion')
           if [[ "$published" != success ]]; then
             echo "Skipping this run because it was a trial build."

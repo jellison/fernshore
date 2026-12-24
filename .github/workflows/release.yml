@@ -104,6 +104,14 @@ jobs:
           sha256sum --check SHA256SUMS.txt
           # A pushed tag has to exist. The button creates it with the release.
           target=(--verify-tag)
-          if [[ "$GITHUB_EVENT_NAME" != push ]]; then target=(--target "$GITHUB_SHA"); fi
+          if [[ "$GITHUB_EVENT_NAME" != push ]]; then
+            # GitHub ignores the target if somebody pushed the tag meanwhile.
+            tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq '.[].ref')
+            if grep -qFx "refs/tags/$TAG" <<< "$tags"; then
+              echo "::error::$TAG was created during this run."
+              exit 1
+            fi
+            target=(--target "$GITHUB_SHA")
+          fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${target[@]}" \
             --generate-notes --title "Fernshore $TAG" *.zip SHA256SUMS.txt
