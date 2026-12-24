@@ -37,6 +37,8 @@ void fragment(){
 
     vec3 c=COLOR.rgb*mix(vec3(.93,.99,1.05),vec3(1.06,.985,.90),own.x)*(.88+.22*abs(own.w));
     c*=.86+.26*(broad.b-.42)+.13*(grain.g-.5);
+    // Not in a face, where they would add up to layers.
+    if(own.w<0.)bed=.5;
     c*=1.+steep*.34*(bed-.5);
     // Iron runs out of some beds and warms the stone below.
     float iron=smoothstep(.54,.70,broad.r*.7+.3*patchy.r+.30*(bed-.5)+.08*own.x);

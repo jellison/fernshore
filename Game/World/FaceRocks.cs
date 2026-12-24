@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using static System.MathF;
 
-// A face on its own is one smooth wall. Slabs built into it at three heights
+// A face on its own is one plain wall. Slabs built into it at three heights
 // break its outline, and blocks that fell from it lie along the foot.
 public partial class Flora
 {
@@ -52,6 +52,27 @@ public partial class Flora
             var tilt=course==Course.Foot?default:new Vector2(roll.In(-.10f,.22f),roll.In(-.17f,.17f));
             rock=rock with {Position=center,Yaw=yaw,Tilt=tilt,Sunk=land.Height(center.X,center.Y)-(low+level)};
 
+            // A flat underside in view looks stuck onto the wall. Set the rock back
+            // into the slope until it is covered, and sink it if that isn't enough.
+            // Leave out what would then hardly show.
+            var basis=rock.Basis;
+            float hidden=(course==Course.Middle?.28f:.12f)*shape.Height,open=0,shown=0;
+            for(int step=0;step<9;step++)
+            {
+                open=0;shown=0;
+                foreach(var point in shape.Hull)
+                {
+                    var p=basis*point;
+                    float over=low+level+p.Y-land.Height(center.X+p.X,center.Y+p.Z);
+                    if(point.Y<hidden)open=Max(open,over);
+                    shown=Max(shown,over);
+                }
+                if(open<.05f || step==8)break;
+                center+=up*.15f;
+            }
+            if(shown-open<.4f || course==Course.Middle && level+tall-open<2.7f)continue;
+            rock=rock with {Position=center,Sunk=land.Height(center.X,center.Y)-(low+level)+open};
+
             // A ledge half way up blocks nobody unless it reaches past the face.
             bool Room(Vector2 p,float r)=>course switch{
                 Course.Foot=>land.FaceGround(p.X,p.Y,r,-up), Course.Rim=>land.FaceGround(p.X,p.Y,r,up),
@@ -70,7 +91,9 @@ public partial class Flora
                 for(int i=0;i<8 && within;i++)within=land.OnFace(p.X+held*Steady.Cos(i*Tau/8),p.Y+held*Steady.Sin(i*Tau/8));
                 float inset=within?0:c.Z+.9f;
                 fits&=p.X-corner.X>=inset && p.Y-corner.Y>=inset && p.X-corner.X<=Coast.Tile-inset && p.Y-corner.Y<=Coast.Tile-inset
-                    && !Blocked(p.X,p.Y,c.Z+Passage) && Room(p,c.Z);
+                    && !Blocked(p.X,p.Y,c.Z+Passage)
+                    // The bank beside a way can be steep enough to count as face.
+                    && !land.NearPath(p.X,p.Y,c.Z+.4f) && Room(p,c.Z);
                 if(!fits)break;
             }
             foreach(var (other,_) in built)

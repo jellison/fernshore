@@ -8,56 +8,67 @@ void vertex(){
     place=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     slope=NORMAL;
 }
-float chance(vec2 p){
-    vec3 q=fract(vec3(p.xyx)*.1031);
-    q+=dot(q,q.yzx+33.33);
-    return fract((q.x+q.y)*q.z);
+// A pattern on a wall, measured along and up it, because a face is far too
+// steep for the ground map to follow. The two sides blend around a corner.
+vec3 wall(vec3 p,float across,mat2 size,float from){
+    return mix(texture(strata,size*p.xy+from).rgb,texture(strata,size*p.zy+from+.37).rgb,across);
 }
-// The same stone as the loose rocks in Rock.gdshader, so that slabs belong to
-// the face they stand in. A face is far steeper than the ground map can follow,
-// so the pattern is measured along and up it.
+float chance(vec3 p){
+    p=fract(p*.1031);
+    p+=dot(p,p.zyx+31.32);
+    return fract((p.x+p.y)*p.z);
+}
+// Smooth lumps, about a unit across. Returns the slope and then the height.
+vec4 lumps(vec3 p){
+    vec3 i=floor(p),f=fract(p);
+    vec3 u=f*f*f*(f*(f*6.-15.)+10.),d=30.*f*f*(f*(f-2.)+1.);
+    float a=chance(i),b=chance(i+vec3(1,0,0)),c=chance(i+vec3(0,1,0)),e=chance(i+vec3(1,1,0));
+    float g=chance(i+vec3(0,0,1)),h=chance(i+vec3(1,0,1)),k=chance(i+vec3(0,1,1)),l=chance(i+vec3(1));
+    vec4 x=mix(vec4(a,c,g,k),vec4(b,e,h,l),u.x);
+    vec4 dx=vec4(b-a,e-c,h-g,l-k);
+    vec2 y=mix(x.xz,x.yw,u.y),dy=x.yw-x.xz,xy=mix(dx.xz,dx.yw,u.y);
+    return vec4(d*vec3(mix(xy.x,xy.y,u.z),mix(dy.x,dy.y,u.z),y.y-y.x),mix(y.x,y.y,u.z));
+}
+// Turned well away from level, so that no row of lumps lines up along a wall.
+const mat3 askew=mat3(vec3(.36,.48,-.8),vec3(-.8,.6,0.),vec3(.48,.64,.6));
+// Weathered rock in the colors of Rock.gdshader. It swells, breaks and pits at
+// several scales. Nothing in it may repeat in rows or line up along the wall.
 vec3 bedrock(vec3 p,vec3 n,float sun,float bend){
-    vec2 uv=abs(n.x)>abs(n.z)?p.zy:p.xy;
-    vec3 fold=texture(strata,uv*vec2(.047,.061)+.17).rgb;
-    vec3 broad=texture(strata,uv*.13+.31).rgb;
-    vec3 patchy=texture(strata,uv*.41).rgb;
-    vec3 grain=texture(strata,uv*.52).rgb;
-    float level=p.y+dot(p.xz,vec2(.06,-.04))+.35*(broad.g-.5);
-    float bed=texture(strata,vec2((p.x+p.z)*.035,level*.55)).g;
+    float across=smoothstep(-.22,.22,abs(n.x)-abs(n.z));
+    vec3 huge=wall(p,across,mat2(vec2(.039,.021),vec2(-.021,.039)),.17);
+    vec3 broad=wall(p,across,mat2(vec2(.104,-.078),vec2(.078,.104)),.31);
+    vec3 patchy=wall(p,across,mat2(vec2(.27,.31),vec2(-.31,.27)),.53);
+    // The flakes are drawn long in the texture. Turn and squeeze them, so that
+    // they come out even and never read as layers.
+    vec3 grain=wall(p,across,mat2(vec2(.40,.15),vec2(-.34,.17)),.71);
 
-    // Split stone. Thick beds break into blocks, and most blocks break again
-    // along a slant. Every piece is one flat plane that leans its own way.
-    float rows=(p.y+dot(p.xz,vec2(.10,-.07))+.8*(fold.b-.5))/1.9;
-    float row=floor(rows),up=rows-row;
-    float width=mix(2.2,4.6,chance(vec2(row,3.)));
-    float along=uv.x/width+chance(vec2(row,11.))*9.+.22*(up-.5)*(chance(vec2(row,5.))-.5)*4.;
-    float block=floor(along),across=along-block;
-    float slant=chance(vec2(block,row+17.));
-    float half_of=step(.3,slant)*step(up,slant>.65?across*1.15:1.1-across*1.15);
-    vec2 piece=vec2(block*2.+half_of,row);
-    vec3 lean=vec3(chance(piece),chance(piece+31.),chance(piece+67.))-.5;
-    vec3 tilt=normalize(n+lean*vec3(1.25,.8,1.25));
+    // Light the wall as if it really had this relief.
+    vec3 q=askew*p;
+    vec4 swell=lumps(q*.52),knob=lumps(askew*q*1.25+7.),chip=lumps(q.zxy*3.1+3.);
+    vec3 rough=(swell.xyz*.62)*askew+(knob.xyz*.55)*(askew*askew)+(chip.yzx*.27)*askew;
+    vec3 tilt=normalize(n-(rough-n*dot(rough,n))*.75);
+    float height=.55*swell.w+.30*knob.w+.15*chip.w;
 
-    vec3 c=mix(vec3(.64,.60,.535),vec3(.75,.635,.485),smoothstep(.36,.56,fold.g+.35*(broad.g-.5)));
-    c*=.93+.17*chance(piece+7.);
-    c*=.86+.26*(broad.b-.42)+.13*(grain.g-.5);
-    c*=1.+.34*(bed-.5);
-    float iron=smoothstep(.54,.70,broad.r*.7+.3*patchy.r+.30*(bed-.5));
-    c=mix(c,c*vec3(1.08,.89,.70),iron*.42);
-    c*=1.-.13*smoothstep(.62,.68,grain.b)*smoothstep(.60,.68,patchy.r);
-    // The bottom of a bed is worn back in some places and shaded by the next.
-    c*=1.-.34*(1.-smoothstep(.0,.13,up))*smoothstep(.35,.62,chance(vec2(block,row+41.)));
+    vec3 c=mix(vec3(.64,.60,.535),vec3(.75,.635,.485),smoothstep(.36,.60,huge.r+.35*(broad.r-.5)));
+    c*=.90+.32*(broad.r-.42)+.24*(patchy.r-.5)+.20*(grain.g-.5)+.10*(grain.b-.5);
+    float iron=smoothstep(.50,.66,broad.r*.6+.4*patchy.r);
+    c=mix(c,c*vec3(1.08,.87,.67),iron*.45);
+    // Hollows and a few pits hold shade.
+    c*=.80+.24*smoothstep(.30,.56,height);
+    c*=1.-.22*(1.-smoothstep(.16,.30,chip.w))*smoothstep(.42,.60,patchy.r);
 
-    float colony=smoothstep(.54,.64,broad.b+.10*(patchy.r-.5));
-    float crust=smoothstep(.83,.86,.60*(.55+.4*bend)+.66*patchy.g+.24*(grain.r-.5))*colony;
-    c=mix(c,vec3(.74,.75,.64)*(.88+.26*grain.g),crust*.80);
-    // Moss creeps over the rim and down the gentler parts.
-    float moss=smoothstep(.66,.76,broad.r*.6+.4*patchy.r+.30*n.y+.30*bend-.08);
+    float colony=smoothstep(.52,.62,huge.b*.2+.8*patchy.r);
+    float crust=smoothstep(.62,.68,.6*grain.g+.4*height+.06*bend)*colony;
+    c=mix(c,vec3(.74,.75,.64)*(.88+.26*grain.g),crust*.65);
+    // Moss creeps over the rim, down the gentler parts and into the hollows.
+    float moss=smoothstep(.62,.74,broad.r*.55+.35*patchy.r+.30*tilt.y+.28*bend-.12*(height-.5)-.06);
     c=mix(c,vec3(.35,.42,.19)*(.62+.6*grain.g),moss*.66);
     // Soil and damp gather along the foot.
     c*=mix(vec3(1.),vec3(.46,.49,.49),smoothstep(.12,.60,-bend+.30*(patchy.g-.4)));
 
-    c*=planes(tilt)*(.90+.24*dot(tilt,vec3(-.66,.36,-.66)));
+    // Half in flat steps, like the painted rocks, and half in soft shade.
+    float lit=dot(tilt,vec3(-.572,.764,-.296));
+    c*=mix(planes(tilt),.58+.56*smoothstep(-.5,.95,lit),.6)*(.90+.24*dot(tilt,vec3(-.66,.36,-.66)));
     return mix(c*vec3(.74,.86,.98)+vec3(.012,.022,.046),c*vec3(1.30,1.13,.92)+vec3(.035,.018,.0),sun);
 }
 void fragment(){
@@ -88,6 +99,9 @@ void fragment(){
         // follows the texture instead of the metre grid beneath it.
         vec3 up=normalize(slope);
         bare=smoothstep(.0,.085,.775-up.y+.20*(fleck.r-.5)+.13*(flake.g-.5));
+        // Some stretches keep their turf, however steep. Its edge is ragged.
+        float turf=texture(strata,place.xz*.017+.63).r+.16*(fleck.r-.5)+.10*(flake.g-.5)+.22*(up.y-.45);
+        bare*=1.-smoothstep(.53,.57,turf);
         if(bare>0.)stone=bedrock(place,up,sun,(COLOR.a-.5)*2.);
         // Use the same sand, wet edge and fractured pigment as the classic coast.
         float dune=1.-smoothstep(.83,1.63,place.y+.45*(fleck.r-.5));
