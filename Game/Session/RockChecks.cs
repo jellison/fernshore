@@ -11,7 +11,7 @@ public partial class Expedition
     // The ground, trunks and rocks of three continents, down to the last bit. A
     // host and its guests each work these out from the seed, on different
     // machines. Once worlds of this format are out, this number must not change.
-    const ulong ContinentGround=0x27acc70283af3283;
+    const ulong ContinentGround=0x37c2592a9c3e8f38;
     ulong SeededGround(IEnumerable<int> seeds)
     {
         ulong hash=14695981039346656037;

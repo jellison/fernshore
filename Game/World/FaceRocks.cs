@@ -16,7 +16,10 @@ public partial class Flora
     // Two rocks in one face either join or leave a person room to walk between
     // them. Anything between would be a crack to fall into and never leave.
     const float Gap=.95f,Join=.05f;
-    const int FaceTries=10;
+    // Rocks at the foot stand closer together than an animal is wide, or leave it a
+    // run along the face. A hunter would corner it in a bay in between.
+    const float Shut=1.7f,Run=5.5f;
+    const int FaceTries=18;
 
     void FaceRocks(Vector2I key,int seed,Coast.Survey land,List<Vector2> face)
     {
@@ -137,6 +140,7 @@ public partial class Flora
             {
                 float gap=Apart(outline,other.Outline);
                 if(gap>-Join && gap<Gap)return false;
+                if(course==Course.Foot && gap>Shut && gap<Run && (other.Rock.Slot-FirstFace)%3==(int)Course.Foot)return false;
                 joined|=gap<Gap;
             }
             var solid=new FacePits.Solid(body,new(center.X,floor,center.Y));
