@@ -4,25 +4,65 @@ on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish this version from main. Leave off for a trial build.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      # The tag to publish. Empty for a trial build.
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check the version before building
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            tag=$GITHUB_REF_NAME
+          elif [[ "$PUBLISH" == true ]]; then
+            if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+              echo "::error::Only main can be published."
+              exit 1
+            fi
+            tag=$(python3 -B -c 'import release; print(release.current_tag())')
+            tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')
+            if grep -qFx "refs/tags/$tag" <<< "$tags"; then
+              echo "::error::$tag already exists. Prepare a new version with release.py first."
+              exit 1
+            fi
+          else
+            exit 0
+          fi
+          python3 -B release.py --check "$tag"
+          echo "release=$tag" >> "$GITHUB_OUTPUT"
+
   wiki:
+    needs: version
     uses: ./.github/workflows/wiki.yml
+    with:
+      version: ${{ needs.version.outputs.release }}
 
   build:
+    needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Check release tag against game and package versions
-        if: github.event_name == 'push'
-        run: python3 release.py --check "$GITHUB_REF_NAME"
-
       - uses: ./.github/actions/godot
       - name: Install desktop templates
         working-directory: ${{ runner.temp }}
@@ -47,8 +87,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name == 'push'
-    needs: [build, wiki]
+    if: needs.version.outputs.release != ''
+    needs: [version, build, wiki]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -59,8 +99,11 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.release }}
         run: |
           sha256sum --check SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --generate-notes --title "Fernshore $GITHUB_REF_NAME" \
-            *.zip SHA256SUMS.txt
+          # A pushed tag has to exist. The button creates it with the release.
+          target=(--verify-tag)
+          if [[ "$GITHUB_EVENT_NAME" != push ]]; then target=(--target "$GITHUB_SHA"); fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${target[@]}" \
+            --generate-notes --title "Fernshore $TAG" *.zip SHA256SUMS.txt

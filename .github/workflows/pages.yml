@@ -14,7 +14,7 @@ permissions:
 jobs:
   deploy:
     if: >-
-      github.event.workflow_run.event == 'push' &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.head_branch == 'main') &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-24.04
@@ -32,12 +32,20 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       # Never check out or execute code from the triggering run here.
-      - name: Skip superseded releases
+      - name: Skip trial builds and superseded releases
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
+          # A trial build of a released commit has a preview of the wiki.
+          published=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" \
+            --jq '.jobs[] | select(.name == "publish") | .conclusion')
+          if [[ "$published" != success ]]; then
+            echo "Skipping this run because it was a trial build."
+            exit 0
+          fi
           tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)

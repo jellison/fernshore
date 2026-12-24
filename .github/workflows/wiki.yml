@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_call:
+    inputs:
+      version:
+        description: The release tag to label the wiki with. Empty for a preview.
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -23,9 +28,10 @@ jobs:
       - name: Render the game and check the wiki
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
+          VERSION: ${{ inputs.version }}
         run: |
           args=()
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then args=(--version "$GITHUB_REF_NAME"); fi
+          if [[ -n "$VERSION" ]]; then args=(--version "$VERSION"); fi
           xvfb-run -a python3 -m wiki "${args[@]}"
       - name: Check search, links and mobile layout in Chrome
         run: |

@@ -45,9 +45,11 @@ git fetch origin --tags
 python3 release.py --commit-only v0.1.14
 ```
 
-Push the branch for review. Use **Actions → Desktop release → Run workflow** to test the branch. Manual runs keep a seven-day artifact and skip publishing. Playtest the builds and record results in the [playtest log](Playtest-Log.md). The macOS app is ad hoc signed and unnotarized.
+Push the branch for review. Use **Actions → Desktop release → Run workflow** to test the branch. With **Publish** off, the run keeps a seven-day artifact and publishes nothing. Playtest the builds and record results in the [playtest log](Playtest-Log.md). The macOS app is ad hoc signed and unnotarized.
 
-After merging, check out the tested main commit and run
+After merging, publish from GitHub or from a checkout. On GitHub, which also works on a phone, open **Actions → Desktop release → Run workflow**, keep the branch on main, turn on **Publish** and run it. The run repeats all checks, creates the version tag on that commit and publishes the release and the wiki. It stops before building if the branch isn't main or the tag already exists.
+
+From a checkout, use the tested main commit and run
 
 ```sh
 python3 release.py v0.1.14
@@ -56,12 +58,12 @@ git push origin refs/tags/v0.1.14
 
 If the versions already match, the script tags the current commit without creating another commit. For a local release without a separate review step, omit `--commit-only` to update and tag in one command. Push the version commit to the intended branch before publishing its tag.
 
-The [Desktop release workflow](../.github/workflows/release.yml) runs `python3 release.py --check v0.1.14` with the actual pushed tag before building. A mismatch stops publication. Keep the repository private and restrict changes to `v*` tags to trusted maintainers.
+The [Desktop release workflow](../.github/workflows/release.yml) runs `python3 release.py --check v0.1.14` with the actual tag before building. A mismatch stops publication. Keep the repository private and restrict changes to `v*` tags to trusted maintainers.
 
 The workflow calls the same [build script](../README.md#build-a-release) as local releases. It runs the long headless suite and packages Windows x64 and Apple silicon builds. A separate job uses GitHub’s built-in token to publish generated notes, Windows x64 and Apple silicon ZIPs, and `SHA256SUMS.txt` to **Releases**. Each ZIP includes the instructions and notices. Release assets remain available after the Actions artifact expires. Download all three files together and run `shasum -a 256 -c SHA256SUMS.txt` to verify them.
 
-The [player wiki](../wiki/README.md) builds alongside the desktops. Review its **player-wiki** artifact before tagging. A failed wiki check blocks release publication. After a successful tag release, **Publish player wiki** deploys that run’s site to [GitHub Pages](https://jellison.github.io/fernshore/). Manual builds keep both artifacts and skip publishing.
+The [player wiki](../wiki/README.md) builds alongside the desktops. Review its **player-wiki** artifact before tagging. A failed wiki check blocks release publication. After a successful release, **Publish player wiki** deploys that run’s site to [GitHub Pages](https://jellison.github.io/fernshore/). Trial builds keep both artifacts and skip publishing.
 
-If a build fails, inspect the Actions log. Retry transient failures on the same tag. For code changes, test a new commit and use a fresh tag. The workflow does not overwrite an existing release.
+If a build fails, inspect the Actions log. Rerun the failed jobs after a transient failure. For code changes, test a new commit and use a fresh tag. The workflow does not overwrite an existing release.
 
 Back up player worlds, the private profile and signing credentials separately. Keep an independent copy of the project. A new `git bundle create ../Fernshore-backup.bundle --all` captures committed Git history. It omits uncommitted edits, ignored files, hosted release uploads and externally stored LFS objects.
