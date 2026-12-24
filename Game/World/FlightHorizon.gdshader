@@ -3,14 +3,23 @@ render_mode unshaded;
 #include "res://World/Woodland.gdshaderinc"
 
 varying vec3 ground;
+// Where the detailed tiles are loaded: west, north, east, south.
+uniform vec4 detailed;
+float beyond(vec2 p){
+    vec2 out_by=max(detailed.xy-p,p-detailed.zw);
+    return max(out_by.x,out_by.y);
+}
 void vertex(){
     ground=VERTEX;
-    // Keep the coarse surface underneath the detailed streamed tiles.
-    float range=distance(CAMERA_POSITION_WORLD.xz,ground.xz);
-    VERTEX.y=max(0.,ground.y)-.25-5.*(1.-smoothstep(72.,130.,range));
+    // These samples are too far apart to follow a rock face. Next to the
+    // detailed tiles use the lowest ground nearby, and dip below their edge.
+    float away=beyond(ground.xz);
+    float y=mix(UV.x,ground.y,smoothstep(8.,56.,away));
+    VERTEX.y=max(0.,y)-.25-8.*(1.-smoothstep(-24.,0.,away));
 }
 void fragment(){
     vec2 p=ground.xz;
+    if(beyond(p)<-24.)discard;
     vec3 detail=texture(strata,p*.015).rgb;
     vec3 grove=texture(strata,p*.0018).rgb;
     float h=ground.y+.24*(detail.g-.5);

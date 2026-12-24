@@ -136,6 +136,7 @@ public partial class FieldGuide {
             string reason=Game.BlockedAdvice switch {
                 "Open the gate"=>"Gate closed",
                 "Widen the gate"=>"Gate too narrow",
+                "No way round nearby"=>"No way round",
                 _=>"Path blocked"
             };
             Box(x,y,329,40,Shade(.85f),6);

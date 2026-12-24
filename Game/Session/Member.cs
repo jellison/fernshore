@@ -37,6 +37,7 @@ public partial class Expedition
         public Dictionary<string,int> Bag=new();
         public InputState Control=new();
         public double LastInput=-10;
+        public Pinch Pinch=new();
         public Member(string id,CharacterBody3D body,WalkerVisual skin){Id=id;Body=body;Skin=skin;}
         public void Apply(UserPose user){
             Body.Position=user.Pos.Vec();Body.Velocity=Vector3.Zero;
@@ -98,7 +99,7 @@ public partial class Expedition
         foreach(var center in new[]{orig,Land.Landing}) {
             for(int ring=1;ring<=16;ring++)for(int j=0;j<16;j++) {
                 var p=center+Vector2.FromAngle(j*Tau/16)*ring*1.8f;
-                if(ClearFor(u,p,.42f)){u.Body.Position=Surface(p,.045f);return;}
+                if(ClearFor(u,p,.42f) && !Land.Steep(p,.42f)){u.Body.Position=Surface(p,.045f);return;}
             }
         }
     }
@@ -185,6 +186,7 @@ public partial class Expedition
             var wish=new Vector3(input.X,0,input.Z).LimitLength(1);
             if(Flying && u==me){
                 Fly(wish,dt);
+                u.Pinch=new();
                 AnimateVisitor(u,u.Angle,0,dt);
                 continue;
             }
@@ -192,10 +194,19 @@ public partial class Expedition
             var mount=ridden?.Body??(SeatId==u.Id?Dino:null);
             bool heavy=mount==null && Overloaded(u);
             bool moving=wish.LengthSquared()>.0025f;
+            var body=mount??u.Body;
+            if(Easing(u,body,dt)){
+                if(ridden!=null)ridden.State.Pos=new Point(body.Position);
+                if(mount!=null)u.Body.Position=mount.Position+Vector3.Up*2;
+                else AnimateVisitor(u,u.Angle,0,dt);
+                u.Control=input with {Jump=false};
+                continue;
+            }
             var running=u.Sprint(dt,moving&&!heavy,input.Run,ridden?.State);
             if(u.StepEnd>Seconds&&mount==null){
                 u.Body.Velocity=new Vector3(u.Evasion.X,u.Body.Velocity.Y,u.Evasion.Z);
                 Drive(u.Body,u.Evasion,dt,false);
+                WatchPinch(u,u.Body,u.Evasion);
                 AnimateVisitor(u,u.Angle,Flat(u.Body.GetRealVelocity()).Length(),dt,true);
                 u.Control=input with {Jump=false};continue;
             }
@@ -206,6 +217,7 @@ public partial class Expedition
                 if(ridden==null)drive=target;
                 else {
                     Drive(mount,target,dt,false);
+                    WatchPinch(u,mount,wish);
                     ridden.State.Pos=new Point(mount.Position);
                     ridden.State.Angle=mount.Rotation.Y;
                     ridden.State.Speed=Flat(mount.GetRealVelocity()).Length();
@@ -213,6 +225,7 @@ public partial class Expedition
                 }
             }else{
                 Drive(u.Body,wish*(heavy?.95f:running?7.5f:4.7f),dt,input.Jump&&!heavy);
+                WatchPinch(u,u.Body,wish,input.Jump&&!heavy);
                 if(!Dedicated){
                     var stride=Flat(u.Body.GetRealVelocity());
                     float head=u.Held is not ("pipe" or "axe" or "spear")&&(u!=me||Mode==Tool.Explore)&&stride.Length()>.15f?Atan2(-stride.X,-stride.Y):u.Angle;
@@ -231,7 +244,11 @@ public partial class Expedition
         }
         Blocked=FollowProblem(DinoId)!=null;
         if(Impaired(DinoId))drive=drive.LimitLength(2.7f);
-        if(!Down(DinoId))Drive(Dino,drive,dt,false);
+        var rider=SeatId==null?null:players[SeatId];
+        if(!Down(DinoId) && rider?.Pinch.Goal==null){
+            Drive(Dino,drive,dt,false);
+            if(rider!=null)WatchPinch(rider,Dino,drive);
+        }
         float dinoSpeed=Flat(Dino.GetRealVelocity()).Length();
         angleGlide=Mathf.Lerp(angleGlide,dinoSpeed,1-Exp(-10*dt));
         if(SeatId!=null)players[SeatId].Body.Position=Dino.Position+Vector3.Up*2;

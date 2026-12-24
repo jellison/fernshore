@@ -31,8 +31,11 @@ public partial class Flora : Node3D
         return batch.Items[slot].Pose;
     }
     internal void SetFelled(long key,bool down,bool animate){
+        CutVersion++;
         TreeOwner(key,out int id)?.SetLocalFelled(id,down,animate);
     }
+    // Counts every change to the standing trunks.
+    internal int CutVersion {get;private set;}
     void SetLocalFelled(int id,bool down,bool animate){
         if(down==felled.Contains(id))return;
         if(down)felled.Add(id);else felled.Remove(id);
@@ -61,6 +64,7 @@ public partial class Flora : Node3D
     }
 
     private readonly Dictionary<(Form, int, int), Batch> _batches = new();
+    private readonly List<(Batch Batch,int Slot,float Radius,float Height)> _bodies = new();
     private Dictionary<Form, Mesh> _library = new();
     // Index solid footprints separately from render batches. A route search
     // probes many successive points, typically within the same few metres.
@@ -102,6 +106,29 @@ public partial class Flora : Node3D
             foreach(var o in bucket)
                 if(o.Tree>=0&&Bin(o.X)==i&&Bin(o.Z)==j&&!felled.Contains(o.Tree))
                     result.Add(start+o.Tree);
+        }
+    }
+
+    // Everything solid whose middle lies in a square or this close to it.
+    internal void EachSolid(Vector2 corner,float side,float margin,Action<float,float,float> visit)
+    {
+        var low=corner-Vector2.One*margin;
+        var high=corner+Vector2.One*(side+margin);
+        if(_sections!=null)
+        {
+            var min=Coast.TileAt(low);
+            var max=Coast.TileAt(high);
+            for(int j=min.Y;j<=max.Y;j++)
+            for(int i=min.X;i<=max.X;i++)
+                if(_sections.TryGetValue(new(i,j),out var section))section.EachSolid(corner,side,margin,visit);
+            return;
+        }
+        for(int i=Bin(low.X);i<=Bin(high.X);i++)
+        for(int j=Bin(low.Y);j<=Bin(high.Y);j++)
+        {
+            if(!_obstacles.TryGetValue((i,j),out var bucket))continue;
+            foreach(var o in bucket)
+                if(Bin(o.X)==i && Bin(o.Z)==j && (o.Tree<0 || !felled.Contains(o.Tree)))visit(o.X,o.Z,o.Radius);
         }
     }
 
@@ -199,12 +226,14 @@ public partial class Flora : Node3D
             }
         }
 
+        Embody();
         Details(-111,-111,111,111,phase,Forest,clear,trailDistance);
         DrawBatches();
     }
 
     private void Details(int left,int top,int right,int bottom,float phase,
-        Func<float,float,float> forest,Func<float,float,bool> clear,Func<float,float,float> trailDistance)
+        Func<float,float,float> forest,Func<float,float,bool> clear,Func<float,float,float> trailDistance,
+        Func<float,float,bool> bare=null)
     {
         // Local offsets avoid accumulating floating-point error in distant tiles.
         bool tile=right-left==Coast.Tile;
@@ -215,7 +244,7 @@ public partial class Flora : Node3D
             float x=ox+px+Pick(0,.71f),z=oz+pz+Pick(0,.71f);
             if(tile && (x>=right || z>=bottom))continue;
             float y = _height(x, z);
-            if (y < .04f) continue;
+            if (y < .04f || bare?.Invoke(x, z) == true) continue;
             float trail = trailDistance?.Invoke(x, z) ?? 20;
             if (trail < 1.32f) continue;
             float r = Pick(0, 1);
@@ -323,24 +352,37 @@ public partial class Flora : Node3D
             rotation = new Basis(new Quaternion(Up, normal)) * rotation;
         }
         var pose = new Transform3D(rotation.Scaled(Vector3.One * size), point);
-        CollisionShape3D hit = null;
-        if (radius > 0)
-        {
-            var h = height * size;
-            hit = new CollisionShape3D
-            {
-                Shape = new CylinderShape3D { Radius = radius * size, Height = h + .45f },
-                Position = point + Up * ((h - .45f) * .5f)
-            };
-            Index(new Obstacle(x, z, size * radius,form<Form.Boulder?trunks.Count:-1));
-            _solids.AddChild(hit);
-        }
+        if (radius > 0)Index(new Obstacle(x, z, size * radius,form<Form.Boulder?trunks.Count:-1));
+        Stand(form, pose, radius * size, height * size);
+    }
+
+    private void Stand(Form form, Transform3D pose, float radius = 0, float height = 0)
+    {
+        float x = pose.Origin.X, z = pose.Origin.Z;
         int cx = (int)Floor(x / Cell), cz = (int)Floor(z / Cell);
         var key = (form, cx, cz);
         if (!_batches.TryGetValue(key, out Batch batch))
             _batches.Add(key, batch = new Batch());
         if(form<Form.Boulder)trunks.Add((batch,batch.Items.Count));
-        batch.Items.Add(new Plant(pose, hit));
+        if (radius > 0) _bodies.Add((batch,batch.Items.Count,radius,height));
+        batch.Items.Add(new Plant(pose, null));
+    }
+
+    // Planting only decides. The bodies are made afterwards on the main thread.
+    private void Embody()
+    {
+        foreach (var (batch,slot,radius,height) in _bodies)
+        {
+            var plant = batch.Items[slot];
+            var hit = new CollisionShape3D
+            {
+                Shape = new CylinderShape3D { Radius = radius, Height = height + .45f },
+                Position = plant.Pose.Origin + Up * ((height - .45f) * .5f)
+            };
+            batch.Items[slot] = plant with { Hit = hit };
+            _solids.AddChild(hit);
+        }
+        _bodies.Clear();
     }
 
     // Preserve the actual seeded plant below overlapping buildings. Removing a
@@ -352,6 +394,7 @@ public partial class Flora : Node3D
             foreach(var section in _sections.Values)section.Cover(site,delta);
             return;
         }
+        CoverRocks(site,delta);
         var center=site.Xz;
         foreach(var (key,batch) in _batches){
             var (kind,cx,cz)=key;
@@ -380,6 +423,7 @@ public partial class Flora : Node3D
             foreach(var section in _sections.Values)section.GroundChanged(center,radius,affected);
             return;
         }
+        MoveRocks(center,radius,affected);
         foreach (var pair in _batches)
         {
             var (_, cx, cz) = pair.Key;

@@ -7,6 +7,7 @@ def items(f):
         "wood": ("Material", "Look for loose, crossed branches in the starting glade. Pick them up by hand. "
                  "Chopping standing trees gives [timber], a separate building material."),
         "stone": ("Material", "Look for angular blue-grey rocks on the ground. Search higher ground in mixed groves. "
+                  "The tan boulders and stones all over the woodland are not Flint and cannot be picked up. "
                   "Pair Flint with [wood] for a set of basic tools."),
         "reed": ("Material", "Gather the blue reed heads. They often grow in dips. Save at least one Fiber in your own "
                  "bag with a [bloom] for [rescue]. Quick stash can put your spare Fiber in a chest."),
@@ -99,6 +100,9 @@ def creatures(f):
                  f"Stand on foot within {f.WatchDistance} m in clear sight for {f.WatchSeconds} seconds and feed one "
                  "[bloom] with `E`. If everyone steps away, watch progress pauses while the wake timer keeps running. "
                  f"Resilient cuts exhaustion from {f.fatigue} to {f.resilient} seconds."),
+                ("Near a rock face",
+                 "A wild animal only accepts food it can walk to. If you stand above or below it, the offer is turned down "
+                 "and you keep the flower. Meet it on its own level."),
                 ("Trust and quality",
                  "To switch from feeding to darts, face the animal and press `G` to end feeding. This clears trust "
                  "and leaves spent flowers and lost quality behind. Moving during an offer or letting a sleeper wake "
@@ -124,6 +128,10 @@ def creatures(f):
                  "you may meet two at once. Each one hunts for "
                  "itself. A whistle draws every hunter within range that has not started its leap. They cannot be "
                  "tamed and never leave for good, so an area where you tame many Parasaurs can fill with hunters."),
+                ("Rock faces",
+                 "A hunter cannot climb a face, but it knows the way round. If that takes it only a few seconds, it runs there "
+                 "and comes at you on your own level. If the way is long, it paces for a moment and leaves. "
+                 "A ledge buys time to see where the slope is. It is not a safe place on its own."),
                 ("Surviving a lunge",
                  f"A warning lasts {f.Warning} seconds. When its head drops you have a {f.Windup}-second windup before "
                  f"a straight {f.Leap}-second leap. Hold `A` or `D` and tap `Ctrl` to dodge sideways. On a mount, steer "
@@ -217,16 +225,22 @@ def guides(f, pieces, items):
             ("Exploring a continent", "Each seed creates woodland continents surrounded by ocean. Terrain, trees "
              "and supplies load as you travel. Walk along the shore "
              "or head inland. You can wade in the shallows, but deeper water stops you and your mount. "
+             "In third person, the view slides over the other shoulder when a trunk or a rock is in the way. "
              "Your buildings, leveled ground and felled forest trees persist when you return."),
+            ("Finding a way up", "Inland, the ground rises in levels. Rock faces between them are too steep to "
+             "climb or jump, on foot or on a mount. Every level has a way up. Follow the foot of the face until the "
+             "ground slopes. Trees and boulders never stand on these ways. Animals use them too. A follower "
+             "finds its own way round to you, even after you drop down a face. If the way is too long or blocked, it "
+             "waits and the tracker shows `No way round` or `Path blocked`. Go back and lead it, or ride it."),
             ("Solo debug flight", f"Every build has flight for now. Press `{f.flightKey}` on foot "
              "in solo play to explore the coast or cross the ocean. The world keeps running. See [controls] for "
              "movement and landing. Saves made in flight resume on foot on the last clear ground you flew over. "
              "Animals appear only within about 128 m of the ground below you, so fly low to look for herds. "
              "Land before hosting or joining a game."),
             ("Seeds and saves", "Each named world has its own character, bag, structures and tames. Reusing a seed "
-             "in the same version repeats the landscape. A world from the build before this one opens, but land you "
-             "have already visited keeps its few animals. Start a new world to meet larger herds everywhere. Continue resumes your latest local save. "
-             "Load world keeps your earlier landscapes, including [classic] coasts. Choose New world for a coastal "
+             "in the same version repeats the landscape. Continue resumes your latest local save. "
+             "Load world lists your continents and [classic] coasts. Continents made before the land changed "
+             "can't be opened. They stay in the list and their files are kept. Choose New world for a coastal "
              "start. Press `F5` to save or choose Save game in the `Esc` menu."),
             ("Host a session", "In a world open `Esc`, then World & co-op and Host this world. Friends choose Join LAN game "
              "and enter your local address. Only use a trusted private network. TCP port 27417 has no authentication "

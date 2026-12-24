@@ -31,9 +31,18 @@ WOODLAND SURVIVAL
   Walk straight ahead about 30 m to reach the shore. You can wade
   in the shallows. Turn around to explore inland.
   The terrain loads as you move. Leave a chest behind, travel a few
-  hundred meters and return to check your camp. A world from the build
-  before this one opens, but land you have already visited keeps its
-  few animals. Start a New world to meet the larger herds everywhere.
+  hundred meters and return to check your camp.
+
+  Inland, the ground steps up and down between levels. Rock faces are
+  too steep to climb or jump on foot or on a mount. Every level has a
+  way up. Follow the foot of the face until the ground slopes. Trees
+  and boulders never stand on the ways. Some areas have no faces.
+  Followers, hunters and wild animals use the same ways as you.
+  Boulders give nothing yet. In third person the view slides over the
+  other shoulder when a trunk or a rock is in the way.
+
+  Continents made before the land changed can't be opened. Load world
+  still lists them and leaves their files alone. Classic coasts open.
 
   Start on foot with an empty bag. Where to go and what to build are
   up to you. Each seed changes the terrain, trees, clearings, supplies
@@ -69,7 +78,7 @@ YOUR FIRST TOOLS
 
 CLASSIC WORLDS
 
-  Load world lists continents, earlier woodlands and classic coasts.
+  Load world lists continents and classic coasts.
   Only classic coasts have fixed landmarks. Only classic
   Survival has the optional 24-timber route and N bearing. Sections
   mentioning the beach or paths north refer to those
@@ -92,6 +101,9 @@ LEADING THE HERD
     For a narrow gate, equip the hammer, face the gate and press R
     before choosing a piece. Widening costs 4 timber. Give the animal
     room on the far side. A blocked follower keeps its order.
+  • A follower finds its own way up or down to you around a rock face.
+    “No way round” means it would have to go too far. Walk back and
+    lead it along the slope, or ride it.
 
 FROM EMPTY HANDS TO A SADDLE
 
@@ -99,7 +111,8 @@ FROM EMPTY HANDS TO A SADDLE
   compass can point you to the next supply. On woodland seeds, explore
   near the clearing and look for the resource prompts.
 
-  1   Gather 2 Driftwood and 2 Flint with E. Collect blue reeds for
+  1   Gather 2 Driftwood and 2 Flint with E. Flint is blue and sharp.
+      The tan rocks around it are scenery. Collect blue reeds for
       Fiber. Press C, then 6 for a flint axe and 7 for a Stone hammer.
       In Inventory, assign the hammer to a slot. Close with Tab.
       Your group learns recipes by discovering the materials.
@@ -293,6 +306,10 @@ THE UTAHRAPTOR
   its heads before feeding again. If the hunter interrupts your offer,
   you keep the flower, the animal's trust and its taming quality.
 
+  A rock face stops the hunter too, but it runs round if the way is
+  short. If not, it paces for a moment and walks off. Look for the
+  slope before you rely on a ledge.
+
   • To divert it, get within 24 m on foot and press Z to whistle. Every
     hunter in range comes to you. Run away from your animal. In co-op,
     a friend can move in to give aid. Alone, sprint for cover and change
@@ -437,6 +454,9 @@ GENTLE FEEDING   /   CONTENTED
   lifts, back up to the same range. Repeat for three accepted offerings.
   Contented doubles stamina recovery at rest.
 
+  The animal has to be able to walk up to you. From above or below a
+  rock face it turns the offer down and you keep the flower.
+
   If you move away too soon, you can lose quality. Find the same crest
   and try again. Press G while facing the animal to end feeding and
   release it for another method. Spent flowers and lost quality stay
@@ -514,5 +534,6 @@ Modular buildings support one storey. Place a single roof tile on
 each cell you want to shelter.
 
 New worlds load more terrain as you travel. Deep water blocks walkers and
-mounts. Earlier woodlands and classic coasts keep their boundaries. If a
-follower gets caught on a rock, guide it around in smaller steps or ride it clear.
+mounts. Classic coasts keep their boundaries. Rock faces also stop animals.
+Followers look for the way around a face by themselves. If one still gets
+caught on a rock or a face, guide it around in smaller steps or ride it clear.

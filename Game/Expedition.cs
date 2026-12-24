@@ -155,6 +155,7 @@ public partial class Expedition : Node3D
         if(!Dedicated)LiveLens.Attach(this,Camera).AddChild(handGear=new HandGear{Visible=false});
         ResetMembers();
         Stock=new Camp(island,Land,Trees,Occupied,Survival);
+        footing=new Footing(Land,Trees,Stock);
         if(!Survival){
             Starter=Stock.Place(new Site(new(-2,-3),false,Piece.FootGate));
             foreach(int x in new[]{-5,-7,1})Stock.Place(new Site(new(x,-3),false,Piece.Wall));
@@ -375,6 +376,54 @@ public partial class Expedition : Node3D
     }
     internal Vector3 CameraLook(int view) => new(
         view!=0?Math.Clamp(pitch,-1.18f,.5f):pitch, yaw+(view==3?Mathf.Pi:0),0);
+    // Share of the shoulder offset in use, and how far the camera is lifted.
+    static readonly Vector2[] Shoulders={new(1,0),new(.45f,0),new(-.45f,0),new(-1,0),new(-1.5f,0),new(1,.9f),new(-1,.9f)};
+    Vector2 shoulderNow=Shoulders[0],shoulderGoal=Shoulders[0];
+    Vector3 lastEye;
+    int lastShoulder;
+    // The chase camera sits behind one shoulder. A boulder or a trunk just there
+    // would bring it up against the player's back, so it slides over to where the
+    // view is open. It never turns, because the player aims with it.
+    Vector3 ClearView(Vector3 eye,int view,float back,float side) {
+        var space=GetWorld3D().DirectSpaceState;
+        // Free share of a line, past anything solid.
+        float Free(Vector3 from,Vector3 to) {
+            using var q=PhysicsRayQueryParameters3D.Create(from,to,7);
+            var hit=space.IntersectRay(q);
+            return hit.Count==0?1:from.DistanceTo((Vector3)hit["position"])/from.DistanceTo(to);
+        }
+        Vector3 End(Vector2 way)=>eye+Camera.Basis.Z*back+Camera.Basis.X*side*way.X+Vector3.Up*way.Y;
+        Vector3 Place(Vector2 way) {
+            var end=End(way);
+            float free=Free(eye,end);
+            return free<1?eye.Lerp(end,free*.89f):end;
+        }
+        // Another place has to show the whole player, and leave the middle of the
+        // screen open for whatever the player points at.
+        float Worth(Vector2 way) {
+            var end=End(way);
+            var beside=Camera.Basis.X*.34f;
+            float free=Min(Free(eye,end),Min(Free(eye+beside,end+beside),Free(eye-beside,end-beside)));
+            var at=eye.Lerp(end,free*.89f);
+            if(Free(at,at-Camera.Basis.Z*(back*free+.6f))<1)free*=.5f;
+            return free-.07f*Shoulders[0].DistanceTo(way);
+        }
+        // Keep the usual place while it is open. Then change only for a clear gain.
+        var first=End(Shoulders[0]);
+        if(Free(eye,first)>.8f && Free(first,first-Camera.Basis.Z*back)>=1)shoulderGoal=Shoulders[0];
+        else {
+            float best=Worth(shoulderGoal)+.12f;
+            foreach(var way in Shoulders) {
+                float worth=Worth(way);
+                if(worth>best){best=worth;shoulderGoal=way;}
+            }
+        }
+        // On foot, in the saddle and looking back are different views.
+        bool cut=view!=lastShoulder || eye.DistanceTo(lastEye)>1.5f;
+        lastEye=eye;lastShoulder=view;
+        shoulderNow=cut?shoulderGoal:shoulderNow.MoveToward(shoulderGoal,5f/Engine.PhysicsTicksPerSecond);
+        return Place(shoulderNow);
+    }
     private void SetView(bool check) {
         var (actor,eye,view)=CameraAnchor();
         bool chase=view!=0;
@@ -383,13 +432,9 @@ public partial class Expedition : Node3D
         if(chase){
             // Parasaurs carry their tails high at speed. Give the rider a view
             // past the crest without tying camera height to the stride.
-            float side=Mounted?(!lookBack?1.62f:.68f):.91f;
-            desired+=Camera.Basis.Z*(Mounted?7.85f:3.85f)+Camera.Basis.X*side;
-            if(check) {
-                using var q=PhysicsRayQueryParameters3D.Create(eye,desired,7);
-                var hit=GetWorld3D().DirectSpaceState.IntersectRay(q);
-                if(hit.Count!=0) desired=eye.Lerp((Vector3)hit["position"],.89f);
-            }
+            float side=Mounted?(!lookBack?1.62f:.68f):.91f,back=Mounted?7.85f:3.85f;
+            if(check)desired=ClearView(eye,view,back,side);
+            else desired+=Camera.Basis.Z*back+Camera.Basis.X*side;
             desired.Y=Max(desired.Y,Land.Height(desired.X,desired.Z)+.26f);
         }
         Camera.Position=desired;
@@ -422,6 +467,7 @@ public partial class Expedition : Node3D
         } else {
             Seconds+=delta;
             me.Control=input;me.LastInput=Seconds;
+            footing.Tick();
             MoveParty(dt);
             MoveHerd(dt);
             RiskTick(dt);

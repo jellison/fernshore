@@ -159,6 +159,13 @@ Work down this list one topic at a time. Record the outcome in the relevant syst
 
 **Proposed.** Interpolate the weights over distance. Select geographically coherent regions, then shape boundaries around elevation, water and adjoining terrain. Measure actual land coverage across many seeds. Large mountain regions and tiny meadows can distort the distribution even if the selection weights are correct. Preserve surprises in individual worlds.
 
+**Open.** Decide how biomes share terrain and paths when the second biome is chosen, before building it. `Relief.cs` shapes one woodland with fixed level heights, spacing and slopes. Every level must stay reachable across a biome border as well.
+
+- **Biomes.** The likely answer is one path network for the whole continent, with each biome setting only its heights, steepness, roughness, rocks and plants.
+- **Points of interest.** Each one needs a way to reserve level ground with a path to it. Only the landing does this today.
+- **Animals.** `Footing.cs` reads finished ground, so it carries over. It handles animals up to about 3 m wide, one climbing limit for all of them and one ground height at each point. Caves, bridges and upper floors would need more.
+- **Existing worlds.** Land is rebuilt from the seed, so a new biome changes it in every world. Decide whether to retire older worlds or keep earlier terrain versions.
+
 **Proposed.** Give large landmasses substantial interiors. Mix them with islands, broad channels, navigable rivers, lakes, mountain passes and sheltered bays. Let boats bypass a dangerous shoreline while leaving meaningful inland journeys. A river landing at the foot of a range can become a transfer point between vessels and pack animals.
 
 ### A playable starting area
@@ -179,7 +186,9 @@ Keep the initial refuge small enough that scouting still matters. A new player c
 
 **Proposed.** Preserve the economic life of a settlement. One candidate is gradual replenishment of harvested deposits away from structures, roads and deliberate terrain edits. Another is a durable supply distributed across the region. Test what happens after repeated visits. A quarry should remain worth defending after its first haul.
 
-**Open.** Decide resource renewal, depletion, placement exclusions and how a player recognizes exhausted sites. Decide separately whether vegetation may regrow across cleared land. Record persistent changes so regeneration cannot bury buildings or undo excavation.
+**Agreed.** Harvested rocks grow back in the same place, at the same size. They return slowly, much slower than dinosaurs repopulate a region. A rock never reappears while any player is near enough to see it happen. It never returns while player-built objects are nearby, so a base keeps the ground it cleared. Rocks are scenery until harvesting is built.
+
+**Open.** Decide how much slower than wildlife rocks should return, and how far away players and buildings must be. Decide resource renewal, depletion, placement exclusions and how a player recognizes exhausted sites. Decide separately whether vegetation may regrow across cleared land. Record persistent changes so regeneration cannot bury buildings or undo excavation.
 
 ### Protection and absence
 

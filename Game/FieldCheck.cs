@@ -23,7 +23,12 @@ public partial class FieldCheck : Node
                 else if(OS.GetCmdlineUserArgs().Contains("--roaming-only")){checkedCount+=await Game.CheckRoaming();}
                 else if(OS.GetCmdlineUserArgs().Contains("--wildlife-only"))checkedCount+=await Game.CheckPopulation();
                 else if(OS.GetCmdlineUserArgs().Contains("--flight-only"))checkedCount+=await Game.CheckFlight();
+                else if(OS.GetCmdlineUserArgs().Contains("--catalog-only"))checkedCount+=Game.CatalogTests();
                 else if(OS.GetCmdlineUserArgs().Contains("--continents-only"))checkedCount+=await Game.CheckContinents();
+                else if(OS.GetCmdlineUserArgs().Contains("--terrain-only"))checkedCount+=await Game.CheckTerrain();
+                else if(OS.GetCmdlineUserArgs().Contains("--faces-only"))checkedCount+=await Game.CheckFaces();
+                else if(OS.GetCmdlineUserArgs().Contains("--pinch-only"))checkedCount+=await Game.CheckPinches();
+                else if(OS.GetCmdlineUserArgs().Contains("--rocks-only"))checkedCount+=await Game.CheckRocks();
                 else if(OS.GetCmdlineUserArgs().Contains("--wild-only")){await Worlds();}
                 else if(OS.GetCmdlineUserArgs().Contains("--trail-only")){
                     await Trail();
@@ -190,6 +195,13 @@ public partial class FieldCheck : Node
         checkedCount+=await Game.CheckWilderness(OS.GetCmdlineUserArgs().Contains("--many-worlds")?42:6);
         checkedCount+=Game.CatalogTests();
         checkedCount+=await Game.CheckContinents();
+        // Most of the time goes into walking and hunting around faces. A sample is
+        // enough here. The release build and the commands of their own do it all.
+        bool sample=!OS.GetCmdlineUserArgs().Contains("--many-worlds");
+        checkedCount+=await Game.CheckTerrain(sample);
+        checkedCount+=await Game.CheckFaces(sample);
+        checkedCount+=await Game.CheckPinches();
+        checkedCount+=await Game.CheckRocks();
         checkedCount+=await Game.CheckPopulation();
         checkedCount+=await Game.CheckFlight();
     }

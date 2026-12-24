@@ -69,6 +69,8 @@ Choose **New world** to play on a continent. The seed fixes the coastline first.
 
 The playtest targets landmasses roughly 2–4 km across. You start facing the water in a level clearing about **30 m from shore**. Walk straight ahead to reach the shallows. Turn around to explore inland. You can wade about half a meter deep. Deeper water stops walkers and mounts until water travel is available.
 
+Inland, the ground rises and falls in levels of about six meters. The faces between them are too steep to climb on foot or on a mount, and you cannot jump up them. Every level has a way up. Follow the foot of a face until you find the slope. Trees, boulders and supplies stay off these ways. Between 15 and 21% of the inland tiles we measured have no face, so there is open ground for a camp. Animals use the same ways. A follower finds its own way round to you, up to about 170 m. The Utahraptor runs round a face if that takes it about seven seconds or less. Otherwise it paces and leaves. A wild Parasaur turns down food that it can't walk to.
+
 Terrain, vegetation and supplies load in 32 m squares as you move. On returning, you should find the same trees, buildings, leveled ground and harvest timers. To test this, build near shore, walk several hundred meters inland, then retrace your steps. Try saving and continuing while away from the starting clearing.
 
 ### Solo debug flight
@@ -85,7 +87,7 @@ Hosting, visiting a friend and practice always block flight. To take it out of r
 
 ## Your worlds
 
-- **Continue** resumes the latest local save. **Load world** lists Continent saves, named woodlands and classic Survival coasts in order of last save. Click a world to open it. The wheel or paging buttons show more saves.
+- **Continue** resumes the latest local save. **Load world** lists Continent saves and classic Survival coasts in order of last save. Click a world to open it. Continents from before the land changed come last. They can't be opened, and their files are kept. The wheel or paging buttons show more saves.
 - **Esc** closes an open panel or puts away a tool first. In Explore it opens the game menu. **Save game** and **F5** update the current world. It also saves on creation, after edits, about every 30 seconds during play and on normal exit.
 - A new name gives you a separate world, even if the seed is identical. Characters, inventories, buildings, terrain edits and tames stay with that world. Pick **New world** to start over. Old worlds remain in the list.
 - Sandbox has been retired. Old `coast-*.json` files stay on disk and do not appear in the menus.
@@ -164,11 +166,11 @@ Aim at a chest on foot and press **F**. In Explore, **E** also works. Drag a sta
 
 ## Travel on foot
 
-Press **V** to see your character on foot. Hold **W** and change pace with **Alt** (**Option** on Mac) for a walk, no modifier for a run and **Shift** for a sprint. Jump with **Space**. Aim the reed pipe and strafe to see how the shoulders and feet turn independently. The same traveler rides every saddled Parasaur.
+Press **V** to see your character on foot. Hold **W** and change pace with **Alt** (**Option** on Mac) for a walk, no modifier for a run and **Shift** for a sprint. Jump with **Space**. When a trunk or a rock is behind your shoulder, the view slides to the other side. Aim the reed pipe and strafe to see how the shoulders and feet turn independently. The same traveler rides every saddled Parasaur.
 
 The Utahraptor lifts its head to warn, lowers it before a strike and lands in a recovery pose. Watch its head when deciding when to dodge. Wild Parasaurs come in four coats and each one keeps its own name and markings. Look for the head dip that invites a feeding attempt. Walk in too close and the animal lifts its crest.
 
-Breaking line of sight briefly pauses a warning. Stay hidden for more than 0.35 seconds and the warning ends. Once the chase begins, duck behind a wall or a large rock and change direction. The hunter searches near the last place it saw you or heard your whistle. Stay out of sight for more than 2.2 seconds to end the chase. A solid obstacle can stop a lunge.
+Breaking line of sight briefly pauses a warning. Stay hidden for more than 0.35 seconds and the warning ends. Once the chase begins, duck behind a wall or a large rock and change direction. The hunter searches near the last place it saw you or heard your whistle. Stay out of sight for more than 2.2 seconds to end the chase. This does not count while the hunter is on its way round a rock face. A solid obstacle can stop a lunge.
 
 ## Ride a Parasaur
 
@@ -213,11 +215,11 @@ Each tame has one saddle slot. On foot, open its pack with **F**. Drag a harness
 
 Use the same build on the host and guests. Open **Esc → World & co-op → Host this world**. Friends select **Join LAN game** on the title and type your local address. Solo pauses in the menu. A co-op session continues while players are connected. The host saves everyone's shared progress. Keep TCP 27417 private. [HOSTING.txt](HOSTING.txt) covers dedicated servers, backups, transfers and recovery.
 
-Worlds in save format 11 open in this version and take format 12 with their next save. Older builds cannot open them after that, so back up your saves before upgrading. Regions you have already visited keep the wildlife they had. Land you have not reached yet gets the new, larger numbers. Start a new world to have them everywhere.
+**Continents from builds before save format 13 do not open.** The ground has changed under them, so their buildings would hang in the air or be buried. Load world lists them, says why, and neither changes nor deletes their files. A dedicated server started with `--world=<id>` for one prints the same reason and stops.
 
-**Worlds from builds before save format 11 do not open.** The Load world list counts them as unreadable and leaves their files alone.
+Classic coasts in save format 11 or 12 open in this version and take format 13 with their next save. Older builds cannot open them after that, so back up your saves before upgrading. Classic coasts from before format 11 do not open. The Load world list counts them as unreadable and leaves their files alone.
 
-Named worlds have a stable ID under `user://coasts/worlds/`. Every world uses format 12. The host and guests need the same format. Keep your private profile on your own machine when sharing worlds. From a terminal the arguments below go **after** the Godot `--` separator. A dedicated server uses `user://server` by default.
+Named worlds have a stable ID under `user://coasts/worlds/`. Every world uses format 13. The host and guests need the same format. Keep your private profile on your own machine when sharing worlds. From a terminal the arguments below go **after** the Godot `--` separator. A dedicated server uses `user://server` by default.
 
 | Purpose | Example | Save path relative to the chosen folder |
 | --- | --- | --- |
@@ -245,10 +247,14 @@ dotnet build Fernshore.sln
 
 ### Check world creation and saving
 
-From `Game`, run the following to check streaming, sample 42 seeds, exercise the graphical menu in a fresh disposable save directory, and test dedicated creation and a returning LAN guest. The menu test requires a graphical display. `--wildlife-only` checks spawn odds, region limits, refills, waking whole groups, saved animals, reloads and several hunters at once.
+From `Game`, run the following to check streaming, sample 42 seeds, exercise the graphical menu in a fresh disposable save directory, and test dedicated creation and a returning LAN guest. The menu test requires a graphical display. `--rocks-only` checks rock placement, IDs, density, passages, collision, building over loose stone and the unchanged practice coast. `--wildlife-only` checks spawn odds, region limits, refills, waking whole groups, saved animals, reloads and several hunters at once.
 
 ```sh
 "$GODOT" --headless --fixed-fps 60 -- --verify --continents-only
+"$GODOT" --headless --fixed-fps 60 -- --verify --terrain-only
+"$GODOT" --headless --fixed-fps 60 -- --verify --faces-only
+"$GODOT" --headless --fixed-fps 60 -- --verify --pinch-only
+"$GODOT" --headless --fixed-fps 60 -- --verify --rocks-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --wildlife-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --flight-only
 "$GODOT" --headless --fixed-fps 60 -- --verify --wild-only --many-worlds
@@ -259,7 +265,7 @@ python3 -B ../Tools/worlds_test.py
 
 ### Reproduce the checks
 
-Run from `Game` after building. The first command checks the tools and hotbar. The second runs the full suite, including dodge timing, rescue and shelter. The third captures staged in-game views and requires a graphics display. Use normal play without a fixed timestep to evaluate performance.
+Run from `Game` after building. The first two commands check foraging, the tools and the hotbar. The third runs the everyday suite in about five minutes, including dodge timing, rescue and shelter. It tries players and animals at rock faces on a sample only. The long suite adds `--many-worlds`. It tries the animals on three worlds and the climbs at 12 faces, samples 42 seeds, and every release build runs it. After changing terrain, rocks or animal movement, also run `--verify --terrain-only` and `--verify --faces-only`, which always do the full set. The fourth captures staged in-game views and requires a graphics display. Use normal play without a fixed timestep to evaluate performance.
 
 ```sh
 "$GODOT" --headless --fixed-fps 60 -- --verify --forage-only
@@ -390,11 +396,23 @@ mkdir -p ../Builds/Windows ../Builds/macOS ../Builds/Linux
 
 ## Where to work
 
-The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are in `Game/Session/WorldSessions.cs`, `WorldStore.cs` and `WorldCatalog.cs`. See `Continents.cs` for the land mask, spawn selection and biome sampling, `WorldTiles.cs` for terrain and edits, and `Game/Session/Streaming.cs` for tile lifetime. The opening supplies come from `Habitat.cs`. The bounded valley in `Game/World/Wilderness.cs` now only frames art studies. Outside the starting area, `WoodlandTiles.cs` and `WoodlandForage.cs` use independent tile seeds and natural heights. Raise `RecordFormat.Version` when a change to generation would move the ground under a saved world. Raise `Oldest` with it when older worlds can no longer be read as they are.
+The starting point is `Game/UI/WorldMenu.cs`. Transitions and save ownership are in `Game/Session/WorldSessions.cs`, `WorldStore.cs` and `WorldCatalog.cs`. See `Continents.cs` for the land mask, spawn selection and biome sampling, `WorldTiles.cs` for terrain and edits, and `Game/Session/Streaming.cs` for tile lifetime. The opening supplies come from `Habitat.cs`. The bounded valley in `Game/World/Wilderness.cs` now only frames art studies. Outside the starting area, `WoodlandTiles.cs` and `WoodlandForage.cs` use independent tile seeds and natural heights. Raise `RecordFormat.Version` when a change to generation would move the ground under a saved world. Raise `OldestContinent` with it to retire the continents this affects, and `Oldest` when older worlds can no longer be read at all.
+
+`Relief.cs` gives continents their levels. Neighboring points of a 58 m lattice each stand on a level, and the ways between them are kept at a slope anything can climb before faces are cut, so no level can be shut off. Tiles are prepared on worker threads in `WorldTiles.cs` and `WoodlandTiles.cs`. Only meshes, colliders and bodies are made on the main thread. The distant surface shown in flight is sampled the same way in `FlightHorizon.cs`, and the haze lifts once all of it is there. Code that needs the ground should ask `Coast` for `Steep`, `NearFace` or `NearPath` instead of comparing two heights. `FaceRocks.cs` sets rocks into the faces and keeps them off the ways.
+
+A host and its guests each work out the land from the seed, often on different platforms. Whatever decides the ground or a solid object on a continent must therefore use `Steady.cs` for angles and powers instead of `MathF`, whose results can differ in the last bit. `--verify --rocks-only` compares three seeds with recorded bits. Run it on every platform you release for. The classic coast predates this rule and still relies on `MathF`.
+
+`Game/Session/Footing.cs` finds the way round for followers, hunters and wild animals coming to feed. It measures the room at every half metre of the loaded ground as it is now, with trunks, rocks, buildings and hoe work, and knows nothing about how the ways were made. The classic coast uses it too. Searches count steps instead of time, so a world plays the same on any machine, and all of them together get a fixed number of steps per tick. Those that have taken the fewest steps go first, so a short way never waits for long ones. `TrailRoute.cs` still handles gates, neighbors and short detours.
 
 `Game/Session/Wildlife.cs` holds the spawn table and region sizes. A new species or biome starts with a row there. `Population.cs` runs the loop, picks gathering places and gives animals a body near players. Spawn rolls depend on the world seed, the region and a saved counter, so a reload cannot reroll one. Scenarios that need a fixed cast call `StageWildlife` in `Staging.cs`.
 
 The player view covers four tiles in each direction. One more ring is retained on reversal. The host also keeps collision near other players and every animal that has a body. Ordinary movement loads one pending tile per physics tick, nearest first. Arrival and reload fill the immediate view synchronously. Only changed heights are stored, keyed by the two signed 32-bit vertex coordinates packed into a 64-bit integer. The exploration distance does not increase the saved terrain size. Every discovered animal is saved, at about 110 bytes each while nobody has touched it (see `WildRow` in `Records.cs`). An hour of fast flight in a straight line finds about 28,000 animals and saves in 3 MB. The limits are 512 MB and two million animals.
+
+`--verify --terrain-only` maps 33 hectares around the landing on three seeds with every trunk and rock in place. It checks that a dinosaur can reach all of it and that nothing stands on the ways between levels. It repeats this for the ways where the coast rises fastest. It also checks that the chase camera moves aside for a trunk behind the player. A player and a ridden Parasaur then go up and down 12 of these ways and run at 12 faces.
+
+`--verify --faces-only` tries followers, hunters, food and grazers at faces on the same three seeds. The faces are picked by a fixed die, so a failure names the spot and does not call for a better one.
+
+`Game/Session/Pinch.cs` eases a player or a ridden animal out of a crack narrower than its body, where the physics stops every move and even a jump. It acts after 0.4 s without progress, only on an overlap with land or rock or a body held from all sides, and never passes through buildings or animals. It never ends higher than a jump from the last footing would. Only the host or solo game does this. `--verify --pinch-only` builds its cracks from plain blocks, so moving rocks does not change it.
 
 World sampling is procedural in every direction. The scene uses single-precision coordinates with a safety limit of ±8,388,608 m per axis. Precision degrades well before this limit. Long-range sailing would need a floating origin or equivalent coordinate handling.
 
@@ -423,6 +441,7 @@ World sampling is procedural in every direction. The scene uses single-precision
 | Game/UI/Inlay.cs and WorldMenu.cs | Shared panel painting and world selector |
 | Game/UI/CargoPanel.cs and Satchel.cs | Inventory grids, item transfers, equipment, stockpile and crafting controls |
 | Game/UI/Items, ItemDetails.cs and FieldNotes.cs | Item icons, hover details and journal instructions |
+| Game/World/Rocks.cs, Rockery.cs and RockShape.cs | Rock identity and placement rule, streamed placement and batches, and generated shapes with collision |
 | Game/World | Shared terrain samples and collision, seeded coast, rocks, forest, water, lighting and brush marker |
 | Game/Build | Placement, snap lattice, support checks, refunds, gate collision and procedural timber meshes |
 | Models/Bracken.blend, Hunter.blend, Traveler.blend | Editable Blender 4.3.2 models, rigs and actions |

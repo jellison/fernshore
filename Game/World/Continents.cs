@@ -58,11 +58,11 @@ public partial class Coast
     private void StartBySea()
     {
         var core=Core(0,0);
-        Landing=(Vector2I)(Vector2.FromAngle(PI*Hash(619,413))*(18+10*Hash(731,942)));
+        Landing=(Vector2I)(Steady.FromAngle(PI*Hash(619,413))*(18+10*Hash(731,942)));
         float best=float.PositiveInfinity;
         for(int i=0;i<16;i++)
         {
-            var dir=Vector2.FromAngle(PI*Hash(782,618)+i*Tau/16);
+            var dir=Steady.FromAngle(PI*Hash(782,618)+i*Tau/16);
             int r=800;
             for(;r<1980;r+=8)
             {
@@ -82,6 +82,7 @@ public partial class Coast
             Seaward=dir;
             _origin=shore-(Vector2I)(dir*BeachDistance)-(Vector2I)Landing;
         }
+        PrepareRelief();
     }
 
     private bool BeachApproach(float x,float z)
@@ -109,21 +110,15 @@ public partial class Coast
     private static Biome SelectBiome(float inland) => inland<=0 ? Biome.Ocean : Biome.Woodland;
     internal Biome BiomeAt(int x,int z) => SelectBiome(CoastalField(x,z));
 
-    private float WoodlandHeight(int x,int z)
+    private float NaturalVertex(int x,int z)=>NaturalVertex(x,z,out _);
+    private float NaturalVertex(int x,int z,out bool path)
     {
-        float ridge=.42f-Abs(Noise(x*.014f+51,z*.014f-23));
-        return 15+8.5f*Noise(x*.009f-9,z*.009f+21)+4*ridge+
-            1.35f*Noise(x*.029f+5,z*.029f)+.22f*Noise(x*.087f,z*.087f);
-    }
-
-    private float NaturalVertex(int x,int z)
-    {
+        path=false;
         float inland=CoastalField(x,z);
         if(SelectBiome(inland)==Biome.Ocean)return Max(-9,inland*.105f);
-        float land=WoodlandHeight(x,z);
         float distance=Landing.DistanceTo(new(x,z));
         // A shallow apron meets sea level continuously on either side.
-        float height=Mix(inland*.105f,land,Ease(12,144,inland));
+        float height=BrokenLand(x,z,inland,distance,out path);
         if(distance<24)
         {
             float pad=LandingHeight+.04f*Noise(x*.149f,z*.149f);

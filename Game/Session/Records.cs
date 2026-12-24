@@ -32,9 +32,13 @@ public record Packet(string Type, string Profile=null, string Player=null,long S
 public static class RecordFormat {
     // Bump this whenever a save or a snapshot changes shape, or when the same
     // seed no longer produces the same ground. Older worlds are not converted.
-    public const int Version=12;
+    public const int Version=13;
     // Format 11 wrote every animal out in full. It still reads as it is.
     public const int Oldest=11;
+    // Continents gained cliffs in format 13. Earlier ones would find different
+    // ground under every camp and animal, so they are retired. The classic
+    // coast never changed and opens from any format since Oldest.
+    public const int OldestContinent=13;
     // Far more than anybody can discover, even by air. A save that is refused
     // would lose all progress, so keep these out of reach.
     public const int MaxAnimals=2_000_000,MaxRegions=1<<20;
@@ -64,7 +68,7 @@ public static class RecordFormat {
         if(a?.Leader!=null && !ids.Contains(a.Leader) || a?.Rider!=null && !ids.Contains(a.Rider))return false;
         if(!CoastKit.ValidHerd(f.Herd,ids,continental)||f.Herd.Any(h=>h.Id==a?.Id))return false;
         if(f.Trouble!=null && (f.Trouble.Count>5 || f.Trouble.Any(t=>
-            t.Value is not ("Open the gate" or "Widen the gate" or "Clear a path") ||
+            t.Value is not ("Open the gate" or "Widen the gate" or "Clear a path" or "No way round nearby") ||
             !(t.Key==a?.Id && a.Leader!=null || f.Herd.Any(h=>h.Id==t.Key && h.Leader!=null)))))return false;
         var seats=new HashSet<string>();
         bool ValidSeat(PackData pack,string rider,HerdPose animal=null){

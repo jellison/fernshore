@@ -85,6 +85,7 @@ public sealed partial class WorldStore : IDisposable
         }
     }
 
+    // Raising a version number must never slide new ground under an old camp.
     static DiskWorld ReadFile(string path)
     {
         string text = ReadText(path, MaxBytes);
@@ -92,6 +93,8 @@ public sealed partial class WorldStore : IDisposable
         DiskWorld save;
         try { save = RecordFormat.Decode<DiskWorld>(text); }
         catch (JsonException ex) { throw new InvalidDataException("Unreadable coast save.", ex); }
+        if (save?.State is { WorldName: not null, Version: < RecordFormat.OldestContinent })
+            throw new RetiredWorldException(save);
         if (save?.State?.Version is >= RecordFormat.Oldest and < RecordFormat.Version)
             save = save with { State = save.State with { Version = RecordFormat.Version } };
         Validate(save);

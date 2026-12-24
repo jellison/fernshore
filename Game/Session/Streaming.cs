@@ -38,8 +38,11 @@ public partial class Expedition
         if(restoring)return;
         // The starter supplies are chosen in this area.
         // They need the real trunk footprints before OpenHabitat runs.
+        var opening=new HashSet<Vector2I>();
         for(int z=-4;z<4;z++)
-        for(int x=-4;x<4;x++)LoadGround(new(x,z));
+        for(int x=-4;x<4;x++)opening.Add(new(x,z));
+        Trees.Foresee(opening,Seed,Land,!Dedicated);
+        foreach(var key in opening)LoadGround(key);
     }
 
     void LoadGround(Vector2I key)
@@ -49,6 +52,7 @@ public partial class Expedition
         // Supply candidates use the original forest even after a tree is cut.
         GrowForage(key);
         Trees.RestoreCuts(key,field?.Cuts);
+        footing?.Forget(key);
     }
 
     void PrimeGround(Vector2 p)
@@ -106,7 +110,9 @@ public partial class Expedition
                 UnloadForage(key);
                 Trees.Unload(key);
                 Land.UnloadTile(key);
+                footing.Forget(key);
             }
+            Trees.Foresee(retain,Seed,Land,!Dedicated);
             foreach(var (key,distance) in wanted.OrderBy(pair=>pair.Value))
             {
                 if(distance==0)LoadGround(key);
@@ -117,5 +123,6 @@ public partial class Expedition
         // A load or reconnect fills the view before control is handed back.
         int budget=immediate?int.MaxValue:1;
         while(budget-->0 && _pending.TryDequeue(out var next))LoadGround(next);
+        if(!Dedicated && _pending.Count==0)Land.Detailed(_observers[0].Center,ViewRadius);
     }
 }

@@ -13,7 +13,7 @@ public partial class Expedition {
         for(int i=0;i<n;i++)await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
     }
     void Expect(bool ok,string message){
-        if(!ok)throw new InvalidOperationException($"{message} | {Walker.Position} | {Hint} | {Notice} | {herd[0].State.Mood}");
+        if(!ok)throw new InvalidOperationException($"{message} | {Walker.Position} | {Hint} | {Notice} | {(herd.Count>0?herd[0].State.Mood:"no animals")}");
         GD.Print("PASS  "+message);
     }
     void Tap(Key k){

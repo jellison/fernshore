@@ -86,12 +86,15 @@ public partial class Expedition {
         float score=0;
         float side=(b.State.Pattern&1)==0?1:-1;
         int lastTurn=escape?6:11;
+        // Only an animal in flight cuts across the bank of a face. One that
+        // has come to rest there may still walk off it.
+        bool level=!escape && !Land.OnFace(start);
         for(int i=0;i<=lastTurn;i++){
             var heading=preferred.Rotated(((i+1)/2)*(i%2==0?-side:side)*PI/6);
             float last=Land.Height(start.X,start.Y);
             for(int step=1;step<=steps;step++){
                 Vector2 p=start+heading*(step*.5f);
-                if(!ClearWildStep(b,p,last))break;
+                if(!ClearWildStep(b,p,last) || level && Land.OnFace(p))break;
                 last=Land.Height(p.X,p.Y);
                 if(step<3)continue;
                 float value=step*(.6f+.4f*heading.Dot(preferred));
