@@ -30,10 +30,12 @@ public partial class Expedition
             foreach(int side in new[]{-1,1})Block(at+Vector2.Right*side*(gap*.5f+.6f),
                 (from x in new[]{-.6f,.6f} from y in new[]{-.5f,tall} from z in new[]{-length*.5f,length*.5f} select new Vector3(x,y,z)).ToArray());
         }
-        async Task Clean(){
-            Rest();
+        void Clear(){
             foreach(var r in rocks){island.RemoveChild(r);r.QueueFree();}
             rocks.Clear();
+        }
+        async Task Clean(){
+            Rest();Clear();
             foreach(var part in Stock.Parts.ToArray())if(part.Site.Xz.DistanceTo(pad)<6)Stock.Remove(part);
             me.Hp=100;Stamina=1;me.Pinch=new();
             await Step(2);
@@ -128,8 +130,8 @@ public partial class Expedition
         SetCamera(0,-.05f);Input.ActionPress("walk_w");
         await Step(150);
         bool sealedIn=PinchesEased==before && me.Pinch.Floor<float.PositiveInfinity && Flat(Walker.Position).DistanceTo(pad)<.3f;
-        foreach(var r in rocks){island.RemoveChild(r);r.QueueFree();}
-        rocks.Clear();
+        // Not Clean, which would forget the failed search as well.
+        Clear();
         for(int t=0;t<180;t++){SetCamera(t*.02f,-.05f);await Step();}
         Rest();Slot(high,.64f,.45f,1.6f);await Put(Walker,high);
         SetCamera(0,-.05f);Input.ActionPress("walk_w");
