@@ -119,7 +119,7 @@ public partial class Flora
             foreach(var p in hull)
                 if(!Inland(center.X+p.X,center.Y+p.Z))return false;
 
-            // A ledge half way up blocks nobody unless it reaches past the face.
+            // A rock half way up blocks nobody unless it reaches past the face.
             bool Room(Vector2 p,float r)=>course switch{
                 Course.Foot=>land.FaceGround(p.X,p.Y,r,-up), Course.Rim=>land.FaceGround(p.X,p.Y,r,up),
                 _=>(land.OnFace(p.X-up.X*r,p.Y-up.Y*r) || land.FaceGround(p.X,p.Y,r,-up)) &&
@@ -129,7 +129,7 @@ public partial class Flora
             {
                 var p=new Vector2(c.X,c.Y);
                 // Free rocks keep farther from the border, and Passage from every
-                // face. A ledge that barely reaches past its face may therefore
+                // face. A rock that barely reaches past its face may therefore
                 // come close to the next tile and still leave room to walk by.
                 bool within=course==Course.Middle;
                 float held=Max(0,c.Z-Spill);

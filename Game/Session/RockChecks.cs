@@ -220,15 +220,15 @@ public partial class Expedition
 
         bool Allowed(Rock r)=>r.Solid?Trees.Footprint(r).All(c=>Land.RockGround(c.X,c.Y,c.Z,r.Kind)):
             Land.RockGround(r.Position.X,r.Position.Y,r.Reach,r.Kind);
-        bool Ledge(Rock r)=>r.InFace && r.Solid;
-        Check(rocks.Where(r=>!Ledge(r)).All(Allowed),"Every inland rock stands on ground the placement rule allows");
-        var ledges=rocks.Where(Ledge).ToArray();
-        Check(ledges.Length>40 && ledges.All(r=>Land.NearFace(r.Position.X,r.Position.Y,r.Reach+.8f) &&
+        bool Built(Rock r)=>r.InFace && r.Solid;
+        Check(rocks.Where(r=>!Built(r)).All(Allowed),"Every inland rock stands on ground the placement rule allows");
+        var built=rocks.Where(Built).ToArray();
+        Check(built.Length>40 && built.All(r=>Land.NearFace(r.Position.X,r.Position.Y,r.Reach+.8f) &&
                 Outline(r).All(p=>!Land.NearPath(p.X,p.Y,.4f))),
-            $"{ledges.Length} rocks are built into the faces here, and none reaches into a way up");
+            $"{built.Length} rocks are built into the faces here, and none reaches into a way up");
         // The ground has to cover the underside of each, or it would seem to be
         // stuck onto the face.
-        float shown=ledges.Max(r=>{
+        float shown=built.Max(r=>{
             var pose=Trees.RockPose(r).Value;
             var shape=Trees.ShapeOf(r);
             return shape.Hull.Where(p=>p.Y<.1f*shape.Height).Max(p=>(pose*p).Y-Land.Height((pose*p).X,(pose*p).Z));

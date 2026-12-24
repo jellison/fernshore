@@ -111,6 +111,31 @@ public partial class Expedition
         Check(PinchesEased>before && nearest>PlayerRadius+DinoRadius-.04f,$"Nobody is eased into an animal. Closest {nearest-PlayerRadius-DinoRadius:0.00} m between them");
         Dino.Position=Surface(new(9,3),.04f);
 
+        // Nothing helps in a crack closed at both ends. That may not count against
+        // the player later on, in another crack on higher ground.
+        await Clean();
+        var high=pad;
+        for(int z=-60;z<60;z++)for(int x=-60;x<60;x++){
+            var q=new Vector2(x,z);
+            if(Land.Height(x,z)>Land.Height(high.X,high.Y) && Dry(q) && !Trees.Blocked(x,z,3) && !Land.Steep(q,1.5f,.12f))high=q;
+        }
+        float rises=Land.Height(high.X,high.Y)-Land.Height(pad.X,pad.Y);
+        Slot(pad,.64f,3,1.6f);
+        foreach(int side in new[]{-1,1})Block(pad+Vector2.Down*side*(PlayerRadius+.6f),
+            (from x in new[]{-.7f,.7f} from y in new[]{-.5f,3f} from z in new[]{-.55f,.55f} select new Vector3(x,y,z)).ToArray());
+        await Put(Walker,pad);
+        before=PinchesEased;
+        SetCamera(0,-.05f);Input.ActionPress("walk_w");
+        await Step(150);
+        bool sealedIn=PinchesEased==before && me.Pinch.Floor<float.PositiveInfinity && Flat(Walker.Position).DistanceTo(pad)<.3f;
+        foreach(var r in rocks){island.RemoveChild(r);r.QueueFree();}
+        rocks.Clear();
+        for(int t=0;t<180;t++){SetCamera(t*.02f,-.05f);await Step();}
+        Rest();Slot(high,.64f,.45f,1.6f);await Put(Walker,high);
+        SetCamera(0,-.05f);Input.ActionPress("walk_w");
+        took=await Out(me,Walker,high,1,null);
+        Check(sealedIn && rises>3 && took>=0,$"After a crack with no way out, one {rises:0} m higher up still lets the player go in {took:0.0} s");
+
         // Between a stone and something somebody built, only this side is open.
         foreach(var kind in new[]{Piece.Wall,Piece.FootGate}){
             await Clean();
@@ -155,7 +180,7 @@ public partial class Expedition
         await Clean();Slot(pad+Vector2.Up*1.5f,.3f,1.6f,1);await Put(Walker,pad);
         // Jumping can wedge a player in the gap, off the ground. That may only end
         // below, on the side they came from.
-        float ground=Walker.Position.Y,high=0,peak=0,far=Walker.Position.Z;
+        float ground=Walker.Position.Y,footing=0,peak=0,far=Walker.Position.Z;
         SetCamera(0,-.05f);Input.ActionPress("walk_w");Input.ActionPress("run");
         for(int t=0;t<1800;t++){
             // Whoever slides off the stones starts over in front of them.
@@ -163,9 +188,9 @@ public partial class Expedition
             if(t%40==20)Tap(Key.Space);
             await Step();
             peak=Max(peak,Walker.Position.Y-ground);far=Min(far,Walker.Position.Z);
-            if(Walker.IsOnFloor())high=Max(high,Walker.Position.Y-ground);
+            if(Walker.IsOnFloor())footing=Max(footing,Walker.Position.Y-ground);
         }
-        Check(high<.2f && peak<1.05f && far>pad.Y-1,$"30 s of jumping into a gap 30 cm wide leads neither through nor up. Highest footing {high:0.00} m, highest jump {peak:0.00} m");
+        Check(footing<.2f && peak<1.05f && far>pad.Y-1,$"30 s of jumping into a gap 30 cm wide leads neither through nor up. Highest footing {footing:0.00} m, highest jump {peak:0.00} m");
         await Clean();
         Walker.Position=Surface(pad,.04f);before=PinchesEased;
         for(int t=0;t<60*40;t++){

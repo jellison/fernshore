@@ -243,7 +243,7 @@ public partial class Expedition {
         bool look=Seconds>=s.Look;
         if(look){
             s.Look=Seconds+.1;
-            // A bank may be gentle enough and still have ledges built into it.
+            // A bank may be gentle enough and still have rocks built into it.
             if(s.State.Blocked>.3f && ByFace(here))s.Rough=Seconds+6;
             s.Open=ClearStride(here,to,null,.55f) && footing.Clear(here,to,.2f,1.2f) ||
                 s.Way.Count==0 && Seconds>=s.Rough && !Cliff(here,to,Coast.Climbable+.06f);

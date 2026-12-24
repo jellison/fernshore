@@ -101,7 +101,7 @@ public partial class Expedition {
         if(Flat(at).DistanceTo(Flat(p.Anchor))>PinchProgress || at.Y<p.Anchor.Y-.5f){
             p.Anchor=at;p.Held=0;
             // Only real ground with room around it ends the episode.
-            if(p.Tried>0 && body.IsOnFloor() && at.Y-Land.Height(at.X,at.Z)<.2f && !Land.Steep(Flat(at),.5f)){
+            if(p.Floor<float.PositiveInfinity && body.IsOnFloor() && at.Y-Land.Height(at.X,at.Z)<.2f && !Land.Steep(Flat(at),.5f)){
                 using var wide=Capsule(body,.15f);
                 if(!Touches(body,wide,at+Vector3.Up*.15f,2)){p.Tried=0;p.Floor=float.PositiveInfinity;}
             }
@@ -112,8 +112,9 @@ public partial class Expedition {
         if(!Squeezed(body,p.Hung>=8))return;
         p.Floor=Min(p.Floor,at.Y);
         if(FindRoom(body,p) is not {} room){
-            // Try again soon, from the shortest step on. Somebody may have been in the way.
-            p.Tried=0;p.Held=0;return;
+            // Try again in a second, from the shortest step on. Somebody may have been
+            // in the way. Looking everywhere in vain is too slow to do more often.
+            p.Tried=0;p.Held=PinchWait-60;return;
         }
         p.Goal=room;p.Tried=at.DistanceTo(room);
         PinchesEased++;

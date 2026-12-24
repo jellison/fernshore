@@ -6,9 +6,9 @@ using System.Threading.Tasks;
 
 public partial class Expedition
 {
-    // A map of where a body of this radius can stand, with every trunk, boulder
-    // and ledge in place, or on bare ground without the trees. Points are half a metre apart. It reads the ground a
-    // seed produces, so no tile needs to be loaded.
+    // A map of where a body of this radius can stand, with every trunk and rock
+    // in place, or on bare ground. Points are half a metre apart. It reads the
+    // ground a seed produces, so no tile needs to be loaded.
     sealed class WalkMap
     {
         public const float Pitch=.5f;
