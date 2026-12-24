@@ -9,7 +9,7 @@ public partial class Expedition
 {
     // What followers, hunters, wild animals and food do where the ground steps
     // up. The faces come from the seeds and are not picked by hand.
-    public async Task<int> CheckFaces()
+    public async Task<int> CheckFaces(bool sample=false)
     {
         if(!IsTesting)throw new InvalidOperationException();
         int checks=0;
@@ -30,7 +30,10 @@ public partial class Expedition
         int walks=0,walked=0,gaps=0,closed=0,near=0,caught=0,far=0,left=0,offers=0,refused=0,meals=0,fed=0,grazers=0,stuck=0,cornered=0,driven=0,standing=0;
         double pacing=0,longest=0;
         int asked=0,late=0,slowest=0,busy=0;
-        foreach(int seed in new[]{417,-72977,11209})
+        // The sample is the land that has caught the most mistakes so far.
+        int[] seeds=sample?new[]{-72977}:new[]{417,-72977,11209};
+        int worlds=seeds.Length;
+        foreach(int seed in seeds)
         {
             Rebuild(seed,true,"Ledger");SetPause(false);
             ClearPopulation();Clean();
@@ -195,17 +198,17 @@ public partial class Expedition
             }
         }
         Clean();
-        Check(walks>=24 && walked==walks,$"A follower goes up and down {walked} of {walks} ways between levels with its leader");
-        Check(gaps>=24 && closed==gaps,$"A follower on the wrong side of a face finds the way round to its leader {closed} of {gaps} times");
-        Check(near>=12 && caught==near,$"A hunter runs round a face to its prey in {caught} of {near} chases where the way is short");
+        Check(walks>=8*worlds && walked==walks,$"A follower goes up and down {walked} of {walks} ways between levels with its leader");
+        Check(gaps>=8*worlds && closed==gaps,$"A follower on the wrong side of a face finds the way round to its leader {closed} of {gaps} times");
+        Check(near>=4*worlds && caught==near,$"A hunter runs round a face to its prey in {caught} of {near} chases where the way is short");
         Check(longest<1,$"No hunter stands against a face for more than {longest:0.0} s on the way");
-        Check(far>=8 && left==far,$"A hunter with no reasonable way gives up and walks off in {left} of {far} chases");
+        Check(far>=8*worlds/3 && left==far,$"A hunter with no reasonable way gives up and walks off in {left} of {far} chases");
         Check(pacing<1,$"It decides within {pacing:0.0} s");
-        Check(offers>=3 && refused==offers,$"A wild animal across a face turns down food it can't walk to, or walks there, in {refused} of {offers} offers");
-        Check(meals>=8 && fed==meals,$"A wild animal on the same level comes and eats in {fed} of {meals} offers beside a face");
-        Check(grazers>=24 && stuck==0 && standing==0,$"{grazers-stuck} of {grazers} grazers left at the foot of faces keep moving, and are seen on one {standing} times");
-        Check(asked>=18 && busy==asked && late==0,$"A short way is found within {slowest} ticks in {asked-late} of {asked} searches, with up to 20 long ones running");
-        Check(driven>=4 && cornered==0,$"{driven-cornered} of {driven} grazers hunted against a face get away along it");
+        Check(offers>=worlds && refused==offers,$"A wild animal across a face turns down food it can't walk to, or walks there, in {refused} of {offers} offers");
+        Check(meals>=8*worlds/3 && fed==meals,$"A wild animal on the same level comes and eats in {fed} of {meals} offers beside a face");
+        Check(grazers>=8*worlds && stuck==0 && standing==0,$"{grazers-stuck} of {grazers} grazers left at the foot of faces keep moving, and are seen on one {standing} times");
+        Check(asked>=6*worlds && busy==asked && late==0,$"A short way is found within {slowest} ticks in {asked-late} of {asked} searches, with up to 20 long ones running");
+        Check(driven>=4*worlds/3 && cornered==0,$"{driven-cornered} of {driven} grazers hunted against a face get away along it");
         return checks;
     }
 }

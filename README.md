@@ -265,7 +265,7 @@ python3 -B ../Tools/worlds_test.py
 
 ### Reproduce the checks
 
-Run from `Game` after building. The first command checks the tools and hotbar. The second runs the full suite, including dodge timing, rescue and shelter. The third captures staged in-game views and requires a graphics display. Use normal play without a fixed timestep to evaluate performance.
+Run from `Game` after building. The first command checks the tools and hotbar. The second runs the everyday suite in about five minutes, including dodge timing, rescue and shelter. It tries players and animals at rock faces on a sample only. The long suite adds `--many-worlds`. It repeats them on three worlds and samples 42 seeds, and every release build runs it. After changing terrain, rocks or animal movement, also run `--verify --terrain-only` and `--verify --faces-only`, which always do the full set. The third captures staged in-game views and requires a graphics display. Use normal play without a fixed timestep to evaluate performance.
 
 ```sh
 "$GODOT" --headless --fixed-fps 60 -- --verify --forage-only

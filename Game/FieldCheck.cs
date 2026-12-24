@@ -195,8 +195,11 @@ public partial class FieldCheck : Node
         checkedCount+=await Game.CheckWilderness(OS.GetCmdlineUserArgs().Contains("--many-worlds")?42:6);
         checkedCount+=Game.CatalogTests();
         checkedCount+=await Game.CheckContinents();
-        checkedCount+=await Game.CheckTerrain();
-        checkedCount+=await Game.CheckFaces();
+        // Most of the time goes into walking and hunting around faces. A sample is
+        // enough here. The release build and the commands of their own do it all.
+        bool sample=!OS.GetCmdlineUserArgs().Contains("--many-worlds");
+        checkedCount+=await Game.CheckTerrain(sample);
+        checkedCount+=await Game.CheckFaces(sample);
         checkedCount+=await Game.CheckPinches();
         checkedCount+=await Game.CheckRocks();
         checkedCount+=await Game.CheckPopulation();

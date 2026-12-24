@@ -200,7 +200,7 @@ public partial class Expedition
         return stuck??(Flat(body.Position).DistanceTo(way[^1])<1.6f?null:$"ran out of time at {body.Position}");
     }
 
-    public async Task<int> CheckTerrain()
+    public async Task<int> CheckTerrain(bool sample=false)
     {
         if(!IsTesting)throw new InvalidOperationException();
         int checks=0;
@@ -308,7 +308,7 @@ public partial class Expedition
         // The chase camera, with a trunk at the player's back.
         shoulder=true;
         int close=0,trunks=0;
-        foreach(var c in climbs)
+        foreach(var c in climbs.Take(sample?6:12))
         {
             MoveTo(Walker,c.Foot-c.Up*.6f);await Step(4);
             Trees.NearbyTrees(Walker.Position,24,nearbyTrees);
@@ -324,9 +324,10 @@ public partial class Expedition
                 break;
             }
         }
-        Check(trunks>=6 && close==0,$"With a trunk behind the right shoulder the camera moves aside and shows the player. {trunks} trunks, {close} blocked views");
+        Check(trunks>=(sample?3:6) && close==0,$"With a trunk behind the right shoulder the camera moves aside and shows the player. {trunks} trunks, {close} blocked views");
         shoulder=false;
 
+        var tried=climbs.Take(sample?4:12).ToList();
         // Run straight at the face and keep jumping. Returns the height gained.
         int leaps=0;float fastest=0;
         async Task<float> Charge(CharacterBody3D body,Vector2 up,bool leap)
@@ -355,7 +356,7 @@ public partial class Expedition
             leaps=0;fastest=0;
             float highest=0;
             var trouble=new List<string>();
-            foreach(var c in climbs)
+            foreach(var c in tried)
             {
                 Stamina=1;
                 MoveTo(body,c.Foot);await Step(6);
@@ -369,9 +370,9 @@ public partial class Expedition
                 if(gain<rise*.75f)held++;else trouble.Add($"climbed {gain:0.0} of {rise:0.0} m from {c.Foot} toward {c.Up}, now at {body.Position}");
             }
             foreach(var t in trouble)GD.Print("NOTE  "+who+" "+t);
-            Check(up==climbs.Count && down==climbs.Count,$"{who} gets up {up} and down {down} of {climbs.Count} ways between levels");
-            Check(fastest>5 && (!leap || leaps>=climbs.Count*3),$"{who} hits the faces at up to {fastest:0.0} m/s with {leaps} jumps");
-            Check(held==climbs.Count,$"{who} running{(leap?" and jumping":"")} at {climbs.Count} faces never gets up one. {held} held, and the best try reached {highest*100:0}%");
+            Check(up==tried.Count && down==tried.Count,$"{who} gets up {up} and down {down} of {tried.Count} ways between levels");
+            Check(fastest>5 && (!leap || leaps>=tried.Count*3),$"{who} hits the faces at up to {fastest:0.0} m/s with {leaps} jumps");
+            Check(held==tried.Count,$"{who} running{(leap?" and jumping":"")} at {tried.Count} faces never gets up one. {held} held, and the best try reached {highest*100:0}%");
         }
         await Drive(Walker,"A player on foot",true);
 
