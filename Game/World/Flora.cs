@@ -353,12 +353,18 @@ public partial class Flora : Node3D
         }
         var pose = new Transform3D(rotation.Scaled(Vector3.One * size), point);
         if (radius > 0)Index(new Obstacle(x, z, size * radius,form<Form.Boulder?trunks.Count:-1));
+        Stand(form, pose, radius * size, height * size);
+    }
+
+    private void Stand(Form form, Transform3D pose, float radius = 0, float height = 0)
+    {
+        float x = pose.Origin.X, z = pose.Origin.Z;
         int cx = (int)Floor(x / Cell), cz = (int)Floor(z / Cell);
         var key = (form, cx, cz);
         if (!_batches.TryGetValue(key, out Batch batch))
             _batches.Add(key, batch = new Batch());
         if(form<Form.Boulder)trunks.Add((batch,batch.Items.Count));
-        if (radius > 0) _bodies.Add((batch,batch.Items.Count,radius * size,height * size));
+        if (radius > 0) _bodies.Add((batch,batch.Items.Count,radius,height));
         batch.Items.Add(new Plant(pose, null));
     }
 

@@ -25,7 +25,13 @@ public partial class Flora
     {
         public Rock Rock;
         public Transform3D Pose;
-        public CollisionShape3D Hit;
+        public CollisionShape3D Hit,Core;
+        // What stops a player, where that is more than the rock: triangles to touch
+        // and the corners of a smaller solid well inside them, which only meets a
+        // body that something has put into the rock.
+        public Vector3[] Shell,Heart;
+        // The shell seen from above.
+        public Vector2[] Outline;
         public MultiMesh Buffer;
         public int Slot,Covers;
         // Stones under the leveling brush are raked away like the plants.
@@ -127,10 +133,10 @@ public partial class Flora
         return circles;
     }
 
-    void Raise(Rock rock,Vector3[] circles)
+    LaidRock Raise(Rock rock,Vector3[] circles)
     {
         foreach(var c in circles)Index(new Obstacle(c.X,c.Y,c.Z,-1));
-        Lay(rock);
+        return Lay(rock);
     }
 
     void EmbodyRocks()
@@ -138,12 +144,23 @@ public partial class Flora
         foreach(var item in _rocks)
         {
             if(!item.Rock.Solid)continue;
-            var points=(Vector3[])ShapeOf(item.Rock).Hull.Clone();
-            var basis=item.Rock.Basis;
-            for(int i=0;i<points.Length;i++)points[i]=basis*points[i];
             // In place first, so that physics takes it in once.
-            _solids.AddChild(item.Hit=new CollisionShape3D{
-                Shape=new ConvexPolygonShape3D{Points=points},Position=item.Pose.Origin});
+            CollisionShape3D Embody(Shape3D shape)
+            {
+                var hit=new CollisionShape3D{Shape=shape,Position=item.Pose.Origin};
+                _solids.AddChild(hit);
+                return hit;
+            }
+            if(item.Shell!=null)
+            {
+                var shell=new ConcavePolygonShape3D();
+                shell.SetFaces(item.Shell);
+                item.Hit=Embody(shell);
+                item.Core=Embody(new ConvexPolygonShape3D{Points=item.Heart});
+                continue;
+            }
+            var basis=item.Rock.Basis;
+            item.Hit=Embody(new ConvexPolygonShape3D{Points=Array.ConvertAll(ShapeOf(item.Rock).Hull,p=>basis*p)});
         }
     }
 
@@ -215,7 +232,8 @@ public partial class Flora
             var rock=Cut(ref roll,key,slot,kind,at,size);
             if(!Inside(at,0) || Blocked(at.X,at.Y,rock.Reach*.35f) || !land.RockGround(at.X,at.Y,rock.Reach,kind))return;
             foreach(var other in _rocks)
-                if(!other.Rock.Solid && other.Rock.Position.DistanceTo(at)<.72f*(other.Rock.Reach+rock.Reach))return;
+                if(other.Rock.Solid?other.Outline!=null && Within(other.Outline,at):
+                    other.Rock.Position.DistanceTo(at)<.72f*(other.Rock.Reach+rock.Reach))return;
             Lay(rock);
         }
         Scatter(key,seed,land,face,Drop);
@@ -249,11 +267,12 @@ public partial class Flora
         }
     }
 
-    void Lay(Rock rock)
+    LaidRock Lay(Rock rock)
     {
         var item=new LaidRock{Rock=rock};
         _rocks.Add(item);
         Seat(item);
+        return item;
     }
 
     // Solid rocks stay upright and sink to their lowest edge. Loose ones lie
@@ -269,6 +288,13 @@ public partial class Flora
         {
             float low=y;
             for(int i=0;i<8;i++)low=Min(low,_height(x+.8f*rock.Reach*Steady.Cos(i*Tau/8),z+.8f*rock.Reach*Steady.Sin(i*Tau/8)));
+            // Near a rim the ground can drop away under one end.
+            foreach(var point in ShapeOf(rock).Hull)
+            {
+                if(point.Y>=0)continue;
+                var p=basis*point;
+                low=Min(low,_height(x+p.X,z+p.Z)-p.Y);
+            }
             y=low;
         }
         else
@@ -279,6 +305,7 @@ public partial class Flora
         }
         item.Pose=new(basis,new(x,y,z));
         if(item.Hit!=null)item.Hit.Position=item.Pose.Origin;
+        if(item.Core!=null)item.Core.Position=item.Pose.Origin;
         item.Show();
     }
 
