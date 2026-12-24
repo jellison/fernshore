@@ -386,12 +386,11 @@ public partial class Expedition : Node3D
     // view is open. It never turns, because the player aims with it.
     Vector3 ClearView(Vector3 eye,int view,float back,float side) {
         var space=GetWorld3D().DirectSpaceState;
-        // Free share of a line, past anything solid and the drawn side of a face.
+        // Free share of a line, past anything solid.
         float Free(Vector3 from,Vector3 to) {
-            float free=Land.ClearOfFaces(from,to);
             using var q=PhysicsRayQueryParameters3D.Create(from,to,7);
             var hit=space.IntersectRay(q);
-            return hit.Count==0?free:Min(free,from.DistanceTo((Vector3)hit["position"])/from.DistanceTo(to));
+            return hit.Count==0?1:from.DistanceTo((Vector3)hit["position"])/from.DistanceTo(to);
         }
         Vector3 End(Vector2 way)=>eye+Camera.Basis.Z*back+Camera.Basis.X*side*way.X+Vector3.Up*way.Y;
         Vector3 Place(Vector2 way) {

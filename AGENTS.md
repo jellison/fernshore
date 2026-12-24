@@ -36,6 +36,6 @@ Run `python3 build.py` from the repository root for the full [desktop release bu
 
 Use [release.py](docs/REPOSITORY.md#desktop-releases) to keep version tags, game labels and desktop versions synchronized.
 
-The full suite has 665 gameplay checks, including 11 on roaming, 36 on wild populations, 27 on terrain and 11 on animals at rock faces. The [README](README.md#reproduce-the-checks) includes additional Python scenarios. Use disposable worlds for destructive test branches. Separate headless results from what was observed in a running desktop build. The development machine is Apple silicon. The primary game target is Windows x64 at 1440p and at least 60 fps. Native performance is still a playtest question.
+The full suite has 663 gameplay checks, including 11 on roaming, 36 on wild populations, 25 on terrain and 11 on animals at rock faces. The [README](README.md#reproduce-the-checks) includes additional Python scenarios. Use disposable worlds for destructive test branches. Separate headless results from what was observed in a running desktop build. The development machine is Apple silicon. The primary game target is Windows x64 at 1440p and at least 60 fps. Native performance is still a playtest question.
 
 For assets, release names and historical snapshots see [repository notes](docs/REPOSITORY.md). Keep this handoff short and update it when a new milestone changes the controls, build process or agreed design.

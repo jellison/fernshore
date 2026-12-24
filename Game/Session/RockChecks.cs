@@ -225,9 +225,9 @@ public partial class Expedition
         var ledges=rocks.Where(Ledge).ToArray();
         Check(ledges.Length>40 && ledges.All(r=>Land.NearFace(r.Position.X,r.Position.Y,r.Reach+.8f) &&
                 Outline(r).All(p=>!Land.NearPath(p.X,p.Y,.4f))),
-            $"{ledges.Length} blocks and caps are built into the faces here, and none reaches into a way up");
-        // Blocks belong at the foot and caps on the rim. The ground has to cover the
-        // underside of each, or it would seem to hover on the face.
+            $"{ledges.Length} rocks are built into the faces here, and none reaches into a way up");
+        // The ground has to cover the underside of each, or it would seem to be
+        // stuck onto the face.
         float shown=ledges.Max(r=>{
             var pose=Trees.RockPose(r).Value;
             var shape=Trees.ShapeOf(r);

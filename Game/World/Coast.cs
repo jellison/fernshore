@@ -1,6 +1,5 @@
 using Godot;
 using System;
-using System.Collections.Generic;
 
 /// <summary>
 /// A 1 m heightfield. The collision triangles, sampling and rendered surface share
@@ -212,10 +211,7 @@ public partial class Coast : Node3D
     }
 
     // Everything the engine needs to draw and collide with a tile.
-    internal sealed record Surface(Vector3[] Points,Vector3[] Normals,Color[] Colors,int[] Corners,Vector3[] Faces,
-        Vector2[] Marks=null,Perch[] Perches=null,Facets Stone=null);
-    // The split stone of a tile by cell, for whoever has to stay out of it.
-    internal sealed record Facets(Vector3[] Points,int[] Corners,int[] Cells);
+    internal sealed record Surface(Vector3[] Points,Vector3[] Normals,Color[] Colors,int[] Corners,Vector3[] Faces);
 
     private Surface Shape(int left,int top,bool visible,bool tiled,Func<int,int,float> at)
     {
@@ -245,29 +241,7 @@ public partial class Coast : Node3D
         var corners=tiled?Triangles(pos):_faces;
         var faces=new Vector3[corners.Length];
         for (int i=0; i<corners.Length;i++) faces[i]=pos[corners[i]];
-        if(!visible || !tiled)return new(pos,normals,colors,corners,faces);
-        var beds=Beds.On(this,left,top,at);
-        if(!beds.Any)return new(pos,normals,colors,corners,faces);
-        // Steep cells are drawn as split stone instead. The vertices of the
-        // metre grid stay first, where the water looks for them.
-        beds.Build();
-        var drawn=new List<int>(corners.Length+beds.Corners.Count);
-        for(int j=0,c=0;j<Tile;j++)
-        for(int i=0;i<Tile;i++,c+=6)
-            if(!beds.Covers(i,j))for(int k=0;k<6;k++)drawn.Add(corners[c+k]);
-        var cells=(int[])beds.Cells.Clone();
-        for(int i=0;i<cells.Length;i++)cells[i]+=drawn.Count;
-        foreach(int c in beds.Corners)drawn.Add(c+count);
-        var indices=drawn.ToArray();
-        T[] Join<T>(T[] grid,List<T> more)
-        {
-            var all=new T[count+more.Count];
-            grid.CopyTo(all,0);more.CopyTo(all,count);
-            return all;
-        }
-        var points=Join(pos,beds.Points);
-        return new(points,Join(normals,beds.Normals),Join(colors,beds.Colors),indices,faces,
-            Join(new Vector2[count],beds.Marks),beds.Perches.ToArray(),new(points,indices,cells));
+        return new(pos,normals,colors,corners,faces);
     }
 
     private void BuildTile(int tx,int tz)
@@ -290,10 +264,9 @@ public partial class Coast : Node3D
             if(Continental){chunk.Draw=node;chunk.Floor=shape;}
             else {_draw[tx,tz]=node; _floor[tx,tz]=shape;}
         }
-        if(chunk!=null)chunk.Stone=surface.Stone;
         var draw=chunk?.Draw??_draw[tx,tz];
         var floor=chunk?.Floor??_floor[tx,tz];
-        if(visible){draw.MaterialOverride=_ground;draw.Mesh=MeshOf(surface.Points,surface.Normals,surface.Colors,surface.Corners,surface.Marks);}
+        if(visible){draw.MaterialOverride=_ground;draw.Mesh=MeshOf(surface.Points,surface.Normals,surface.Colors,surface.Corners);}
         var collider=new ConcavePolygonShape3D();
         collider.SetFaces(surface.Faces);
         floor.Shape=collider;
@@ -316,14 +289,13 @@ public partial class Coast : Node3D
         return result;
     }
 
-    private static ArrayMesh MeshOf(Vector3[] vertices,Vector3[] normals,Color[] colors,int[] indices=null,Vector2[] marks=null)
+    private static ArrayMesh MeshOf(Vector3[] vertices,Vector3[] normals,Color[] colors,int[] indices=null)
     {
         using var arrays=new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex]=vertices;
         arrays[(int)Mesh.ArrayType.Normal]=normals;
         arrays[(int)Mesh.ArrayType.Color]=colors;
-        if (marks!=null) arrays[(int)Mesh.ArrayType.TexUV]=marks;
         if (indices!=null) arrays[(int)Mesh.ArrayType.Index]=indices;
         var mesh=new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);

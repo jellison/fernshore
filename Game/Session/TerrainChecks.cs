@@ -281,50 +281,12 @@ public partial class Expedition
         var rng=new Random(77);
         Check(climbs.Count==12,$"{climbs.Count} faces of 4 m or more each have a way round within 170 m. The longest is {climbs.Max(c=>c.Way.Count)*.5f:0} m or more");
 
-        // The drawn stone against the collider behind it, on level lines into each face.
-        async Task<(int Lines,int Open,float Proud,float Behind)> Agreement()
-        {
-            int lines=0,open=0;float proud=0,behind=0;
-            foreach(var c in climbs)
-            {
-                MoveTo(Walker,c.Foot);await Step(2);
-                float foot=Land.Height(c.Foot.X,c.Foot.Y),rise=Land.Height(c.Rim.X,c.Rim.Y)-foot;
-                for(int i=-6;i<=6;i++)for(float h=.6f;h<rise-.5f;h+=.37f)
-                {
-                    var side=c.Foot+c.Up.Orthogonal()*(i*.41f)-c.Up*1.5f;
-                    var from=new Vector3(side.X,foot+h,side.Y);
-                    var to=from+new Vector3(c.Up.X,0,c.Up.Y)*8;
-                    using var ray=PhysicsRayQueryParameters3D.Create(from,to,1);
-                    var hit=GetWorld3D().DirectSpaceState.IntersectRay(ray);
-                    if(hit.Count==0 || Land.Height(side.X,side.Y)>from.Y)continue;
-                    var at=(Vector3)hit["position"];
-                    if(!Land.IsSplit(at.X,at.Z))continue;
-                    float drawn=Land.ClearOfFaces(from,to)*8,solid=from.DistanceTo(at);
-                    // Leave the stone room to be found behind the collider.
-                    if(solid>6.5f)continue;
-                    lines++;
-                    if(drawn>=8){open++;continue;}
-                    proud=Math.Max(proud,solid-drawn);behind=Math.Max(behind,drawn-solid);
-                }
-            }
-            return (lines,open,proud,behind);
-        }
-        var drawn=await Agreement();
-        Check(drawn.Lines>300 && drawn.Open==0 && drawn.Proud<1.5f && drawn.Behind<1,
-            $"Every face is drawn as closed stone near its collider. On {drawn.Lines} level lines it stands up to {drawn.Proud:0.0} m proud and {drawn.Behind:0.0} m behind");
-
-        // The chase camera, with a wall or a trunk at the player's back.
+        // The chase camera, with a trunk at the player's back.
         shoulder=true;
-        int buried=0,views=0,close=0,trunks=0;
+        int close=0,trunks=0;
         foreach(var c in climbs)
         {
             MoveTo(Walker,c.Foot-c.Up*.6f);await Step(4);
-            for(int i=0;i<24;i++)
-            {
-                SetCamera(i*Mathf.Tau/24,-.1f);await Step(8);SetView(true);
-                var eye=Walker.Position+Vector3.Up*1.65f;
-                views++;if(Land.ClearOfFaces(eye,Camera.Position)<1)buried++;
-            }
             Trees.NearbyTrees(Walker.Position,24,nearbyTrees);
             foreach(long id in nearbyTrees.ToArray())
             {
@@ -338,7 +300,6 @@ public partial class Expedition
                 break;
             }
         }
-        Check(views>250 && buried==0,$"The camera stays out of the drawn stone in {views} views from the foot of a face");
         Check(trunks>=6 && close==0,$"With a trunk behind the right shoulder the camera moves aside and shows the player. {trunks} trunks, {close} blocked views");
         shoulder=false;
 
