@@ -17,11 +17,35 @@ public partial class Expedition
         public readonly bool[] Open;
         // The component of each point, or zero. Component 1 holds the start.
         public readonly int[] Piece;
+        // The ground of every tile, and what stands on it, by row. Making these
+        // takes most of the time, so maps of the same land share them.
+        readonly Vector2I _low;
+        readonly int _tiles;
+        readonly (Coast.Survey Ground,List<Vector3> Solids)[] _land;
+        public (Coast.Survey Ground,List<Vector3> Solids) Tile(int i,int j)=>_land[j*_tiles+i];
         public Vector2 At(int n)=>Corner+new Vector2(n%Side,n/Side)*Pitch;
         public int Near(Vector2 p)=>Mathf.RoundToInt((p.Y-Corner.Y)/Pitch)*Side+Mathf.RoundToInt((p.X-Corner.X)/Pitch);
 
         public WalkMap(Coast land,Flora trees,int seed,Vector2I low,int tiles,float radius)
+            :this(low,tiles,Survey(land,trees,seed,low,tiles),radius,true){}
+        // The same land for a body of another size, with or without what stands on it.
+        public WalkMap Again(float radius,bool solids)=>new(_low,_tiles,_land,radius,solids);
+
+        static (Coast.Survey,List<Vector3>)[] Survey(Coast land,Flora trees,int seed,Vector2I low,int tiles)
         {
+            var made=new (Coast.Survey,List<Vector3>)[tiles*tiles];
+            Parallel.For(0,made.Length,n=>
+            {
+                var key=low+new Vector2I(n%tiles,n/tiles);
+                var ground=new Coast.Survey(land,key);
+                made[n]=(ground,trees.SolidsIn(key,seed,ground));
+            });
+            return made;
+        }
+
+        WalkMap(Vector2I low,int tiles,(Coast.Survey Ground,List<Vector3> Solids)[] made,float radius,bool standing)
+        {
+            _low=low;_tiles=tiles;_land=made;
             int metres=tiles*Coast.Tile;
             Side=metres*2+1;
             Corner=(Vector2)low*Coast.Tile;
@@ -40,8 +64,8 @@ public partial class Expedition
             for(int i=0;i<tiles;i++)
             {
                 var key=low+new Vector2I(i,j);
-                var ground=new Coast.Survey(land,key);
-                if(trees!=null)foreach(var o in trees.SolidsIn(key,seed,ground))
+                var (ground,solids)=Tile(i,j);
+                if(standing)foreach(var o in solids)
                 {
                     var c=new Vector2(o.X,o.Y);
                     float r=o.Z+radius;
@@ -200,14 +224,14 @@ public partial class Expedition
                 $"All {reached/10000:0.0} hectares of ground around the landing can be reached with a dinosaur. The largest spot cut off is {cut:0} m²"+(cut>0?$" at {where}":"")+$"   ·   {seed}");
             // Between trunks only a dinosaur's own width is promised. The ways
             // themselves are wider, and nothing solid stands on them.
-            var bare=new WalkMap(Land,null,seed,low,tiles,2);
+            var bare=map.Again(2,false);
             float shut=bare.LargestCutOff(Land.Landing,out where,out float open);
             int standing=0,solids=0,path=0,steep=0;
             for(int j=0;j<tiles;j++)for(int i=0;i<tiles;i++)
             {
                 var key=low+new Vector2I(i,j);
-                var ground=new Coast.Survey(Land,key);
-                foreach(var o in Trees.SolidsIn(key,seed,ground)){solids++;if(ground.NearPath(o.X,o.Y,o.Z))standing++;}
+                var (ground,standers)=map.Tile(i,j);
+                foreach(var o in standers){solids++;if(ground.NearPath(o.X,o.Y,o.Z))standing++;}
                 for(int z=key.Y*Coast.Tile;z<(key.Y+1)*Coast.Tile;z++)
                 for(int x=key.X*Coast.Tile;x<(key.X+1)*Coast.Tile;x++)
                 {
@@ -233,7 +257,7 @@ public partial class Expedition
             }
             for(int j=0;j<tiles;j++)for(int i=0;i<tiles;i++)
             {
-                var ground=new Coast.Survey(Land,low+new Vector2I(i,j));
+                var ground=map.Tile(i,j).Ground;
                 var middle=((Vector2)(low+new Vector2I(i,j))+Vector2.One*.5f)*Coast.Tile;
                 if(ground.Height(middle.X,middle.Y)<6)continue;
                 blocks++;cells+=Coast.Tile*Coast.Tile;

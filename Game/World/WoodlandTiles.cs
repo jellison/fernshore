@@ -94,10 +94,15 @@ public partial class Flora
         return true;
     }
 
-    // Footprints of all trunks and solid rocks in a tile, loaded or not.
+    // Whether only the footprints are wanted, and nothing will be drawn or stood on.
+    private bool _plan;
+
+    // Footprints of all trunks and solid rocks in a tile, loaded or not. Several
+    // threads may ask at once.
     internal List<Vector3> SolidsIn(Vector2I key,int seed,Coast.Survey ground)
     {
         var section=Sow();
+        section._plan=true;
         section.Sprout(key,seed,ground,_grove,_phase,false);
         var found=section._obstacles.Values.SelectMany(b=>b).Distinct().Select(o=>new Vector3(o.X,o.Z,o.Radius)).ToList();
         section.Free();

@@ -36,6 +36,7 @@ public partial class Flora
         foreach(var (rock,circles,body,outline) in built)
         {
             var item=Raise(rock,circles);
+            if(_plan)continue;
             (item.Shell,item.Heart,item.Outline)=(Hull.Triangles(body,.025f),Heart(body),outline);
         }
 
@@ -81,13 +82,19 @@ public partial class Flora
             var basis=rock.Basis;
             var hull=Array.ConvertAll(shape.Hull,p=>basis*p);
             float hidden=(course==Course.Foot?.12f:.2f)*shape.Height,open=0;
-            for(int step=0;step<9;step++)
+            float Bared(int i)=>low+level+hull[i].Y-land.Height(center.X+hull[i].X,center.Y+hull[i].Z);
+            for(int step=0,last=-1;step<9;step++)
             {
+                // One bare corner is enough to move on, and it is often the same one.
                 open=0;
+                if(step<8 && last>=0 && Bared(last)>=.05f){center+=up*.15f;continue;}
                 for(int i=0;i<hull.Length;i++)
-                    if(shape.Hull[i].Y<hidden)
-                        open=Max(open,low+level+hull[i].Y-land.Height(center.X+hull[i].X,center.Y+hull[i].Z));
-                if(open<.05f || step==8)break;
+                {
+                    if(shape.Hull[i].Y>=hidden)continue;
+                    open=Max(open,Bared(i));
+                    if(step<8 && open>=.05f){last=i;break;}
+                }
+                if(step==8 || open<.05f)break;
                 center+=up*.15f;
             }
             float floor=low+level-open,shown=0,left=0,right=0;
@@ -104,6 +111,13 @@ public partial class Flora
             // Too high to jump onto, even from a rock at the foot.
             if(course==Course.Middle && level+tall-open<2.7f)return false;
             rock=rock with {Position=center,Sunk=land.Height(center.X,center.Y)-floor};
+
+            // The cheap tests come first. All rolls are done, so their order is free.
+            foreach(var other in built)
+                if((Course)((other.Rock.Slot-FirstFace)%3)==course &&
+                    other.Rock.Position.DistanceTo(center)<.36f*(other.Rock.Size+rock.Size))return false;
+            foreach(var p in hull)
+                if(!Inland(center.X+p.X,center.Y+p.Z))return false;
 
             // A ledge half way up blocks nobody unless it reaches past the face.
             bool Room(Vector2 p,float r)=>course switch{
@@ -126,11 +140,6 @@ public partial class Flora
                     // The bank beside a way can be steep enough to count as face.
                     || land.NearPath(p.X,p.Y,c.Z+.4f) || !Room(p,c.Z))return false;
             }
-            foreach(var other in built)
-                if((Course)((other.Rock.Slot-FirstFace)%3)==course &&
-                    other.Rock.Position.DistanceTo(center)<.36f*(other.Rock.Size+rock.Size))return false;
-            foreach(var p in hull)
-                if(!Inland(center.X+p.X,center.Y+p.Z))return false;
             var body=Backed(land,hull,new(center.X,floor,center.Y),up);
             var outline=Around(body,center);
             foreach(var p in outline)

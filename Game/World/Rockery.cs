@@ -236,6 +236,7 @@ public partial class Flora
                     other.Rock.Position.DistanceTo(at)<.72f*(other.Rock.Reach+rock.Reach))return;
             Lay(rock);
         }
+        if(_plan)return;
         Scatter(key,seed,land,face,Drop);
         for(int slot=FirstCobble;slot<FirstBed;slot++)
             if(solids[(slot-FirstCobble)/CobblesEach] is {} solid)
