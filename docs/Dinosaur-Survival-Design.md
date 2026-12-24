@@ -159,6 +159,13 @@ Work down this list one topic at a time. Record the outcome in the relevant syst
 
 **Proposed.** Interpolate the weights over distance. Select geographically coherent regions, then shape boundaries around elevation, water and adjoining terrain. Measure actual land coverage across many seeds. Large mountain regions and tiny meadows can distort the distribution even if the selection weights are correct. Preserve surprises in individual worlds.
 
+**Open.** Decide how biomes share terrain and paths when the second biome is chosen, before building it. `Relief.cs` shapes one woodland with fixed level heights, spacing and slopes. Every level must stay reachable across a biome border as well.
+
+- **Biomes.** The likely answer is one path network for the whole continent, with each biome setting only its heights, steepness, roughness, rocks and plants.
+- **Points of interest.** Each one needs a way to reserve level ground with a path to it. Only the landing does this today.
+- **Animals.** `Footing.cs` reads finished ground, so it carries over. It handles animals up to about 3 m wide, one climbing limit for all of them and one ground height at each point. Caves, bridges and upper floors would need more.
+- **Existing worlds.** Land is rebuilt from the seed, so a new biome changes it in every world. Decide whether to retire older worlds or keep earlier terrain versions.
+
 **Proposed.** Give large landmasses substantial interiors. Mix them with islands, broad channels, navigable rivers, lakes, mountain passes and sheltered bays. Let boats bypass a dangerous shoreline while leaving meaningful inland journeys. A river landing at the foot of a range can become a transfer point between vessels and pack animals.
 
 ### A playable starting area
