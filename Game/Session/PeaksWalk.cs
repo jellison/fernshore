@@ -93,14 +93,15 @@ public partial class Expedition
         GD.Print("WALK "+Land.OverSteep(45)+Land.Summits(45));
         if(OS.GetEnvironment("PEAKS_EDGES")!="")return;
         GD.Print($"WALK ground {clock.ElapsedMilliseconds} ms");
-        var rocks=new List<Vector3>[across*down];
+        var rocks=new List<Vector3>[across*down];int astride=0;
         if(solids)Parallel.For(0,across*down,t=>{
             var key=new Vector2I(left/32+t%across,top/32+t/across);
             var land=new Coast.Survey(Land,key);
             if(land[key.X*32+16,key.Y*32+16]<-3){rocks[t]=new();return;}
             rocks[t]=Trees.SolidsIn(key,seed,land);
+            foreach(var o in rocks[t])if(land.NearPath(o.X,o.Y,o.Z))lock(rocks){astride++;if(astride<=8)GD.Print($"WALK solid on a way at ({o.X:0},{o.Y:0}) radius {o.Z:0.0}");}
         });
-        GD.Print($"WALK solids {clock.ElapsedMilliseconds} ms");
+        GD.Print($"WALK solids {clock.ElapsedMilliseconds} ms, {astride} of {rocks.Sum(r=>r?.Count ?? 0)} on a way");
         // Nothing may lie within half a body of its middle.
         var tight=new byte[total];
         int r=(int)MathF.Ceiling(body);

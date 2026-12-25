@@ -56,7 +56,7 @@ public partial class Coast
     internal sealed partial class Survey
     {
         public const int Margin=4,Row=Tile+2*Margin+1;
-        const byte Path=1,Face=2;
+        const byte Path=1,Face=2,Open=4;
         readonly Coast _land;
         readonly int _left,_top;
         readonly float[] _heights;
@@ -79,6 +79,7 @@ public partial class Coast
             {
                 _heights[n]=land.NaturalVertex(_left+i,_top+j,out bool path);
                 if(path)_marks[n]=Path;
+                else if(Sparse && _keptClear)_marks[n]=Open;
             }
             for(int j=0;j+1<Row;j++)
             for(int i=0;i+1<Row;i++)
@@ -95,6 +96,13 @@ public partial class Coast
             if(Holds(x,z))return (_marks[At(x,z)]&Path)!=0;
             _land.NaturalVertex(x,z,out bool path);
             return path;
+        }
+        // Look E2: where nothing may stand, though no way shows.
+        bool IsOpen(int x,int z)
+        {
+            if(Holds(x,z))return (_marks[At(x,z)]&(Path|Open))!=0;
+            _land.NaturalVertex(x,z,out bool path);
+            return path || _keptClear;
         }
         // A mark belongs to the cell whose low corner it is.
         internal bool IsFace(int x,int z)=>Holds(x,z) && Holds(x+1,z+1)?(_marks[At(x,z)]&Face)!=0:
@@ -183,11 +191,13 @@ public partial class Coast
         /// <summary>Whether a way between two levels passes within this distance.</summary>
         public bool NearPath(float x,float z,float reach)
         {
+            // Points are a metre apart, and a thin tree must not slip between them.
+            if(Sparse)reach=MathF.Max(reach,.75f);
             for(int j=Mathf.CeilToInt(z-reach);j<=Mathf.FloorToInt(z+reach);j++)
             for(int i=Mathf.CeilToInt(x-reach);i<=Mathf.FloorToInt(x+reach);i++)
             {
                 float dx=x-i,dz=z-j;
-                if(dx*dx+dz*dz<=reach*reach && IsPath(i,j))return true;
+                if(dx*dx+dz*dz<=reach*reach && (Sparse?IsOpen(i,j):IsPath(i,j)))return true;
             }
             return false;
         }

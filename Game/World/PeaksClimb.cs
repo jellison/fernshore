@@ -392,11 +392,11 @@ public partial class Coast
         float a=c.B-c.A,b=c.D-c.C,top=c.A+a*u,bottom=c.C+b*u,level=Mix(top,bottom,v);
         flat=1;
         // With one ramp to a ledge, every one of them has to be good.
-        float wander=Sparse?.022f:.05f;
+        float wander=Sparse?Wander:.05f;
         float px=fx+wander*Noise(x/33f+71,z/33f),pz=fz+wander*Noise(x/33f,z/33f-37),near=0;
         // A way lies level from side to side, however steep the slope it crosses.
         float bed=0,share=0;
-        void Lie(float height,float metric){float w=1/(metric*metric);bed+=w*height;share+=w;}
+        void Lie(float height,float metric,float part=1){float w=part/(metric*metric);bed+=w*height;share+=w;}
         for(int n=0;n<c.Paths;n++)
         {
             float ex=px-c.PathX[n],ez=pz-c.PathZ[n],s;
@@ -409,6 +409,7 @@ public partial class Coast
             s=Even(s);
             Lie(c.Down[n]?ox==0?Mix(c.A,c.C,s):Mix(c.B,c.D,s):oz==0?Mix(c.A,c.B,s):Mix(c.C,c.D,s),metric);
         }
+        const float junction=Junction*Junction/(PathHalf*PathHalf);
         float along=1000;
         Span<float> to=stackalloc float[c.Tracks.Length];
         for(int n=0;n<c.Tracks.Length;n++)
@@ -418,19 +419,30 @@ public partial class Coast
             float s=Math.Clamp((ex*way.DX+ez*way.DZ+SkewCos*(ex*way.DZ+ez*way.DX))/Max(way.DX*way.DX+way.DZ*way.DZ+2*SkewCos*way.DX*way.DZ,1e-6f),way.T0,way.T1);
             float metric=Max(ClimbMetric(ex-s*way.DX,ez-s*way.DZ),.01f);
             to[n]=metric;
-            if(way.Face==ClearTrack){clear=Min(clear,Sqrt(metric));continue;}
             // The ledge is level as it is. Moving it here would press it into the faces beside it.
-            if(way.Face==LevelTrack)
+            if(way.Face<=ClearTrack)
             {
-                if(Abs(level-way.H0)<.3f*(_levels.Tread(_levels.Band(way.H0)+1)-way.H0))along=Min(along,Sqrt(metric));
-                // Only where a ramp cuts past its end does it need holding up.
-                Lie(way.H0,metric);
+                float on=1-Ease(.15f,.45f,Abs(level-way.H0)/(_levels.Tread(_levels.Band(way.H0)+1)-way.H0));
+                if(way.Face==ClearTrack)clear=Min(clear,Sqrt(metric));
+                else if(on>.5f)along=Min(along,Sqrt(metric));
+                // Only where a ramp cuts past does it need holding up. The ramps come first
+                // in the list, and on the ramp itself this has no say.
+                on*=near>0?Ease(.5f,5,1/Sqrt(near)):0;
+                if(on>0)Lie(way.H0,metric,on);
                 continue;
             }
             near+=1/metric;
             Lie(Mix(way.H0,way.H1,Even((s-way.T0)/(way.T1-way.T0))),metric);
+            // A level spot at either end, to turn on.
+            // Short steep ones have no room for it.
+            float turn=RampPad*(1-Ease(.36f,.42f,Abs(way.H1-way.H0)/((way.T1-way.T0)*Pace)));
+            if(turn>0)
+            for(int end=0;end<2;end++)
+            {
+                float stop=end==0?way.T0:way.T1,pad=Max(ClimbMetric(ex-stop*way.DX,ez-stop*way.DZ),.01f);
+                near+=turn/pad;Lie(end==0?way.H0:way.H1,pad,turn);
+            }
         }
-        const float junction=Junction*Junction/(PathHalf*PathHalf);
         if(!Sparse)for(int q=0;q<4;q++)
         {
             float metric=Max(ClimbMetric(px-(q&1),pz-(q>>1)),.01f);
@@ -438,14 +450,16 @@ public partial class Coast
             Lie(q switch{0=>c.A,1=>c.B,2=>c.C,_=>c.D},metric);
         }
         aside=near>0?1/Sqrt(near):1000;
-        if(aside<10)level=Mix(bed/share,level,Mix(1,Ease(3,10,aside),Sparse?1:mw));
+        // The only ramp for a long way round is a little wider than one of many.
+        float broad=Sparse?BroadRamp:0;
+        if(aside<10+broad)level=Mix(bed/share,level,Mix(1,Ease(3+broad,10+broad,aside),Sparse?1:mw));
         float nearest=aside;aside=Min(aside,along);
         if(gate<=0)return level;
         gate*=1-Ease(.22f,.38f,slope*Mix(Mix(c.ClimbA,c.ClimbB,fx),Mix(c.ClimbC,c.ClimbD,fx),fz));
         if(gate<=0)return level;
         float dx=Mix(a,b,v)*6*fx*(1-fx),dz=(bottom-top)*6*fz*(1-fz);
         float grade=Max(Sqrt(Max(0,dx*dx+dz*dz-2*SkewCos*dx*dz))/(Pace*SkewSin),.05f);
-        float half=PathHalf+.6f*Noise(x/19f+8,z/19f-61);
+        float half=PathHalf+broad+.6f*Noise(x/19f+8,z/19f-61);
         // A steep way needs a longer bank beside it, or no ledge could be stepped onto from it.
         int k=_levels.Face(level);
         float open=nearest;
@@ -593,7 +607,7 @@ public partial class Coast
 
     private float ClimbLand(int x,int z,float inland,float distance,float finest,out bool path)
     {
-        path=false;
+        path=false;_keptClear=false;
         float swell=4.5f*Noise(x/270f-9,z/270f+21)+1.3f*Noise(x/46f+5,z/46f)
             +.38f*Noise(x/17f+31,z/17f)+.17f*Noise(x/7.5f,z/7.5f);
         if(inland<=12)return inland*.105f;
@@ -614,6 +628,7 @@ public partial class Coast
         float slope=.105f*(1-upland)+(Upland-inland*.105f)*6*rise*(1-rise)/(218*stretch);
         float lift=ClimbRelief(x,z,c,fx,fz,gate,slope,mw,out float aside,out float clear,out float flat);
         path=gate>0 && aside<PathCore;
+        _keptClear=clear<OpenStrip;
         height+=relief*lift;
         if(mw<=0)return height;
         // The same ledge lies higher in one place than in another.
