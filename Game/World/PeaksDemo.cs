@@ -3,21 +3,23 @@ using System;
 using System.Linq;
 using static System.MathF;
 
-// PROTOTYPE. Three looks for a mountain biome, only with --peaks=A, B or C.
+// PROTOTYPE. Three looks for a mountain biome, only with --peaks=A, B, C or D.
 // Nothing here runs in ordinary play. The ground it makes is not a save format.
 public partial class Coast
 {
     internal static readonly char Peaks=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--peaks=",StringComparison.Ordinal)) is {Length:9} arg?char.ToUpperInvariant(arg[8]):'\0';
     internal static bool Mountainous=>Peaks!='\0';
     // Where trees give out and where snow settles.
-    internal static float TreeLine=>Peaks switch{'A'=>215,'B'=>165,_=>150};
-    internal static float SnowLine=>Peaks switch{'A'=>262,'B'=>225,_=>300};
+    internal static float TreeLine=>Peaks switch{'A'=>215,'B'=>165,'D'=>195,_=>150};
+    internal static float SnowLine=>Peaks switch{'A'=>262,'B'=>225,'D'=>262,_=>300};
 
     // Rounded value noise, blended between two turned lattices so no grid shows.
     private float Swell(float x,float z)=>.62f*Noise(x,z)+.38f*Noise(.8f*x-.6f*z+17.3f,.6f*x+.8f*z-9.1f);
 
     // One octave of running-water pattern: waves across the slope, so that spurs
     // and gullies run down it. After Clay John's eroded terrain noise.
+    // Reaching zero where the sum stops keeps its cells from showing. B was judged without it.
+    private static readonly float Cutoff=Peaks=='B'?0:Exp(-4.5f);
     private void Gullies(float px,float pz,float ax,float az,int salt,out float h,out float dx,out float dz)
     {
         int ix=(int)Floor(px),iz=(int)Floor(pz);
@@ -27,7 +29,7 @@ public partial class Coast
         for(int i=-1;i<=2;i++)
         {
             float ox=fx-i+.5f*Hash(ix+i+salt,iz+j),oz=fz-j+.5f*Hash(ix+i,iz+j-salt);
-            float w=Exp(-2*(ox*ox+oz*oz)),phase=Tau*(ox*ax+oz*az);
+            float w=Max(0,Exp(-2*(ox*ox+oz*oz))-Cutoff),phase=Tau*(ox*ax+oz*az);
             var (s,c)=SinCos(phase);
             h+=w*c;dx-=w*s*Tau*ax;dz-=w*s*Tau*az;total+=w;
         }
@@ -37,11 +39,13 @@ public partial class Coast
     // Cut spurs and gullies into a slope, each octave following the last.
     private float Erode(float x,float z,float h,float gx,float gz,float size,float depth,int octaves,float finest)
     {
-        for(int n=0;n<octaves && size>finest*3;n++,size*=.5f,depth*=.47f)
+        for(int n=0;n<octaves && size>finest*(Peaks=='B'?3:5);n++,size*=.5f,depth*=.47f)
         {
             float grade=Sqrt(gx*gx+gz*gz),scale=1.05f/(grade+.22f);
             Gullies(x/size,z/size,gz*scale,-gx*scale,n*131+7,out float c,out float cx,out float cz);
             float strength=depth*Ease(.04f,.55f,grade)*(1+.75f*Swell(x/(size*2.3f)+n*7,z/(size*2.3f)));
+            // Walls would come out combed.
+            if(Peaks!='B')strength*=1-.55f*Ease(.9f,1.9f,grade);
             // Crests stay sharp and the bottoms of the gullies fill up.
             h+=strength*(c-.25f*c*c);
             gx+=strength*cx/size;gz+=strength*cz/size;
@@ -83,6 +87,18 @@ public partial class Coast
                 float rise=Ease(300,1050,inland);
                 return 24*Ease(80,240,inland)+90*Ease(420,1100,inland)+Mix(105,400,rise)*crest*profile*Ease(110,420,inland);
             }
+            case 'D':
+            {
+                // The ridges of B, closer together, on ground that climbs toward the middle.
+                float v=wz*.62f-wx*.785f,u=(wx*.62f+wz*.785f-150+130*Swell(v/310+5,wx/700)+34*Swell(v/120,wx/300+8))/440;
+                float k=Floor(u),f=(Sqrt(4*(u-k-.5f)*(u-k-.5f)+.0225f)-.15f)/.8612f; // Exactly 1 where two ridges meet
+                int id=(int)k;
+                float along=v/370+id*3.7f;
+                float crest=Max(.12f,.78f+.86f*Swell(along,id*5.3f)+.42f*Swell(along*2.6f+9,id*2.1f));
+                // Broad valleys to walk in, steepening all the way to the crest.
+                float side=Max(0,1-f),profile=.24f*side+.76f*side*side;
+                return 26*Ease(80,220,inland)+175*Ease(230,1020,inland)+Mix(75,285,Ease(300,980,inland))*crest*profile*Ease(110,380,inland);
+            }
             default:
             {
                 float edge=inland+170*Swell(wx/430,wz/430);
@@ -121,6 +137,22 @@ public partial class Coast
         return h+(cut+sill-at)*step*open*Ease(24,60,h);
     }
 
+    // Cliffs about as high as the woodland's, one above another, with turf on
+    // the ledges between them and slopes to walk up where they fade.
+    private float Shelves(float x,float z,float h,float grade,float finest)
+    {
+        const float step=12.5f;
+        float amount=Ease(12,34,h)*(1-.8f*Ease(245,320,h))*(1-Ease(9,26,finest))*Ease(-.42f,-.12f,Swell(x/120+61,z/120)+.35f*Noise(x/41,z/41+3));
+        if(amount<=0)return h;
+        float at=h/step+.85f*Swell(x/130-7,z/130)+.20f*Noise(x/36,z/36)+.085f*Noise(x/12.5f,z/12.5f+4);
+        float k=Floor(at),f=at-k,half=Math.Clamp(Max(1.35f,finest*.9f)*Max(grade,.2f)/step,.025f,.24f);
+        float mid=.62f+.10f*Noise(x/60+k*9,z/60);
+        float cut=k+.30f*f+.70f*Ease(mid-half,mid+half,f);
+        // Each cliff starts and stops by itself, and none cuts a slope that is already a wall.
+        amount*=(1-Ease(.95f,1.5f,grade))*Ease(-.38f,.02f,Swell(x/85-k*3.3f,z/85+k*1.7f)+.25f*Noise(x/29,z/29+k*5));
+        return h+(cut-at)*step*amount;
+    }
+
     // Bands of rock with turf between them, so that a slope is never one slab.
     private float Sills(float x,float z,float h,float grade)
     {
@@ -146,6 +178,9 @@ public partial class Coast
                 h=Erode(x,z,m,gx,gz,300,24*fade,2,finest);
                 h=Ledges(x,z,h);
                 break;
+            case 'D':
+                h=Erode(x,z,m,gx,gz,290,36*fade*Mix(.45f,1,Ease(150,280,m)),5,finest);
+                break;
             case 'B':
                 h=Erode(x,z,m,gx,gz,300,40*fade,5,finest);
                 break;
@@ -163,11 +198,16 @@ public partial class Coast
         if(h>200)
         {
             // Broken teeth along the tops.
-            float teeth=(.45f-Abs(Swell(x/74+5,z/74)))+.55f*(.45f-Abs(Swell(x/31-8,z/31+3)))+.14f*(.45f-Abs(Noise(x/14,z/14+9)));
-            float jag=Peaks switch{'A'=>6,'B'=>30,_=>20};
+            float tx=x,tz=z;
+            float teeth=Peaks=='B'
+                // Whole number division, which breaks the crags into square blocks. Kept so that B stays as it was shown.
+                ?(.45f-Abs(Swell(x/74+5,z/74)))+.55f*(.45f-Abs(Swell(x/31-8,z/31+3)))+.14f*(.45f-Abs(Noise(x/14,z/14+9)))
+                :(.45f-Abs(Swell(tx/74+5,tz/74)))+.55f*(.45f-Abs(Swell(tx/31-8,tz/31+3)))+.14f*(finest<4?1:0)*(.45f-Abs(Noise(tx/14,tz/14+9)));
+            float jag=Peaks switch{'A'=>6,'B' or 'D'=>30,_=>20};
             h+=jag*teeth*Ease(200,330,h);
         }
-        if(finest<20 && Peaks!='A')h=Sills(x,z,h,Sqrt(gx*gx+gz*gz));
+        if(Peaks=='D')h=Shelves(x,z,h,Sqrt(gx*gx+gz*gz),finest);
+        else if(finest<20 && Peaks!='A')h=Sills(x,z,h,Sqrt(gx*gx+gz*gz));
         if(finest<6)
         {
             float rough=Ease(40,120,h);

@@ -17,10 +17,12 @@ void vertex(){
 // steep for the ground map to follow. The two sides blend around a corner.
 // Elsewhere one side is enough. The caller passes how far the place moves from
 // pixel to pixel, because a texture read in a branch cannot tell.
-vec3 wall(vec3 p,vec3 px,vec3 py,float across,mat2 size,float from){
+vec3 wall(vec3 p,vec3 px,vec3 py,float across,mat2 size,float from,float level_share){
     vec3 c=vec3(0.);
     if(across<1.)c=textureGrad(strata,size*p.xy+from,size*px.xy,size*py.xy).rgb*(1.-across);
     if(across>0.)c+=textureGrad(strata,size*p.zy+from+.37,size*px.zy,size*py.zy).rgb*across;
+    // PROTOTYPE. Mountain rock also lies nearly level, where a side view would smear it.
+    if(level_share>0.)c=mix(c,textureGrad(strata,size*p.xz+from+.61,size*px.xz,size*py.xz).rgb,level_share);
     return c;
 }
 float chance(vec3 p){
@@ -43,14 +45,14 @@ vec4 lumps(vec3 p){
 const mat3 askew=mat3(vec3(.36,.48,-.8),vec3(-.8,.6,0.),vec3(.48,.64,.6));
 // Weathered rock in the colors of Rock.gdshader. It swells, breaks and pits at
 // several scales. Nothing in it may repeat in rows or line up along the wall.
-vec3 bedrock(vec3 p,vec3 px,vec3 py,vec3 n,float sun,float bend){
+vec3 bedrock(vec3 p,vec3 px,vec3 py,vec3 n,float sun,float bend,float level_share){
     float across=smoothstep(-.22,.22,abs(n.x)-abs(n.z));
-    vec3 huge=wall(p,px,py,across,mat2(vec2(.039,.021),vec2(-.021,.039)),.17);
-    vec3 broad=wall(p,px,py,across,mat2(vec2(.104,-.078),vec2(.078,.104)),.31);
-    vec3 patchy=wall(p,px,py,across,mat2(vec2(.27,.31),vec2(-.31,.27)),.53);
+    vec3 huge=wall(p,px,py,across,mat2(vec2(.039,.021),vec2(-.021,.039)),.17,level_share);
+    vec3 broad=wall(p,px,py,across,mat2(vec2(.104,-.078),vec2(.078,.104)),.31,level_share);
+    vec3 patchy=wall(p,px,py,across,mat2(vec2(.27,.31),vec2(-.31,.27)),.53,level_share);
     // The flakes are drawn long in the texture. Turn and squeeze them, so that
     // they come out even and never read as layers.
-    vec3 grain=wall(p,px,py,across,mat2(vec2(.40,.15),vec2(-.34,.17)),.71);
+    vec3 grain=wall(p,px,py,across,mat2(vec2(.40,.15),vec2(-.34,.17)),.71,level_share);
 
     // Light the wall as if it really had this relief.
     vec3 q=askew*p;
@@ -96,6 +98,22 @@ void fragment(){
     vec3 flake=textureGrad(strata,lie*.451,lx*.451,ly*.451).rgb;
     vec3 fleck=textureGrad(strata,lie*.137,lx*.137,ly*.137).rgb;
     float sun=sunlight(canopy(place));
+    float level_share=0.;
+    if(mountain){
+        float side=smoothstep(.80,.60,up.y);
+        if(side>0. && !bank){
+            float across=smoothstep(-.22,.22,abs(up.x)-abs(up.z));
+            flake=mix(flake,wall(place,px,py,across,mat2(vec2(.40,.15),vec2(-.34,.17)),.0,0.),side);
+            fleck=mix(fleck,wall(place,px,py,across,mat2(vec2(.108,-.084),vec2(.084,.108)),.0,0.),side);
+        }
+        // No leaves shade the open slopes, and the pattern would streak on walls.
+        float open=max(smoothstep(.72,.5,up.y),smoothstep(tree_line*.55,tree_line*.95,place.y));
+        sun=mix(sun,clamp(.40+.55*dot(up,vec3(-.572,.764,-.296))+.5*(fleck.r-.45),0.,1.),open*.85);
+        level_share=smoothstep(.58,.80,up.y);
+        // The long flakes would comb the bare slopes.
+        mat2 even=mat2(vec2(.40,.15),vec2(-.34,.17));
+        if(!bank)flake=mix(flake,textureGrad(strata,even*place.xz,even*px.xz,even*py.xz).rgb,open*(1.-side));
+    }
     // Light falling along a bank would draw long streaks down it.
     if(bank)sun=mix(sun,.42+.5*(fleck.r-.4),.65);
     float dry=smoothstep(-.052,.067,COLOR.r-COLOR.g);
@@ -126,8 +144,8 @@ void fragment(){
             aloft=smoothstep(tree_line*.62,tree_line*1.05,place.y+26.*(broad.r-.5));
             rise=.10*smoothstep(tree_line*.4,snow_line,place.y);
             // Thin turf and scree above the trees.
-            vec3 alp=mix(vec3(.40,.44,.26),vec3(.64,.60,.37),clamp(.5+1.3*(broad.g-.5)+1.1*(fleck.r-.45),0.,1.));
-            vec3 scree=mix(vec3(.50,.49,.48),vec3(.70,.64,.55),clamp(.5+1.1*(fleck.r-.5)+.7*(flake.b-.5),0.,1.));
+            vec3 alp=mix(vec3(.40,.44,.26),vec3(.57,.58,.35),clamp(.42+1.3*(broad.g-.5)+1.1*(fleck.r-.45),0.,1.));
+            vec3 scree=mix(vec3(.47,.47,.47),vec3(.62,.60,.54),clamp(.5+1.1*(fleck.r-.5)+.7*(flake.b-.5),0.,1.));
             alp=mix(alp,scree,smoothstep(.46,.60,fleck.g*.45+.4*broad.b+.45*smoothstep(tree_line,snow_line,place.y)-.10+.25*(1.-up.y)));
             c=mix(c,alp*mix(vec3(.80,.90,1.02),vec3(1.12,1.05,.92),sun),aloft*.92);
             float cold=(place.y-snow_line+38.*(broad.r-.5)+26.*(fleck.r-.5)+8.*(flake.g-.5)-10.*(COLOR.a-.5))/46.;
@@ -136,7 +154,7 @@ void fragment(){
         bare=smoothstep(.0,.085,.775+rise-up.y+.20*(fleck.r-.5)+.13*(flake.g-.5));
         // Some stretches keep their turf. See Survey.GrowTurf. Its edge is ragged.
         bare*=1.-smoothstep(.49,.53,UV.x+.22*(fleck.r-.5)+.10*(flake.g-.5));
-        if(bare>0.)stone=bedrock(place,px,py,up,sun,(COLOR.a-.5)*2.);
+        if(bare>0.)stone=bedrock(place,px,py,up,sun,(COLOR.a-.5)*2.,level_share);
         // Use the same sand, wet edge and fractured pigment as the classic coast.
         float dune=1.-smoothstep(.83,1.63,place.y+.45*(fleck.r-.5));
         float wet=1.-smoothstep(.03,.33,place.y+.17*(flake.g-.5));
@@ -147,7 +165,7 @@ void fragment(){
         // Loose rocks are not lit by the engine, so the bare share isn't either.
         if(mountain){
             stone=mix(stone,vec3(dot(stone,vec3(.34,.42,.24)))*vec3(1.05,1.,.95),.55*aloft);
-            c=mix(c,vec3(.775,.80,.825)*mix(vec3(.84,.92,1.03),vec3(1.05,1.02,.97),sun)*(.86+.17*fleck.r+.12*flake.b),snow);
+            c=mix(c,vec3(.665,.70,.74)*mix(vec3(.84,.92,1.03),vec3(1.05,1.02,.97),sun)*(.86+.17*fleck.r+.12*flake.b),snow);
             bare*=1.-snow;
         }
         c*=1.-bare;

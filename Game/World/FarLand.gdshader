@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled;
 #include "res://World/Woodland.gdshaderinc"
 #include "res://World/Haze.gdshaderinc"
+global uniform vec3 evening;
 // PROTOTYPE. Ground beyond the detailed tiles.
 varying vec3 ground;
 varying vec3 smooth_up;
@@ -12,6 +13,7 @@ uniform float ranges[5];
 uniform int level=0;
 uniform float tree_line=165.;
 uniform float snow_line=225.;
+uniform float ledges=0.;
 float beyond(vec2 p){
     vec2 out_by=max(detailed.xy-p,p-detailed.zw);
     return max(out_by.x,out_by.y);
@@ -60,6 +62,16 @@ void fragment(){
     vec3 stone=mix(vec3(.40,.43,.475),vec3(.69,.63,.555),clamp(.42+1.1*(streak.r-.5)+.6*(broad.b-.5),0.,1.));
     stone*=.86+.34*(fine.r-.4);
     float bare=smoothstep(.17,.27,steep+.16*(fine.g-.5)+.10*(broad.r-.5)+.11*smoothstep(tree_line*.8,snow_line,h));
+    if(ledges>0.){
+        // The cliffs are too fine for this mesh, so paint their ledges on.
+        float at=h/19.+1.5*(broad.r-.5)+.7*(grove.r-.5)+.30*(fine.r-.5),f=fract(at);
+        float patchy=smoothstep(.36,.47,texture(strata,p*.0045+floor(at)*.37).r);
+        float tread=smoothstep(.02,.10,f)*smoothstep(.56,.40,f)*patchy;
+        float shown=ledges*(1.-smoothstep(.46,.66,steep))*(1.-smoothstep(1500.,3200.,d))*smoothstep(8.,26.,h)*(1.-smoothstep(tree_line,snow_line,h));
+        stone*=1.-.17*shown*patchy*smoothstep(.72,.97,f);
+        stone*=1.+.10*shown*smoothstep(.55,.64,f)*(1.-smoothstep(.80,.9,f));
+        bare*=1.-.92*tread*shown;
+    }
     vec3 c=mix(grass,stone,bare);
     // Snow rests on what is gentle enough and fills the gullies first.
     vec3 grit=texture(strata,p*.13).rgb;
@@ -72,11 +84,14 @@ void fragment(){
     c+=vec3(.012,.022,.046)*(1.-day);
 
     // Sea, as on the detailed tiles.
-    vec3 sea=mix(vec3(.059,.236,.325),vec3(.097,.50,.48),smoothstep(-6.,-1.,h))*mix(vec3(1.),vec3(.8,.55,.75),dusk);
     vec3 swell=texture(strata,p*vec2(.054,.023)-vec2(.029,-.009)*TIME*.48).rgb;
     float sheen=pow(1.-clamp(-dir.y,0.,1.),3.);
-    sea=mix(sea,air(dir,4200.),sheen*(.44+.30*swell.r));
-    sea+=vec3(.30,.19,.08)*pow(sunward(dir),18.)*smoothstep(.45,.62,swell.g)*(.5+dusk);
+    vec3 sea=mix(vec3(.097,.56,.52),vec3(.059,.236,.325),smoothstep(.87,6.4,swell.r-h));
+    // The detailed water near its edge, and the sky's own light farther out.
+    vec3 close=mix(sea,vec3(.49,.654,.714),sheen*(.39+.34*swell.r))*mix(evening,vec3(1.05,.72,.80),dusk*sheen*.7);
+    vec3 distant=mix(sea*mix(vec3(1.),vec3(.8,.55,.75),dusk),air(dir,4200.),sheen*(.44+.30*swell.r));
+    sea=mix(close,distant,smoothstep(120.,1500.,d));
+    sea+=smoothstep(120.,900.,d)*vec3(.30,.19,.08)*pow(sunward(dir),18.)*smoothstep(.45,.62,swell.g)*(.5+dusk);
     if(h<1.2){
         vec3 sand=vec3(.74,.60,.40)*(.8+.4*fine.r)*mix(vec3(1.),vec3(.62,.47,.52),dusk);
         c=mix(sand,c,smoothstep(.5,1.2,h+.4*(fine.r-.5)));

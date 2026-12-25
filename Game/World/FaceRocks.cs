@@ -50,7 +50,6 @@ public partial class Flora
             var on=face[roll.Below(face.Count)]+new Vector2(roll.In(-.5f,.5f),roll.In(-.5f,.5f));
             // Crowded in some places and bare in others, like the loose outcrops.
             if(roll.Unit()>.95f+.75f*_outcrop.Density(on.X*1.9f+40,on.Y*1.9f-70))return false;
-            if(Coast.Mountainous && land.Height(on.X,on.Y)>22)return false;
             var up=land.Rise(on);
             if(up.Length()<Coast.Climbable || land.NearPath(on.X,on.Y,.9f))return false;
             up=up.Normalized();
@@ -58,6 +57,8 @@ public partial class Flora
             float low=land.Height(foot.X,foot.Y),rise=land.Height(rim.X,rim.Y)-low;
             // Near a way up the face runs out into a bank. Leave it bare.
             if(rise<2.4f)return false;
+            // On a long mountain slope they would hang like loose slabs.
+            if(Coast.Mountainous && low>22 && (rise>17 || rise<1.25f*foot.DistanceTo(rim)))return false;
 
             bool slab=roll.Unit()<course switch{Course.Foot=>.45f,Course.Middle=>.6f,_=>.4f};
             float size=slab?roll.In(2.4f,4.4f):(course==Course.Foot?1.2f:1.6f)+1.9f*Steady.Pow(roll.Unit(),1.4f);
@@ -278,6 +279,7 @@ public partial class Flora
             var p=cell+new Vector2(roll.In(-.5f,.5f),roll.In(-.5f,.5f));
             float chance=roll.Unit(),kind=roll.Unit(),size=roll.In(.75f,1.35f),turn=roll.In(0,Tau);
             float hold=land.TurfAt(p.X,p.Y);
+            if(Coast.Mountainous && _height(p.X,p.Y)>Coast.SnowLine-24)continue;
             if(hold<.5f+.12f*chance || Blocked(p.X,p.Y,-.15f))continue;
             var form=kind<.70f?Form.Grass:kind<.84f?Form.Straw:kind<.95f?Form.Fern:Form.Daisy;
             var rise=land.Rise(p);

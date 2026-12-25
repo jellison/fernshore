@@ -321,6 +321,7 @@ public partial class Flora
             for(int i=0;i<count;i++)
             {
                 var p=item.Rock.Position+roll.Around(item.Rock.Reach*.86f,item.Rock.Reach*1.12f);
+                if(Coast.Mountainous && _height(p.X,p.Y)>Coast.SnowLine-24)continue;
                 if(_height(p.X,p.Y)<1.5f || land.OnFace(p.X,p.Y))continue;
                 float kind=roll.Unit();
                 var form=kind<.42f?Form.Fern:kind<.66f?Form.Grass:kind<.84f?Form.Straw:Form.Daisy;

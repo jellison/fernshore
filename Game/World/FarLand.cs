@@ -46,7 +46,7 @@ public partial class Coast
 
     static ShaderMaterial Dye(ShaderMaterial m)
     {
-        m.SetShaderParameter("tree_line",TreeLine);m.SetShaderParameter("snow_line",SnowLine);
+        m.SetShaderParameter("tree_line",TreeLine);m.SetShaderParameter("snow_line",SnowLine);if(Peaks is 'A' or 'D')m.SetShaderParameter("ledges",1f);
         m.SetShaderParameter("ranges",FarRange);
         return m;
     }
