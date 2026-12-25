@@ -15,6 +15,7 @@ uniform int level=0;
 uniform float tree_line=165.;
 uniform float snow_line=225.;
 uniform float ledges=0.;
+uniform bool grassy=false;
 float beyond(vec2 p){
     vec2 out_by=max(detailed.xy-p,p-detailed.zw);
     return max(out_by.x,out_by.y);
@@ -35,7 +36,7 @@ void vertex(){
 void fragment(){
     vec2 p=ground.xz;
     // The two overlap a little, but on a cliff the coarse one would cut through.
-    if(beyond(p)<mix(-16.,-.6,smoothstep(.30,.60,1.-normalize(smooth_up).y)))discard;
+    if(beyond(p)<mix(-16.,-.6,smoothstep(.10,.28,1.-min(normalize(smooth_up).y,abs(normalize(cross(dFdy(ground),dFdx(ground))).y)))))discard;
     vec3 eye=CAMERA_POSITION_WORLD-ground;
     float d=length(eye);
     vec3 dir=-eye/d;
@@ -46,7 +47,7 @@ void fragment(){
     // Folded facets, as on the painted ranges, over the finer shape.
     vec3 flat_up=normalize(cross(dFdy(ground),dFdx(ground)));
     if(flat_up.y<0.)flat_up=-flat_up;
-    vec3 up=normalize(mix(normalize(smooth_up),flat_up,.26));
+    vec3 up=normalize(mix(normalize(smooth_up),flat_up,.26*(1.-smoothstep(.18,.42,1.-normalize(smooth_up).y))));
     float steep=1.-up.y;
 
     vec3 sun=normalize(mix(vec3(-.80,.42,.12),vec3(-.80,.17,-.35),dusk));
@@ -68,7 +69,13 @@ void fragment(){
     stone=mix(stone,stone*stratum(seam(ground)),smoothstep(20.,70.,h));
     // Water has darkened the gullies.
     stone*=mix(.84,1.05,smoothstep(.30,.60,tone.r+.10*(streak.g-.5)));
-    float bare=smoothstep(.17,.27,steep+.16*(fine.g-.5)+.10*(broad.r-.5)+.11*smoothstep(tree_line*.8,snow_line,h));
+    float bare=smoothstep(.17,.27,steep+.16*(fine.g-.5)+.10*(broad.r-.5)+(grassy?0.:.11*smoothstep(tree_line*.8,snow_line,h)));
+    if(grassy){
+        // The same patches as nearby, as far as they can be made out.
+        grass=mix(grass,mix(meadow,vec3(.47,.50,.27),.35*smoothstep(150.,380.,h)),1.-trees);
+        vec3 mid=texture(strata,p*.031+.2).rgb;
+        bare=max(smoothstep(.17,.27,steep+.12*(fine.g-.5)),smoothstep(30.,80.,h)*.8*smoothstep(.562,.594,.52*mid.r+.30*broad.g+.18*fine.b));
+    }
     if(ledges>0.){
         // The cliffs are too fine for this mesh, so paint their ledges on.
         float at=h/19.+1.5*(broad.r-.5)+.7*(grove.r-.5)+.30*(fine.r-.5),f=fract(at);
@@ -84,11 +91,14 @@ void fragment(){
     vec3 grit=texture(strata,p*.13).rgb;
     float cold=(h-snow_line+38.*(broad.r-.5)+26.*(fine.r-.5)+14.*(grit.r-.5)-24.*(tone.r-.5))/46.;
     float hold=smoothstep(.52,.30,steep+.16*(fine.g-.5)+.10*(grit.g-.5)-.16*clamp(cold-.8,0.,1.));
-    c=mix(c,vec3(.93,.95,.965),smoothstep(-.10,.26,cold)*hold);
+    float snow=smoothstep(-.10,.26,cold)*hold;
+    if(grassy)snow=.9*smoothstep(400.,428.,h)*smoothstep(.42,.60,1.4*(.5-tone.r)+.75*max(0.,-dot(up.xz,vec2(-.888,-.46)))+.7*(fine.g-.5))*(1.-smoothstep(.10,.2,steep));
+    c=mix(c,vec3(.93,.95,.965),snow);
 
     vec3 shade=mix(vec3(.40,.50,.68),vec3(.32,.32,.52),dusk),glow=mix(vec3(1.24,1.11,.92),vec3(1.30,.80,.56),dusk);
     // Shaded rock close by is not as blue as rock far away. It meets the detailed tiles.
-    shade=mix(vec3(.60,.62,.66)*mix(vec3(1.),vec3(.8,.62,.8),dusk),shade,mix(1.,smoothstep(140.,800.,d),smoothstep(.2,.4,steep)));
+    shade=mix(vec3(.60,.62,.66)*mix(vec3(1.),vec3(.8,.62,.8),dusk),shade,mix(1.,smoothstep(140.,grassy?2200.:800.,d),smoothstep(.2,.4,steep)));
+    if(grassy)c*=mix(vec3(1.),vec3(1.06,1.03,.98),smoothstep(.2,.4,steep));
     c*=mix(shade,glow,day)*mix(.80,1.05,hollow);
     c+=vec3(.012,.022,.046)*(1.-day);
 

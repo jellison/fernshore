@@ -152,7 +152,7 @@ public sealed class Camp {
             if (part==null || !Unique(part.Id) || !Enum.IsDefined(part.Kind) ||
                 (part.Open && !SiteOf(part).Opens) ||
                 (part.Kind==Piece.Chest ? part.Items==null || !Expedition.ValidChest(part.Items) : part.Items!=null) ||
-                !float.IsFinite(part.Y) || part.Y<.35f || part.Y>64f) return false;
+                !float.IsFinite(part.Y) || part.Y<.35f || part.Y>Coast.Highest) return false;
             var site=SiteOf(part);
             if (!site.Xz.IsFinite() || !Inside(site.End(-1)) || !Inside(site.End(1)) ||
                 site!=Grid(site.Xz,site.Turned,site.Kind) ||

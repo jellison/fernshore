@@ -178,7 +178,7 @@ public partial class Flora
         bool Settle(Rock rock)
         {
             // The core of the rock is a cheap first test. Most tries end here.
-            if(!Inside(rock.Position,1.5f) || Blocked(rock.Position.X,rock.Position.Y,.2f*rock.Size+Passage))return false;
+            if(land.NearGreen(rock.Position,21) || !Inside(rock.Position,1.5f) || Blocked(rock.Position.X,rock.Position.Y,.2f*rock.Size+Passage))return false;
             var circles=Footprint(rock);
             foreach(var c in circles)
                 if(!Inside(new(c.X,c.Y),c.Z+Passage*.5f) || Blocked(c.X,c.Y,c.Z+Passage))return false;
@@ -321,7 +321,7 @@ public partial class Flora
             for(int i=0;i<count;i++)
             {
                 var p=item.Rock.Position+roll.Around(item.Rock.Reach*.86f,item.Rock.Reach*1.12f);
-                if(Coast.Mountainous && _height(p.X,p.Y)>Coast.SnowLine-24)continue;
+                if(Coast.Mountainous && !Coast.Grassy && _height(p.X,p.Y)>Coast.SnowLine-24)continue;
                 if(_height(p.X,p.Y)<1.5f || land.OnFace(p.X,p.Y))continue;
                 float kind=roll.Unit();
                 var form=kind<.42f?Form.Fern:kind<.66f?Form.Grass:kind<.84f?Form.Straw:Form.Daisy;

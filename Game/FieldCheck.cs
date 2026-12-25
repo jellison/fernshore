@@ -373,6 +373,7 @@ public partial class FieldCheck : Node
         folder = ProjectSettings.GlobalizePath(folder);
         System.IO.Directory.CreateDirectory(folder);
         if(OS.GetCmdlineUserArgs().Contains("--peaks-film")){await Game.PeaksFilm(folder);return;}
+        if(OS.GetCmdlineUserArgs().Contains("--peaks-census")){await Game.PeaksCensus();return;}
         if(OS.GetCmdlineUserArgs().Contains("--peaks-views")){await Game.PeaksViews(folder);return;}
         Game.ShowHud = true;
         if(OS.GetCmdlineUserArgs().Contains("--forage")){await Game.ForageStudy(folder);return;}

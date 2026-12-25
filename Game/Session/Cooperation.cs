@@ -181,7 +181,7 @@ public partial class Expedition
                 if(change.Revision!=Revision+1)throw new InvalidDataException("Out-of-sequence edit");
                 if(change.Field!=null && CoastKit.ValidField(change.Field,Land.Continental)) ReceiveField(change.Field);
                 else if(change.Camp!=null && change.Camp.Survival==Survival && change.Camp.StackId==Stock.StackId)RestoreCamp(change.Camp);
-                else if(change.Brush is {} b && Land.OnMap(b.X,b.Z)&&b.Height is >=.5f and <=64)ShapeLand(b);
+                else if(change.Brush is {} b && Land.OnMap(b.X,b.Z)&&b.Height>=.5f && b.Height<=Coast.Highest)ShapeLand(b);
                 else throw new InvalidDataException();
                 Revision=change.Revision;
                 break;

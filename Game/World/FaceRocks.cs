@@ -281,7 +281,7 @@ public partial class Flora
             var p=cell+new Vector2(roll.In(-.5f,.5f),roll.In(-.5f,.5f));
             float chance=roll.Unit(),kind=roll.Unit(),size=roll.In(.75f,1.35f),turn=roll.In(0,Tau);
             float hold=land.TurfAt(p.X,p.Y);
-            if(Coast.Mountainous && _height(p.X,p.Y)>Coast.SnowLine-24)continue;
+            if(Coast.Mountainous && !Coast.Grassy && _height(p.X,p.Y)>Coast.SnowLine-24)continue;
             if(hold<.5f+.12f*chance || Blocked(p.X,p.Y,-.15f))continue;
             var form=kind<.70f?Form.Grass:kind<.84f?Form.Straw:kind<.95f?Form.Fern:Form.Daisy;
             var rise=land.Rise(p);

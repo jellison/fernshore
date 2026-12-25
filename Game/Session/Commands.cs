@@ -135,7 +135,7 @@ public partial class Expedition
                 string blocked=Stock.CanLevel(point,BrushRadius);
                 if(blocked!=null)return blocked;
                 float height=Land.Height(point.X,point.Y);
-                if(op.Height is float h && (!float.IsFinite(h)||h<.5f||h>64||Math.Abs(h-height)>3f))return "Choose a nearer height";
+                if(op.Height is float h && (!float.IsFinite(h)||h<.5f||h>Coast.Highest||Math.Abs(h-height)>3f))return "Choose a nearer height";
                 var brush=new Stroke(point.X,point.Y,op.Height??height);
                 ShapeLand(brush);Changed(brush);return null;
             case "mount":return MountAnimal(u,op.Id);

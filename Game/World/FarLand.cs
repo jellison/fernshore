@@ -46,7 +46,7 @@ public partial class Coast
 
     static ShaderMaterial Dye(ShaderMaterial m)
     {
-        m.SetShaderParameter("tree_line",TreeLine);m.SetShaderParameter("snow_line",SnowLine);if(Peaks is 'A' or 'D')m.SetShaderParameter("ledges",1f);
+        m.SetShaderParameter("tree_line",TreeLine);m.SetShaderParameter("snow_line",SnowLine);m.SetShaderParameter("grassy",Grassy);if(Peaks is 'A' or 'D')m.SetShaderParameter("ledges",1f);
         m.SetShaderParameter("ranges",FarRange);
         return m;
     }
@@ -158,12 +158,21 @@ public partial class Coast
             }
             float mean=(fine[m-3]+fine[m+3]+fine[m-3*side]+fine[m+3*side])*.25f;
             var slope=new Vector2(fine[m+1]-fine[m-1],fine[m+side]-fine[m-side])/(2*half);
+            if(slope.LengthSquared()>.3f)
+            {
+                // A wall that runs across the lattice comes out as a staircase. Shade
+                // it by the wall and not by its steps.
+                Vector2 wide=default;
+                for(int t=-2;t<=2;t++)wide+=new Vector2(fine[m+2+t*side]-fine[m-2+t*side],fine[m+2*side+t]-fine[m-2*side+t])/(20*half);
+                slope=slope.Lerp(wide,Ease(.55f,1.1f,wide.Length()));
+            }
             int px=left+i*s,pz=top+j*s;
             made.Heights[n]=h;made.Slopes[n]=slope;
             made.Points[n]=new(px,h,pz);
             made.Normals[n]=new Vector3(-slope.X,1,-slope.Y).Normalized();
             // Hollow or crest, and how thick the wood stands here.
-            made.Tones[n]=new(Math.Clamp(.5f+(here-mean)/(s*1.6f),0,1),Math.Clamp(.5f+.5f*FarFlora.Cover(px,pz),0,1),0,1);
+            float even=1-Ease(.6f,1.2f,slope.Length());
+            made.Tones[n]=new(Math.Clamp(.5f+even*(here-mean)/(s*1.6f),0,1),Math.Clamp(.5f+.5f*FarFlora.Cover(px,pz),0,1),0,1);
             made.Bend[n]=new(h,0);
             made.BendSlope[n]=slope;
             made.High=Math.Max(made.High,h);

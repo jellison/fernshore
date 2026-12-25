@@ -18,7 +18,7 @@ public partial class Coast
     public Dictionary<long,float> CaptureEdits() => new(_edits);
 
     // The natural coast and its surrounding sea floor fit inside ±64 m.
-    private static bool ValidHeight(float h) => float.IsFinite(h) && MathF.Abs(h) <= 64f;
+    private static bool ValidHeight(float h) => float.IsFinite(h) && MathF.Abs(h) <= Highest;
 
     public static bool ValidEdits(Dictionary<long,float> edits,bool continental=false)
     {

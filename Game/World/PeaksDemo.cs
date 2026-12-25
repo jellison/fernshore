@@ -13,6 +13,11 @@ public partial class Coast
     internal static readonly bool Stepped=Peaks=='E',Crags=Look=="E1";
     internal static bool Mountainous=>Peaks!='\0';
     // Where trees give out and where snow settles.
+    // Look E2: grass all the way up, and building at any height.
+    internal static readonly bool Grassy=Look=="E2";
+    internal static readonly float Highest=Grassy?900:64;
+    internal bool IsGround(GeometryInstance3D node)=>node.MaterialOverride==_ground;
+    internal void Census(bool old){_ground.SetShaderParameter("census",true);_ground.SetShaderParameter("grassy",!old);}
     internal static float TreeLine=>Peaks switch{'A'=>215,'B'=>165,'D'=>195,'E'=>200,_=>150};
     internal static float SnowLine=>Peaks switch{'A'=>262,'B'=>225,'D'=>262,'E'=>392,_=>300};
 

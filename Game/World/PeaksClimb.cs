@@ -208,7 +208,9 @@ public partial class Coast
             if(a<-60 || a>p.Long+90 || b>p.Half+90)return;
             // Lower ground along the foot of the walls, so that they stand clear.
             float up=Math.Clamp(a/(p.Long-70),0,1);
-            if(a>0 && a<p.Long && b<p.Half)back=Max(back,Mix(p.From,p.Top,up));
+            // One head to a summit. The rest of its back stays clearly below it.
+            float top=Grassy && (p.Id&1)==1?p.Top-95*(b/p.Half)*(b/p.Half):p.Top;
+            if(a>0 && a<p.Long && b<p.Half)back=Max(back,Mix(p.From,top,up));
             else if(a>.25f*p.Long)land=Min(land,p.From+4);
         });
         land=Max(land,back);
@@ -308,6 +310,7 @@ public partial class Coast
         return Math.Clamp(.485f*Sqrt((a.X-b.X)*(a.X-b.X)+(a.Z-b.Z)*(a.Z-b.Z)),24,h>60?43:KeptClimb);
     }
 
+    internal float GroundAndWay(int x,int z,out bool way)=>NaturalVertex(x,z,out way);
     internal string Summits(int reach)
     {
         var memo=Climbing();var text="";
@@ -321,6 +324,7 @@ public partial class Coast
                 if(d.Dot(p.Along)<0 || d.Dot(p.Along)>p.Long || Abs(d.Dot(p.Along.Orthogonal()))>p.Half)continue;
                 float h=ClimbCorner(memo,a,b).Height;if(h>most){most=h;at=new(c.X,c.Z);}
             }
+            if(Grassy){var g=GreenOf(p);text+=g.Y<0?"\n   no green":$"\n   green at ({g.X:0},{g.Z:0}) {g.Y:0} m";}
             text+=$"\n   summit ({s.At.X:0},{s.At.Y:0}) room {s.Room:0} along ({p.Along.X:0.0},{p.Along.Y:0.0}) from {p.From:0} meant {p.Top:0} got {most:0} at ({at.X:0},{at.Y:0})";
         }
         return text;
@@ -438,6 +442,99 @@ public partial class Coast
         return level+strength*.93f*(low+rise*t-level);
     }
 
+    // The top of a summit is a green a camp fits on: nearly level, with a ragged edge.
+    // The way comes up its back, so it lies a little toward the head.
+    private readonly ConcurrentDictionary<int,Vector3> _greens=new();
+    [ThreadStatic] private static bool _surveying;
+    private const float GreenHalf=22;
+    private Vector3 GreenOf(Prow p)
+    {
+        if(_greens.TryGetValue(p.Id,out var made))return made;
+        var memo=Climbing();
+        var head=p.Tail+p.Along*(p.Long-70);
+        Bend(head.X,head.Y,out var wx,out var wz);
+        const float wider=Spacing/Pace;
+        int i=(int)Floor((wx*_bz-wz*_bx)*_inverse*wider),j=(int)Floor((wz*_ax-wx*_az)*_inverse*wider);
+        float most=-1e9f;Vector2 at=default;
+        for(int b=-6;b<=7;b++)for(int a=-6;a<=7;a++)
+        {
+            var c=ClimbCoast(memo,i+a,j+b);var d=new Vector2(c.X,c.Z)-p.Tail;
+            float along=d.Dot(p.Along);
+            if(along<0 || along>p.Long || Abs(d.Dot(p.Along.Orthogonal()))>p.Half)continue;
+            float h=ClimbCorner(memo,i+a,j+b).Height+.01f*along;
+            if(h>most){most=h;at=new(c.X,c.Z);}
+        }
+        made=new(0,-1e9f,0);
+        if(most>-1e8f)
+        {
+            _surveying=true;
+            try
+            {
+                float level=NaturalVertex((int)at.X,(int)at.Y,out _,9)+.6f;
+                // Not every head has room beside its ways. Then it stays as it is.
+                foreach(int ahead in new[]{13,20,6,28,-2})
+                {
+                    var g=new Vector3(at.X+p.Along.X*ahead,level,at.Y+p.Along.Y*ahead);
+                    if(!Fits(g))continue;
+                    made=g;break;
+                }
+            }
+            finally{_surveying=false;}
+        }
+        return _greens.GetOrAdd(p.Id,made);
+    }
+    private float ShareOf(Vector3 g,float x,float z)
+    {
+        float away=Sqrt((x-g.X)*(x-g.X)+(z-g.Z)*(z-g.Z))+3.2f*Noise(x/15f+7,z/15f);
+        return 1-Ease(GreenHalf,GreenHalf+12,away);
+    }
+    // Whether every way that meets the green can still be walked.
+    private bool Fits(Vector3 g)
+    {
+        const int step=2,half=40,side=half/step*2+1;
+        var h=new float[side,side];var way=new bool[side,side];
+        for(int j=0;j<side;j++)for(int i=0;i<side;i++)
+        {
+            int x=(int)g.X-half+i*step,z=(int)g.Z-half+j*step;
+            float was=NaturalVertex(x,z,out way[i,j]);
+            h[i,j]=Mix(was,g.Y,ShareOf(g,x,z));
+        }
+        int bad=0;
+        for(int j=1;j<side-1;j++)for(int i=1;i<side-1;i++)
+        {
+            if(!way[i,j])continue;
+            float a=(h[i+1,j]-h[i-1,j])/(2*step),b=(h[i,j+1]-h[i,j-1])/(2*step);
+            if(a*a+b*b>.72f*.72f)bad++;
+        }
+        return bad<=2;
+    }
+    // How much of the ground here belongs to a green, and how high that lies.
+    private float Green(float x,float z,out float height)
+    {
+        float share=0,level=0;height=0;
+        if(!Grassy || _surveying)return 0;
+        int gi=(int)Floor(x/SummitGrid),gj=(int)Floor(z/SummitGrid);
+        for(int b=gj-1;b<=gj+1;b++)for(int a=gi-1;a<=gi+1;a++)
+        {
+            if(ProwIn(a,b,0) is not {} p)continue;
+            var d=new Vector2(x,z)-p.Tail;
+            if(d.Dot(p.Along)<-60 || d.Dot(p.Along)>p.Long+60 || Abs(d.Dot(p.Along.Orthogonal()))>p.Half+60)continue;
+            var g=GreenOf(p);
+            float s=ShareOf(g,x,z);
+            if(s>share && g.Y>0){share=s;level=g.Y;}
+        }
+        height=level+.45f*Noise(x/17f+3,z/17f)+.16f*Noise(x/5.3f,z/5.3f+9);
+        return share;
+    }
+    internal bool NearGreen(Vector2 at,float reach)
+    {
+        if(!Grassy)return false;
+        int gi=(int)Floor(at.X/SummitGrid),gj=(int)Floor(at.Y/SummitGrid);
+        for(int b=gj-1;b<=gj+1;b++)for(int a=gi-1;a<=gi+1;a++)
+            if(ProwIn(a,b,0) is {} p && Abs((at-p.Tail).Dot(p.Along.Orthogonal()))<p.Half+60 && GreenOf(p) is var g && at.DistanceTo(new(g.X,g.Z))<reach)return true;
+        return false;
+    }
+
     private float ClimbLand(int x,int z,float inland,float distance,float finest,out bool path)
     {
         path=false;
@@ -467,6 +564,8 @@ public partial class Coast
         height+=mw*(15*Swell(x/540f+11,z/540f)+5*Swell(x/190f-3,z/190f));
         float crag=Crags?CragAt(x,z,finest):0;
         if(finest<9)height+=mw*Ground(x,z,aside,flat,1-Ease(-70,-40,crag-height),finest);
+        float green=Green(x,z,out float level);
+        if(green>0)height=Mix(height,level,green);
         if(crag>height)
         {
             // Straight up from the foot, so that nobody mistakes it for a slope.

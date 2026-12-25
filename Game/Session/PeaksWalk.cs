@@ -17,6 +17,37 @@ public partial class Expedition
         int left=(int)Setting("PEAKS_LEFT",-26)*32,top=(int)Setting("PEAKS_TOP",-10)*32,across=(int)Setting("PEAKS_WIDE",136),down=(int)Setting("PEAKS_DEEP",122);
         int wide=across*32,deep=down*32,total=wide*deep;
         float body=Setting("PEAKS_BODY",1.16f);
+        // PEAKS_GRID is x,z,half,step. Heights in metres.
+        if(OS.GetEnvironment("PEAKS_GRID") is {Length:>0} grid)
+        {
+            var g=grid.Split(',').Select(int.Parse).ToArray();
+            for(int z=g[1]-g[2];z<=g[1]+g[2];z+=g[3])
+                GD.Print("GRID "+z+": "+string.Join(" ",Enumerable.Range(0,2*g[2]/g[3]+1).Select(n=>{float h=Land.GroundAndWay(g[0]-g[2]+n*g[3],z,out bool way);return $"{h:0}"+(way?"*":"");})));
+            return;
+        }
+        // PEAKS_HIGHER is x,z,reach,least. Every height of that much or more within reach,
+        // and whether an eye at x,z has a clear line to it.
+        if(OS.GetEnvironment("PEAKS_HIGHER") is {Length:>0} higher)
+        {
+            var g=higher.Split(',').Select(int.Parse).ToArray();const int step=16;int side=2*g[2]/step+1;
+            var high=new float[side*side];
+            Parallel.For(0,side,j=>{for(int i=0;i<side;i++)high[j*side+i]=Land.GroundAndWay(g[0]-g[2]+i*step,g[1]-g[2]+j*step,out _);});
+            float eye=Land.GroundAndWay(g[0],g[1],out _)+1.65f;var told=new List<Vector2>();
+            foreach(int n in Enumerable.Range(0,high.Length).Where(n=>high[n]>=g[3]).OrderByDescending(n=>high[n]))
+            {
+                var at=new Vector2(g[0]-g[2]+n%side*step,g[1]-g[2]+n/side*step);
+                if(told.Any(t=>t.DistanceTo(at)<260))continue;
+                told.Add(at);var from=new Vector2(g[0],g[1]);float far=from.DistanceTo(at);bool clear=true;
+                for(float d=30;d<far-40 && clear;d+=12)
+                {
+                    var q=from.Lerp(at,d/far);
+                    clear=Land.GroundAndWay((int)q.X,(int)q.Y,out _)<Mathf.Lerp(eye,high[n]+1,d/far);
+                }
+                GD.Print($"HIGHER {high[n]:0.0} m at ({at.X},{at.Y}), {far:0} m away, {(clear?"in view":"hidden")}");
+            }
+            GD.Print($"HIGHER done, {told.Count} heights of {g[3]} m or more, eye at {eye:0.0} m, {clock.ElapsedMilliseconds} ms");
+            return;
+        }
         bool solids=OS.GetEnvironment("PEAKS_BARE")=="";
         var y=new float[total];var kind=new byte[total]; // 1 water, 2 face, 4 solid, 8 way, 16 too near
         // The ground, a tile at a time, exactly as it is built.
@@ -115,9 +146,9 @@ public partial class Expedition
         GD.Print($"WALK highest ground {Spot(peak)}, {(part[peak]==1?"reachable":"not reachable")}");
         foreach(var (lo,hi) in new[]{(-9f,35f),(35f,100f),(100f,200f),(200f,300f),(300f,400f),(400f,900f)})
         {
-            long room=0,got=0;for(int n=0;n<total;n++)if(y[n]>=lo && y[n]<hi && Open(n)){room++;if(part[n]==1)got++;}
+            long room=0,got=0,trod=0;for(int n=0;n<total;n++)if(y[n]>=lo && y[n]<hi && Open(n)){room++;if((kind[n]&8)!=0)trod++;if(part[n]==1)got++;}
             var cut=parts.Skip(2).Where(p=>p.Size>=60 && p.High>=lo && p.High<hi).ToList();
-            GD.Print($"WALK {lo:0} to {hi:0} m: {room} m2 of standing room, {100.0*got/Math.Max(1,room):0.00} % reached, {cut.Count} ledges of 60 m2 or more cut off, {cut.Sum(p=>p.Size)} m2");
+            GD.Print($"WALK {lo:0} to {hi:0} m: {room} m2 of standing room, {100.0*got/Math.Max(1,room):0.00} % reached, {100.0*trod/Math.Max(1,room):0.0} % on a way, {cut.Count} ledges of 60 m2 or more cut off, {cut.Sum(p=>p.Size)} m2");
         }
         // Ledges: separate only where the ways between levels are taken out.
         var band=new int[total];int ledges=0,met=0,large=0,largeMet=0;

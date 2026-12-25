@@ -26,12 +26,13 @@ public partial class Flora
             var p=corner+new Vector2(a+roll.In(0,pitch),b+roll.In(0,pitch));
             float luck=roll.Unit(),kind=roll.Unit(),size=roll.In(.7f,1.35f),turn=roll.In(0,Tau);
             if(p.X>=corner.X+Coast.Tile || p.Y>=corner.Y+Coast.Tile)continue;
-            float y=land.Height(p.X,p.Y),high=Ease(45,120,y)*(1-.82f*Ease(Coast.SnowLine-45,Coast.SnowLine+30,y));
+            float y=land.Height(p.X,p.Y),high=Ease(45,120,y)*(1-(Coast.Grassy?0:.82f)*Ease(Coast.SnowLine-45,Coast.SnowLine+30,y));
             if(high<=0 || land.OnFace(p.X,p.Y) || Blocked(p.X,p.Y,-.1f))continue;
             float heath=_grove.Density(p.X*1.9f+31,p.Y*1.9f),moss=_grove.Density(p.Y*2.6f-17,p.X*2.6f);
             float chance=.05f+.52f*Ease(.12f,.8f,heath)+.20f*Ease(.2f,.9f,moss);
             if(land.IsPath((int)Floor(p.X),(int)Floor(p.Y)))chance*=.16f;
             if(luck>chance*high)continue;
+            if(Coast.Grassy && kind>.40f && kind<.90f)kind=.95f; // Mostly grass.
             var form=heath>.35f && kind<.62f?Form.Heather:moss>.3f && kind<.80f?Form.Cushion:kind<.90f?Form.Straw:kind<.965f?Form.Grass:Form.Shrub;
             Place(form,p.X,p.Y,form==Form.Shrub?size*.62f:form==Form.Cushion?size*1.15f:size,angle:turn);
         }
@@ -52,7 +53,7 @@ public partial class Flora
             Loose(land,at,kind<.45f?RockKind.Cobble:RockKind.Stone,(kind<.45f?.30f+.72f*size*size:.13f+.36f*size)*(1.15f-.5f*out_),yaw,n);
         }
         // Beds of broken stone out on the ledges.
-        for(int bed=0;bed<7;bed++)
+        for(int bed=0;bed<(Coast.Grassy?3:7);bed++)
         {
             var middle=corner+new Vector2(roll.In(0,Coast.Tile),roll.In(0,Coast.Tile));
             bool stony=roll.Unit()<.30f+.5f*_outcrop.Density(middle.X*1.3f,middle.Y*1.3f);

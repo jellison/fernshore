@@ -110,6 +110,7 @@ public partial class Coast
 
         // Long stretches with broad edges. The steepest ground within a few metres
         // decides, so that a bank is grassy from its foot to its rim.
+        public bool NearGreen(Vector2 at,float reach)=>_land.NearGreen(at,reach);
         public void GrowTurf()
         {
             Turf=new Vector2[(Tile+1)*(Tile+1)];

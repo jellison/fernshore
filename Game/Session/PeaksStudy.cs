@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -71,7 +72,7 @@ public partial class Expedition
     internal async System.Threading.Tasks.Task PeaksViews(string folder)
     {
         RenderingServer.RenderLoopEnabled=false;
-        Rebuild((int)Setting("PEAKS_SEED",11209),true,"Peaks");
+        Rebuild((int)Setting("PEAKS_SEED",11209),true,"Peaks");OpenCamp();
         SetPause(true);Hud.Visible=false;
         LoadMosscrest();
         foreach(var text in OS.GetEnvironment("PEAKS_VIEWS").Split(';',StringSplitOptions.RemoveEmptyEntries))
@@ -141,7 +142,7 @@ public partial class Expedition
     internal async System.Threading.Tasks.Task PeaksFilm(string folder)
     {
         RenderingServer.RenderLoopEnabled=false;
-        Rebuild((int)Setting("PEAKS_SEED",11209),true,"Peaks");
+        Rebuild((int)Setting("PEAKS_SEED",11209),true,"Peaks");OpenCamp();
         SetPause(true);Hud.Visible=false;
         var way=OS.GetEnvironment("PEAKS_PATH").Split(';').Select(t=>{var q=t.Split(',').Select(float.Parse).ToArray();return new Vector2(q[0],q[1]);}).ToArray();
         var look=OS.GetEnvironment("PEAKS_LOOK").Split(',').Select(float.Parse).ToArray();
@@ -205,7 +206,7 @@ public partial class Expedition
     {
         bool film=DisplayServer.GetName()!="headless";
         if(film)RenderingServer.RenderLoopEnabled=false;
-        Rebuild((int)Setting("PEAKS_SEED",11209),true,"Peaks");
+        Rebuild((int)Setting("PEAKS_SEED",11209),true,"Peaks");OpenCamp();
         var way=System.IO.File.ReadAllText(OS.GetEnvironment("PEAKS_ROUTE")).Split(';').Select(t=>{var q=t.Split(',').Select(float.Parse).ToArray();return new Vector2(q[0],q[1]);}).ToArray();
         int next=(int)(Setting("PEAKS_FROM",0)/4.6f),first=next,last=Math.Min(way.Length-1,(int)(Setting("PEAKS_TO",99999)/4.6f));
         var look=(OS.GetEnvironment("PEAKS_LOOK") is {Length:>0} l?l:"0,0,2").Split(',').Select(float.Parse).ToArray();
@@ -253,6 +254,60 @@ public partial class Expedition
         }
         Input.ActionRelease("walk_w");Input.ActionRelease("run");
         GD.Print($"HIKE {way[first]} to {way[last]}: {walked:0} m walked in {Seconds-began:0} s, up to {most:0} m, set down {stuck} times, held up {held} times, stands at {Walker.Position}");
+        RenderingServer.RenderLoopEnabled=true;
+    }
+
+    // What the ground material draws, seen from straight above with everything else
+    // hidden. PEAKS_OLD_GROUND=1 measures the material from before the grass.
+    internal async System.Threading.Tasks.Task PeaksCensus()
+    {
+        RenderingServer.RenderLoopEnabled=false;
+        Rebuild(11209,true,"Peaks");SetPause(true);Hud.Visible=false;
+        bool old=OS.GetEnvironment("PEAKS_OLD_GROUND")!="";
+        Land.Census(old);
+        int[] tops={35,100,200,300,400,900};
+        var seen=new long[tops.Length,3];var spots=new int[tops.Length];
+        var random=new Random(7);
+        int each=(int)Setting("PEAKS_EACH",14);
+        Camera.Projection=Camera3D.ProjectionType.Orthogonal;Camera.Size=90;
+        var where=new List<Vector2>();
+        for(int tries=0;tries<20000 && spots.Any(n=>n<each);tries++)
+        {
+            var p=new Vector2(random.Next(-700,3300),random.Next(-300,3000));
+            float y=Land.Height(p.X,p.Y);
+            if(y<4)continue;
+            int band=Array.FindIndex(tops,t=>y<t);
+            if(spots[band]>=each || where.Any(q=>q.DistanceTo(p)<95))continue;
+            spots[band]++;where.Add(p);
+        }
+        foreach(var at in where)
+        {
+            Walker.Position=Surface(at,.04f);StreamWorld(true);
+            traveler.Visible=false;
+            foreach(var node in island.FindChildren("*","GeometryInstance3D",true,false).Cast<GeometryInstance3D>())
+                node.Visible=Land.IsGround(node);
+            Camera.Position=new(at.X,Walker.Position.Y+400,at.Y);Camera.Rotation=new(-Mathf.Pi/2,0,0);Camera.Far=1200;
+            RenderingServer.RenderLoopEnabled=true;
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            using var image=GetViewport().GetTexture().GetImage();
+            RenderingServer.RenderLoopEnabled=false;
+            int wide=image.GetWidth(),tall=image.GetHeight();float metre=90f/tall;
+            if(at==where[0])image.SavePng(OS.GetEnvironment("FERNSHORE_SHOTS")+(old?"/census-old.png":"/census.png"));
+            for(int j=1;j<tall;j+=3)for(int i=(wide-tall)/2;i<(wide+tall)/2;i+=3)
+            {
+                float y=Land.Height(at.X+(i-wide*.5f)*metre,at.Y+(j-tall*.5f)*metre);
+                if(y<2)continue;
+                var c=image.GetPixel(i,j);float top=Mathf.Max(c.R,Mathf.Max(c.G,c.B));
+                if(top<.3f)continue;
+                seen[Array.FindIndex(tops,t=>y<t),c.G>=top?0:c.R>=top?1:2]++;
+            }
+        }
+        for(int b=0;b<tops.Length;b++)
+        {
+            double all=Math.Max(1,seen[b,0]+seen[b,1]+seen[b,2]);
+            GD.Print($"CENSUS {(old?"before":"after")} {(b==0?2:tops[b-1])} to {tops[b]} m: grass {100*seen[b,0]/all:0.0} %, bare {100*seen[b,1]/all:0.0} %, snow {100*seen[b,2]/all:0.0} %  ({all:0} samples, {spots[b]} squares of 90 m)");
+        }
         RenderingServer.RenderLoopEnabled=true;
     }
 }
