@@ -26,6 +26,76 @@ public partial class Expedition
             return;
         }
         if(OS.GetEnvironment("PEAKS_RAMPS")!=""){foreach(var told in Land.RampReport().Split('\n'))GD.Print("RAMPS "+told);return;}
+        // PEAKS_SAME: the same ground reached from different sides. Every round starts with
+        // nothing worked out, so a different tile asks for the ramps first each time.
+        if(OS.GetEnvironment("PEAKS_SAME")!="")
+        {
+            const int size=28;var middle=new Vector2I(24,36);
+            var all=(from z in Enumerable.Range(0,size) from x in Enumerable.Range(0,size) select new Vector2I(middle.X-size/2+x,middle.Y-size/2+z)).ToArray();
+            var rounds=new (string Name,Vector2I[] Order,bool Together)[]{
+                ("from the west",all.OrderBy(k=>k.X).ThenBy(k=>k.Y).ToArray(),false),
+                ("from the east",all.OrderByDescending(k=>k.X).ThenByDescending(k=>k.Y).ToArray(),false),
+                ("from the north",all.OrderBy(k=>k.Y).ThenByDescending(k=>k.X).ToArray(),false),
+                ("from the south",all.OrderByDescending(k=>k.Y).ThenBy(k=>k.X).ToArray(),false),
+                ("dropped on the summit",all.OrderBy(k=>(k-middle).LengthSquared()).ThenBy(k=>k.X).ThenBy(k=>k.Y).ToArray(),false),
+                ("in no order, on all cores",all.OrderBy(k=>k.X*7919%101+k.Y*104729%97).ToArray(),true),
+                ("a far land first, then from the west",all.OrderBy(k=>k.X).ThenBy(k=>k.Y).ToArray(),false)};
+            ulong[] known=null;string ramps=null;
+            foreach(var (name,order,together) in rounds)
+            {
+                Rebuild(seed,true,"Peaks");
+                if(name.StartsWith("a far"))for(int n=0;n<9;n++)_=new Coast.Survey(Land,new(150+n,20));
+                var made=new Dictionary<Vector2I,ulong>();int solid=0;
+                ulong Make(Vector2I key)
+                {
+                    ulong print=14695981039346656037;var land=new Coast.Survey(Land,key);
+                    void Add(uint v)=>print=(print^v)*1099511628211;
+                    for(int z=0;z<=32;z++)for(int x=0;x<=32;x++)
+                    {
+                        Add((uint)BitConverter.SingleToInt32Bits(land[key.X*32+x,key.Y*32+z]));
+                        Add(land.IsPath(key.X*32+x,key.Y*32+z)?1u:0);
+                    }
+                    var stand=Trees.SolidsIn(key,seed,land);System.Threading.Interlocked.Add(ref solid,stand.Count);
+                    foreach(var o in stand){Add((uint)BitConverter.SingleToInt32Bits(o.X));Add((uint)BitConverter.SingleToInt32Bits(o.Y));Add((uint)BitConverter.SingleToInt32Bits(o.Z));}
+                    return print;
+                }
+                if(together)Parallel.ForEach(order,key=>{ulong print=Make(key);lock(made)made[key]=print;});
+                else foreach(var key in order)made[key]=Make(key);
+                var prints=all.Select(k=>made[k]).ToArray();known??=prints;ramps??=Land.RampPrint();
+                GD.Print($"SAME {name}: {prints.Where((v,n)=>v==known[n]).Count()} of {prints.Length} tiles the same, {solid} trees and rocks, ramps {(ramps==Land.RampPrint()?"the same":"DIFFERENT")}");
+            }
+            return;
+        }
+        // PEAKS_MAP is x,z,wide,deep,metres a point. The ground from above with its ramps:
+        // orange for the first to an area, blue for a second.
+        if(OS.GetEnvironment("PEAKS_MAP") is {Length:>0} plan)
+        {
+            var g=plan.Split(',').Select(float.Parse).ToArray();int w=(int)(g[2]/g[4]),h=(int)(g[3]/g[4]);
+            var high=new float[(w+1)*(h+1)];
+            Parallel.For(0,h+1,j=>{for(int i=0;i<=w;i++)high[j*(w+1)+i]=Land.GroundAndWay((int)(g[0]+i*g[4]),(int)(g[1]+j*g[4]),out _);});
+            using var sheet=Image.CreateEmpty(w,h,false,Image.Format.Rgb8);
+            for(int j=0;j<h;j++)for(int i=0;i<w;i++)
+            {
+                int n=j*(w+1)+i;float tall=high[n],dx=(high[n+1]-tall)/g[4],dz=(high[n+w+1]-tall)/g[4],steep=MathF.Sqrt(dx*dx+dz*dz);
+                var c=tall<0?new Color(.35f,.5f,.62f):new Color(.50f,.60f,.42f).Lerp(new Color(.86f,.86f,.76f),Math.Clamp(tall/450,0,1));
+                if(tall>=0 && steep>Coast.Climbable)c=new Color(.23f,.22f,.23f);
+                float lit=tall<0?1:Math.Clamp(1+.5f*(dx+dz),.6f,1.3f);
+                sheet.SetPixel(i,j,new(c.R*lit,c.G*lit,c.B*lit));
+            }
+            int count=0;
+            foreach(var (from,to,_,second,_) in Land.Ramps(!Coast.Sparse))
+            {
+                count++;var c=second?new Color(.15f,.45f,1):new Color(1,.42f,.05f);
+                float far=from.DistanceTo(to);int thick=Math.Max(1,(int)(6.5f/g[4]));
+                for(float d=0;d<=far;d+=g[4]*.5f)
+                {
+                    var q=from.Lerp(to,d/far);int x=(int)((q.X-g[0])/g[4]),z=(int)((q.Y-g[1])/g[4]);
+                    for(int b=-thick;b<=thick;b++)for(int a=-thick;a<=thick;a++)if(a*a+b*b<=thick*thick+1 && x+a>=0 && z+b>=0 && x+a<w && z+b<h)sheet.SetPixel(x+a,z+b,c);
+                }
+            }
+            sheet.SavePng(Path.Combine(folder,$"plan-{(Coast.Sparse?"after":"before")}.png"));GD.Print($"MAP {count} ramps");
+            return;
+        }
         // PEAKS_COST: a fingerprint of the ground, and what a tile costs on one thread.
         if(OS.GetEnvironment("PEAKS_COST")!="")
         {
@@ -172,6 +242,17 @@ public partial class Expedition
             }
             GD.Print($"WALK probe: {sound} sound, {lost.Count} broken");foreach(var bad in lost)GD.Print("WALK probe "+bad);
         }
+        // PEAKS_LEAK closes every ramp, to see what else leads up.
+        if(OS.GetEnvironment("PEAKS_LEAK")!="")
+            foreach(var (from,to,_,_,_) in Land.Ramps(false))
+            {
+                var mid=(from+to)*.5f;float half=from.DistanceTo(to)*.5f-1;
+                for(int n=0,z=(int)(mid.Y-half-15);z<=mid.Y+half+15;z++)for(int x=(int)(mid.X-half-15);x<=mid.X+half+15;x++)
+                {
+                    n=(z-top)*wide+x-left;var q=new Vector2(x,z);float along=Math.Clamp((q-from).Dot((to-from).Normalized()),0,2*half+2);
+                    if(n>=0 && n<total && q.DistanceTo(from+(to-from).Normalized()*along)<13)tight[n]|=4;
+                }
+            }
         int start=((int)Land.Landing.Y-top)*wide+(int)Land.Landing.X-left;
         for(int d=1;!Open(start) && d<40;d++)start+=d%2==0?d:-d;
         var part=new int[total];
@@ -197,6 +278,8 @@ public partial class Expedition
         string Spot(int n)=>$"({left+n%wide},{top+n/wide}) {y[n]:0} m";
         GD.Print($"WALK from {Spot(start)}: reached {parts[1].Size} m2, highest reachable {Spot(parts[1].At)}");
         int peak=0;for(int n=0;n<total;n++)if(home[n] && y[n]>y[peak])peak=n;
+        if(OS.GetEnvironment("PEAKS_LEAK")!="")
+            foreach(var told in Land.Leaks(at=>{int n=((int)at.Y-top)*wide+(int)at.X-left;return Open(n)?part[n]:0;}).Split('\n'))GD.Print("WALK leak "+told);
         if(OS.GetEnvironment("PEAKS_PROBE")!="")
             foreach(var told in Land.Missed(at=>{
                 for(int j=-8;j<=8;j++)for(int i=-8;i<=8;i++)

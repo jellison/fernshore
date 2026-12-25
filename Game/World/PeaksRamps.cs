@@ -246,7 +246,7 @@ public partial class Coast
             for(int turn=0;;turn++)
             {
                 Choose();Lay();
-                if(turn==Tries || !Reject())break;
+                if(!Sparse || turn==Tries || !Reject())break;
                 Again++;
                 for(int n=0;n<at.Length;n++){_at[n]=at[n];_lattice[n]=lattice[n];}
                 _ramps.Clear();_cells.Clear();_flat.Clear();_hollows.Clear();_left_out.Clear();After.Clear();Stretches.Clear();
@@ -561,6 +561,17 @@ public partial class Coast
             var v=all.Order().ToArray();if(v.Length==0)return "none";
             return $"n {v.Length}, least {v[0]:0}, median {v[v.Length/2]:0}, 90% {v[(int)(.9f*(v.Length-1))]:0}, most {v[^1]:0}";
         }
+        // Areas that hang together without the ramps, given which patch of open ground a spot is in.
+        public string Leaks(Func<Vector2,int> patch)
+        {
+            var text=new StringBuilder();int count=0;
+            foreach(var g in Enumerable.Range(0,Corners).Select(n=>(n,Patch:patch(_at[n]))).Where(c=>c.Patch>0).GroupBy(c=>c.Patch))
+            {
+                var areas=g.GroupBy(c=>Area(c.n)).ToArray();if(areas.Length<2)continue;
+                count++;text.AppendLine(string.Join("; ",areas.OrderBy(a=>_level[a.Key]).Select(a=>$"level {_level[a.Key]} at ({_at[a.First().n].X:0},{_at[a.First().n].Y:0}), {_size[a.Key]:0} m2")));
+            }
+            return $"{count} places where areas join without a ramp\n"+text.ToString().TrimEnd();
+        }
         // Areas that ought to be reached and are not.
         public string Missed(Func<Vector2,bool> reached)
         {
@@ -632,6 +643,7 @@ public partial class Coast
         return text;
     }
     internal List<(Vector2 From,Vector2 To,string Name)> Stretches=>NetworkOf(default).Stretches;
+    internal string Leaks(Func<Vector2,int> patch)=>NetworkOf(default).Leaks(patch);
     internal string Missed(Func<Vector2,bool> reached)=>NetworkOf(default).Missed(reached);
     internal string RampPrint()=>NetworkOf(default).Print();
     internal IEnumerable<(Vector2 Low,Vector2 High,int Face,bool Second,float Size)> Ramps(bool old)=>NetworkOf(default).Ramps(old);
