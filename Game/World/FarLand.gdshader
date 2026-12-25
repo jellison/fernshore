@@ -40,7 +40,7 @@ void fragment(){
     // Folded facets, as on the painted ranges, over the finer shape.
     vec3 flat_up=normalize(cross(dFdy(ground),dFdx(ground)));
     if(flat_up.y<0.)flat_up=-flat_up;
-    vec3 up=normalize(mix(normalize(smooth_up),flat_up,.45));
+    vec3 up=normalize(mix(normalize(smooth_up),flat_up,.26));
     float steep=1.-up.y;
 
     vec3 sun=normalize(mix(vec3(-.80,.42,.12),vec3(-.80,.17,-.35),dusk));

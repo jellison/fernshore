@@ -50,6 +50,7 @@ public partial class Flora
             var on=face[roll.Below(face.Count)]+new Vector2(roll.In(-.5f,.5f),roll.In(-.5f,.5f));
             // Crowded in some places and bare in others, like the loose outcrops.
             if(roll.Unit()>.95f+.75f*_outcrop.Density(on.X*1.9f+40,on.Y*1.9f-70))return false;
+            if(Coast.Mountainous && land.Height(on.X,on.Y)>22)return false;
             var up=land.Rise(on);
             if(up.Length()<Coast.Climbable || land.NearPath(on.X,on.Y,.9f))return false;
             up=up.Normalized();

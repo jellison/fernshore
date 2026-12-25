@@ -251,7 +251,7 @@ public partial class Flora : Node3D
             if (Coast.Mountainous && y > 30)
             {
                 double luck=Math.Sin(x*78.233+z*12.9898)*43758.547;
-                if(luck-Math.Floor(luck) > Max(Growth(y), .30f*(1-Math.Clamp((y-Coast.TreeLine)/(Coast.SnowLine-Coast.TreeLine+10),0,1)))) continue;
+                if(luck-Math.Floor(luck) > Max(Growth(y), .30f*(1-Math.Clamp((y-Coast.TreeLine)/(Coast.SnowLine-Coast.TreeLine-22),0,1)))) continue;
             }
             if (y < 1.42f)
             {

@@ -21,6 +21,11 @@ public partial class Expedition
             var q=t.Split(',').Select(float.Parse).ToArray();
             GD.Print("MAP "+Land.Outlooks(q[0],q[1],q[2]>0).Replace("\n","\nMAP "));
         }
+        if(OS.GetEnvironment("PEAKS_ROUTE") is {Length:>0} w)
+        {
+            var q=w.Split(',').Select(int.Parse).ToArray();
+            GD.Print("MAP "+Land.Route(q[0],q[1],q[2]).Replace("\n","\nMAP "));
+        }
         GD.Print($"MAP {seed} {clock.ElapsedMilliseconds} ms");
     }
 
@@ -47,6 +52,7 @@ public partial class Expedition
         env.AmbientLightColor=on?new Color("8d86b4"):new Color("bfcee0");
         env.AmbientLightEnergy=on?.24f:.328f;
         var sun=GetNode<DirectionalLight3D>("MorningSun");
+        (sun.ShadowNormalBias,sun.ShadowBias)=(2.2f,.09f);
         sun.LightColor=on?new Color("ff9d62"):new Color("ffe0b7");
         sun.LightEnergy=on?.62f:.76f;
         sun.Basis=Basis.LookingAt(on?new Vector3(.68f,-.30f,.88f):new Vector3(.69f,-1.1f,.33f),Vector3.Up);
@@ -54,6 +60,7 @@ public partial class Expedition
 
     bool ShowPeaks(bool wait)
     {
+        if(!Coast.Mountainous)return true;
         var lens=GetViewport().GetCamera3D();
         if(lens!=null && lens!=Camera && lens.Name=="RenderView" && lens.Far<Camera.Far){lens.Far=Camera.Far;lens.Environment=Camera.Environment;}
         return Land.UpdateFar(Flat(Walker.Position),wait);
@@ -66,6 +73,7 @@ public partial class Expedition
         RenderingServer.RenderLoopEnabled=false;
         Rebuild((int)Setting("PEAKS_SEED",11209),true,"Peaks");
         SetPause(true);Hud.Visible=false;
+        LoadMosscrest();
         foreach(var text in OS.GetEnvironment("PEAKS_VIEWS").Split(';',StringSplitOptions.RemoveEmptyEntries))
         {
             var name=text.Split(':')[0];var v=text.Split(':')[1].Split(',');
@@ -76,8 +84,8 @@ public partial class Expedition
             Walker.Position=Surface(at,.04f);Walker.Velocity=Vector3.Zero;
             var clock=System.Diagnostics.Stopwatch.StartNew();
             StreamWorld(true);ShowPeaks(true);
-            Evening(mode.Contains('d'));
-            Camera.Environment.FogDensity=1/Mathf.Lerp(1250,2500,Mathf.SmoothStep(20,330,Walker.Position.Y));
+            if(Coast.Mountainous)Evening(mode.Contains('d'));
+            if(Coast.Mountainous)Camera.Environment.FogDensity=1/Mathf.Lerp(1250,2500,Mathf.SmoothStep(20,330,Walker.Position.Y));
             Camera.Fov=N(4,62);
             Camera.Rotation=new(tilt,turn,0);
             var eye=Walker.Position+Vector3.Up*raise;
@@ -90,6 +98,8 @@ public partial class Expedition
                 eye.Y=Mathf.Max(eye.Y,Land.Height(eye.X,eye.Z)+.9f);
             }
             if(eye.Y<raise)eye.Y=raise;
+            mosscrest.Visible=mode.Contains('m');
+            if(mosscrest.Visible)Pose(at+Turned(turn,N(10,3),N(11,-4)),turn+Mathf.DegToRad(N(12,-60)),"Stand",.4f);
             Camera.Position=eye;
             RenderingServer.RenderLoopEnabled=true;
             await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
@@ -99,6 +109,93 @@ public partial class Expedition
             RenderingServer.RenderLoopEnabled=false;
             GD.Print($"VIEW {name} ground={Walker.Position.Y:0} {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame):0} primitives {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):0} calls, far squares {Land.FarCount}, ready after {clock.ElapsedMilliseconds} ms");
         }
+        RenderingServer.RenderLoopEnabled=true;
+    }
+
+    static Vector2 Turned(float turn,float right,float back){var v=new Basis(Vector3.Up,turn)*new Vector3(right,0,back);return new(v.X,v.Z);}
+
+    // The concept model, read straight from its folder so that no build carries it.
+    Node3D mosscrest;AnimationPlayer mosscrestClips;
+    void LoadMosscrest()
+    {
+        AddChild(mosscrest=new Node3D{Visible=false});
+        string file=ProjectSettings.GlobalizePath("res://").PathJoin("../Concepts/Mosscrest/Mosscrest.glb");
+        var reader=new GltfDocument();var state=new GltfState();
+        if(reader.AppendFromFile(file,state)!=Error.Ok)return;
+        var model=(Node3D)reader.GenerateScene(state);
+        model.RotateY(Mathf.Pi);mosscrest.AddChild(model);
+        foreach(var node in model.FindChildren("*","MeshInstance3D",true,false))
+            if(node is MeshInstance3D mesh){mesh.Layers=3;mesh.ExtraCullMargin=3;Inkwood.Apply(mesh,.05f);}
+        mosscrestClips=(AnimationPlayer)model.FindChildren("*","AnimationPlayer",true,false)[0];
+        mosscrestClips.CallbackModeProcess=AnimationMixer.AnimationCallbackModeProcess.Manual;
+    }
+    void Pose(Vector2 at,float heading,string clip,float when)
+    {
+        if(mosscrestClips==null)return;
+        mosscrest.Position=Surface(at,-.03f);mosscrest.Rotation=new(0,heading,0);
+        mosscrestClips.Play(clip);mosscrestClips.Seek(when,true);
+    }
+
+    // PEAKS_PATH is x,z;x,z;... walked at PEAKS_PACE m/s, one PNG a frame.
+    // PEAKS_LOOK is yaw,pitch at the end, eased in over the last third.
+    internal async System.Threading.Tasks.Task PeaksFilm(string folder)
+    {
+        RenderingServer.RenderLoopEnabled=false;
+        Rebuild((int)Setting("PEAKS_SEED",11209),true,"Peaks");
+        SetPause(true);Hud.Visible=false;
+        var way=OS.GetEnvironment("PEAKS_PATH").Split(';').Select(t=>{var q=t.Split(',').Select(float.Parse).ToArray();return new Vector2(q[0],q[1]);}).ToArray();
+        var look=OS.GetEnvironment("PEAKS_LOOK").Split(',').Select(float.Parse).ToArray();
+        float pace=Setting("PEAKS_PACE",7),linger=Setting("PEAKS_LINGER",4),length=0;
+        for(int i=1;i<way.Length;i++)length+=way[i].DistanceTo(way[i-1]);
+        const float dt=1/30f;
+        int frames=(int)((length/pace+linger)/dt),every=(int)Setting("PEAKS_EVERY",1);
+        Vector2 On(float s)
+        {
+            for(int i=1;i<way.Length;i++)
+            {
+                float d=way[i].DistanceTo(way[i-1]);
+                if(s<=d || i==way.Length-1)return way[i-1].Lerp(way[i],Mathf.Min(1,s/d));
+                s-=d;
+            }
+            return way[0];
+        }
+        Vector2 Smooth(float s){var sum=Vector2.Zero;for(int i=-6;i<=6;i++)sum+=On(Mathf.Clamp(s+i,0,length));return sum/13;}
+        float Level(Vector2 p){float y=0;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)y+=Land.Height(p.X+i*1.2f,p.Y+j*1.2f);return y/25;}
+        Camera.Fov=66;
+        float height=float.NaN,yaw=0;
+        for(int n=0;n<frames;n++)
+        {
+            float s=n*dt*pace;
+            // Slow to a stop at the top.
+            float end=length-pace*1.0f;
+            if(s>end)s=end+pace*1.0f*(1-Mathf.Exp(-(s-end)/(pace*1.0f)));
+            var at=Smooth(s);var ahead=Smooth(Mathf.Min(length,s+3));var behind=Smooth(Mathf.Max(0,s-3));
+            var d=(ahead-behind).Normalized();
+            float heading=Mathf.Atan2(-d.X,-d.Y);
+            Walker.Position=Surface(at,.03f);
+            StreamWorld(true);ShowPeaks(true);
+            if(n==0){Evening(OS.GetCmdlineUserArgs().Contains("--dusk"));yaw=heading;}
+            float speed=(Smooth(Mathf.Min(length,s+.25f))-at).Length()/.25f*pace*Mathf.Clamp((length-s)/pace,0,1);
+            traveler.Visible=true;float turn=Mathf.SmoothStep(.62f,.95f,n/(float)frames);
+            traveler.Rotation=new(0,Mathf.LerpAngle(heading,-Mathf.DegToRad(look[0]),Mathf.SmoothStep(.86f,.97f,n/(float)frames)),0);traveler.Animate(dt,speed);
+            yaw=Mathf.LerpAngle(yaw,Mathf.LerpAngle(heading,-Mathf.DegToRad(look[0]),turn),.035f);
+            float target=Level(at);
+            height=float.IsNaN(height)?target:Mathf.Lerp(height,target,.10f);
+            var back=new Basis(Vector3.Up,yaw)*new Vector3(1.1f,0,Mathf.Lerp(5.6f,6.6f,turn));
+            var eye=new Vector3(at.X,height+Mathf.Lerp(2.5f,3.1f,turn),at.Y)+back;
+            eye.Y=Mathf.Max(eye.Y,Level(new(eye.X,eye.Z))+1.1f);
+            Camera.Position=n==0?eye:Camera.Position.Lerp(eye,.35f);
+            Camera.Rotation=new(Mathf.DegToRad(Mathf.Lerp(look.Length>2?look[2]:4,look[1],turn)),yaw,0);
+            Camera.Environment.FogDensity=1/Mathf.Lerp(1250,2500,Mathf.SmoothStep(20,330,Walker.Position.Y));
+            if(n%every!=0)continue;
+            RenderingServer.RenderLoopEnabled=true;
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            if(n==0)await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            using var image=GetViewport().GetTexture().GetImage();
+            image.SaveJpg(Path.Combine(folder,$"{n/every:0000}.jpg"),.95f);
+            RenderingServer.RenderLoopEnabled=false;
+        }
+        GD.Print($"FILM {frames} frames over {length:0} m, climbed {Land.Height(On(length).X,On(length).Y)-Land.Height(way[0].X,way[0].Y):0} m");
         RenderingServer.RenderLoopEnabled=true;
     }
 }

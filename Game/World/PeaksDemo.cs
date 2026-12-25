@@ -37,7 +37,7 @@ public partial class Coast
     // Cut spurs and gullies into a slope, each octave following the last.
     private float Erode(float x,float z,float h,float gx,float gz,float size,float depth,int octaves,float finest)
     {
-        for(int n=0;n<octaves && size>finest;n++,size*=.5f,depth*=.47f)
+        for(int n=0;n<octaves && size>finest*3;n++,size*=.5f,depth*=.47f)
         {
             float grade=Sqrt(gx*gx+gz*gz),scale=1.05f/(grade+.22f);
             Gullies(x/size,z/size,gz*scale,-gx*scale,n*131+7,out float c,out float cx,out float cz);
@@ -74,7 +74,7 @@ public partial class Coast
             case 'B':
             {
                 float v=wz*.62f-wx*.785f,u=(wx*.62f+wz*.785f-190+120*Swell(v/380+5,wx/900))/650;
-                float k=Floor(u),f=Abs(u-k-.5f)*2;           // 0 on a crest, 1 in a valley
+                float k=Floor(u),f=Sqrt(4*(u-k-.5f)*(u-k-.5f)+.0036f)-.06f; // 0 on a crest, 1 in a valley
                 int id=(int)k;
                 float along=v/400+id*3.7f;
                 float crest=Max(.22f,.76f+.62f*Swell(along,id*5.3f)+.24f*Swell(along*2.7f+9,id*2.1f));
@@ -163,8 +163,8 @@ public partial class Coast
         if(h>200)
         {
             // Broken teeth along the tops.
-            float teeth=(.45f-Abs(Swell(x/74+5,z/74)))+.55f*(.45f-Abs(Swell(x/31-8,z/31+3)))+.3f*(.45f-Abs(Noise(x/14,z/14+9)));
-            float jag=Peaks switch{'A'=>6,'B'=>34,_=>20};
+            float teeth=(.45f-Abs(Swell(x/74+5,z/74)))+.55f*(.45f-Abs(Swell(x/31-8,z/31+3)))+.14f*(.45f-Abs(Noise(x/14,z/14+9)));
+            float jag=Peaks switch{'A'=>6,'B'=>30,_=>20};
             h+=jag*teeth*Ease(200,330,h);
         }
         if(finest<20 && Peaks!='A')h=Sills(x,z,h,Sqrt(gx*gx+gz*gz));
@@ -269,6 +269,45 @@ public partial class Coast
             kept.Add(f);if(kept.Count==12)break;
         }
         return string.Join("\n",kept.Select(f=>f.Text));
+    }
+
+    // The gentlest way up to a place from somewhere well below it.
+    internal string Route(int tx,int tz,float length)
+    {
+        const int cell=2,half=110,wide=2*half+1;
+        var y=new float[wide*wide];
+        System.Threading.Tasks.Parallel.For(0,wide*wide,n=>y[n]=NaturalVertex(tx+(n%wide-half)*cell,tz+(n/wide-half)*cell,out _,1));
+        var cost=new float[wide*wide];var way=new float[wide*wide];var from=new int[wide*wide];
+        Array.Fill(cost,float.MaxValue);
+        var open=new System.Collections.Generic.PriorityQueue<int,float>();
+        int start=half*wide+half;cost[start]=0;from[start]=-1;open.Enqueue(start,0);
+        while(open.TryDequeue(out int at,out float c))
+        {
+            if(c>cost[at] || way[at]>length)continue;
+            for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++)
+            {
+                int a=at%wide+i,b=at/wide+j,to=b*wide+a;
+                if(i==0 && j==0 || a<1 || b<1 || a>=wide-1 || b>=wide-1)continue;
+                float d=Sqrt(i*i+j*j)*cell,grade=Abs(y[to]-y[at])/d;
+                float side=Max(Abs(y[to+1]-y[to-1]),Abs(y[to+wide]-y[to-wide]))/(2*cell);
+                if(grade>.75f || side>.95f)continue;
+                float next=c+d*(1+3*grade*grade+3*side*side);
+                if(next>=cost[to])continue;
+                cost[to]=next;way[to]=way[at]+d;from[to]=at;open.Enqueue(to,next);
+            }
+        }
+        var ends=Enumerable.Range(0,wide*wide).Where(n=>way[n]>length*.93f && way[n]<=length).OrderByDescending(n=>y[start]-y[n]).ToList();
+        var text=new System.Collections.Generic.List<string>();var used=new System.Collections.Generic.List<int>();
+        foreach(int end in ends)
+        {
+            if(used.Exists(u=>Math.Abs(u%wide-end%wide)+Math.Abs(u/wide-end/wide)<18))continue;
+            used.Add(end);var line=new System.Collections.Generic.List<string>();float last=float.MaxValue;
+            for(int n=end;n>=0;n=from[n])
+                if(last-way[n]>=5 || n==end || from[n]<0){last=way[n];line.Add($"{tx+(n%wide-half)*cell},{tz+(n/wide-half)*cell}");}
+            text.Add($"up {y[start]-y[end]:0} m over {way[end]:0} m: {string.Join(";",line)}");
+            if(used.Count==4)break;
+        }
+        return string.Join("\n",text);
     }
 
     // Seconds spent and a shaded map, to choose where to stand.

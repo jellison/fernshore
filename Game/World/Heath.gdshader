@@ -147,7 +147,7 @@ void fragment(){
         // Loose rocks are not lit by the engine, so the bare share isn't either.
         if(mountain){
             stone=mix(stone,vec3(dot(stone,vec3(.34,.42,.24)))*vec3(1.05,1.,.95),.55*aloft);
-            c=mix(c,vec3(.95,.965,.98)*mix(vec3(.80,.90,1.04),vec3(1.05,1.02,.96),sun)*(.94+.10*flake.b),snow);
+            c=mix(c,vec3(.775,.80,.825)*mix(vec3(.84,.92,1.03),vec3(1.05,1.02,.97),sun)*(.86+.17*fleck.r+.12*flake.b),snow);
             bare*=1.-snow;
         }
         c*=1.-bare;
