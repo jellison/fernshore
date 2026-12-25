@@ -98,6 +98,7 @@ public partial class Expedition : Node3D
         else if(rideTake)RideTake(args);
         else if(IsTesting)AddChild(new FieldCheck {Game=this});
         else if(Coast.Grassy && args.FirstOrDefault(a=>a.StartsWith("--peaks-base=")) is {} b)PeaksBase(b[13..]);
+        else if(Coast.Grassy && args.FirstOrDefault(a=>a.StartsWith("--peaks-lead=")) is {} l)PeaksLead(l[13..]);
     }
 
     static void DiscoverInputs()
