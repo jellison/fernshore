@@ -43,9 +43,10 @@ public partial class Flora
             var on=face[roll.Below(face.Count)];
             var down=-land.Rise(on);
             float out_=roll.Unit(),kind=roll.Unit(),size=roll.Unit(),yaw=roll.In(0,Tau);
-            if(land.Height(on.X,on.Y)<24 || down.Length()<Coast.Climbable)continue;
+            if(land.Height(on.X,on.Y)<24 || Coast.Crags && land.Height(on.X,on.Y)>315 || down.Length()<Coast.Climbable)continue;
             down=down.Normalized();
             var foot=Follow(land,on,down);
+            if(land.OnFace(foot.X,foot.Y) && land.OnFace(foot.X+down.X,foot.Y+down.Y))continue;
             float tall=land.Height(on.X,on.Y)-land.Height(foot.X,foot.Y),reach=1.2f+Min(6.5f,tall*.42f);
             var at=foot+down*(.1f+reach*out_*out_)+down.Orthogonal()*(kind-.5f)*1.4f;
             Loose(land,at,kind<.45f?RockKind.Cobble:RockKind.Stone,(kind<.45f?.30f+.72f*size*size:.13f+.36f*size)*(1.15f-.5f*out_),yaw,n);

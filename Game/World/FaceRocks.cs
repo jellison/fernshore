@@ -50,6 +50,7 @@ public partial class Flora
             var on=face[roll.Below(face.Count)]+new Vector2(roll.In(-.5f,.5f),roll.In(-.5f,.5f));
             // Crowded in some places and bare in others, like the loose outcrops.
             if(roll.Unit()>.95f+.75f*_outcrop.Density(on.X*1.9f+40,on.Y*1.9f-70))return false;
+            if(Coast.Crags && land.Height(on.X,on.Y)>315)return false; // Bare crag.
             var up=land.Rise(on);
             if(up.Length()<Coast.Climbable || land.NearPath(on.X,on.Y,.9f))return false;
             up=up.Normalized();
@@ -247,7 +248,7 @@ public partial class Flora
     static Vector2 Follow(Coast.Survey land,Vector2 p,Vector2 way)
     {
         float h=land.Height(p.X,p.Y);
-        for(int i=0;i<(Coast.Mountainous?90:24);i++)
+        for(int i=0;i<(Coast.Mountainous?56:24);i++)
         {
             var next=p+way*.25f;
             float y=land.Height(next.X,next.Y);

@@ -96,7 +96,7 @@ vec3 cliff(vec3 stone,vec3 p,vec3 n,float dot_size,vec3 broad,vec3 grain){
     c*=stratum(seam(p));
     float great=1.-smoothstep(.30,1.1,dot_size),small=1.-smoothstep(.09,.30,dot_size);
     // Bent rock is not masonry, so everything below leans and wanders.
-    vec2 bent=q+vec2(2.6*(broad.g-.5)+.28*q.y,0.)+.55*(broad.rb-.5);
+    vec2 bent=q+vec2(2.6*(broad.g-.5)+.28*q.y,0.)+.2*(broad.rb-.5);
     if(great>0.){
         // Big angular blocks, each catching the light in its own way.
         vec3 g=pieces(bent*vec2(.17,.31));
@@ -186,7 +186,7 @@ void fragment(){
             float loose=smoothstep(.46,.60,.44*mid.r+.26*broad.r+.30*fleck.r+.50*lean+.42*foot+.05*smoothstep(tree_line*.5,snow_line,place.y)+.16*UV.y);
             vec3 rock=mix(vec3(.47,.475,.48),vec3(.66,.595,.49),clamp(.24+1.7*(broad.b-.5)+.7*(fleck.g-.5),0.,1.));
             vec3 grit=rock*(.82+.30*flake.r);
-            float close=1.-smoothstep(.035,.11,dot_size);
+            float close=(1.-smoothstep(.035,.11,dot_size))*smoothstep(.36,.56,fleck.b*.6+.4*mid.g);
             if(close>0. && loose>0.){
                 vec3 g=pieces(place.xz*3.3+1.2*(fleck.rg-.5));
                 vec3 bit=mix(vec3(.44,.45,.47),vec3(.74,.66,.54),g.y)*(.72+.46*g.z);
@@ -211,7 +211,8 @@ void fragment(){
             floor_=mix(floor_,slab,shows*(1.-.6*UV.y));
             c=mix(c,floor_*mix(vec3(.72,.83,.98),vec3(1.16,1.07,.93),sun),max(aloft*.95,high*max(loose*.8,shows)));
             float cold=(place.y-snow_line+38.*(broad.r-.5)+26.*(fleck.r-.5)+8.*(flake.g-.5)-10.*(COLOR.a-.5))/46.;
-            snow=smoothstep(-.06,.20,cold)*smoothstep(.50,.30,1.-up.y+.14*(fleck.g-.5)+.08*(flake.r-.5)-.14*clamp(cold-.8,0.,1.));
+            // Wind keeps some rock clear.
+            snow=smoothstep(-.06,.20,cold)*(1.-.92*smoothstep(.50,.56,.6*texture(strata,place.xz*.031+.2).r+.4*fleck.g)*(1.-smoothstep(1.2,2.2,cold)))*smoothstep(.50,.30,1.-up.y+.14*(fleck.g-.5)+.08*(flake.r-.5)-.14*clamp(cold-.8,0.,1.));
         }
         bare=smoothstep(.0,.085,.775+rise*.4-up.y+.20*(fleck.r-.5)+.13*(flake.g-.5));
         // Some stretches keep their turf. See Survey.GrowTurf. Its edge is ragged.
@@ -227,7 +228,7 @@ void fragment(){
         // Loose rocks are not lit by the engine, so the bare share isn't either.
         if(mountain){
             if(bare>0.)stone=mix(stone,cliff(stone,place,up,max(length(px),length(py)),texture(strata,vec2(place.x+place.z,place.y)*.011).rgb,flake)
-                *mix(vec3(.80,.90,1.02),vec3(1.10,1.04,.95),sun),smoothstep(26.,60.,place.y)*(1.-level_share));
+                *mix(vec3(.80,.90,1.02),vec3(.99,.99,1.0),sun),smoothstep(26.,60.,place.y)*(1.-level_share));
             c=mix(c,vec3(.665,.70,.74)*mix(vec3(.84,.92,1.03),vec3(1.05,1.02,.97),sun)*(.86+.17*fleck.r+.12*flake.b),snow);
             bare*=1.-snow;
         }

@@ -365,6 +365,7 @@ public partial class FieldCheck : Node
     {
         if(OS.GetCmdlineUserArgs().Contains("--peaks-walk")){Game.PeaksWalk(OS.GetEnvironment("FERNSHORE_SHOTS"));return;}
         if(OS.GetCmdlineUserArgs().Contains("--peaks-map")){Game.PeaksMap(OS.GetEnvironment("FERNSHORE_SHOTS"));return;}
+        if(OS.GetCmdlineUserArgs().Contains("--peaks-hike")){await Game.PeaksHike(OS.GetEnvironment("FERNSHORE_SHOTS"));return;}
         if (DisplayServer.GetName() == "headless")
             throw new InvalidOperationException("--shoot needs a rendering display");
         string folder = OS.GetEnvironment("FERNSHORE_SHOTS");

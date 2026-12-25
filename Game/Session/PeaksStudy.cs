@@ -198,4 +198,61 @@ public partial class Expedition
         GD.Print($"FILM {frames} frames over {length:0} m, climbed {Land.Height(On(length).X,On(length).Y)-Land.Height(way[0].X,way[0].Y):0} m");
         RenderingServer.RenderLoopEnabled=true;
     }
+
+    // The same route on foot, with real keys and the game's own physics. PEAKS_ROUTE
+    // is a file from the walkability check. Without a display it only reports.
+    internal async System.Threading.Tasks.Task PeaksHike(string folder)
+    {
+        bool film=DisplayServer.GetName()!="headless";
+        if(film)RenderingServer.RenderLoopEnabled=false;
+        Rebuild((int)Setting("PEAKS_SEED",11209),true,"Peaks");
+        var way=System.IO.File.ReadAllText(OS.GetEnvironment("PEAKS_ROUTE")).Split(';').Select(t=>{var q=t.Split(',').Select(float.Parse).ToArray();return new Vector2(q[0],q[1]);}).ToArray();
+        int next=(int)(Setting("PEAKS_FROM",0)/4.6f),first=next,last=Math.Min(way.Length-1,(int)(Setting("PEAKS_TO",99999)/4.6f));
+        var look=(OS.GetEnvironment("PEAKS_LOOK") is {Length:>0} l?l:"0,0,2").Split(',').Select(float.Parse).ToArray();
+        Walker.Position=Surface(way[next],.05f);Walker.Velocity=Vector3.Zero;StreamWorld(true);ShowPeaks(true);
+        SetPause(false);Hud.Visible=false;shoulder=true;
+        float yawNow=float.NaN,height=0,most=-99,walked=0;int frame=0,shot=0,stuck=0,since=0,done=-1,linger=(int)Setting("PEAKS_LINGER",120);
+        var before=Walker.Position;double began=Seconds;var hold=Walker.Position;int held=0;
+        if(film){Evening(false);Camera.Fov=66;}
+        Input.ActionPress("walk_w");if(film)Input.ActionPress("run");
+        while(done<0 || frame<done+linger)
+        {
+            if(film){await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
+            else await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+            frame++;
+            var at=Flat(Walker.Position);
+            walked+=at.DistanceTo(Flat(before));before=Walker.Position;most=Mathf.Max(most,Walker.Position.Y);
+            while(next<last && at.DistanceTo(way[next])<2.6f){next++;since=frame;}
+            if(next==last && at.DistanceTo(way[last])<1.6f && done<0){done=frame;Input.ActionRelease("walk_w");}
+            var to=way[next]-at;
+            if(done<0)SetCamera(Face(to),-.05f);
+            if(me.Hp<100 || me.Deaths>0)me.Hp=100;
+            if(frame%90==0)
+            {
+                if(done<0 && hold.DistanceTo(Walker.Position)<1.2f){held++;jump=true;if(held%3==1)GD.Print($"HIKE held up at ({at.X:0.0},{at.Y:0.0}) {Walker.Position.Y:0} m on the way to ({way[next].X:0},{way[next].Y:0})");}
+                hold=Walker.Position;
+            }
+            if(frame-since>(film?450:900) && done<0){stuck++;GD.Print($"HIKE stuck at ({at.X:0.0},{at.Y:0.0}) {Walker.Position.Y:0} m, set down at the next point");next=Math.Min(last,next+1);Walker.Position=Surface(way[next],.05f);since=frame;}
+            if(!film){if(frame%3600==0)GD.Print($"HIKE {next} of {last}, {Walker.Position.Y:0} m");continue;}
+            ShowPeaks(false);
+            // A quieter camera than the one for play.
+            float turn=done<0?0:Mathf.SmoothStep(0,60,frame-done);
+            float goal=Mathf.LerpAngle(Face(way[Math.Min(last,next+2)]-at),-Mathf.DegToRad(look[0]),turn);
+            yawNow=float.IsNaN(yawNow)?goal:Mathf.LerpAngle(yawNow,goal,.045f);
+            float target=Walker.Position.Y;height=frame==1?target:Mathf.Lerp(height,target,.14f);
+            var eye=new Vector3(at.X,height+2.3f,at.Y)+new Basis(Vector3.Up,yawNow)*new Vector3(1.1f,0,5.2f);
+            eye.Y=Mathf.Max(eye.Y,Land.Height(eye.X,eye.Z)+1.0f);
+            Camera.Position=eye;Camera.Rotation=new(Mathf.DegToRad(Mathf.Lerp(look[2],look[1],turn)),yawNow,0);
+            Camera.Environment.FogDensity=1/Mathf.Lerp(1250,2500,Mathf.SmoothStep(20,330,Walker.Position.Y));
+            traveler.Visible=true;
+            RenderingServer.RenderLoopEnabled=true;
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            using var image=GetViewport().GetTexture().GetImage();
+            image.SaveJpg(Path.Combine(folder,$"{shot++:0000}.jpg"),.95f);
+            RenderingServer.RenderLoopEnabled=false;
+        }
+        Input.ActionRelease("walk_w");Input.ActionRelease("run");
+        GD.Print($"HIKE {way[first]} to {way[last]}: {walked:0} m walked in {Seconds-began:0} s, up to {most:0} m, set down {stuck} times, held up {held} times, stands at {Walker.Position}");
+        RenderingServer.RenderLoopEnabled=true;
+    }
 }

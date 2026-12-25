@@ -523,9 +523,9 @@ public partial class Coast
             }
         }
         float height=Mix(462,528,Ease(930,1400,s.Room));
-        Chain(s.At,ridge,.95f*s.Long,s.Long>250?4:3,height,0);
+        Chain(s.At,ridge,.80f*s.Long,s.Long>250?4:3,height,0);
         if(s.Room>1000 && Roll(301)>-.3f)
-            Chain(s.At+ridge.Orthogonal()*(Roll(302)>0?1:-1)*(255+20*Roll(303))+ridge*60*Roll(304),ridge.Rotated(.5f*Roll(305)),70,2,372+18*Roll(306),400);
+            Chain(s.At+ridge.Orthogonal()*(Roll(302)>0?1:-1)*(292+20*Roll(303))+ridge*60*Roll(304),ridge.Rotated(.5f*Roll(305)),56,2,372+18*Roll(306),400);
         return all.ToArray();
     });
     private bool HasCrag(Summit s)=>s.Room>=930;
@@ -534,14 +534,14 @@ public partial class Coast
         float most=-1e9f;
         int gi=(int)Floor(x/SummitGrid),gj=(int)Floor(z/SummitGrid);
         bool near=false;
-        for(int n=0;n<9 && !near;n++){var s=SummitIn(gi-1+n%3,gj-1+n/3);near=HasCrag(s) && s.At.DistanceTo(new(x,z))<440;}
+        for(int n=0;n<9 && !near;n++){var s=SummitIn(gi-1+n%3,gj-1+n/3);near=HasCrag(s) && s.At.DistanceTo(new(x,z))<460;}
         if(!near)return most;
         float bx=x+13*Swell(x/97+3,z/97)+6*Swell(x/39,z/39+9)+(finest<9?2.4f*Noise(x/13f,z/13f+31):0);
         float bz=z+13*Swell(x/97-8,z/97+5)+6*Swell(x/39+7,z/39)+(finest<9?2.4f*Noise(x/13f-17,z/13f):0);
         for(int n=0;n<9;n++)
         {
             var s=SummitIn(gi-1+n%3,gj-1+n/3);
-            if(!HasCrag(s) || s.At.DistanceTo(new(x,z))>=440)continue;
+            if(!HasCrag(s) || s.At.DistanceTo(new(x,z))>=460)continue;
             foreach(var e in CragOf(s))
             {
                 float ax=bx-e.X,az=bz-e.Z,run=e.DX*e.DX+e.DZ*e.DZ;
