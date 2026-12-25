@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 #include "res://World/Woodland.gdshaderinc"
+#include "res://World/Outcrop.gdshaderinc"
 uniform bool coastal=false;
 global uniform vec3 evening;
 // PROTOTYPE, see PeaksDemo.cs.
@@ -86,6 +87,32 @@ vec3 bedrock(vec3 p,vec3 px,vec3 py,vec3 n,float sun,float bend,float level_shar
     c*=mix(planes(tilt),.58+.56*smoothstep(-.5,.95,lit),.6)*(.90+.24*dot(tilt,vec3(-.66,.36,-.66)));
     return mix(c*vec3(.74,.86,.98)+vec3(.012,.022,.046),c*vec3(1.30,1.13,.92)+vec3(.035,.018,.0),sun);
 }
+// Mountain rock seen from the side. Beds and blocks, lit as if each had its own tilt.
+vec3 cliff(vec3 stone,vec3 p,vec3 n,float dot_size,vec3 broad,vec3 grain){
+    float s=abs(n.x)>abs(n.z)?p.z:p.x;
+    vec2 q=vec2(s,p.y+.05*p.x+.032*p.z+2.2*(broad.r-.5)+.5*(grain.g-.5));
+    float gray=dot(stone,vec3(.34,.42,.24));
+    vec3 c=mix(stone,vec3(gray),.35)*.42+vec3(.40,.375,.335)*.80;
+    c*=stratum(seam(p));
+    float great=1.-smoothstep(.30,1.1,dot_size),small=1.-smoothstep(.09,.30,dot_size);
+    if(great>0.){
+        vec4 b=beds(q,3.3,1.);
+        vec3 tilt=normalize(n+.62*(vec3(b.y,b.z,fract(b.y*7.3))-.5)*vec3(1.,.8,1.));
+        float light=planes(tilt)/max(planes(n),.5);
+        float cut=1.-smoothstep(.02,.16+dot_size,b.x+.10*(grain.r-.5));
+        vec3 made=c*mix(1.,light,.62)*(.84+.32*b.z)*mix(1.,1.10,smoothstep(.80,.97,b.w))*(1.-.16*smoothstep(.22,.02,b.w));
+        made*=1.-.52*cut;
+        c=mix(c,made,great);
+    }
+    if(small>0.){
+        vec4 b=beds(q+vec2(1.7,.4),.82,31.);
+        float cut=1.-smoothstep(.01,.05+dot_size*.8,b.x+.05*(grain.r-.5));
+        // Only some stretches are split this finely.
+        float split=smoothstep(.40,.56,broad.g+.5*(broad.b-.5));
+        c=mix(c,c*(.90+.22*b.y)*(1.-.40*cut),small*(.25+.75*split));
+    }
+    return c*(.88+.26*grain.r);
+}
 void fragment(){
     // Follow Fernshore's local heath, scree and meadow colors. The study's
     // fixed path has no counterpart in a procedurally generated woodland.
@@ -143,15 +170,47 @@ void fragment(){
             vec3 broad=texture(strata,place.xz*.0063+place.y*vec2(.004,.002)).rgb;
             aloft=smoothstep(tree_line*.62,tree_line*1.05,place.y+26.*(broad.r-.5));
             rise=.10*smoothstep(tree_line*.4,snow_line,place.y);
-            // Thin turf and scree above the trees.
-            vec3 alp=mix(vec3(.40,.44,.26),vec3(.57,.58,.35),clamp(.42+1.3*(broad.g-.5)+1.1*(fleck.r-.45),0.,1.));
-            vec3 scree=mix(vec3(.47,.47,.47),vec3(.62,.60,.54),clamp(.5+1.1*(fleck.r-.5)+.7*(flake.b-.5),0.,1.));
-            alp=mix(alp,scree,smoothstep(.46,.60,fleck.g*.45+.4*broad.b+.45*smoothstep(tree_line,snow_line,place.y)-.10+.25*(1.-up.y)));
-            c=mix(c,alp*mix(vec3(.80,.90,1.02),vec3(1.12,1.05,.92),sun),aloft*.92);
+            float dot_size=max(length(px),length(py));
+            vec3 mid=texture(strata,place.xz*.031+.2).rgb;
+            float high=smoothstep(38.,105.,place.y+30.*(broad.g-.5)),foot=clamp((.5-COLOR.a)*2.6,0.,1.),lean=1.-up.y;
+            // Thin turf, moss and heath above the trees.
+            vec3 alp=mix(vec3(.225,.335,.15),vec3(.50,.515,.235),clamp(.40+1.4*(mid.g-.5)+1.0*(fleck.r-.45),0.,1.));
+            alp=mix(alp,vec3(.39,.30,.27),.55*smoothstep(.55,.66,mid.b*.6+.4*fleck.g));
+            alp*=.90+.30*(flake.r-.4);
+            // Bedrock comes through where the wind and water have cleared it.
+            float shows=smoothstep(.50,.585,.46*mid.r+.30*broad.r+.24*fleck.b+.55*lean+.10*smoothstep(tree_line*.6,snow_line,place.y)-.25*foot-.035);
+            // Gravel and grit gather around it and below the walls.
+            float loose=smoothstep(.46,.60,.44*mid.r+.26*broad.r+.30*fleck.r+.50*lean+.42*foot+.05*smoothstep(tree_line*.5,snow_line,place.y)+.16*UV.y);
+            vec3 rock=mix(vec3(.47,.475,.48),vec3(.66,.595,.49),clamp(.45+1.5*(broad.b-.5)+.7*(fleck.g-.5),0.,1.));
+            vec3 grit=rock*(.82+.30*flake.r);
+            float close=1.-smoothstep(.035,.11,dot_size);
+            if(close>0. && loose>0.){
+                vec3 g=pieces(place.xz*3.3+1.2*(fleck.rg-.5));
+                vec3 bit=mix(vec3(.44,.45,.47),vec3(.74,.66,.54),g.y)*(.72+.46*g.z);
+                grit=mix(grit,mix(vec3(.25,.235,.20),bit,smoothstep(.015,.10+dot_size,g.x)),close*.85);
+            }
+            vec3 slab=rock*1.03;
+            float clear=1.-smoothstep(.14,.50,dot_size);
+            if(clear>0. && shows>0.){
+                vec2 q=place.xz*mat2(vec2(.8,.6),vec2(-.6,.8))*vec2(.40,.62)+.8*(mid.rg-.5)+.22*(fleck.gb-.5);
+                vec3 g=pieces(q);
+                vec3 tilt=normalize(up+.34*vec3(g.y-.5,0.,g.z-.5));
+                vec3 plate=slab*(.78+.40*g.y)*planes(tilt)/max(planes(up),.5);
+                plate*=.90+.24*(flake.g-.45);
+                // Lichen in rounded colonies, moss along the cracks.
+                plate=mix(plate,vec3(.70,.71,.56),.50*smoothstep(.62,.68,flake.r*.5+.5*mid.b));
+                float near_crack=1.-smoothstep(.05,.20,g.x);
+                plate=mix(plate,vec3(.30,.39,.15),.75*near_crack*smoothstep(.42,.54,fleck.r));
+                float crack=1.-smoothstep(.012,.05+.5*dot_size,g.x);
+                slab=mix(slab,plate*(1.-.62*crack),clear);
+            }
+            vec3 floor_=mix(alp,grit,loose*(.55+.45*high));
+            floor_=mix(floor_,slab,shows*(1.-.6*UV.y));
+            c=mix(c,floor_*mix(vec3(.72,.83,.98),vec3(1.16,1.07,.93),sun),max(aloft*.95,high*max(loose*.8,shows)));
             float cold=(place.y-snow_line+38.*(broad.r-.5)+26.*(fleck.r-.5)+8.*(flake.g-.5)-10.*(COLOR.a-.5))/46.;
             snow=smoothstep(-.06,.20,cold)*smoothstep(.50,.30,1.-up.y+.14*(fleck.g-.5)+.08*(flake.r-.5)-.14*clamp(cold-.8,0.,1.));
         }
-        bare=smoothstep(.0,.085,.775+rise-up.y+.20*(fleck.r-.5)+.13*(flake.g-.5));
+        bare=smoothstep(.0,.085,.775+rise*.4-up.y+.20*(fleck.r-.5)+.13*(flake.g-.5));
         // Some stretches keep their turf. See Survey.GrowTurf. Its edge is ragged.
         bare*=1.-smoothstep(.49,.53,UV.x+.22*(fleck.r-.5)+.10*(flake.g-.5));
         if(bare>0.)stone=bedrock(place,px,py,up,sun,(COLOR.a-.5)*2.,level_share);
@@ -164,7 +223,8 @@ void fragment(){
         c=mix(c,c*vec3(.49,.64,.71)+vec3(.023,.06,.08),wet);
         // Loose rocks are not lit by the engine, so the bare share isn't either.
         if(mountain){
-            stone=mix(stone,vec3(dot(stone,vec3(.34,.42,.24)))*vec3(1.05,1.,.95),.55*aloft);
+            if(bare>0.)stone=mix(stone,cliff(stone,place,up,max(length(px),length(py)),texture(strata,vec2(place.x+place.z,place.y)*.011).rgb,flake)
+                *mix(vec3(.80,.90,1.02),vec3(1.10,1.04,.95),sun),smoothstep(26.,60.,place.y)*(1.-level_share));
             c=mix(c,vec3(.665,.70,.74)*mix(vec3(.84,.92,1.03),vec3(1.05,1.02,.97),sun)*(.86+.17*fleck.r+.12*flake.b),snow);
             bare*=1.-snow;
         }

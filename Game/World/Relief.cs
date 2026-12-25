@@ -60,7 +60,7 @@ public partial class Coast
         _ax=Steady.Cos(turn)*Spacing;_az=Steady.Sin(turn)*Spacing;
         _bx=Steady.Cos(turn+Skew)*Spacing;_bz=Steady.Sin(turn+Skew)*Spacing;
         _inverse=1/(_ax*_bz-_az*_bx);
-        if(Stepped){_levels=new(this);_summits.Clear();}
+        if(Stepped){_levels=new(this);_summits.Clear();_prows.Clear();_crags.Clear();}
     }
     private Memo Recall()
     {

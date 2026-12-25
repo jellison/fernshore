@@ -119,7 +119,14 @@ public partial class Coast
             {
                 int x=left+i,z=top+j;
                 float hold=1.1f*_land.Noise(x*.03f+31,z*.03f-17)+.14f*_land.Noise(x*.13f-9,z*.13f+23)-.08f;
-                if(Mountainous)hold-=2*Ease(50,120,this[x,z]);
+                if(Mountainous)
+                {
+                    hold-=2*Ease(50,120,this[x,z]);
+                    // Trodden ground along the ways.
+                    int trod=0;
+                    for(int b=-1;b<=1;b++)for(int a=-1;a<=1;a++)if(IsPath(x+a,z+b))trod++;
+                    Turf[n].Y=Ease(30,70,this[x,z])*trod/9f;
+                }
                 if(hold<-.45f)continue;
                 float steep=0;
                 for(int b=-3;b<=3;b++)

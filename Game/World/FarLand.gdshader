@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled;
 #include "res://World/Woodland.gdshaderinc"
 #include "res://World/Haze.gdshaderinc"
+#include "res://World/Outcrop.gdshaderinc"
 global uniform vec3 evening;
 // PROTOTYPE. Ground beyond the detailed tiles.
 varying vec3 ground;
@@ -63,6 +64,9 @@ void fragment(){
     vec3 streak=texture(strata,vec2(p.x*.8+h*.7,p.y*.8-h*.6)*.013).rgb;
     vec3 stone=mix(vec3(.40,.43,.475),vec3(.69,.63,.555),clamp(.42+1.1*(streak.r-.5)+.6*(broad.b-.5),0.,1.));
     stone*=.86+.34*(fine.r-.4);
+    stone=mix(stone,stone*stratum(seam(ground)),smoothstep(20.,70.,h));
+    // Water has darkened the gullies.
+    stone*=mix(.74,1.06,smoothstep(.30,.60,tone.r+.10*(streak.g-.5)));
     float bare=smoothstep(.17,.27,steep+.16*(fine.g-.5)+.10*(broad.r-.5)+.11*smoothstep(tree_line*.8,snow_line,h));
     if(ledges>0.){
         // The cliffs are too fine for this mesh, so paint their ledges on.

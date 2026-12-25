@@ -14,7 +14,7 @@ public partial class Coast
     internal static bool Mountainous=>Peaks!='\0';
     // Where trees give out and where snow settles.
     internal static float TreeLine=>Peaks switch{'A'=>215,'B'=>165,'D'=>195,'E'=>200,_=>150};
-    internal static float SnowLine=>Peaks switch{'A'=>262,'B'=>225,'D'=>262,'E'=>345,_=>300};
+    internal static float SnowLine=>Peaks switch{'A'=>262,'B'=>225,'D'=>262,'E'=>392,_=>300};
 
     // Rounded value noise, blended between two turned lattices so no grid shows.
     private float Swell(float x,float z)=>.62f*Noise(x,z)+.38f*Noise(.8f*x-.6f*z+17.3f,.6f*x+.8f*z-9.1f);

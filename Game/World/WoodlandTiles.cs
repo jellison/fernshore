@@ -77,7 +77,7 @@ public partial class Flora
         _nursery.Clear();
     }
 
-    private Flora Sow()=>new(){_library=_library,_shapes=_shapes,_outcrop=_outcrop};
+    private Flora Sow()=>new(){_library=_library,_shapes=_shapes,_outcrop=_outcrop,_grove=_grove};
 
     // A pure function of the seed. It must not call the engine.
     private bool Sprout(Vector2I key,int seed,Coast.Survey ground,Grove grove,float phase,bool draw)
@@ -91,6 +91,7 @@ public partial class Flora
         EdgePlants(seed,ground);
         Details(left,top,left+Coast.Tile,top+Coast.Tile,phase,grove.Density,ground.Clear,null,ground.OnFace);
         BankPlants(key,seed,ground);
+        if(Coast.Mountainous)AlpineCover(key,seed,ground);
         return true;
     }
 
@@ -129,6 +130,7 @@ public partial class Flora
         if(draw)
         {
             section.DrawRocks();
+            if(Coast.Mountainous)section.DrawScree();
             section.DrawBatches();
         }
         section.AddChild(section._solids);

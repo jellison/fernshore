@@ -58,7 +58,8 @@ public partial class Flora
             // Near a way up the face runs out into a bank. Leave it bare.
             if(rise<2.4f)return false;
             // On a long mountain slope they would hang like loose slabs.
-            if(Coast.Mountainous && low>22 && (low>Coast.SnowLine-35 || rise>17 || rise<1.25f*foot.DistanceTo(rim)))return false;
+            // Blocks half way up a tall cliff look stuck on. Leave them at its foot.
+            if(Coast.Mountainous && low>22 && (rise>8.5f && course!=Course.Foot || rise<1.25f*foot.DistanceTo(rim)))return false;
 
             bool slab=roll.Unit()<course switch{Course.Foot=>.45f,Course.Middle=>.6f,_=>.4f};
             float size=slab?roll.In(2.4f,4.4f):(course==Course.Foot?1.2f:1.6f)+1.9f*Steady.Pow(roll.Unit(),1.4f);
@@ -246,7 +247,7 @@ public partial class Flora
     static Vector2 Follow(Coast.Survey land,Vector2 p,Vector2 way)
     {
         float h=land.Height(p.X,p.Y);
-        for(int i=0;i<24;i++)
+        for(int i=0;i<(Coast.Mountainous?90:24);i++)
         {
             var next=p+way*.25f;
             float y=land.Height(next.X,next.Y);
