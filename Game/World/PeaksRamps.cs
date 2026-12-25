@@ -218,7 +218,7 @@ public partial class Coast
                     float s=Unsmooth((levels.Break(k)-ha)/(hb-ha));
                     int under=LevelOn(e,k-1),over=LevelOn(e,k);
                     if(land.GateAt(memo,_at[a].Lerp(_at[b],s),levels.Break(k),i,j,d==1,s)<OpenGate && 1.5f*climb/length<.68f){Join(under,over,int.MaxValue,0);continue;}
-// As steep as the ground will be, swell and all.
+                    // As steep as the ground will be, swell and all.
                     var foot=_at[a].Lerp(_at[b],(levels.Tread(k-1)-ha)/(hb-ha));var head=_at[a].Lerp(_at[b],(levels.Tread(k)-ha)/(hb-ha));
                     float steep=Abs(levels.Tread(k)+land.Swelling(head)-levels.Tread(k-1)-land.Swelling(foot))/foot.DistanceTo(head);
                     var ramp=new Ramp(_edges.Count-1,k,under,over,(kept?0:45)+(wall?800:0)+200*steep+4000*Max(0,steep-SteepRamp),false);
@@ -669,7 +669,6 @@ public partial class Coast
     internal string RampPrint()=>NetworkOf(default).Print();
     internal IEnumerable<(Vector2 Low,Vector2 High,int Face,bool Second,float Size)> Ramps(bool old)=>NetworkOf(default).Ramps(old);
 
-    // How deep faces are cut at a spot on an edge of the lattice, as ClimbLand has it.
     // Where a point of the lattice lies, as ClimbRelief draws the ways.
     private Vector2 OnGround(Vector2 at)
     {
@@ -684,7 +683,10 @@ public partial class Coast
         }
         return new(x,z);
     }
+
+    // The same as in ClimbLand.
     private float Swelling(Vector2 at)=>15*Swell(at.X/540+11,at.Y/540)+5*Swell(at.X/190-3,at.Y/190);
+    // How deep faces are cut at a spot on an edge of the lattice, as ClimbLand has it.
     private float GateAt(ClimbMemo memo,Vector2 at,float mean,int i,int j,bool down,float s)
     {
         int x=(int)at.X,z=(int)at.Y,p=down?i:i+1,q=down?j+1:j;
