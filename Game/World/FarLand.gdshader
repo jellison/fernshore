@@ -27,7 +27,9 @@ void vertex(){
     smooth_up=vec3(-slope.x,1.,-slope.y);
     ground=p;
     tone=COLOR;
-    VERTEX=vec3(p.x,max(0.,p.y)-.12-9.*(1.-smoothstep(-16.,0.,beyond(p.xz))),p.z);
+    // Lower on steep ground, where the coarse mesh would cut through the detailed tiles.
+    float near=1.-smoothstep(0.,float(4<<level)*2.,beyond(p.xz));
+    VERTEX=vec3(p.x,max(0.,p.y)-.12-min(7.,2.2*max(0.,length(slope)-.45))*near-9.*(1.-smoothstep(-16.,0.,beyond(p.xz))),p.z);
 }
 void fragment(){
     vec2 p=ground.xz;
