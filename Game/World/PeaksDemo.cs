@@ -7,11 +7,14 @@ using static System.MathF;
 // Nothing here runs in ordinary play. The ground it makes is not a save format.
 public partial class Coast
 {
-    internal static readonly char Peaks=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--peaks=",StringComparison.Ordinal)) is {Length:9} arg?char.ToUpperInvariant(arg[8]):'\0';
+    internal static readonly string Look=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--peaks=",StringComparison.Ordinal)) is {Length:9 or 10} arg?arg[8..].ToUpperInvariant():"";
+    internal static readonly char Peaks=Look==""?'\0':Look[0];
+    // E walks to the top. E1 ends below crags, E2 on the summits. See PeaksClimb.cs.
+    internal static readonly bool Stepped=Peaks=='E',Crags=Look=="E1";
     internal static bool Mountainous=>Peaks!='\0';
     // Where trees give out and where snow settles.
-    internal static float TreeLine=>Peaks switch{'A'=>215,'B'=>165,'D'=>195,_=>150};
-    internal static float SnowLine=>Peaks switch{'A'=>262,'B'=>225,'D'=>262,_=>300};
+    internal static float TreeLine=>Peaks switch{'A'=>215,'B'=>165,'D'=>195,'E'=>200,_=>150};
+    internal static float SnowLine=>Peaks switch{'A'=>262,'B'=>225,'D'=>262,'E'=>345,_=>300};
 
     // Rounded value noise, blended between two turned lattices so no grid shows.
     private float Swell(float x,float z)=>.62f*Noise(x,z)+.38f*Noise(.8f*x-.6f*z+17.3f,.6f*x+.8f*z-9.1f);

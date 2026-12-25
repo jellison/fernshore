@@ -7,7 +7,7 @@ public partial class Flora
 {
     // Room for a pack animal between any two solids. The route planner asks for
     // 2.01 m, and a check on a coarse grid still finds a gap of this width.
-    internal const float Passage=2.3f;
+    internal static readonly float Passage=Coast.Stepped?2.9f:2.3f;
     internal const float LowestSolid=.65f,TallestLoose=.40f;
     // Fixed ranges of slots. Changing one group cannot renumber another.
     const int Outcrops=4,PerOutcrop=4,LooseBoulders=6,Solids=Outcrops*PerOutcrop+LooseBoulders;

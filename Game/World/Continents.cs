@@ -95,6 +95,7 @@ public partial class Coast
     private float CoastalField(int x,int z)
     {
         float inland=Inland(x+_origin.X,z+_origin.Y);
+        if(Stepped)inland=Hinterland(x,z,inland);
         // The noisy radial field isn't a distance in metres. Blend in a
         // local beach profile along the walk from camp to the shallows.
         // Even a deeply indented coast leaves the entire clearing dry.
@@ -118,8 +119,8 @@ public partial class Coast
         if(SelectBiome(inland)==Biome.Ocean)return Max(-9,inland*.105f);
         float distance=Landing.DistanceTo(new(x,z));
         // A shallow apron meets sea level continuously on either side.
-        float height=BrokenLand(x,z,inland,distance,out path);
-        if(Mountainous)height=Mountain(x,z,height,inland,finest);
+        float height=Stepped?ClimbLand(x,z,inland,distance,finest,out path):BrokenLand(x,z,inland,distance,out path);
+        if(Mountainous && !Stepped)height=Mountain(x,z,height,inland,finest);
         if(distance<24)
         {
             float pad=LandingHeight+.04f*Noise(x*.149f,z*.149f);

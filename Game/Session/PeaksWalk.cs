@@ -1,0 +1,236 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+
+// PROTOTYPE. Whether the mountain can be climbed, measured on every metre of the
+// home continent with the trunks and rocks that stand on it.
+public partial class Expedition
+{
+    internal void PeaksWalk(string folder)
+    {
+        int seed=(int)Setting("PEAKS_SEED",11209);
+        Rebuild(seed,true,"Peaks");
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        int left=(int)Setting("PEAKS_LEFT",-26)*32,top=(int)Setting("PEAKS_TOP",-10)*32,across=(int)Setting("PEAKS_WIDE",136),down=(int)Setting("PEAKS_DEEP",122);
+        int wide=across*32,deep=down*32,total=wide*deep;
+        float body=Setting("PEAKS_BODY",1.16f);
+        bool solids=OS.GetEnvironment("PEAKS_BARE")=="";
+        var y=new float[total];var kind=new byte[total]; // 1 water, 2 face, 4 solid, 8 way, 16 too near
+        // The ground, a tile at a time, exactly as it is built.
+        Parallel.For(0,across*down,t=>{
+            var key=new Vector2I(left/32+t%across,top/32+t/across);
+            var land=new Coast.Survey(Land,key);
+            int ox=t%across*32,oz=t/across*32;
+            for(int j=0;j<32;j++)for(int i=0;i<32;i++)
+            {
+                int n=(oz+j)*wide+ox+i,x=left+ox+i,z=top+oz+j;
+                y[n]=land[x,z];
+                byte k=0;
+                if(y[n]<.05f)k|=1;
+                if(land.IsFace(x,z))k|=2;
+                if(land.IsPath(x,z))k|=8;
+                kind[n]|=k;
+            }
+        });
+        GD.Print("WALK "+Land.OverSteep(45));
+        if(OS.GetEnvironment("PEAKS_EDGES")!="")return;
+        GD.Print($"WALK ground {clock.ElapsedMilliseconds} ms");
+        var rocks=new List<Vector3>[across*down];
+        if(solids)Parallel.For(0,across*down,t=>{
+            var key=new Vector2I(left/32+t%across,top/32+t/across);
+            var land=new Coast.Survey(Land,key);
+            if(land[key.X*32+16,key.Y*32+16]<-3){rocks[t]=new();return;}
+            rocks[t]=Trees.SolidsIn(key,seed,land);
+        });
+        GD.Print($"WALK solids {clock.ElapsedMilliseconds} ms");
+        // Nothing may lie within half a body of its middle.
+        var tight=new byte[total];
+        int r=(int)MathF.Ceiling(body);
+        for(int n=0;n<total;n++)if((kind[n]&2)!=0)
+        {
+            int x=n%wide,z=n/wide;
+            // A cell reaches from its corner to the next. Points are corners.
+            for(int j=-r;j<=r+1;j++)for(int i=-r;i<=r+1;i++)
+            {
+                float dx=i-Math.Clamp(i,0,1),dz=j-Math.Clamp(j,0,1);
+                if(dx*dx+dz*dz>=body*body || x+i<0 || z+j<0 || x+i>=wide || z+j>=deep)continue;
+                tight[(z+j)*wide+x+i]|=1;
+            }
+        }
+        foreach(var list in rocks)if(list!=null)foreach(var o in list)
+        {
+            float reach=o.Z+body;
+            for(int j=(int)MathF.Ceiling(o.Y-top-reach);j<=o.Y-top+reach;j++)for(int i=(int)MathF.Ceiling(o.X-left-reach);i<=o.X-left+reach;i++)
+            {
+                float dx=i+left-o.X,dz=j+top-o.Y;
+                if(i<0 || j<0 || i>=wide || j>=deep || dx*dx+dz*dz>=reach*reach)continue;
+                tight[j*wide+i]|=2;
+            }
+        }
+        // Only the home continent. Others lie across the water.
+        var home=new bool[total];
+        {
+            var dry=new Stack<int>();int at=((int)Land.Landing.Y-top)*wide+(int)Land.Landing.X-left;home[at]=true;dry.Push(at);
+            while(dry.TryPop(out int m))foreach(int d in new[]{1,-1,wide,-wide})
+            {
+                int q=m+d;if(q<0 || q>=total || home[q] || (kind[q]&1)!=0)continue;
+                home[q]=true;dry.Push(q);
+            }
+        }
+        bool Open(int n)=>home[n] && tight[n]==0;
+        // Slope along the ground at a point, over the cells around it.
+        float Slope(int n)
+        {
+            int x=n%wide,z=n/wide;if(x<1 || z<1 || x>=wide-1 || z>=deep-1)return 0;
+            float a=(y[n+1]-y[n-1])*.5f,b=(y[n+wide]-y[n-wide])*.5f;return MathF.Sqrt(a*a+b*b);
+        }
+        int start=((int)Land.Landing.Y-top)*wide+(int)Land.Landing.X-left;
+        for(int d=1;!Open(start) && d<40;d++)start+=d%2==0?d:-d;
+        var part=new int[total];
+        var parts=new List<(int Size,float High,int At,float Sum)>{default};
+        var stack=new Stack<int>();
+        for(int n=-1;n<total;n++)
+        {
+            int from=n<0?start:n;
+            if(!Open(from) || part[from]!=0)continue;
+            int id=parts.Count,size=0,at=from;float high=-99;
+            part[from]=id;stack.Push(from);
+            while(stack.TryPop(out int m))
+            {
+                size++;if(y[m]>high){high=y[m];at=m;}
+                int x=m%wide,z=m/wide;
+                if(x>0 && part[m-1]==0 && Open(m-1)){part[m-1]=id;stack.Push(m-1);}
+                if(x<wide-1 && part[m+1]==0 && Open(m+1)){part[m+1]=id;stack.Push(m+1);}
+                if(z>0 && part[m-wide]==0 && Open(m-wide)){part[m-wide]=id;stack.Push(m-wide);}
+                if(z<deep-1 && part[m+wide]==0 && Open(m+wide)){part[m+wide]=id;stack.Push(m+wide);}
+            }
+            parts.Add((size,high,at,0));
+        }
+        string Spot(int n)=>$"({left+n%wide},{top+n/wide}) {y[n]:0} m";
+        GD.Print($"WALK from {Spot(start)}: reached {parts[1].Size} m2, highest reachable {Spot(parts[1].At)}");
+        int peak=0;for(int n=0;n<total;n++)if(home[n] && y[n]>y[peak])peak=n;
+        GD.Print($"WALK highest ground {Spot(peak)}, {(part[peak]==1?"reachable":"not reachable")}");
+        foreach(var (lo,hi) in new[]{(-9f,35f),(35f,100f),(100f,200f),(200f,300f),(300f,400f),(400f,900f)})
+        {
+            long room=0,got=0;for(int n=0;n<total;n++)if(y[n]>=lo && y[n]<hi && Open(n)){room++;if(part[n]==1)got++;}
+            var cut=parts.Skip(2).Where(p=>p.Size>=60 && p.High>=lo && p.High<hi).ToList();
+            GD.Print($"WALK {lo:0} to {hi:0} m: {room} m2 of standing room, {100.0*got/Math.Max(1,room):0.00} % reached, {cut.Count} ledges of 60 m2 or more cut off, {cut.Sum(p=>p.Size)} m2");
+        }
+        // Ledges: separate only where the ways between levels are taken out.
+        var band=new int[total];int ledges=0,met=0,large=0,largeMet=0;
+        for(int n=0;n<total;n++)
+        {
+            if(!Open(n) || band[n]!=0 || y[n]<35 || Slope(n)>.30f)continue;
+            int size=0;bool reached=false;ledges++;band[n]=ledges;stack.Push(n);
+            while(stack.TryPop(out int m))
+            {
+                size++;reached|=part[m]==1;
+                foreach(int d in new[]{1,-1,wide,-wide})
+                {
+                    int q=m+d;if(q<0 || q>=total || band[q]!=0 || !Open(q) || y[q]<35 || Slope(q)>.30f)continue;
+                    band[q]=ledges;stack.Push(q);
+                }
+            }
+            if(size<60){ledges--;continue;}
+            if(reached)met++;
+            if(size>=400){large++;if(reached)largeMet++;}
+        }
+        GD.Print($"WALK ledges above 35 m of 60 m2 or more: {met} of {ledges} reachable, of 400 m2 or more: {largeMet} of {large}");
+        foreach(var p in parts.Skip(2).Where(p=>p.Size>=60 && p.High>=35).OrderByDescending(p=>p.Size).Take(12))GD.Print($"WALK   cut off {p.Size} m2 up to {Spot(p.At)}");
+        long ways=0,steepWays=0;float most=0;int worst=0;
+        for(int n=0;n<total;n++)if((kind[n]&8)!=0 && home[n] && y[n]>35)
+        {
+            float g=Slope(n);ways++;if(g>.74f)steepWays++;if(g>most){most=g;worst=n;}
+        }
+        GD.Print($"WALK ways above 35 m: steepest {most:0.00} at {Spot(worst)}, {100.0*steepWays/Math.Max(1,ways):0.000} % over the limit");
+        // A player on foot: where the ground alone could be scrambled up, outside the network.
+        {
+            const float foot=1.07f;var seen=new bool[total];stack.Push(start);seen[start]=true;long more=0;float up=0;int upAt=start;
+            while(stack.TryPop(out int m))
+            {
+                if(y[m]>up){up=y[m];upAt=m;}
+                if(part[m]!=1)more++;
+                foreach(int d in new[]{1,-1,wide,-wide})
+                {
+                    int q=m+d;if(q<wide || q>=total-wide || seen[q] || (kind[q]&1)!=0)continue;
+                    if(Slope(q)>foot || y[q]-y[m]>1.05f)continue;
+                    seen[q]=true;stack.Push(q);
+                }
+            }
+            GD.Print($"WALK a player scrambling up to {foot} gets to {Spot(upAt)}");
+        }
+        // The way up, gentle ground preferred.
+        var goals=OS.GetEnvironment("PEAKS_GOAL") is {Length:>0} t?t.Split(';').Select(s=>{var q=s.Split(',');return (int.Parse(q[1])-top)*wide+int.Parse(q[0])-left;}).ToArray():new[]{parts[1].At};
+        int begin=start;
+        if(OS.GetEnvironment("PEAKS_START") is {Length:>0} st){var q=st.Split(',');begin=(int.Parse(q[1])-top)*wide+int.Parse(q[0])-left;}
+        var cost=new float[total];Array.Fill(cost,1e9f);var back=new int[total];var line=new PriorityQueue<int,float>();
+        cost[begin]=0;back[begin]=-1;line.Enqueue(begin,0);
+        while(line.TryDequeue(out int m,out float c))
+        {
+            if(c>cost[m])continue;
+            for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)
+            {
+                int q=m+j*wide+i;if(q==m || q<0 || q>=total || part[q]!=1)continue;
+                float d=i!=0 && j!=0?1.4142f:1,g=Math.Abs(y[q]-y[m])/d;
+                float next=c+d*(1+2.5f*g*g);if(next>=cost[q])continue;
+                cost[q]=next;back[q]=m;line.Enqueue(q,next);
+            }
+        }
+        var onWay=new bool[total];
+        foreach(int goal in goals)
+        {
+            if(back[goal]==0){GD.Print($"WALK no way to {Spot(goal)}");continue;}
+            var way=new List<int>();for(int n=goal;n>=0;n=back[n]){way.Add(n);onWay[n]=true;}
+            way.Reverse();
+            float length=0,climb=0,steepest=0;int at=0;
+            for(int i=1;i<way.Count;i++)
+            {
+                float d=Math.Abs(way[i]-way[i-1]) is 1||Math.Abs(way[i]-way[i-1])==wide?1:1.4142f;
+                float g=(y[way[i]]-y[way[i-1]])/d;length+=MathF.Sqrt(1+g*g)*d;climb+=Math.Max(0,y[way[i]]-y[way[i-1]]);
+                if(Slope(way[i])>steepest){steepest=Slope(way[i]);at=way[i];}
+            }
+            GD.Print($"WALK route from {Spot(begin)} to {Spot(goal)}: {length:0} m long, {climb:0} m of climbing, steepest ground under it {steepest:0.00} at {Spot(at)}");
+            GD.Print("WALK path "+string.Join(";",way.Where((_,i)=>i%6==0 || i==way.Count-1).Select(n=>$"{left+n%wide},{top+n/wide}")));
+            File.WriteAllText(Path.Combine(folder,$"way-{Coast.Look}.txt"),string.Join(";",way.Where((_,i)=>i%4==0 || i==way.Count-1).Select(n=>$"{left+n%wide},{top+n/wide}")));
+        }
+        // Tinted by whether it can be reached.
+        int scale=(int)Setting("PEAKS_SCALE",3);
+        using var map=Image.CreateEmpty(wide/scale,deep/scale,false,Image.Format.Rgb8);
+        for(int j=1;j<deep/scale-1;j++)for(int i=1;i<wide/scale-1;i++)
+        {
+            int n=j*scale*wide+i*scale;float lit=Math.Clamp(.72f+.42f*(y[n+1]-y[n-1]+y[n+wide]-y[n-wide])*-.5f*-1,.25f,1.35f);
+            float h=y[n];
+            var c=h<=0?new Color(.12f,.3f,.42f):part[n]==1?new Color(.34f,.55f,.32f).Lerp(new Color(.86f,.84f,.62f),Math.Clamp(h/420,0,1)):(tight[n]&1)!=0?new Color(.50f,.47f,.44f):(tight[n]&2)!=0?new Color(.42f,.50f,.40f):new Color(.9f,.2f,.2f);
+            if(h>0)c=new(c.R*lit,c.G*lit,c.B*lit);
+            for(int b=0;b<scale;b++)for(int a=0;a<scale;a++)if(onWay[n+b*wide+a])c=Colors.Magenta;
+            if(new Vector2(left+i*scale,top+j*scale).DistanceTo(Land.Landing)<16)c=Colors.Red;
+            int gx=left+i*scale,gz=top+j*scale;if(gx%500>=0 && gx%500<scale || gz%500>=0 && gz%500<scale)c=c.Lerp(Colors.Black,.25f);
+            map.SetPixel(i,j,c);
+        }
+        map.SavePng(Path.Combine(folder,$"walk-{Coast.Look}.png"));
+        if(OS.GetEnvironment("PEAKS_ZOOM") is {Length:>0} zoom)
+        {
+            const int span=110,px=6;int count=0;
+            foreach(var text in zoom.Split(';'))
+            {
+                var q=text.Split(',');int cx=int.Parse(q[0])-left,cz=int.Parse(q[1])-top;
+                using var close=Image.CreateEmpty(span*px,span*px,false,Image.Format.Rgb8);
+                for(int j=0;j<span*px;j++)for(int i=0;i<span*px;i++)
+                {
+                    int n=(cz+j/px-span/2)*wide+cx+i/px-span/2;if(n<wide || n>=total-wide)continue;
+                    float lit=Math.Clamp(.8f+.3f*(y[n+1]-y[n-1]+y[n+wide]-y[n-wide])*.5f,.3f,1.4f);
+                    var c=part[n]==1?new Color(.35f,.6f,.35f):Open(n)?new Color(.95f,.3f,.3f):(kind[n]&2)!=0?new Color(.35f,.33f,.32f):(tight[n]&2)!=0?new Color(.45f,.55f,.75f):new Color(.65f,.60f,.52f);
+                    c=new(c.R*lit,c.G*lit,c.B*lit);
+                    if((kind[n]&8)!=0 && (i/3+j/3)%2==0)c=Colors.Yellow;
+                    if((int)MathF.Floor(y[n]/2)!=(int)MathF.Floor(y[n+1]/2) || (int)MathF.Floor(y[n]/2)!=(int)MathF.Floor(y[n+wide]/2))c=c.Darkened(.25f);
+                    close.SetPixel(i,j,c);
+                }
+                close.SavePng(Path.Combine(folder,$"zoom{count++}.png"));
+            }
+        }
+        GD.Print($"WALK done after {clock.ElapsedMilliseconds} ms");
+    }
+}

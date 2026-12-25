@@ -14,7 +14,7 @@ public partial class Expedition
         float metres=float.Parse(OS.GetEnvironment("PEAKS_METRES") is {Length:>0} m?m:"8");
         var at=OS.GetEnvironment("PEAKS_AT") is {Length:>0} a?new Vector2(float.Parse(a.Split(',')[0]),float.Parse(a.Split(',')[1])):Land.Landing;
         using var map=Land.PeaksMap(at,1200,metres);
-        map.SavePng(Path.Combine(folder,$"map-{Coast.Peaks}-{seed}.png"));
+        map.SavePng(Path.Combine(folder,$"map-{Coast.Look}-{seed}.png"));
         if(OS.GetCmdlineUserArgs().Contains("--inlets"))GD.Print("MAP "+Land.Inlets().Replace("\n","\nMAP "));
         if(OS.GetEnvironment("PEAKS_SPOTS") is {Length:>0} t)
         {
