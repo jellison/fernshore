@@ -40,9 +40,9 @@ vec4 beds(vec2 p,float thick,float seed){
 }
 // Broad bands of color through the whole mountain, the same near and far.
 float seam(vec3 p){
-    float y=p.y+.05*p.x+.032*p.z;
-    return texture(strata,vec2((p.x-p.z)*.00061+.13,y*.0177)).r*.62+.38*texture(strata,vec2((p.x+p.z)*.0013,y*.0431+.4)).g;
+    float y=p.y+.05*p.x+.032*p.z+26.*(texture(strata,p.xz*.0011).g-.5)+9.*(texture(strata,p.xz*.0043).r-.5);
+    return texture(strata,vec2((p.x-p.z)*.0009+.13,y*.0088)).r*.62+.38*texture(strata,vec2((p.x+p.z)*.0021,y*.027+.4)).g;
 }
 vec3 stratum(float band){
-    return mix(vec3(.80,.86,.95),vec3(1.16,1.04,.88),smoothstep(.36,.58,band))*(.86+.36*smoothstep(.30,.66,band));
+    return mix(vec3(.86,.90,.97),vec3(1.10,1.02,.92),smoothstep(.34,.60,band))*(.90+.22*smoothstep(.30,.66,band));
 }

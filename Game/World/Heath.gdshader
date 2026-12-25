@@ -95,21 +95,24 @@ vec3 cliff(vec3 stone,vec3 p,vec3 n,float dot_size,vec3 broad,vec3 grain){
     vec3 c=mix(stone,vec3(gray),.35)*.42+vec3(.40,.375,.335)*.80;
     c*=stratum(seam(p));
     float great=1.-smoothstep(.30,1.1,dot_size),small=1.-smoothstep(.09,.30,dot_size);
+    // Bent rock is not masonry, so everything below leans and wanders.
+    vec2 bent=q+vec2(2.6*(broad.g-.5)+.28*q.y,0.)+.55*(broad.rb-.5);
     if(great>0.){
-        vec4 b=beds(q,3.3,1.);
-        vec3 tilt=normalize(n+.62*(vec3(b.y,b.z,fract(b.y*7.3))-.5)*vec3(1.,.8,1.));
-        float light=planes(tilt)/max(planes(n),.5);
-        float cut=1.-smoothstep(.02,.16+dot_size,b.x+.10*(grain.r-.5));
-        vec3 made=c*mix(1.,light,.62)*(.84+.32*b.z)*mix(1.,1.10,smoothstep(.80,.97,b.w))*(1.-.16*smoothstep(.22,.02,b.w));
-        made*=1.-.52*cut;
+        // Big angular blocks, each catching the light in its own way.
+        vec3 g=pieces(bent*vec2(.17,.31));
+        vec3 tilt=normalize(n+.95*(vec3(g.y,g.z,fract(g.y*7.3))-.5)*vec3(1.,.9,1.));
+        vec3 made=c*mix(1.,planes(tilt)/max(planes(n),.5),.52)*(.90+.20*g.z);
+        made*=1.-.34*(1.-smoothstep(.0,.05+.16*dot_size,g.x))*smoothstep(.40,.55,grain.b+.25*(g.y-.5));
+        // Harder beds stand out: a lit lip, and shade under it.
+        float b=q.y/2.7+.5*(broad.r-.5),row=floor(b),f=b-row,strong=smoothstep(.25,.75,dice(vec2(row,floor(bent.x*.11+row*.37))));
+        made*=1.-.34*strong*smoothstep(.70,.93,f)*(1.-smoothstep(.95,.99,f));
+        made*=1.+.16*strong*(1.-smoothstep(.0,.16,f));
         c=mix(c,made,great);
     }
     if(small>0.){
-        vec4 b=beds(q+vec2(1.7,.4),.82,31.);
-        float cut=1.-smoothstep(.01,.05+dot_size*.8,b.x+.05*(grain.r-.5));
-        // Only some stretches are split this finely.
-        float split=smoothstep(.40,.56,broad.g+.5*(broad.b-.5));
-        c=mix(c,c*(.90+.22*b.y)*(1.-.40*cut),small*(.25+.75*split));
+        vec3 g=pieces(bent*vec2(.72,1.45)+4.);
+        float split=smoothstep(.38,.60,broad.g+.5*(broad.b-.5)),cut=1.-smoothstep(.0,.05+.7*dot_size,g.x);
+        c=mix(c,c*(.88+.24*g.y)*(1.-.30*cut),small*(.20+.80*split));
     }
     return c*(.88+.26*grain.r);
 }
@@ -181,7 +184,7 @@ void fragment(){
             float shows=smoothstep(.50,.585,.46*mid.r+.30*broad.r+.24*fleck.b+.55*lean+.10*smoothstep(tree_line*.6,snow_line,place.y)-.25*foot-.035);
             // Gravel and grit gather around it and below the walls.
             float loose=smoothstep(.46,.60,.44*mid.r+.26*broad.r+.30*fleck.r+.50*lean+.42*foot+.05*smoothstep(tree_line*.5,snow_line,place.y)+.16*UV.y);
-            vec3 rock=mix(vec3(.47,.475,.48),vec3(.66,.595,.49),clamp(.45+1.5*(broad.b-.5)+.7*(fleck.g-.5),0.,1.));
+            vec3 rock=mix(vec3(.47,.475,.48),vec3(.66,.595,.49),clamp(.24+1.7*(broad.b-.5)+.7*(fleck.g-.5),0.,1.));
             vec3 grit=rock*(.82+.30*flake.r);
             float close=1.-smoothstep(.035,.11,dot_size);
             if(close>0. && loose>0.){
@@ -192,7 +195,7 @@ void fragment(){
             vec3 slab=rock*1.03;
             float clear=1.-smoothstep(.14,.50,dot_size);
             if(clear>0. && shows>0.){
-                vec2 q=place.xz*mat2(vec2(.8,.6),vec2(-.6,.8))*vec2(.40,.62)+.8*(mid.rg-.5)+.22*(fleck.gb-.5);
+                vec2 q=place.xz*mat2(vec2(.8,.6),vec2(-.6,.8))*vec2(.40,.62)+.8*(mid.rg-.5)+.09*(fleck.gb-.5);
                 vec3 g=pieces(q);
                 vec3 tilt=normalize(up+.34*vec3(g.y-.5,0.,g.z-.5));
                 vec3 plate=slab*(.78+.40*g.y)*planes(tilt)/max(planes(up),.5);
@@ -202,7 +205,7 @@ void fragment(){
                 float near_crack=1.-smoothstep(.05,.20,g.x);
                 plate=mix(plate,vec3(.30,.39,.15),.75*near_crack*smoothstep(.42,.54,fleck.r));
                 float crack=1.-smoothstep(.012,.05+.5*dot_size,g.x);
-                slab=mix(slab,plate*(1.-.62*crack),clear);
+                slab=mix(slab,plate*(1.-.50*crack),clear);
             }
             vec3 floor_=mix(alp,grit,loose*(.55+.45*high));
             floor_=mix(floor_,slab,shows*(1.-.6*UV.y));

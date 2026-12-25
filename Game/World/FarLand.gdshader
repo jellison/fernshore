@@ -66,7 +66,7 @@ void fragment(){
     stone*=.86+.34*(fine.r-.4);
     stone=mix(stone,stone*stratum(seam(ground)),smoothstep(20.,70.,h));
     // Water has darkened the gullies.
-    stone*=mix(.74,1.06,smoothstep(.30,.60,tone.r+.10*(streak.g-.5)));
+    stone*=mix(.84,1.05,smoothstep(.30,.60,tone.r+.10*(streak.g-.5)));
     float bare=smoothstep(.17,.27,steep+.16*(fine.g-.5)+.10*(broad.r-.5)+.11*smoothstep(tree_line*.8,snow_line,h));
     if(ledges>0.){
         // The cliffs are too fine for this mesh, so paint their ledges on.

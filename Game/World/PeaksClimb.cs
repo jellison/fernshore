@@ -120,9 +120,9 @@ public partial class Coast
         {
             var s=SummitIn(i,j);
             if(Crags || s.Room<760)return null;
-            float low=Shoulder-8+72*Ease(960,1330,s.Room),top=Mix(400,492,Ease(780,1330,s.Room))+16*Hash(i+5,j-5)-Upland,rise=top-low;
+            float low=Shoulder-8+80*Ease(720,1120,s.Room),top=Mix(400,505,Ease(780,1100,s.Room))+14*Hash(i+5,j-5)-Upland,rise=top-low;
             if(rise<60)return null;
-            float length=rise/.33f+70;
+            float length=rise/.40f+70;
             // The head looks away from the middle of the land more often than not.
             return new(s.At-s.Along*length*.55f,s.Along,length,92+16*Hash(i+3,j+8),low,top,s.Id*2+1);
         }
@@ -189,12 +189,12 @@ public partial class Coast
         float wx=x+70*Swell(x/420+4,z/420-9),wz=z+70*Swell(x/420-31,z/420+6);
         // Broad valleys run into the mountain between its shoulders.
         float valley=1-Ease(.06f,.38f,Abs(Swell(wx/700+3,wz/700-5)));
-        float ramp=Rate*(inland-170+120*Swell(x/390+2,z/390)+45*Swell(x/170,z/170+5))*(1-.52f*valley*Ease(150,420,inland));
+        float ramp=(Crags?Rate:.60f)*(inland-170+120*Swell(x/390+2,z/390)+45*Swell(x/170,z/170+5))*(1-(Crags?.52f:.22f)*valley*Ease(150,420,inland));
         if(ramp<=0)return 0;
         // Slopes ease off into benches and steepen between them.
         ramp+=17*Steady.Sin(ramp/92*Tau+2.2f*Swell(x/600,z/600+8))*Ease(20,70,ramp);
-        float land=Shoulder+34*Swell(x/330+7,z/330)+16*Swell(x/140,z/140+3)-140*valley;
-        if(!Crags)land+=78*Ease(960,1330,inland);
+        float land=Shoulder+34*Swell(x/330+7,z/330)+16*Swell(x/140,z/140+3)-(Crags?140:80)*valley;
+        if(!Crags)land+=88*Ease(720,1120,inland);
         if(Crags)
         {
             land=Min(land,Shoulder+13+18*Swell(x/250+19,z/250));
@@ -202,13 +202,16 @@ public partial class Coast
             land=Mix(land,Shoulder+13,Ease(-190,-80,CragAt(x,z,20)-Upland-Shoulder));
         }
         land=Min(ramp,land);
+        float back=-1;
         Prows(x,z,p=>{
             var d=new Vector2(x,z)-p.Tail;float a=d.Dot(p.Along),b=Abs(d.Dot(p.Along.Orthogonal()));
             if(a<-60 || a>p.Long+90 || b>p.Half+90)return;
             // Lower ground along the foot of the walls, so that they stand clear.
-            if(a>0 && a<p.Long && b<p.Half)land=Max(land,Mix(p.From,p.Top,Ease(0,1,Math.Clamp(a/(p.Long-70),0,1))*.4f+.6f*Math.Clamp(a/(p.Long-70),0,1)));
+            float up=Math.Clamp(a/(p.Long-70),0,1);
+            if(a>0 && a<p.Long && b<p.Half)back=Max(back,Mix(p.From,p.Top,up));
             else if(a>.25f*p.Long)land=Min(land,p.From+4);
         });
+        land=Max(land,back);
         return Max(0,land);
     }
 
@@ -287,7 +290,7 @@ public partial class Coast
                 if(Math.Abs(a+da)>WindowHalf || Math.Abs(b+db)>WindowHalf)continue;
                 bool kept=Kept(memo,i+a-(d==1?1:0),j+b-(d==3?1:0),d>1,out bool wall);
                 int to=n+da+db*Window;
-                float next=_levels.Tread(_levels.Ledge(h+(wall?WallClimb:h<30?22:kept?KeptClimb:OpenClimb)));
+                float next=_levels.Tread(_levels.Ledge(h+(wall?WallClimb:h<30?22:kept?KeptRise(memo,h,i+a,j+b,i+a+da,j+b+db):OpenClimb)));
                 if(next>=most[to])continue;
                 most[to]=next;open.Enqueue(to,next);
             }
@@ -298,6 +301,31 @@ public partial class Coast
         return info;
     }
 
+    // A way may climb this much between two corners. A short one climbs less.
+    private float KeptRise(ClimbMemo memo,float h,int i,int j,int p,int q)
+    {
+        var a=ClimbCoast(memo,i,j);var b=ClimbCoast(memo,p,q);
+        return Math.Clamp(.485f*Sqrt((a.X-b.X)*(a.X-b.X)+(a.Z-b.Z)*(a.Z-b.Z)),24,h>60?43:KeptClimb);
+    }
+
+    internal string Summits(int reach)
+    {
+        var memo=Climbing();var text="";
+        for(int j=-5;j<=5;j++)for(int i=-5;i<=5;i++)
+        {
+            if(ProwIn(i,j,0) is not {} p)continue;
+            var s=SummitIn(i,j);float most=-1;Vector2 at=default;
+            for(int b=-reach;b<=reach;b++)for(int a=-reach;a<=reach;a++)
+            {
+                var c=ClimbCoast(memo,a,b);var d=new Vector2(c.X,c.Z)-p.Tail;
+                if(d.Dot(p.Along)<0 || d.Dot(p.Along)>p.Long || Abs(d.Dot(p.Along.Orthogonal()))>p.Half)continue;
+                float h=ClimbCorner(memo,a,b).Height;if(h>most){most=h;at=new(c.X,c.Z);}
+            }
+            text+=$"\n   summit ({s.At.X:0},{s.At.Y:0}) room {s.Room:0} along ({p.Along.X:0.0},{p.Along.Y:0.0}) from {p.From:0} meant {p.Top:0} got {most:0} at ({at.X:0},{at.Y:0})";
+        }
+        return text;
+    }
+
     // Kept edges that climb more than they may. There should be none.
     internal string OverSteep(int reach)
     {
@@ -306,7 +334,7 @@ public partial class Coast
         {
             if(!Kept(memo,i,j,down,out _))continue;
             float a=ClimbCorner(memo,i,j).Height,b=down?ClimbCorner(memo,i,j+1).Height:ClimbCorner(memo,i+1,j).Height;
-            all++;if(Abs(a-b)<=(Min(a,b)<30?22:KeptClimb)+.1f)continue;
+            all++;if(Abs(a-b)<=(Min(a,b)<30?22:KeptRise(memo,Min(a,b),i,j,down?i:i+1,down?j+1:j))+.1f)continue;
             var at=ClimbCoast(memo,i,j);if(bad++<9)text+=$" ({at.X:0},{at.Z:0}) {a:0} to {b:0};";
         }
         return $"{bad} of {all} kept edges over the limit{text}";
@@ -470,6 +498,8 @@ public partial class Coast
     private Spine[] CragOf(Summit s)=>_crags.GetOrAdd(s.Id,_=>{
         var all=new List<Spine>();
         float Roll(int n)=>Hash(s.Id*7+n,n*13-5);
+        // Broadside to the home coast, where they are first seen.
+        var ridge=(s.Along*(s.Along.Y<0?-1:1)+new Vector2(-.35f,1.1f)).Normalized();
         void Chain(Vector2 middle,Vector2 along,float length,int horns,float peak,int salt)
         {
             var across=along.Orthogonal();
@@ -478,24 +508,24 @@ public partial class Coast
             {
                 float t=horns==1?0:n/(horns-1f)-.5f;
                 at[n]=middle+along*(t*length+13*Roll(salt+n))+across*22*Roll(salt+n+20);
-                top[n]=peak-(n==(Roll(salt)>0?1:2)%horns?0:30+34*(.5f+.5f*Roll(salt+n+40)));
+                top[n]=peak-(n==(Roll(salt)>0?1:2)%horns?0:38+62*(.5f+.5f*Roll(salt+n+40)));
             }
             void Add(Vector2 a,Vector2 b,float t0,float t1,float sag,float steep)=>all.Add(new(a.X,a.Y,t0,b.X-a.X,b.Y-a.Y,t1-t0,sag,steep));
-            for(int n=0;n+1<horns;n++)Add(at[n],at[n+1],top[n],top[n+1],at[n].DistanceTo(at[n+1])*(.42f+.16f*Roll(salt+n+60)),2.5f);
+            for(int n=0;n+1<horns;n++)Add(at[n],at[n+1],top[n],top[n+1],at[n].DistanceTo(at[n+1])*(.55f+.18f*Roll(salt+n+60)),2.5f);
             for(int n=0;n<horns;n++)
             for(int k=0;k<4;k++)
             {
                 // Two ribs down either side, spread like fingers.
-                float side=k<2?1:-1,turn=(k%2==0?-1:1)*(.42f+.22f*Roll(salt+n*4+k+80)),fall=1.42f+.22f*Roll(salt+n*4+k+120);
+                float side=k<2?1:-1,turn=(k%2==0?-1:1)*(.42f+.22f*Roll(salt+n*4+k+80)),fall=1.72f+.24f*Roll(salt+n*4+k+120);
                 var way=(across*side).Rotated(turn);
                 float far=(top[n]-255)/fall;
                 Add(at[n],at[n]+way*far,top[n],255,0,2.9f);
             }
         }
         float height=Mix(462,528,Ease(930,1400,s.Room));
-        Chain(s.At,s.Along,.72f*s.Long,s.Long>250?4:3,height,0);
+        Chain(s.At,ridge,.95f*s.Long,s.Long>250?4:3,height,0);
         if(s.Room>1000 && Roll(301)>-.3f)
-            Chain(s.At+s.Along.Orthogonal()*(Roll(302)>0?1:-1)*(255+20*Roll(303))+s.Along*60*Roll(304),s.Along.Rotated(.5f*Roll(305)),70,2,372+18*Roll(306),400);
+            Chain(s.At+ridge.Orthogonal()*(Roll(302)>0?1:-1)*(255+20*Roll(303))+ridge*60*Roll(304),ridge.Rotated(.5f*Roll(305)),70,2,372+18*Roll(306),400);
         return all.ToArray();
     });
     private bool HasCrag(Summit s)=>s.Room>=930;

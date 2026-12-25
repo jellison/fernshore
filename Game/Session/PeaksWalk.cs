@@ -35,7 +35,7 @@ public partial class Expedition
                 kind[n]|=k;
             }
         });
-        GD.Print("WALK "+Land.OverSteep(45));
+        GD.Print("WALK "+Land.OverSteep(45)+Land.Summits(45));
         if(OS.GetEnvironment("PEAKS_EDGES")!="")return;
         GD.Print($"WALK ground {clock.ElapsedMilliseconds} ms");
         var rocks=new List<Vector3>[across*down];
