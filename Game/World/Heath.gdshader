@@ -96,7 +96,8 @@ vec3 cliff(vec3 stone,vec3 p,vec3 n,float dot_size,vec3 broad,vec3 grain){
     c*=stratum(seam(p));
     float great=1.-smoothstep(.30,1.1,dot_size),small=1.-smoothstep(.09,.30,dot_size);
     // Bent rock is not masonry, so everything below leans and wanders.
-    vec2 bent=q+vec2(2.6*(broad.g-.5)+.28*q.y,0.)+.2*(broad.rb-.5);
+    vec3 soft=textureLod(strata,vec2(p.x+p.z,p.y)*.011,3.5).rgb;
+    vec2 bent=vec2(s,p.y+.05*p.x+.032*p.z+3.*(soft.r-.5))+vec2(3.2*(soft.g-.5)+.28*q.y,0.);
     if(great>0.){
         // Big angular blocks, each catching the light in its own way.
         vec3 g=pieces(bent*vec2(.17,.31));
@@ -188,14 +189,14 @@ void fragment(){
             vec3 grit=rock*(.82+.30*flake.r);
             float close=(1.-smoothstep(.035,.11,dot_size))*smoothstep(.36,.56,fleck.b*.6+.4*mid.g);
             if(close>0. && loose>0.){
-                vec3 g=pieces(place.xz*3.3+1.2*(fleck.rg-.5));
+                vec3 g=pieces(place.xz*3.6+.35*(fleck.rg-.5));
                 vec3 bit=mix(vec3(.44,.45,.47),vec3(.74,.66,.54),g.y)*(.72+.46*g.z);
                 grit=mix(grit,mix(vec3(.25,.235,.20),bit,smoothstep(.015,.10+dot_size,g.x)),close*.85);
             }
             vec3 slab=rock*1.03;
             float clear=1.-smoothstep(.14,.50,dot_size);
             if(clear>0. && shows>0.){
-                vec2 q=place.xz*mat2(vec2(.8,.6),vec2(-.6,.8))*vec2(.40,.62)+.8*(mid.rg-.5)+.09*(fleck.gb-.5);
+                vec2 q=place.xz*mat2(vec2(.8,.6),vec2(-.6,.8))*vec2(.40,.62)+1.0*(textureLod(strata,place.xz*.031+.2,2.5).rg-.5)+.05*(fleck.gb-.5);
                 vec3 g=pieces(q);
                 vec3 tilt=normalize(up+.34*vec3(g.y-.5,0.,g.z-.5));
                 vec3 plate=slab*(.78+.40*g.y)*planes(tilt)/max(planes(up),.5);

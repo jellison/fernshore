@@ -512,7 +512,7 @@ public partial class Flora : Node3D
                 case Form.Daisy: shape.Flowers(new("c3b992")); break;
                 case Form.Bellflower: shape.Flowers(new("817f99")); break;
                 case Form.Heather: shape.Grass(new("3b4a33"),new("a5788c"),.21f); break;
-                case Form.Cushion: shape.Blob(new(0,.03f,0),new(.34f,.15f,.29f),new("3d5426"),new("8a9a45")); break;
+                case Form.Cushion: shape.Blob(new(0,.03f,0),new(.34f,.15f,.29f),new("36492a"),new("6f7f48")); break;
             }
             bool rock = form is Form.Boulder or Form.Granite or Form.Pebbles;
             _library.Add(form, shape.Create(rock ? stone : form >= Form.Grass ? soft : solid, leaves));
