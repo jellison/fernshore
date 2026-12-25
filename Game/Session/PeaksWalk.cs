@@ -22,7 +22,31 @@ public partial class Expedition
         {
             var g=grid.Split(',').Select(int.Parse).ToArray();
             for(int z=g[1]-g[2];z<=g[1]+g[2];z+=g[3])
-                GD.Print("GRID "+z+": "+string.Join(" ",Enumerable.Range(0,2*g[2]/g[3]+1).Select(n=>{float h=Land.GroundAndWay(g[0]-g[2]+n*g[3],z,out bool way);return $"{h:0}"+(way?"*":"");})));
+                GD.Print("GRID "+z+": "+string.Join(" ",Enumerable.Range(0,2*g[2]/g[3]+1).Select(n=>{float h=Land.GroundAndWay(g[0]-g[2]+n*g[3],z,out bool way);return $"{h:0.0}"+(way?"*":"");})));
+            return;
+        }
+        if(OS.GetEnvironment("PEAKS_RAMPS")!=""){foreach(var told in Land.RampReport().Split('\n'))GD.Print("RAMPS "+told);return;}
+        // PEAKS_COST: a fingerprint of the ground, and what a tile costs on one thread.
+        if(OS.GetEnvironment("PEAKS_COST")!="")
+        {
+            var first=System.Diagnostics.Stopwatch.StartNew();
+            _=new Coast.Survey(Land,new(30,30));
+            GD.Print($"COST first tile {first.Elapsed.TotalMilliseconds:0} ms");
+            foreach(var (name,ox,oz) in new[]{("lowland",2,2),("mid mountain",20,24),("summit",20,36),("far side",50,40)})
+            {
+                ulong print=14695981039346656037;first.Restart();
+                for(int b=0;b<8;b++)for(int a=0;a<8;a++)
+                {
+                    var land=new Coast.Survey(Land,new(ox+a,oz+b));
+                    for(int z=0;z<32;z++)for(int x=0;x<32;x++)
+                    {
+                        int wx=(ox+a)*32+x,wz=(oz+b)*32+z;
+                        print=(print^(uint)BitConverter.SingleToInt32Bits(land[wx,wz]))*1099511628211;
+                        if(land.IsPath(wx,wz))print=(print^77)*1099511628211;
+                    }
+                }
+                GD.Print($"COST {name}: {first.Elapsed.TotalMilliseconds/64:0.00} ms a tile, fingerprint {print:x16}");
+            }
             return;
         }
         // PEAKS_HIGHER is x,z,reach,least. Every height of that much or more within reach,
@@ -118,6 +142,35 @@ public partial class Expedition
             int x=n%wide,z=n/wide;if(x<1 || z<1 || x>=wide-1 || z>=deep-1)return 0;
             float a=(y[n+1]-y[n-1])*.5f,b=(y[n+wide]-y[n-wide])*.5f;return MathF.Sqrt(a*a+b*b);
         }
+        if(OS.GetEnvironment("PEAKS_PROBE")!="")
+        {
+            // Whether each ramp and each ledge between two ramps can be walked by itself.
+            int sound=0;var lost=new List<string>();
+            foreach(var (from,to,name) in Land.Stretches)
+            {
+                int Near(Vector2 p)
+                {
+                    int best=-1;float near=1e9f;
+                    for(int j=-6;j<=6;j++)for(int i=-6;i<=6;i++)
+                    {
+                        int n=((int)MathF.Round(p.Y)-top+j)*wide+(int)MathF.Round(p.X)-left+i;
+                        if(n>=0 && n<total && Open(n) && i*i+j*j<near){near=i*i+j*j;best=n;}
+                    }
+                    return best;
+                }
+                int a=Near(from),b=Near(to);var mid=(from+to)*.5f;float room=from.DistanceTo(to)*.5f+40;
+                var visited=new HashSet<int>{a};var queue=new Queue<int>();queue.Enqueue(a);bool joined=a>=0 && a==b;
+                while(!joined && a>=0 && b>=0 && queue.TryDequeue(out int m))
+                    foreach(int d in new[]{1,-1,wide,-wide})
+                    {
+                        int q=m+d;if(q==b){joined=true;break;}
+                        if(!Open(q) || new Vector2(left+q%wide,top+q/wide).DistanceTo(mid)>room || !visited.Add(q))continue;
+                        queue.Enqueue(q);
+                    }
+                if(joined)sound++;else lost.Add((name[0]=='r'?"[slope "+string.Join(" ",Enumerable.Range(0,25).Select(q=>{var p=from.Lerp(to,q/24f);int n=((int)p.Y-top)*wide+(int)p.X-left;return $"{y[n]:0.0}{(Open(n)?"":"x")}";}))+"] ":"")+$"{name} from ({from.X:0},{from.Y:0}) {(a<0?-1:y[a]):0} m to ({to.X:0},{to.Y:0}) {(b<0?-1:y[b]):0} m");
+            }
+            GD.Print($"WALK probe: {sound} sound, {lost.Count} broken");foreach(var bad in lost)GD.Print("WALK probe "+bad);
+        }
         int start=((int)Land.Landing.Y-top)*wide+(int)Land.Landing.X-left;
         for(int d=1;!Open(start) && d<40;d++)start+=d%2==0?d:-d;
         var part=new int[total];
@@ -143,6 +196,15 @@ public partial class Expedition
         string Spot(int n)=>$"({left+n%wide},{top+n/wide}) {y[n]:0} m";
         GD.Print($"WALK from {Spot(start)}: reached {parts[1].Size} m2, highest reachable {Spot(parts[1].At)}");
         int peak=0;for(int n=0;n<total;n++)if(home[n] && y[n]>y[peak])peak=n;
+        if(OS.GetEnvironment("PEAKS_PROBE")!="")
+            foreach(var told in Land.Missed(at=>{
+                for(int j=-8;j<=8;j++)for(int i=-8;i<=8;i++)
+                {
+                    int n=((int)at.Y-top+j)*wide+(int)at.X-left+i;
+                    if(n>=0 && n<total && part[n]==1)return true;
+                }
+                return false;
+            }).Split('\n'))GD.Print("WALK probe missed "+told);
         GD.Print($"WALK highest ground {Spot(peak)}, {(part[peak]==1?"reachable":"not reachable")}");
         foreach(var (lo,hi) in new[]{(-9f,35f),(35f,100f),(100f,200f),(200f,300f),(300f,400f),(400f,900f)})
         {

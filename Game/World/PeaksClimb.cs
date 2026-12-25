@@ -270,6 +270,13 @@ public partial class Coast
     {
         ref var slot=ref memo.Corners[ClimbSlot(i,j)];
         if(slot.I==i && slot.J==j)return slot.Info;
+        // Settled together with the ramps, for a whole land at once.
+        if(Sparse && ClimbCoast(memo,i,j) is var at && at.Inland>Network.Shore && NetworkOf(LandOf((int)at.X,(int)at.Z)).Knows(i,j,out float known))
+        {
+            var settled=new CornerInfo(known,at.Climb,ClimbStretch(memo,i,j));
+            memo.Corners[ClimbSlot(i,j)]=(i,j,settled);
+            return settled;
+        }
         int level=ClimbWish(memo,i,j);
         // Start from every wish nearby and work upward from the lowest.
         var most=memo.Cost;var open=memo.Open;open.Clear();
@@ -352,7 +359,8 @@ public partial class Coast
         c.I=i;c.J=j;c.Paths=c.Passes=0;
         (c.A,c.ClimbA,c.StretchA)=ClimbCorner(memo,i,j);(c.B,c.ClimbB,c.StretchB)=ClimbCorner(memo,i+1,j);
         (c.C,c.ClimbC,c.StretchC)=ClimbCorner(memo,i,j+1);(c.D,c.ClimbD,c.StretchD)=ClimbCorner(memo,i+1,j+1);
-        foreach(var (x,z,down) in Around)
+        c.Tracks=Sparse?TracksAt(memo,i,j):NoTracks;
+        if(!Sparse)foreach(var (x,z,down) in Around)
         {
             if(!Kept(memo,i+x,j+z,down,out _))continue;
             c.PathX[c.Paths]=x;c.PathZ[c.Paths]=z;c.Down[c.Paths++]=down;
@@ -368,6 +376,7 @@ public partial class Coast
             float level=a+(b-a)*u;
             int k=_levels.Face(level);
             if(Abs(level-_levels.Break(k))>.42f*(_levels.Tread(k)-_levels.Tread(k-1)))continue;
+            c.PassFace[c.Passes]=k;c.PassLevel[c.Passes]=level;
             c.PassX[c.Passes]=p+.5f-Steady.Sin(Steady.Asin(1-2*u)/3);
             c.PassZ[c.Passes++]=q+.5f-Steady.Sin(Steady.Asin(1-2*v)/3);
         }
@@ -376,12 +385,15 @@ public partial class Coast
 
     // As Relief, with levels of any height. Aside is the distance to the middle of
     // a way, and flat is one on a ledge away from the cliffs above and below it.
-    private float ClimbRelief(int x,int z,Patch c,float fx,float fz,float gate,float slope,float mw,out float aside,out float flat)
+    private float ClimbRelief(int x,int z,Patch c,float fx,float fz,float gate,float slope,float mw,out float aside,out float clear,out float flat)
     {
+        clear=1000;
         float u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz);
         float a=c.B-c.A,b=c.D-c.C,top=c.A+a*u,bottom=c.C+b*u,level=Mix(top,bottom,v);
         flat=1;
-        float px=fx+.05f*Noise(x/33f+71,z/33f),pz=fz+.05f*Noise(x/33f,z/33f-37),near=0;
+        // With one ramp to a ledge, every one of them has to be good.
+        float wander=Sparse?.022f:.05f;
+        float px=fx+wander*Noise(x/33f+71,z/33f),pz=fz+wander*Noise(x/33f,z/33f-37),near=0;
         // A way lies level from side to side, however steep the slope it crosses.
         float bed=0,share=0;
         void Lie(float height,float metric){float w=1/(metric*metric);bed+=w*height;share+=w;}
@@ -397,15 +409,37 @@ public partial class Coast
             s=Even(s);
             Lie(c.Down[n]?ox==0?Mix(c.A,c.C,s):Mix(c.B,c.D,s):oz==0?Mix(c.A,c.B,s):Mix(c.C,c.D,s),metric);
         }
+        float along=1000;
+        Span<float> to=stackalloc float[c.Tracks.Length];
+        for(int n=0;n<c.Tracks.Length;n++)
+        {
+            ref readonly var way=ref c.Tracks[n];
+            float ex=c.I+px-way.X,ez=c.J+pz-way.Z;
+            float s=Math.Clamp((ex*way.DX+ez*way.DZ+SkewCos*(ex*way.DZ+ez*way.DX))/Max(way.DX*way.DX+way.DZ*way.DZ+2*SkewCos*way.DX*way.DZ,1e-6f),way.T0,way.T1);
+            float metric=Max(ClimbMetric(ex-s*way.DX,ez-s*way.DZ),.01f);
+            to[n]=metric;
+            if(way.Face==ClearTrack){clear=Min(clear,Sqrt(metric));continue;}
+            // The ledge is level as it is. Moving it here would press it into the faces beside it.
+            if(way.Face==LevelTrack)
+            {
+                if(Abs(level-way.H0)<.3f*(_levels.Tread(_levels.Band(way.H0)+1)-way.H0))along=Min(along,Sqrt(metric));
+                // Only where a ramp cuts past its end does it need holding up.
+                Lie(way.H0,metric);
+                continue;
+            }
+            near+=1/metric;
+            Lie(Mix(way.H0,way.H1,Even((s-way.T0)/(way.T1-way.T0))),metric);
+        }
         const float junction=Junction*Junction/(PathHalf*PathHalf);
-        for(int q=0;q<4;q++)
+        if(!Sparse)for(int q=0;q<4;q++)
         {
             float metric=Max(ClimbMetric(px-(q&1),pz-(q>>1)),.01f);
             near+=junction/metric;
             Lie(q switch{0=>c.A,1=>c.B,2=>c.C,_=>c.D},metric);
         }
-        aside=1/Sqrt(near);
-        level=Mix(bed/share,level,Mix(1,Ease(3,10,aside),mw));
+        aside=near>0?1/Sqrt(near):1000;
+        if(aside<10)level=Mix(bed/share,level,Mix(1,Ease(3,10,aside),Sparse?1:mw));
+        float nearest=aside;aside=Min(aside,along);
         if(gate<=0)return level;
         gate*=1-Ease(.22f,.38f,slope*Mix(Mix(c.ClimbA,c.ClimbB,fx),Mix(c.ClimbC,c.ClimbD,fx),fz));
         if(gate<=0)return level;
@@ -413,27 +447,49 @@ public partial class Coast
         float grade=Max(Sqrt(Max(0,dx*dx+dz*dz-2*SkewCos*dx*dz))/(Pace*SkewSin),.05f);
         float half=PathHalf+.6f*Noise(x/19f+8,z/19f-61);
         // A steep way needs a longer bank beside it, or no ledge could be stepped onto from it.
-        float strength=gate*Ease(half,half+Mix(PathSide,6.5f,mw),aside);
-        for(int n=0;n<c.Passes;n++)
+        int k=_levels.Face(level);
+        float open=nearest;
+        if(Sparse)
+        {
+            // Only a ramp opens a face, and only the one it climbs.
+            float ramps=0;
+            for(int n=0;n<to.Length;n++)if(c.Tracks[n].Face==k)ramps+=1/to[n];
+            open=ramps>0?1/Sqrt(ramps):1000;
+        }
+        float strength=gate*Ease(half,half+Mix(PathSide,6.5f,Sparse?1:mw),open);
+        if(!Sparse)for(int n=0;n<c.Passes;n++)
             strength*=Ease(2.5f,15,Sqrt(ClimbMetric(fx-c.PassX[n],fz-c.PassZ[n])));
         if(strength<=0)return level;
 
-        int k=_levels.Face(level);
         float low=_levels.Tread(k-1),high=_levels.Tread(k),rise=high-low;
         // A slope steeper than a way is always cut, or it would be one long slide.
         float cliffs=Cliffs-.30f*mw-1.1f*Ease(.36f,.56f,grade);
-        strength*=Ease(cliffs-.19f,cliffs+.19f,.62f*Noise(x/43f+k*13.7f,z/43f-k*7.3f)
+        // And there are no gaps where a ramp is not meant to be.
+        if(!Sparse)strength*=Ease(cliffs-.19f,cliffs+.19f,.62f*Noise(x/43f+k*13.7f,z/43f-k*7.3f)
             +((k&1)!=0?-.5f:.5f)*Noise(x/88f-19,z/88f+52));
         if(strength<=0)return level;
         // Wander in proportion to the height of the face, or shelves would form in it.
         float size=Max(1,rise/6.3f),steep=2.7f+.8f*Noise(x/23f-k*5.1f,z/23f+40)+.5f*mw;
+        // On a steep side the ledges need all the room they can get.
+        float tight=Sparse?Ease(.35f,.8f,grade):0;
+        steep+=2.5f*tight;
         float w=Min(.5f*rise/steep*grade,.15f*rise);
         float up=w*(1+.45f*Noise(x/(8f*size)+k*2.9f,z/(8f*size))),down=w*(1.1f+.5f*Noise(x/(10f*size)-k*6.1f,z/(10f*size)));
         float shift=size*(2.6f*Noise(x/(31f*size)-k*2.3f,z/(31f*size)+k*4.9f)
             +1.3f*(.9f-2f*Abs(Noise(x/(24f*size)+k*3.1f,z/(24f*size)))))
             +.9f*(.5f-Abs(Noise(x/11f-k*1.7f,z/11f)))+.25f*Noise(x/5.1f,z/5.1f+k*9.7f);
-        float limit=.31f*rise-1.6f*w;
+        float limit=(.31f*rise-1.6f*w)*(1-.75f*tight);
         float center=Math.Clamp(_levels.Break(k),low+.47f*rise,high-.47f*rise)+Math.Clamp(shift*grade,-limit,limit);
+        // A saddle half way up a face joins the ledges above it or those below, never both.
+        if(Sparse)for(int n=0;n<c.Passes;n++)
+        {
+            if(c.PassFace[n]!=k)continue;
+            float beside=1-Ease(0,44,Sqrt(ClimbMetric(fx-c.PassX[n],fz-c.PassZ[n])));
+            if(beside<=0)continue;
+            float saddle=c.PassLevel[n],freed=saddle>=_levels.Break(k)?Min(center,Max(saddle-.42f*rise,low+.05f*rise)):Max(center,Min(saddle+.42f*rise,high-.05f*rise));
+            center=Mix(center,freed,beside);
+        }
+        if(Sparse){up=Min(up,high-center);down=Min(down,center-low);}
         float t=Math.Clamp((level-center+down)/(up+down),0,1);
         t=Mix(t,t*t*(3-2*t),.6f);
         // Metres to the nearer edge of the face.
@@ -504,9 +560,9 @@ public partial class Coast
         {
             if(!way[i,j])continue;
             float a=(h[i+1,j]-h[i-1,j])/(2*step),b=(h[i,j+1]-h[i,j-1])/(2*step);
-            if(a*a+b*b>.72f*.72f)bad++;
+            if(a*a+b*b>(Sparse?.62f*.62f:.72f*.72f))bad++;
         }
-        return bad<=2;
+        return bad<=(Sparse?0:2);
     }
     // How much of the ground here belongs to a green, and how high that lies.
     private float Green(float x,float z,out float height)
@@ -556,14 +612,14 @@ public partial class Coast
         float gate=Ease(48,66,inland)*Ease(28,40,distance);
         if(gate>0)gate*=Max(Broken(x,z),mw);
         float slope=.105f*(1-upland)+(Upland-inland*.105f)*6*rise*(1-rise)/(218*stretch);
-        float lift=ClimbRelief(x,z,c,fx,fz,gate,slope,mw,out float aside,out float flat);
+        float lift=ClimbRelief(x,z,c,fx,fz,gate,slope,mw,out float aside,out float clear,out float flat);
         path=gate>0 && aside<PathCore;
         height+=relief*lift;
         if(mw<=0)return height;
         // The same ledge lies higher in one place than in another.
         height+=mw*(15*Swell(x/540f+11,z/540f)+5*Swell(x/190f-3,z/190f));
         float crag=Crags?CragAt(x,z,finest):0;
-        if(finest<9)height+=mw*Ground(x,z,aside,flat,1-Ease(-70,-40,crag-height),finest);
+        if(finest<9)height+=mw*Ground(x,z,Min(aside,clear),flat,1-Ease(-70,-40,crag-height),finest);
         float green=Green(x,z,out float level);
         if(green>0)height=Mix(height,level,green);
         if(crag>height)
