@@ -12,7 +12,7 @@ public readonly record struct Point(float X,float Y,float Z) {
     public Vector3 Vec()=>new(X,Y,Z);
     public bool Valid(bool continental=false){
         int limit=continental?Coast.CoordinateLimit+64:115;
-        return Vec().IsFinite() && Math.Abs(X)<limit && Math.Abs(Z)<limit && Y>-10 && Y<100;
+        return Vec().IsFinite() && Math.Abs(X)<limit && Math.Abs(Z)<limit && Y>-10 && Y<(Coast.Mountainous?900:100);
     }
 }
 public record UserPose(string Id, Point Pos, float Angle, float Pitch, float Energy, bool Tired, float Speed, Dictionary<string,int> Bag=null, float Health=100,double LastHurt=-30,double NextDodge=0,double NextCall=0,int Deaths=0, string[] Belt=null, int Selected=-1,double LastShot=-30,bool Focus=false);
