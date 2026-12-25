@@ -34,7 +34,8 @@ void vertex(){
 }
 void fragment(){
     vec2 p=ground.xz;
-    if(beyond(p)<-16.)discard;
+    // The two overlap a little, but on a cliff the coarse one would cut through.
+    if(beyond(p)<mix(-16.,-.6,smoothstep(.30,.60,1.-normalize(smooth_up).y)))discard;
     vec3 eye=CAMERA_POSITION_WORLD-ground;
     float d=length(eye);
     vec3 dir=-eye/d;
@@ -86,6 +87,8 @@ void fragment(){
     c=mix(c,vec3(.93,.95,.965),smoothstep(-.10,.26,cold)*hold);
 
     vec3 shade=mix(vec3(.40,.50,.68),vec3(.32,.32,.52),dusk),glow=mix(vec3(1.24,1.11,.92),vec3(1.30,.80,.56),dusk);
+    // Shaded rock close by is not as blue as rock far away. It meets the detailed tiles.
+    shade=mix(vec3(.60,.62,.66)*mix(vec3(1.),vec3(.8,.62,.8),dusk),shade,mix(1.,smoothstep(140.,800.,d),smoothstep(.2,.4,steep)));
     c*=mix(shade,glow,day)*mix(.80,1.05,hollow);
     c+=vec3(.012,.022,.046)*(1.-day);
 
