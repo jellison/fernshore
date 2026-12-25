@@ -172,6 +172,16 @@ public partial class Coast
         float ix=CoastalField(x+(int)reach,z),iz=CoastalField(x,z+(int)reach);
         float gx=(Massif(x+reach,z,ix)-m)/reach,gz=(Massif(x,z+reach,iz)-m)/reach;
         float fade=Ease(100,320,inland),h;
+        if(Peaks!='B')
+        {
+            // Where the ground turns over on a crest or a valley floor the pattern
+            // would swing round within a few metres and leave a row of spikes.
+            const float back=42;
+            float fx=(Massif(x+back,z,CoastalField(x+(int)back,z))-m)/back,fz=(Massif(x,z+back,CoastalField(x,z+(int)back))-m)/back;
+            float bx=(m-Massif(x-back,z,CoastalField(x-(int)back,z)))/back,bz=(m-Massif(x,z-back,CoastalField(x,z-(int)back)))/back;
+            gx=(fx+bx)*.5f;gz=(fz+bz)*.5f;
+            fade*=Ease(.62f,.98f,Sqrt(gx*gx+gz*gz)/(.5f*(Sqrt(fx*fx+fz*fz)+Sqrt(bx*bx+bz*bz))+.01f));
+        }
         switch(Peaks)
         {
             case 'A':
