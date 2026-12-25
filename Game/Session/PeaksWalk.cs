@@ -96,6 +96,11 @@ public partial class Expedition
             sheet.SavePng(Path.Combine(folder,$"plan-{(Coast.Sparse?"after":"before")}.png"));GD.Print($"MAP {count} ramps");
             return;
         }
+        if(OS.GetEnvironment("PEAKS_AT") is {Length:>0} asked)
+        {
+            foreach(var q in asked.Split(';').Select(t=>t.Split(',').Select(float.Parse).ToArray()))GD.Print("AT "+Land.About(new(q[0],q[1])));
+            return;
+        }
         // PEAKS_COST: a fingerprint of the ground, and what a tile costs on one thread.
         if(OS.GetEnvironment("PEAKS_COST")!="")
         {

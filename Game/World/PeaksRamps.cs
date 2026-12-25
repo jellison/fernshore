@@ -37,7 +37,7 @@ public partial class Coast
     const float OpenGate=.15f;
 
     // How often to look for better places for ramps that cannot be walked.
-    const int Tries=3;
+    const int Tries=6;
     // How far a way strays from a straight line, in lattice units.
     const float Wander=.022f;
     // Trees and rocks stay this far from the middle of a ledge, so that none is closed.
@@ -50,9 +50,10 @@ public partial class Coast
     // A stretch of a way in lattice units, from T0 to T1 of the line that starts at X, Z,
     // where it is H0 and H1 high.
     // A ramp climbs one face. A level one runs along a ledge from ramp to ramp, and a
-    // clear one shows nowhere but keeps knolls from closing the rest of the ledge.
+    // clear one shows nowhere but keeps knolls from closing the rest of the ledge. An open
+    // one only keeps knolls, trees and rocks away and never holds the ground level.
     private readonly record struct Track(float X,float Z,float DX,float DZ,float H0,float H1,float T0,float T1,int Face);
-    private const int LevelTrack=int.MinValue,ClearTrack=int.MinValue+1;
+    private const int LevelTrack=int.MinValue,ClearTrack=int.MinValue+1,OpenTrack=int.MinValue+2;
     private static readonly Track[] NoTracks=Array.Empty<Track>();
     private readonly ConcurrentDictionary<Vector2I,Lazy<Network>> _networks=new();
 
@@ -367,6 +368,7 @@ public partial class Coast
             return far;
         }
 
+        readonly HashSet<int> _refused=new();
         bool Reject()
         {
             var bad=new bool[_ramps.Count];
@@ -381,28 +383,37 @@ public partial class Coast
             {
                 if(!bad[n])continue;
                 int r=_possible.FindIndex(p=>p.Edge==_ramps[n].Edge && p.Face==_ramps[n].Face);
-                if(_possible[r].Cost>=800)continue; // Nothing better was to be had.
+                if(!_refused.Add(r))continue; // Nothing better was to be had.
                 _possible[r]=_possible[r] with {Cost=_possible[r].Cost+1500};any=true;
             }
             return any;
         }
+        // Whether a wide body gets along it in one of five lanes.
         bool Walkable(Ramp r)
         {
-            var from=_lattice[r.Low];var to=_lattice[r.High];
-            int steps=(int)(_at[r.Low].DistanceTo(_at[r.High])/1.5f);
-            Vector2 last=_land.OnGround(from);
-            for(int n=1;n<=steps;n++)
+            var known=new Dictionary<(int,int),float>();
+            float Y(int x,int z)=>known.TryGetValue((x,z),out float y)?y:known[(x,z)]=_land.NaturalVertex(x,z,out _);
+            bool Room(Vector2 p)
             {
-                var at=_land.OnGround(from.Lerp(to,n/(float)steps));
-                var side=(at-last).Orthogonal().Normalized()*1.4f;last=at;
-                for(int q=-1;q<=1;q++)
+                const float body=1.16f;
+                for(int z=(int)Floor(p.Y-body);z<=p.Y+body;z++)for(int x=(int)Floor(p.X-body);x<=p.X+body;x++)
                 {
-                    int x=(int)Round(at.X+q*side.X),z=(int)Round(at.Y+q*side.Y);
-                    float dx=(_land.NaturalVertex(x+1,z,out _)-_land.NaturalVertex(x-1,z,out _))*.5f,dz=(_land.NaturalVertex(x,z+1,out _)-_land.NaturalVertex(x,z-1,out _))*.5f;
-                    if(dx*dx+dz*dz>Climbable*Climbable)return false;
+                    float dx=Math.Clamp(p.X,x,x+1)-p.X,dz=Math.Clamp(p.Y,z,z+1)-p.Y;
+                    if(dx*dx+dz*dz<body*body && Grade(Y(x,z),Y(x+1,z),Y(x,z+1),Y(x+1,z+1))>Climbable)return false;
                 }
+                return true;
             }
-            return true;
+            var from=_lattice[r.Low];var to=_lattice[r.High];
+            int steps=(int)(_at[r.Low].DistanceTo(_at[r.High])/1.2f);
+            var line=new Vector2[steps+1];
+            for(int n=0;n<=steps;n++)line[n]=_land.OnGround(from.Lerp(to,n/(float)steps));
+            foreach(int lane in new[]{0,1,-1,2,-2})
+            {
+                bool clear=true;
+                for(int n=1;n<=steps && clear;n++)clear=Room(line[n]+(line[n]-line[n-1]).Orthogonal().Normalized()*lane);
+                if(clear)return true;
+            }
+            return false;
         }
 
         void Choose()
@@ -525,15 +536,15 @@ public partial class Coast
             var roots=new Dictionary<int,int>();
             foreach(var r in _ramps){roots.TryAdd(Area(r.High),r.High);roots.TryAdd(Area(r.Low),r.Low);}
             var toward=new int[_at.Count];var far=Walk(roots.OrderBy(r=>r.Key).Select(r=>r.Value),toward);
-            for(int n=0;n<Corners;n++)
-                for(int at=n;far[at]<1e8f && toward[at]>=0 && _followed.Add(at);at=toward[at])Follow(at,toward[at],ClearTrack);
+            for(int n=0;n<_at.Count;n++)
+                for(int at=n;far[at]<1e8f && toward[at]>=0 && _followed.Add(at);at=toward[at])Follow(at,toward[at],n<Corners?ClearTrack:OpenTrack);
             _followed.Clear();
 
             void Follow(int n,int to,int kind)
             {
                 float y=levels.Tread(_level[n]);
                 var link=_next[n].First(l=>l.To==to);
-                Stretches.Add((_at[n],_at[to],$"ledge {_level[n]} "+(link.I==int.MaxValue?"open":link.I==int.MinValue?"edge":"cell")+(kind==ClearTrack?" clear":"")));
+                Stretches.Add((_at[n],_at[to],$"ledge {_level[n]} "+(link.I==int.MaxValue?"open":link.I==int.MinValue?"edge":"cell")+(kind==ClearTrack?" clear":kind==OpenTrack?" open":"")));
                 if(link.I==int.MaxValue)return;
                 var p=_lattice[n];var q=_lattice[to];
                 int i=link.I,j=link.J;var line=new List<Vector2>{p,q};
@@ -576,14 +587,23 @@ public partial class Coast
         public string Missed(Func<Vector2,bool> reached)
         {
             var text=new StringBuilder();
-            foreach(var g in Enumerable.Range(0,Corners).Where(n=>!_left_out.Contains(Area(n))).GroupBy(Area).OrderByDescending(g=>_size[g.Key]))
+            foreach(var g in Enumerable.Range(0,_at.Count).Where(n=>!_left_out.Contains(Area(n)) && _size[Area(n)]>=SmallestArea).GroupBy(Area).OrderByDescending(g=>_size[g.Key]))
             {
                 var missed=g.Where(n=>!reached(_at[n])).ToArray();
                 if(missed.Length==0)continue;
-                text.AppendLine($"area {g.Key} level {_level[g.Key]}, {_size[g.Key]:0} m2: {missed.Length} of {g.Count()} corners missed, such as ({_at[missed[0]].X:0},{_at[missed[0]].Y:0}), ramps "+
+                text.AppendLine($"area {g.Key} level {_level[g.Key]}, {_size[g.Key]:0} m2: {missed.Length} of {g.Count()} places missed, such as ({_at[missed[0]].X:0},{_at[missed[0]].Y:0}), ramps "+
                     string.Join(" ",_ramps.Where(r=>Area(r.Low)==g.Key || Area(r.High)==g.Key).Select(r=>$"({_at[r.Low].X:0},{_at[r.Low].Y:0})-({_at[r.High].X:0},{_at[r.High].Y:0}):{r.Face}")));
             }
             return text.ToString().TrimEnd();
+        }
+        // What the plan knows of a spot.
+        public string About(Vector2 at)
+        {
+            float here=_land.GroundAndWay((int)at.X,(int)at.Y,out _)-_land.Swelling(at);
+            return $"({at.X:0},{at.Y:0}) {here:0} m: "+string.Join(" | ",Enumerable.Range(0,_at.Count).Where(n=>_at[n].DistanceTo(at)<75).OrderBy(n=>_at[n].DistanceTo(at)).Take(5).Select(n=>
+                $"{(n<Corners?"corner":"ledge")} {n} level {_level[n]} ({_land._levels.Tread(_level[n]):0} m) {_at[n].DistanceTo(at):0} m off, area {Area(n)} of {_size[Area(n)]:0} m2 in {Enumerable.Range(0,_at.Count).Count(m=>Area(m)==Area(n))}{(_left_out.Contains(Area(n))?" LEFT OUT":"")}, possible {_possible.Count(r=>Area(r.Low)==Area(n) || Area(r.High)==Area(n))}, old {_old.Count(r=>Area(r.Low)==Area(n) || Area(r.High)==Area(n))}, laid {_ramps.Count(r=>Area(r.Low)==Area(n) || Area(r.High)==Area(n))}"))+"\n"+
+                string.Join("\n",_possible.Select((r,n)=>(r,n)).Where(q=>_at[q.r.Low].DistanceTo(at)<130 || _at[q.r.High].DistanceTo(at)<130).Select(q=>
+                $"  {(_ramps.Any(r=>r.Edge==q.r.Edge && r.Face==q.r.Face)?"LAID":"")} face {q.r.Face} area {Area(q.r.Low)}-{Area(q.r.High)} ({_at[q.r.Low].X:0},{_at[q.r.Low].Y:0})-({_at[q.r.High].X:0},{_at[q.r.High].Y:0}) cost {q.r.Cost:0}{(_refused.Contains(q.n)?" refused":"")}"));
         }
         public string Report()
         {
@@ -645,6 +665,7 @@ public partial class Coast
     internal List<(Vector2 From,Vector2 To,string Name)> Stretches=>NetworkOf(default).Stretches;
     internal string Leaks(Func<Vector2,int> patch)=>NetworkOf(default).Leaks(patch);
     internal string Missed(Func<Vector2,bool> reached)=>NetworkOf(default).Missed(reached);
+    internal string About(Vector2 at)=>NetworkOf(default).About(at);
     internal string RampPrint()=>NetworkOf(default).Print();
     internal IEnumerable<(Vector2 Low,Vector2 High,int Face,bool Second,float Size)> Ramps(bool old)=>NetworkOf(default).Ramps(old);
 

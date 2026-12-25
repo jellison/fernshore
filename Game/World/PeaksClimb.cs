@@ -420,8 +420,9 @@ public partial class Coast
             float metric=Max(ClimbMetric(ex-s*way.DX,ez-s*way.DZ),.01f);
             to[n]=metric;
             // The ledge is level as it is. Moving it here would press it into the faces beside it.
-            if(way.Face<=ClearTrack)
+            if(way.Face<=OpenTrack)
             {
+                if(way.Face==OpenTrack){clear=Min(clear,Sqrt(metric));continue;}
                 float on=1-Ease(.15f,.45f,Abs(level-way.H0)/(_levels.Tread(_levels.Band(way.H0)+1)-way.H0));
                 if(way.Face==ClearTrack)clear=Min(clear,Sqrt(metric));
                 else if(on>.5f)along=Min(along,Sqrt(metric));
