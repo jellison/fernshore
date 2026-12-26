@@ -83,10 +83,14 @@ public partial class Expedition
                 sheet.SetPixel(i,j,new(c.R*lit,c.G*lit,c.B*lit));
             }
             int count=0;
-            foreach(var (from,to,_,second,_) in Land.Ramps(!Coast.Sparse))
+            var pieces=Land.Ramps(!Coast.Sparse).SelectMany(r=>
+                Land.ShelfLines.FirstOrDefault(l=>l[0]==r.Low && l[^1]==r.High) is {} line && Coast.Sparse?
+                Enumerable.Range(1,line.Length-1).Select(n=>(line[n-1],line[n],r.Second,n==1)):new[]{(r.Low,r.High,r.Second,true)});
+            foreach(var (from,to,second,begins) in pieces)
             {
-                count++;var c=second?new Color(.15f,.45f,1):new Color(1,.42f,.05f);
-                float far=from.DistanceTo(to);int thick=Math.Max(1,(int)(6.5f/g[4]));
+                if(begins)count++;
+                var c=second?new Color(.15f,.45f,1):new Color(1,.42f,.05f);
+                float far=from.DistanceTo(to);int thick=Math.Max(1,(int)((g[4]<2?3.5f:6.5f)/g[4]));
                 for(float d=0;d<=far;d+=g[4]*.5f)
                 {
                     var q=from.Lerp(to,d/far);int x=(int)((q.X-g[0])/g[4]),z=(int)((q.Y-g[1])/g[4]);

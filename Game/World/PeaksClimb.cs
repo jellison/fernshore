@@ -62,6 +62,7 @@ public partial class Coast
         public readonly (int I,int J,int On)[] Prows=new (int,int,int)[4096];
         public readonly float[] Cost=new float[Window*Window];
         public readonly PriorityQueue<int,float> Open=new();
+        public Vector2I PieceKey;public ShelfPiece[] Pieces;
     }
     const int WindowHalf=15,Window=2*WindowHalf+1;
     [ThreadStatic] private static ClimbMemo _climbMemo;
@@ -390,6 +391,7 @@ public partial class Coast
         clear=1000;
         float u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz);
         float a=c.B-c.A,b=c.D-c.C,top=c.A+a*u,bottom=c.C+b*u,level=Mix(top,bottom,v);
+        _smooth=level;
         flat=1;
         // With one ramp to a ledge, every one of them has to be good.
         float wander=Sparse?Wander:.05f;
@@ -629,6 +631,11 @@ public partial class Coast
         float slope=.105f*(1-upland)+(Upland-inland*.105f)*6*rise*(1-rise)/(218*stretch);
         float lift=ClimbRelief(x,z,c,fx,fz,gate,slope,mw,out float aside,out float clear,out float flat);
         path=gate>0 && aside<PathCore;
+        if(Sparse && gate>0)
+        {
+            float shelf=Shelve(x,z,ref lift);
+            aside=Min(aside,shelf);path|=shelf<PathCore;clear=Min(clear,Max(0,shelf-1.2f));
+        }
         _keptClear=clear<OpenStrip;
         height+=relief*lift;
         if(mw<=0)return height;

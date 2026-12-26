@@ -1,0 +1,392 @@
+using Godot;
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using static System.MathF;
+
+// PROTOTYPE, look E2. Ramps that climb along a cliff.
+//
+// A shelf follows the face it climbs: rock rises on its inner side, the drop is on the
+// outer one, and it comes out on the ledge above through a notch in the lip. PeaksRamps.cs
+// says which areas are joined and about where. Here the bare cliff is followed both ways
+// from there, and the best stretch of it is cut.
+public partial class Coast
+{
+    // Half the level width of a shelf, and the soft shoulder on either side of it, in metres.
+    const float ShelfHalf=2.9f,ShelfShoulder=1.2f;
+    // How steep a shelf is on average. The gentlest that finds room is taken.
+    private static readonly float[] ShelfGrades={.36f,.42f,.48f};
+    // How steep the rock beside it is.
+    const float ShelfWall=3.1f;
+    // How far it matters: up the wall of the tallest face.
+    const float ShelfReach=17;
+
+    // One straight piece of a shelf, with the lift at either end.
+    private readonly record struct ShelfPiece(Vector2 A,Vector2 B,float HA,float HB,int Shelf);
+    private static readonly ShelfPiece[] NoPieces=Array.Empty<ShelfPiece>();
+    [ThreadStatic] private static float _smooth;
+
+    private ShelfPiece[] PiecesAt(int x,int z)
+    {
+        var memo=Climbing();var key=new Vector2I(x>>5,z>>5);
+        if(memo.Pieces!=null && memo.PieceKey==key)return memo.Pieces;
+        memo.PieceKey=key;
+        return memo.Pieces=NetworkOf(LandOf(key.X*32+16,key.Y*32+16)).PiecesIn(key);
+    }
+
+    // Cuts the shelves here into the ground, or fills it up to them. Returns the distance
+    // to the middle of the nearest.
+    private float Shelve(int x,int z,ref float lift)
+    {
+        var pieces=PiecesAt(x,z);
+        if(pieces.Length==0)return 1000;
+        var p=new Vector2(x,z);float all=1000;
+        for(int n=0;n<pieces.Length;)
+        {
+            int shelf=pieces[n].Shelf;float near=1e9f,bed=0;
+            for(;n<pieces.Length && pieces[n].Shelf==shelf;n++)
+            {
+                ref readonly var c=ref pieces[n];var d=c.B-c.A;
+                float s=Math.Clamp((p-c.A).Dot(d)/Max(d.LengthSquared(),1e-4f),0,1),far=p.DistanceSquaredTo(c.A+d*s);
+                if(far<near){near=far;bed=Mix(c.HA,c.HB,s);}
+            }
+            near=Sqrt(near);all=Min(all,near);
+            // The edge wanders like the face does.
+            float over=near-ShelfHalf-.45f*Noise(x/6.3f+17,z/6.3f)-.2f*Noise(x/2.9f,z/2.9f-8);
+            float give=over<=0?0:.45f*Min(over,ShelfShoulder)+ShelfWall*(1+.3f*Noise(x/9f-5,z/9f))*Max(0,over-ShelfShoulder);
+            lift=Math.Clamp(lift,bed-give,bed+give);
+        }
+        return all;
+    }
+
+    // The lift of the ground without any ramp. The rest of it does not matter to a cliff.
+    private float BareLift(int x,int z,float inland,float distance)
+    {
+        Bend(x,z,out var wx,out var wz);
+        const float wider=Spacing/Pace;
+        float gx=(wx*_bz-wz*_bx)*_inverse*wider,gz=(wz*_ax-wx*_az)*_inverse*wider;
+        int i=(int)Floor(gx),j=(int)Floor(gz);
+        float fx=gx-i,fz=gz-j,u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz);
+        var c=ClimbPatch(i,j);
+        float stretch=Mix(Mix(c.StretchA,c.StretchB,u),Mix(c.StretchC,c.StretchD,u),v);
+        float rise=Math.Clamp((inland-12)/(218*stretch),0,1),upland=rise*rise*(3-2*rise);
+        float mean=Mix(Mix(c.A,c.B,u),Mix(c.C,c.D,u),v),mw=Ease(12,34,mean),gate=Ease(48,66,inland)*Ease(28,40,distance);
+        if(gate>0)gate*=Max(Broken(x,z),mw);
+        float slope=.105f*(1-upland)+(Upland-inland*.105f)*6*rise*(1-rise)/(218*stretch);
+        return ClimbRelief(x,z,c,fx,fz,gate,slope,mw,out _,out _,out _);
+    }
+
+    private sealed partial class Network
+    {
+        // One spot on a face half way up: which way is up, where along that the face ends
+        // below and above, how much level ground follows, and the lift of the two ledges.
+        readonly record struct Station(Vector2 P,Vector2 N,float Foot,float Lip,float Below,float Above,float Low,float High);
+        // Shelf runs from station First to station Last of its face, up in that order.
+        sealed record Shelf(Vector2[] Line,float[] Lift,int First,int Last,float Grade,float Score,int On=-1);
+        const float Stride=3;const int Far=44;
+
+        readonly ConcurrentDictionary<(int Edge,int Face),(Station?[] All,int Zero)> _faces=new();
+        readonly Dictionary<(int Edge,int Face),HashSet<(int,int)>> _unfit=new();
+        readonly Dictionary<(int Edge,int Face),Shelf> _shelves=new();
+        readonly Dictionary<Vector2I,List<ShelfPiece>> _pieces=new();
+        readonly ConcurrentDictionary<Vector2I,ShelfPiece[]> _flatPieces=new();
+        public double Traced;
+
+        public ShelfPiece[] PiecesIn(Vector2I tile)=>_pieces.TryGetValue(tile,out var list)?_flatPieces.GetOrAdd(tile,_=>list.ToArray()):NoPieces;
+
+        // Runs something on this thread that asks for ground while the plan is being made.
+        void Asking(Action what)
+        {
+            var memo=_climbMemo;bool surveying=_surveying;var trying=_trying;
+            _climbMemo=null;_surveying=true;_trying=this;
+            try{what();}finally{_climbMemo=memo;_surveying=surveying;_trying=trying;}
+        }
+
+        // Follows a face both ways from where an edge of the lattice crosses it.
+        (Station?[],int) Trace(Ramp r)
+        {
+            var e=_edges[r.Edge];var levels=_land._levels;
+            float a=levels.Tread(_level[e.A]),b=levels.Tread(_level[e.B]),low=levels.Tread(r.Face-1),high=levels.Tread(r.Face),middle=.5f*(low+high);
+            var all=new Station?[2*Far+1];
+            // Followed no farther than a shelf would need, with room to choose.
+            int far=Math.Min(Far,(int)((high-low)/ShelfGrades[0]/Stride)+16);
+            var known=new Dictionary<(int,int),(float Lift,float Level)>();var coast=new Dictionary<(int,int),(float,float)>();
+            (float Lift,float Level) At(int x,int z)
+            {
+                if(known.TryGetValue((x,z),out var v))return v;
+                // How far the sea is changes slowly.
+                if(!coast.TryGetValue((x>>3,z>>3),out var sea))
+                    coast[(x>>3,z>>3)]=sea=(_land.CoastalField((x&~7)+4,(z&~7)+4),_land.Landing.DistanceTo(new((x&~7)+4,(z&~7)+4)));
+                float lift=_land.BareLift(x,z,sea.Item1,sea.Item2);
+                return known[(x,z)]=(lift,_smooth);
+            }
+            float Lift(Vector2 p)
+            {
+                int x=(int)Floor(p.X),z=(int)Floor(p.Y);float u=p.X-x,v=p.Y-z;
+                return Mix(Mix(At(x,z).Lift,At(x+1,z).Lift,u),Mix(At(x,z+1).Lift,At(x+1,z+1).Lift,u),v);
+            }
+            Station? Look(Vector2 p)
+            {
+                int x=(int)Round(p.X),z=(int)Round(p.Y);
+                var up=new Vector2(At(x+3,z).Level-At(x-3,z).Level,At(x,z+3).Level-At(x,z-3).Level);
+                if(up.Length()<.05f)return null;
+                up=up.Normalized();
+                // The middle of the face, near where it was a moment ago.
+                float at=1e9f,before=Lift(p-up*9);
+                for(float t=-8;t<=9;t++)
+                {
+                    float now=Lift(p+up*t);
+                    if(before<middle && now>=middle){float s=t-(now-middle)/Max(now-before,.01f);if(Abs(s)<Abs(at))at=s;}
+                    before=now;
+                }
+                if(at>1e8f)return null;
+                p+=up*at;
+                float Edge(int way,out float room,out float lift)
+                {
+                    float t=0,last=Lift(p);
+                    for(;t<18;t++){float now=Lift(p+up*way*(t+1));if(Abs(now-last)<.42f)break;last=now;}
+                    lift=last;float end=t;
+                    for(room=0;room<16;room++){float now=Lift(p+up*way*(end+room+1));if(Abs(now-last)>.62f)break;last=now;}
+                    return way*end;
+                }
+                float foot=Edge(-1,out float below,out float under),lip=Edge(1,out float above,out float over);
+                if(over-under<.55f*(high-low))return null;
+                return new Station(p,up,foot,lip,below,above,under,over);
+            }
+            float share=Unsmooth(Math.Clamp((levels.Break(r.Face)-a)/(b-a),0,1));
+            var from=_land.OnGround(_lattice[e.A].Lerp(_lattice[e.B],share));
+            all[Far]=Look(from);
+            // A spur or a rounded corner right there may hide it.
+            var beside=(_at[r.High]-_at[r.Low]).Normalized();
+            for(int n=0;all[Far]==null && n<8;n++)
+                all[Far]=Look(from+(n<4?beside:beside.Orthogonal())*((n&1)==0?1:-1)*((n&2)==0?7:14));
+            if(all[Far] is {} zero)
+                foreach(int way in new[]{1,-1})
+                {
+                    var last=zero;
+                    for(int n=1;n<=far;n++)
+                    {
+                        if(Look(last.P+last.N.Orthogonal()*way*Stride) is not {} next || next.P.DistanceTo(last.P)>2.6f*Stride || next.N.Dot(last.N)<.3f)break;
+                        all[Far+way*n]=next;last=next;
+                    }
+                }
+            return (all,Far);
+        }
+
+        readonly ConcurrentDictionary<(int Edge,int Face,int Tier),Shelf[]> _choices=new();
+        // Everything that could be cut into one face at one steepness, the best first.
+        Shelf[] Choices(Ramp r,int tier)=>_choices.GetOrAdd((r.Edge,r.Face,tier),_=>{
+            var (all,zero)=_faces[(r.Edge,r.Face)];
+            var found=new List<Shelf>();
+            if(all[zero]!=null)
+                for(int first=0;first<all.Length;first++)foreach(int way in new[]{1,-1})
+                    if(Shape(all,zero,first,way,ShelfGrades[tier]) is {} made)found.Add(made);
+            return found.OrderBy(s=>s.Score).ToArray();
+        });
+        // The best stretch of the face for one ramp, given those laid so far.
+        Shelf Best(Ramp r)
+        {
+            _unfit.TryGetValue((r.Edge,r.Face),out var unfit);
+            for(int tier=0;tier<ShelfGrades.Length;tier++)
+            {
+                Shelf best=null;float least=1e9f;
+                foreach(var made in Choices(r,tier))
+                {
+                    if(made.Score>=least)break;
+                    if(unfit!=null && unfit.Contains((made.First,Math.Sign(made.Last-made.First))))continue;
+                    float score=made.Score+Crowding(r,made.Line);
+                    if(score<least){least=score;best=made;}
+                }
+                if(best!=null)return best;
+            }
+            return null;
+        }
+        // Ways up one after the other are not to make one long stair, nor cut into each other.
+        float Crowding(Ramp r,Vector2[] p)
+        {
+            float cost=0,from=1e9f;int ledge=Area(r.Low);
+            foreach(var ((_,other),shelf) in _shelves)
+            {
+                // Start on the side the last ramp comes from, but not right at it.
+                if(shelf.On==ledge)from=Min(from,shelf.Line[^1].DistanceTo(p[0]));
+                if(shelf.Line[0].DistanceTo(p[0])>250)continue;
+                float gap=1e9f;
+                for(int n=0;n<p.Length;n+=2)for(int m=0;m<shelf.Line.Length;m+=2)gap=Min(gap,p[n].DistanceSquaredTo(shelf.Line[m]));
+                gap=Sqrt(gap);
+                if(gap<(other==r.Face?24:15))return 1e9f;
+                if(other==r.Face)continue;
+                var (upper,lower)=other<r.Face?(p,shelf.Line):(shelf.Line,p);
+                float between=upper[0].DistanceTo(lower[^1]);
+                bool on=(lower[^1]-lower[^4]).Normalized().Dot((upper[3]-upper[0]).Normalized())>.5f;
+                cost+=Max(0,45-between)*(on?1.6f:.5f);
+            }
+            return cost+(from<1e8f?.12f*Max(0,from-45):0);
+        }
+        Shelf Shape(Station?[] all,int zero,int first,int way,float grade)
+        {
+            const int lead=2;
+            if(first-lead*way<0 || first-lead*way>=all.Length || all[first] is not {} start)return null;
+            int last=first;float length=0;
+            for(;;)
+            {
+                int next=last+way;
+                if(next<0 || next>=all.Length || all[next] is not {} to)return null;
+                length+=all[last].Value.P.DistanceTo(to.P);last=next;
+                if(length>=(to.High-start.Low)/grade && length>12)break;
+            }
+            if(last+lead*way<0 || last+lead*way>=all.Length)return null;
+            var end=all[last].Value;
+            // One has to get from the ends to where the plan expects the ramp.
+            for(int n=Math.Min(first,zero);n<=Math.Max(first,zero);n++)if(all[n] is not {Below:>=5})return null;
+            for(int n=Math.Min(last,zero);n<=Math.Max(last,zero);n++)if(all[n] is not {Above:>=5})return null;
+            var line=new List<Vector2>();var lift=new List<float>();
+            float gone=0,cost=0;
+            for(int n=first-lead*way;n!=last+(lead+1)*way;n+=way)
+            {
+                if(all[n] is not {} s)return null;
+                float bed,off;int step=(n-first)*way,left=(last-n)*way;
+                if(step<0)
+                {
+                    if(s.Below<6)return null;
+                    bed=start.Low;off=s.Foot-(-step-1)*4;
+                }
+                else if(left<0)
+                {
+                    if(s.Above<2*ShelfHalf+2.5f)return null;
+                    bed=end.High;off=s.Lip+ShelfHalf+1+(-left)*1.2f;
+                }
+                else
+                {
+                    if(step>0)gone+=s.P.DistanceTo(all[n-way].Value.P);
+                    bed=Mix(start.Low,end.High,Even(gone/length));
+                    // The outer edge lies where the face is this high anyway, so that it is all cut.
+                    float share=Math.Clamp((bed-s.Low)/(s.High-s.Low),0,1);
+                    off=Mix(s.Foot,s.Lip,share)+ShelfHalf+.4f;
+                    float top=off+ShelfHalf+ShelfShoulder+Max(0,s.High-bed)/ShelfWall;
+                    // Whoever walks the ledge above still gets past.
+                    if(s.Lip+s.Above<top+3)return null;
+                }
+                line.Add(s.P+s.N*off);lift.Add(bed);
+            }
+            var p=line.ToArray();
+            for(int turn=0;turn<3;turn++)
+            {
+                var was=(Vector2[])p.Clone();
+                for(int n=1;n+1<p.Length;n++)p[n]=.25f*was[n-1]+.5f*was[n]+.25f*was[n+1];
+            }
+            // Its length after all that, and how much it winds.
+            float whole=0;var far=new float[p.Length];
+            for(int n=1;n<p.Length;n++)
+            {
+                float step=p[n].DistanceTo(p[n-1]);if(step<.7f)return null;
+                if(n>lead && n<p.Length-lead)whole+=step;
+                far[n]=whole;
+                if(n<2)continue;
+                float turn=Abs((p[n]-p[n-1]).AngleTo(p[n-1]-p[n-2]));
+                if(turn>.75f)return null;
+                cost+=9*Max(0,turn-.12f);
+            }
+            if((end.High-start.Low)/whole>grade+.07f)return null;
+            for(int n=0;n<p.Length;n++)lift[n]=Mix(start.Low,end.High,Even(far[n]/whole));
+            cost+=.16f*Stride*Math.Abs((first+last)/2-zero);
+            return new Shelf(p,lift.ToArray(),first,last,grade,cost);
+        }
+
+        // Finds a stretch of cliff for every ramp in the plan. Those without one are walked
+        // up straight, as before.
+        void Shelve()
+        {
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            var missing=_ramps.Where(r=>!_faces.ContainsKey((r.Edge,r.Face))).ToArray();
+            Parallel.For(0,missing.Length,n=>Asking(()=>_faces[(missing[n].Edge,missing[n].Face)]=Trace(missing[n])));
+            // Most find room at the gentlest slope.
+            Parallel.For(0,missing.Length,n=>{for(int tier=0;tier<ShelfGrades.Length && Choices(missing[n],tier).Length==0;tier++);});
+            foreach(var r in _ramps.OrderBy(r=>r.Face).ThenBy(r=>r.Edge))
+                if(Best(r) is {} shelf)_shelves[(r.Edge,r.Face)]=shelf with {On=Area(r.High)};
+            int id=0;
+            foreach(var shelf in _shelves.OrderBy(s=>s.Key).Select(s=>s.Value))
+            {
+                id++;
+                for(int n=1;n<shelf.Line.Length;n++)
+                {
+                    var (a,b)=(shelf.Line[n-1],shelf.Line[n]);
+                    var piece=new ShelfPiece(a,b,shelf.Lift[n-1],shelf.Lift[n],id);
+                    for(int z=(int)Floor((Min(a.Y,b.Y)-ShelfReach)/32);z<=(int)Floor((Max(a.Y,b.Y)+ShelfReach)/32);z++)
+                    for(int x=(int)Floor((Min(a.X,b.X)-ShelfReach)/32);x<=(int)Floor((Max(a.X,b.X)+ShelfReach)/32);x++)
+                    {
+                        if(!_pieces.TryGetValue(new(x,z),out var list))_pieces[new(x,z)]=list=new();
+                        list.Add(piece);
+                    }
+                }
+            }
+            Traced+=clock.Elapsed.TotalMilliseconds;
+        }
+        void Unshelve(){_shelves.Clear();_pieces.Clear();_flatPieces.Clear();}
+
+        // From the ends of a shelf along the ledges to where the plan has the ramp.
+        IEnumerable<(Vector2[] Line,bool Upper)> Leads(Ramp r)
+        {
+            if(!_shelves.TryGetValue((r.Edge,r.Face),out var shelf))yield break;
+            var (all,zero)=_faces[(r.Edge,r.Face)];
+            foreach(bool upper in new[]{false,true})
+            {
+                int from=upper?shelf.Last:shelf.First,step=Math.Sign(zero-from);
+                var line=new List<Vector2>{upper?shelf.Line[^1]:shelf.Line[0]};
+                for(int n=from;;n+=step)
+                {
+                    var s=all[n].Value;bool cut=(n-shelf.First)*(n-shelf.Last)<=0;
+                    float room=Min(5,.5f*s.Above);
+                    line.Add(s.P+s.N*(upper?s.Lip+(cut?Max(room,s.Above-2.5f>8?9:s.Above-2.5f):room):s.Foot-Min(5,.5f*s.Below)));
+                    if(n==zero)break;
+                }
+                line.Add(_land.OnGround(_lattice[upper?r.High:r.Low]));
+                yield return (line.ToArray(),upper);
+            }
+        }
+    }
+
+    // A point of the ground in lattice units, the other way round from OnGround.
+    private Vector2 InLattice(Vector2 at)
+    {
+        const float wider=Spacing/Pace;
+        Bend(at.X,at.Y,out var wx,out var wz);
+        return new((wx*_bz-wz*_bx)*_inverse*wider+Wander*Noise(at.X/33+71,at.Y/33),(wz*_ax-wx*_az)*_inverse*wider+Wander*Noise(at.X/33,at.Y/33-37));
+    }
+    internal IEnumerable<Vector2[]> ShelfLines=>NetworkOf(default).ShelfLines;
+    private sealed partial class Network
+    {
+        public IEnumerable<Vector2[]> ShelfLines=>_shelves.Values.Select(s=>s.Line);
+        public string ShelfReport()
+        {
+            var text=new System.Text.StringBuilder();
+            var all=_ramps.Select(r=>(r,s:_shelves.GetValueOrDefault((r.Edge,r.Face)))).ToArray();
+            var with=all.Where(a=>a.s!=null).ToArray();
+            text.AppendLine($"{with.Length} of {all.Length} ramps run along the cliff, {all.Length-with.Length} stick out; following the cliffs took {Traced:0} ms");
+            foreach(float g in ShelfGrades)text.AppendLine($"  average slope {g:0.00}: {with.Count(a=>a.s.Grade==g)}");
+            float Length(Vector2[] l)=>Enumerable.Range(1,l.Length-1).Sum(n=>l[n].DistanceTo(l[n-1]));
+            text.AppendLine($"  length, m: {Spread(with.Select(a=>Length(a.s.Line)))}");
+            // Stairs: the next foot close to a top and going on the same way.
+            var near=new List<float>();int stairs=0;
+            foreach(var a in with)
+            {
+                float least=1e9f;bool on=false;
+                foreach(var b in with.Where(b=>b.r.Face==a.r.Face+1 && Area(b.r.Low)==Area(a.r.High)))
+                {
+                    float d=b.s.Line[0].DistanceTo(a.s.Line[^1]);if(d>=least)continue;
+                    least=d;on=(a.s.Line[^1]-a.s.Line[^4]).Normalized().Dot((b.s.Line[3]-b.s.Line[0]).Normalized())>.7f;
+                }
+                if(least<1e8f){near.Add(least);if(least<30 && on)stairs++;}
+            }
+            text.AppendLine($"  straight line from a top to the next foot on the same ledge, m: {Spread(near)}; {stairs} within 30 m and going on the same way");
+            foreach(var a in all.Where(a=>a.s==null))
+            {
+                var (st,zero)=_faces.GetValueOrDefault((a.r.Edge,a.r.Face));
+                int left=0,right=0;if(st!=null){while(zero-left-1>=0 && st[zero-left-1]!=null)left++;while(zero+right+1<st.Length && st[zero+right+1]!=null)right++;}
+                text.AppendLine($"  sticks out: ({_at[a.r.Low].X:0},{_at[a.r.Low].Y:0})-({_at[a.r.High].X:0},{_at[a.r.High].Y:0}) face {a.r.Face} levels {_land._levels.Tread(a.r.Face-1):0}-{_land._levels.Tread(a.r.Face):0} area above {_size[Area(a.r.High)]:0} m2, cliff followed {left*Stride:0}+{right*Stride:0} m{(st==null || st[zero]==null?", no face found":"")}");
+            }
+            return text.ToString().TrimEnd();
+        }
+    }
+}

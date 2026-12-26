@@ -44,6 +44,9 @@ public partial class Coast
     const float OpenStrip=1.5f;
     [ThreadStatic] private static bool _keptClear;
 
+    // PEAKS_STRAIGHT=1 brings back ramps that stand out from the cliff.
+    internal static readonly bool AlongCliff=OS.GetEnvironment("PEAKS_STRAIGHT")=="";
+
     // PEAKS_ALL_WAYS=1 brings back every way, for comparison.
     internal static readonly bool Sparse=Grassy && OS.GetEnvironment("PEAKS_ALL_WAYS")=="";
 
@@ -89,7 +92,7 @@ public partial class Coast
     }
     private static float Unsmooth(float t)=>.5f-Steady.Sin(Steady.Asin(1-2*t)/3);
 
-    private sealed class Network
+    private sealed partial class Network
     {
         public const float Shore=20;
         public readonly record struct Edge(int I,int J,bool Down,int A,int B,int Mid,bool Kept,bool Wall,float Length);
@@ -246,13 +249,15 @@ public partial class Coast
             var at=_at.ToArray();var lattice=_lattice.ToArray();
             for(int turn=0;;turn++)
             {
-                Choose();Lay();
+                Choose();if(AlongCliff && Sparse)Shelve();Lay();
+                if(OS.GetEnvironment("PEAKS_RAMPS")!="")GD.Print($"RAMPS turn {turn}: {clock.Elapsed.TotalMilliseconds:0} ms, cliffs {Traced:0} ms, {_ramps.Count} ramps, {_shelves.Count} along, refused {_refused.Count}");
                 if(!Sparse || turn==Tries || !Reject())break;
                 Again++;
                 for(int n=0;n<at.Length;n++){_at[n]=at[n];_lattice[n]=lattice[n];}
-                _ramps.Clear();_cells.Clear();_flat.Clear();_hollows.Clear();_left_out.Clear();After.Clear();Stretches.Clear();
+                _ramps.Clear();Unshelve();_cells.Clear();_flat.Clear();_hollows.Clear();_left_out.Clear();After.Clear();Stretches.Clear();
                 Thirds=Unreached=0;
             }
+            _choices.Clear();
             Milliseconds=clock.Elapsed.TotalMilliseconds;
         }
         int[] _id;float[] _height;int _side,_left,_top;
@@ -375,7 +380,7 @@ public partial class Coast
             Parallel.For(0,bad.Length,n=>{
                 var memo=_climbMemo;bool surveying=_surveying;
                 _climbMemo=null;_surveying=true;_trying=this;
-                try{bad[n]=!Walkable(_ramps[n]);}
+                try{bad[n]=AlongCliff && !_shelves.ContainsKey((_ramps[n].Edge,_ramps[n].Face)) || !Walkable(_ramps[n]);}
                 finally{_climbMemo=memo;_surveying=surveying;_trying=null;}
             });
             bool any=false;
@@ -383,6 +388,15 @@ public partial class Coast
             {
                 if(!bad[n])continue;
                 int r=_possible.FindIndex(p=>p.Edge==_ramps[n].Edge && p.Face==_ramps[n].Face);
+                if(_shelves.TryGetValue((_ramps[n].Edge,_ramps[n].Face),out var shelf))
+                {
+                    // Another stretch of the same cliff first.
+                    var key=(_ramps[n].Edge,_ramps[n].Face);
+                    if(!_unfit.TryGetValue(key,out var unfit))_unfit[key]=unfit=new();
+                    for(int d=-2;d<=2;d++)unfit.Add((shelf.First+d,Math.Sign(shelf.Last-shelf.First)));
+                    any=true;
+                    if(unfit.Count<15)continue;
+                }
                 if(!_refused.Add(r))continue; // Nothing better was to be had.
                 _possible[r]=_possible[r] with {Cost=_possible[r].Cost+1500};any=true;
             }
@@ -407,6 +421,11 @@ public partial class Coast
             int steps=(int)(_at[r.Low].DistanceTo(_at[r.High])/1.2f);
             var line=new Vector2[steps+1];
             for(int n=0;n<=steps;n++)line[n]=_land.OnGround(from.Lerp(to,n/(float)steps));
+            if(_shelves.TryGetValue((r.Edge,r.Face),out var shelf))
+            {
+                line=Enumerable.Range(0,2*shelf.Line.Length-1).Select(n=>n%2==0?shelf.Line[n/2]:.5f*(shelf.Line[n/2]+shelf.Line[n/2+1])).ToArray();
+                steps=line.Length-1;
+            }
             foreach(int lane in new[]{0,1,-1,2,-2})
             {
                 bool clear=true;
@@ -510,6 +529,12 @@ public partial class Coast
             foreach(var r in _ramps)
             {
                 var e=_edges[r.Edge];float a=levels.Tread(_level[e.A]),b=levels.Tread(_level[e.B]);
+                if(_shelves.TryGetValue((r.Edge,r.Face),out var shelf))
+                {
+                    for(int n=1;n<shelf.Line.Length;n++)Stretches.Add((shelf.Line[n-1],shelf.Line[n],$"ramp face {r.Face} along the cliff"));
+                    foreach(var (line,_) in Leads(r))for(int n=1;n<line.Length;n++)Strip(_land.InLattice(line[n-1]),_land.InLattice(line[n]),0,OpenTrack);
+                    continue;
+                }
                 // Each face by itself, so that a ledge half way along is a landing one can step off.
                 float under=levels.Tread(r.Face-1),over=levels.Tread(r.Face),s=(under-a)/(b-a),t=(over-a)/(b-a);
                 // The ledges meet it where it is level.
@@ -553,15 +578,15 @@ public partial class Coast
                     float Tread(int x,int z){Knows(x,z,out float h);return h;}
                     line.Clear();Along(Tread(i,j),Tread(i+1,j),Tread(i,j+1),Tread(i+1,j+1),i,j,n,to,line);
                 }
-                for(int s=1;s<line.Count;s++)
-                {
-                    var a=line[s-1];var b=line[s];
-                    var track=new Track(a.X,a.Y,b.X-a.X,b.Y-a.Y,y,y,0,1,kind);
-                    // It matters no farther than this from it.
-                    const float reach=.22f;
-                    for(int z=(int)Floor(Min(a.Y,b.Y)-reach);z<=(int)Floor(Max(a.Y,b.Y)+reach);z++)
-                    for(int x=(int)Floor(Min(a.X,b.X)-reach);x<=(int)Floor(Max(a.X,b.X)+reach);x++)Put(x,z,track);
-                }
+                for(int s=1;s<line.Count;s++)Strip(line[s-1],line[s],y,kind);
+            }
+            void Strip(Vector2 a,Vector2 b,float y,int kind)
+            {
+                var track=new Track(a.X,a.Y,b.X-a.X,b.Y-a.Y,y,y,0,1,kind);
+                // It matters no farther than this from it.
+                const float reach=.22f;
+                for(int z=(int)Floor(Min(a.Y,b.Y)-reach);z<=(int)Floor(Max(a.Y,b.Y)+reach);z++)
+                for(int x=(int)Floor(Min(a.X,b.X)-reach);x<=(int)Floor(Max(a.X,b.X)+reach);x++)Put(x,z,track);
             }
         }
         readonly HashSet<int> _followed=new();
@@ -603,7 +628,8 @@ public partial class Coast
             return $"({at.X:0},{at.Y:0}) {here:0} m: "+string.Join(" | ",Enumerable.Range(0,_at.Count).Where(n=>_at[n].DistanceTo(at)<75).OrderBy(n=>_at[n].DistanceTo(at)).Take(5).Select(n=>
                 $"{(n<Corners?"corner":"ledge")} {n} level {_level[n]} ({_land._levels.Tread(_level[n]):0} m) {_at[n].DistanceTo(at):0} m off, area {Area(n)} of {_size[Area(n)]:0} m2 in {Enumerable.Range(0,_at.Count).Count(m=>Area(m)==Area(n))}{(_left_out.Contains(Area(n))?" LEFT OUT":"")}, possible {_possible.Count(r=>Area(r.Low)==Area(n) || Area(r.High)==Area(n))}, old {_old.Count(r=>Area(r.Low)==Area(n) || Area(r.High)==Area(n))}, laid {_ramps.Count(r=>Area(r.Low)==Area(n) || Area(r.High)==Area(n))}"))+"\n"+
                 string.Join("\n",_possible.Select((r,n)=>(r,n)).Where(q=>_at[q.r.Low].DistanceTo(at)<130 || _at[q.r.High].DistanceTo(at)<130).Select(q=>
-                $"  {(_ramps.Any(r=>r.Edge==q.r.Edge && r.Face==q.r.Face)?"LAID":"")} face {q.r.Face} area {Area(q.r.Low)}-{Area(q.r.High)} ({_at[q.r.Low].X:0},{_at[q.r.Low].Y:0})-({_at[q.r.High].X:0},{_at[q.r.High].Y:0}) cost {q.r.Cost:0}{(_refused.Contains(q.n)?" refused":"")}"));
+                $"  {(_ramps.Any(r=>r.Edge==q.r.Edge && r.Face==q.r.Face)?"LAID":"")} face {q.r.Face} area {Area(q.r.Low)}-{Area(q.r.High)} ({_at[q.r.Low].X:0},{_at[q.r.Low].Y:0})-({_at[q.r.High].X:0},{_at[q.r.High].Y:0}) cost {q.r.Cost:0}{(_refused.Contains(q.n)?" refused":"")}"))+"\n"+
+                string.Join("\n",_shelves.Where(s=>s.Value.Line.Any(p=>p.DistanceTo(at)<130)).Select(s=>$"  SHELF face {s.Key.Face} grade {s.Value.Grade:0.00} score {s.Value.Score:0.0} lift {s.Value.Lift[0]:0}-{s.Value.Lift[^1]:0}: {string.Join(" ",s.Value.Line.Where((_,n)=>n%4==0).Append(s.Value.Line[^1]).Select(p=>$"{p.X:0},{p.Y:0}"))}"));
         }
         public string Report()
         {
@@ -652,13 +678,13 @@ public partial class Coast
         // Every stretch that ought to be walkable: ramps, and the ledges between them.
         public List<(Vector2 From,Vector2 To,string Name)> Stretches=new();
         public IEnumerable<(Vector2 Low,Vector2 High,int Face,bool Second,float Size)> Ramps(bool old)=>
-            (old?_old:_ramps).Select(r=>(_at[r.Low],_at[r.High],r.Face,r.Second,_size[Area(r.High)]));
-        public string Print()=>string.Join(";",_ramps.Select(r=>$"{_edges[r.Edge].I},{_edges[r.Edge].J},{_edges[r.Edge].Down},{r.Face}"));
+            (old?_old:_ramps).Select(r=>_shelves.TryGetValue((r.Edge,r.Face),out var s) && !old?(s.Line[0],s.Line[^1],r.Face,r.Second,_size[Area(r.High)]):(_at[r.Low],_at[r.High],r.Face,r.Second,_size[Area(r.High)]));
+        public string Print()=>string.Join(";",_ramps.Select(r=>$"{_edges[r.Edge].I},{_edges[r.Edge].J},{_edges[r.Edge].Down},{r.Face}"+(_shelves.TryGetValue((r.Edge,r.Face),out var s)?$",{s.First},{s.Last},{s.Line[0].X:0.00}":"")));
     }
 
     internal string RampReport()
     {
-        var text=NetworkOf(default).Report();
+        var text=NetworkOf(default).Report()+"\n"+NetworkOf(default).ShelfReport();
         for(int n=0;n<3;n++){_climbMemo=null;var again=new Network(this,default);text+=$"\nagain {again.Milliseconds:0} ms, wishes {again.Wishes:0}, heights {again.Heights:0}, same {again.Print()==RampPrint()}";}
         return text;
     }
