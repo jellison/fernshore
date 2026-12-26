@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using static System.MathF;
 
 // PROTOTYPE, only with --peaks=E1 or E2. The levels and ways of Relief.cs carried
@@ -567,13 +568,19 @@ public partial class Coast
                 if(AlongCliff && Sparse)
                 {
                     var side=p.Along.Orthogonal();
-                    for(int ahead=8;ahead>=-80;ahead-=8)for(int across=-24;across<=24;across+=8)
+                    var places=(from ahead in Enumerable.Range(0,12) from across in Enumerable.Range(0,7)
+                        select at+p.Along*(8-8*ahead)+side*(8*across-24)).Select((q,n)=>(At:q,Away:(int)q.DistanceTo(at),Order:n));
+                    // Nearest first, so that most need no look round.
+                    int order=0;
+                    foreach(var q in places.OrderBy(q=>q.Away).ThenBy(q=>q.Order))
                     {
-                        var q=at+p.Along*ahead+side*across;var g=new Vector3(q.X,level,q.Y);
-                        int under=12*Under(g)+(int)q.DistanceTo(at);if(under<least){least=under;made=g;}
+                        if(q.Away>least)break;
+                        var g=new Vector3(q.At.X,level,q.At.Y);
+                        int score=12*Under(g,(least-q.Away)/12)+q.Away;
+                        if(score<least || score==least && q.Order<order){least=score;order=q.Order;made=g;}
                     }
                     // A small top has no room for a green and a ledge round it.
-                    if(Under(made)>10 || Tilted(made))made=new(0,-1e9f,0);
+                    if(Under(made,10)>10 || Tilted(made))made=new(0,-1e9f,0);
                     else if(Alone(made))_alone[p.Id]=true;
                 }
                 else foreach(int ahead in new[]{13,20,6,28,-2})
@@ -619,12 +626,13 @@ public partial class Coast
         }
         return off>18;
     }
-    // How much of its surroundings lies deeper than the next ledge.
-    private int Under(Vector3 g)
+    // How much of its surroundings lies deeper than the next ledge. Counts no further than
+    // one more than is of interest.
+    private int Under(Vector3 g,int most)
     {
         int under=0;
         for(int j=-44;j<=44;j+=8)for(int i=-44;i<=44;i+=8)
-            if(i*i+j*j<=2000 && NaturalVertex((int)g.X+i,(int)g.Z+j,out _,9)<g.Y-30)under++;
+            if(i*i+j*j<=2000 && NaturalVertex((int)g.X+i,(int)g.Z+j,out _,9)<g.Y-30 && ++under>most)return under;
         return under;
     }
     // Whether every way that meets the green can still be walked.
