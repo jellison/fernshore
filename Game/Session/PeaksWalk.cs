@@ -100,6 +100,21 @@ public partial class Expedition
             sheet.SavePng(Path.Combine(folder,$"plan-{(Coast.Sparse?"after":"before")}.png"));GD.Print($"MAP {count} ramps");
             return;
         }
+        // PEAKS_TREES: how many trees a hectare has at each height, and whether the distant
+        // ones are the same.
+        if(OS.GetEnvironment("PEAKS_TREES")!="")
+        {
+            var keys=Enumerable.Range(0,60).SelectMany(a=>Enumerable.Range(0,50).Select(b=>new Vector2I(a*2-20,b*2-6))).ToArray();
+            var found=new (int Near,int Far,float High)[keys.Length];
+            Parallel.For(0,keys.Length,n=>found[n]=Trees.Compare(keys[n],Seed,Land,OS.GetEnvironment("PEAKS_TREES")=="exact"));
+            foreach(var (lo,hi) in new[]{(2f,35f),(35f,100f),(100f,200f),(200f,300f),(300f,400f),(400f,900f)})
+            {
+                var some=found.Where(f=>f.High>=lo && f.High<hi).ToArray();if(some.Length==0)continue;
+                int near=some.Sum(f=>System.Numerics.BitOperations.PopCount((uint)f.Near)),far=some.Sum(f=>System.Numerics.BitOperations.PopCount((uint)f.Far)),both=some.Sum(f=>System.Numerics.BitOperations.PopCount((uint)(f.Near&f.Far)));
+                GD.Print($"TREES {lo:0} to {hi:0} m: {some.Length} tiles, {near/(some.Length*.1024f):0} trees a hectare, {far} from afar, {near} near, {both} the same; tiles without {some.Count(f=>f.Near==0)}, with 12 or more {some.Count(f=>System.Numerics.BitOperations.PopCount((uint)f.Near)>=12)}");
+            }
+            return;
+        }
         if(OS.GetEnvironment("PEAKS_AT") is {Length:>0} asked)
         {
             foreach(var q in asked.Split(';').Select(t=>t.Split(',').Select(float.Parse).ToArray()))GD.Print("AT "+Land.About(new(q[0],q[1])));

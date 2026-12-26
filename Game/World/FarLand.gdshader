@@ -16,6 +16,7 @@ uniform float tree_line=165.;
 uniform float snow_line=225.;
 uniform float ledges=0.;
 uniform bool grassy=false;
+uniform bool woody=false;
 float beyond(vec2 p){
     vec2 out_by=max(detailed.xy-p,p-detailed.zw);
     return max(out_by.x,out_by.y);
@@ -72,9 +73,15 @@ void fragment(){
     float bare=smoothstep(.17,.27,steep+.16*(fine.g-.5)+.10*(broad.r-.5)+(grassy?0.:.11*smoothstep(tree_line*.8,snow_line,h)));
     if(grassy){
         // The same patches as nearby, as far as they can be made out.
-        grass=mix(grass,mix(meadow,vec3(.47,.50,.27),.35*smoothstep(150.,380.,h)),1.-trees);
+        if(!woody)grass=mix(grass,mix(meadow,vec3(.47,.50,.27),.35*smoothstep(150.,380.,h)),1.-trees);
+        // Cover is how thickly the trees stand, all the way up. Past the last single tree
+        // the ground alone has to show them.
+        vec3 open=mix(meadow,vec3(.47,.50,.27),.35*smoothstep(150.,380.,h));
+        float cover=smoothstep(.22,.62,tone.g+.30*(fine.g-.5)+.16*(fine.r-.5));
+        float shown=smoothstep(1450.,2050.,d);
+        if(woody)grass=mix(open,wood,clamp(mix(tone.g*.62+.06,.95*cover,shown),0.,1.)*(1.-smoothstep(.20,.34,steep)));
         vec3 mid=texture(strata,p*.031+.2).rgb;
-        bare=max(smoothstep(.17,.27,steep+.12*(fine.g-.5)),smoothstep(30.,80.,h)*.8*smoothstep(.562,.594,.52*mid.r+.30*broad.g+.18*fine.b));
+        bare=max(smoothstep(.17,.27,steep+.12*(fine.g-.5)),smoothstep(30.,80.,h)*.8*smoothstep(.562,.594,.52*mid.r+.30*broad.g+.18*fine.b)*(woody?1.-.9*cover*shown:1.));
     }
     if(ledges>0.){
         // The cliffs are too fine for this mesh, so paint their ledges on.

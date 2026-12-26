@@ -374,10 +374,15 @@ public partial class Coast
         }
 
         readonly HashSet<int> _refused=new();
+        readonly HashSet<(int,int,int,int)> _sound=new();
         bool Reject()
         {
             var bad=new bool[_ramps.Count];
+            // A shelf that was fine before still is. Others keep their distance from it.
+            (int,int,int,int) Key(Ramp r)=>_shelves.TryGetValue((r.Edge,r.Face),out var s)?(r.Edge,r.Face,s.First,s.Last):(r.Edge,r.Face,-1,-1);
+            var keys=_ramps.Select(Key).ToArray();
             Parallel.For(0,bad.Length,n=>{
+                if(_sound.Contains(keys[n]))return;
                 var memo=_climbMemo;bool surveying=_surveying;
                 _climbMemo=null;_surveying=true;_trying=this;
                 try{bad[n]=AlongCliff && !_shelves.ContainsKey((_ramps[n].Edge,_ramps[n].Face)) || !Walkable(_ramps[n]);}
@@ -386,7 +391,7 @@ public partial class Coast
             bool any=false;
             for(int n=0;n<bad.Length;n++)
             {
-                if(!bad[n])continue;
+                if(!bad[n]){_sound.Add(keys[n]);continue;}
                 int r=_possible.FindIndex(p=>p.Edge==_ramps[n].Edge && p.Face==_ramps[n].Face);
                 if(_shelves.TryGetValue((_ramps[n].Edge,_ramps[n].Face),out var shelf))
                 {
@@ -409,7 +414,8 @@ public partial class Coast
             float Y(int x,int z)=>known.TryGetValue((x,z),out float y)?y:known[(x,z)]=_land.NaturalVertex(x,z,out _);
             bool Room(Vector2 p)
             {
-                const float body=1.16f;
+                // A shelf has a drop on one side, so a little more than a wide body needs.
+                float body=_shelves.ContainsKey((r.Edge,r.Face))?1.6f:1.16f;
                 for(int z=(int)Floor(p.Y-body);z<=p.Y+body;z++)for(int x=(int)Floor(p.X-body);x<=p.X+body;x++)
                 {
                     float dx=Math.Clamp(p.X,x,x+1)-p.X,dz=Math.Clamp(p.Y,z,z+1)-p.Y;
@@ -423,7 +429,9 @@ public partial class Coast
             for(int n=0;n<=steps;n++)line[n]=_land.OnGround(from.Lerp(to,n/(float)steps));
             if(_shelves.TryGetValue((r.Edge,r.Face),out var shelf))
             {
-                line=Enumerable.Range(0,2*shelf.Line.Length-1).Select(n=>n%2==0?shelf.Line[n/2]:.5f*(shelf.Line[n/2]+shelf.Line[n/2+1])).ToArray();
+                var fine=new List<Vector2>();
+                for(int n=1;n<shelf.Line.Length;n++)for(int q=0;q<6;q++)fine.Add(shelf.Line[n-1].Lerp(shelf.Line[n],q/6f));
+                line=fine.ToArray();
                 steps=line.Length-1;
             }
             foreach(int lane in new[]{0,1,-1,2,-2})
@@ -561,6 +569,7 @@ public partial class Coast
             var roots=new Dictionary<int,int>();
             foreach(var r in _ramps){roots.TryAdd(Area(r.High),r.High);roots.TryAdd(Area(r.Low),r.Low);}
             var toward=new int[_at.Count];var far=Walk(roots.OrderBy(r=>r.Key).Select(r=>r.Value),toward);
+            if(AlongCliff)Foresee(toward,far);
             for(int n=0;n<_at.Count;n++)
                 for(int at=n;far[at]<1e8f && toward[at]>=0 && _followed.Add(at);at=toward[at])Follow(at,toward[at],n<Corners?ClearTrack:OpenTrack);
             _followed.Clear();
@@ -571,12 +580,11 @@ public partial class Coast
                 var link=_next[n].First(l=>l.To==to);
                 Stretches.Add((_at[n],_at[to],$"ledge {_level[n]} "+(link.I==int.MaxValue?"open":link.I==int.MinValue?"edge":"cell")+(kind==ClearTrack?" clear":kind==OpenTrack?" open":"")));
                 if(link.I==int.MaxValue)return;
-                var p=_lattice[n];var q=_lattice[to];
-                int i=link.I,j=link.J;var line=new List<Vector2>{p,q};
-                if(i!=int.MinValue)
+                var line=Course(n,to,link.I,link.J);
+                if(kind!=LevelTrack && AlongCliff)
                 {
-                    float Tread(int x,int z){Knows(x,z,out float h);return h;}
-                    line.Clear();Along(Tread(i,j),Tread(i+1,j),Tread(i,j+1),Tread(i+1,j+1),i,j,n,to,line);
+                    foreach(var (u,v) in Pairs(_middles.GetOrAdd((n,to),_=>Middle(line))))Strip(u,v,y,OpenTrack);
+                    if(kind==OpenTrack)return;
                 }
                 for(int s=1;s<line.Count;s++)Strip(line[s-1],line[s],y,kind);
             }
@@ -590,6 +598,7 @@ public partial class Coast
             }
         }
         readonly HashSet<int> _followed=new();
+        static IEnumerable<(Vector2,Vector2)> Pairs(Vector2[] line){for(int n=1;n<line.Length;n++)yield return (line[n-1],line[n]);}
 
         // ---- What to tell about it. ----
         static string Spread(IEnumerable<float> all)

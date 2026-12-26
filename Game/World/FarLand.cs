@@ -36,17 +36,18 @@ public partial class Coast
         public Flora.FarWood Wood;
         public float High=-1e9f;
     }
-    sealed class FarNode { public Task<FarSketch> Work; public MeshInstance3D Draw; }
+    sealed class FarNode { public Task<FarSketch> Work; public MeshInstance3D Draw; public int Wood; }
     readonly Dictionary<FarKey,FarNode> _far=new();
     int[] _farFaces;
     ShaderMaterial _farTrees;
     readonly ShaderMaterial[] _farByLevel=new ShaderMaterial[FarTop+1];
     internal Flora FarFlora;
+    internal int FarWoods=>_far.Values.Where(n=>n.Draw is {Visible:true}).Sum(n=>n.Wood);
     internal int FarCount=>_far.Values.Count(n=>n.Draw is {Visible:true});
 
     static ShaderMaterial Dye(ShaderMaterial m)
     {
-        m.SetShaderParameter("tree_line",TreeLine);m.SetShaderParameter("snow_line",SnowLine);m.SetShaderParameter("grassy",Grassy);if(Peaks is 'A' or 'D')m.SetShaderParameter("ledges",1f);
+        m.SetShaderParameter("tree_line",TreeLine);m.SetShaderParameter("snow_line",SnowLine);m.SetShaderParameter("grassy",Grassy);m.SetShaderParameter("woody",Flora.Woody);if(Peaks is 'A' or 'D')m.SetShaderParameter("ledges",1f);
         m.SetShaderParameter("ranges",FarRange);
         return m;
     }
@@ -172,7 +173,7 @@ public partial class Coast
             made.Normals[n]=new Vector3(-slope.X,1,-slope.Y).Normalized();
             // Hollow or crest, and how thick the wood stands here.
             float even=1-Ease(.6f,1.2f,slope.Length());
-            made.Tones[n]=new(Math.Clamp(.5f+even*(here-mean)/(s*1.6f),0,1),Math.Clamp(.5f+.5f*FarFlora.Cover(px,pz),0,1),0,1);
+            made.Tones[n]=new(Math.Clamp(.5f+even*(here-mean)/(s*1.6f),0,1),Math.Clamp(Flora.Woody?FarFlora.Stand(px,pz,here):.5f+.5f*FarFlora.Cover(px,pz),0,1),0,1);
             made.Bend[n]=new(h,0);
             made.BendSlope[n]=slope;
             made.High=Math.Max(made.High,h);
@@ -189,7 +190,7 @@ public partial class Coast
                 made.BendSlope[n]=.5f*(above.Slopes[a]+above.Slopes[b]);
             }
         }
-        if(key.Level<=2 && made.High>1.8f)made.Wood=FarFlora.FarTrees(left,top,key.Size,key.Level,(x,z)=>NaturalVertex(x,z,out _,2),Clear);
+        if(key.Level<=2 && made.High>1.8f)made.Wood=FarFlora.FarTrees(left,top,key.Size,key.Level,(x,z)=>NaturalVertex(x,z,out _,2),Clear,FootingAt,NearGreen,key.Level==0?new Survey(this):null);
         return made;
     }
 
@@ -209,6 +210,7 @@ public partial class Coast
         node.Draw=new MeshInstance3D{Mesh=mesh,MaterialOverride=_farByLevel[key.Level],ExtraCullMargin=key.Step,Visible=false,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
         AddChild(node.Draw);
         if(s.Wood is not {Base.Length:>0} w)return;
+        node.Wood=w.Count;
         using var trees=new Godot.Collections.Array();
         trees.Resize((int)Mesh.ArrayType.Max);
         trees[(int)Mesh.ArrayType.Vertex]=w.Base;
@@ -223,7 +225,7 @@ public partial class Coast
 
 public partial class Flora
 {
-    internal sealed class FarWood { public Vector3[] Base; public Vector2[] Offset,Extra; public Color[] Tone; }
+    internal sealed class FarWood { public int Count; public Vector3[] Base; public Vector2[] Offset,Extra; public Color[] Tone; }
 
     // How thickly plants grow at a height. One in the lowlands.
     internal static float Growth(float y)=>!Coast.Mountainous?1:1-Math.Clamp((y-Coast.TreeLine*.45f)/(Coast.TreeLine*.55f),0,1);
@@ -233,14 +235,20 @@ public partial class Flora
         (new("15332d"),new("4c6d36"),8.2f,3.5f),(new("1f3429"),new("77773c"),8.4f,2.9f)};
 
     // The same candidates as Trees(), without the checks that need a survey.
-    internal FarWood FarTrees(int left,int top,int size,int level,Func<int,int,float> height,Func<float,float,bool> clear)
+    internal FarWood FarTrees(int left,int top,int size,int level,Func<int,int,float> height,Func<float,float,bool> clear,Footing ground,Func<Vector2,float,bool> green,Coast.Survey exact)
     {
-        var bases=new List<Vector3>();var offsets=new List<Vector2>();var extra=new List<Vector2>();var tones=new List<Color>();
+        var bases=new List<Vector3>();var offsets=new List<Vector2>();var extra=new List<Vector2>();var tones=new List<Color>();int count=0;
         const int cells=5;
         const float stride=Cell/cells;
         for(int tz=top>>5;tz<(top+size)>>5;tz++)
         for(int tx=left>>5;tx<(left+size)>>5;tx++)
         {
+            if(Woody)
+            {
+                for(int slot=0;slot<25;slot++)
+                    if(Grows(FarSeed,new(tx,tz),slot,ground,clear,green,out var t) && Stands(t,ground,exact))Draw(t);
+                continue;
+            }
             var rng=new Random(unchecked(FarSeed ^ (tx*73856093) ^ (tz*19349663)));
             float Pick(float a,float b)=>a+(b-a)*(float)rng.NextDouble();
             int ox=tx*Coast.Tile,oz=tz*Coast.Tile;
@@ -260,27 +268,39 @@ public partial class Flora
                 if(level==2 && rank>.62f || !Survives(x,z,y))continue;
                 float dx=height(px+2,pz)-height(px-2,pz),dz=height(px,pz+2)-height(px,pz-2);
                 if(dx*dx+dz*dz>TreeSlope*TreeSlope*16)continue;
-                var (low,high,tall,wide)=FarForms[kind];
-                tall*=scale;wide*=scale;
-                var root=new Vector3(x,y-.3f,z);
-                void Point((float U,float V,float Shade) p){
-                    bases.Add(root);offsets.Add(new(p.U*wide,p.V*tall));extra.Add(new(rank,turn));
-                    var c=low.Lerp(high,p.Shade);c.A=p.V;tones.Add(c);
-                }
-                if(!broad)
-                {
-                    for(int t=0;t<3;t++)
-                    {
-                        float bottom=.10f+.27f*t,tip=t==2?1:bottom+.50f,w=1-.27f*t,lean=.06f*Sin(turn*(t+3));
-                        Point((-w,bottom-.04f,.05f));Point((lean,tip,.95f));Point((w,bottom,.35f));
-                    }
-                    continue;
-                }
-                var rim=new (float,float,float)[]{(-.72f,.26f,.0f),(-1,.52f,.25f),(-.62f,.86f,.75f),(.05f,1,1),(.70f,.84f,.95f),(1,.50f,.5f),(.66f,.25f,.1f)};
-                for(int t=1;t+1<rim.Length;t++){Point(rim[0]);Point(rim[t]);Point(rim[t+1]);}
+                Draw(new(x,z,y,kind,scale,turn));
             }
         }
-        return new(){Base=bases.ToArray(),Offset=offsets.ToArray(),Extra=extra.ToArray(),Tone=tones.ToArray()};
+        void Draw(in Sapling t)
+        {
+            count++;
+            var (low,high,tall,wide)=FarForms[t.Kind];
+            tall*=t.Size;wide*=t.Size;float turn=t.Turn,rank=.5f+.5f*Sin(turn*37);
+            var root=new Vector3(t.X,t.Y-.3f,t.Z);
+            void Point((float U,float V,float Shade) p){
+                bases.Add(root);offsets.Add(new(p.U*wide,p.V*tall));extra.Add(new(rank,turn));
+                var c=low.Lerp(high,p.Shade);c.A=p.V;tones.Add(c);
+            }
+            if(level==2 && Woody)
+            {
+                // Two kilometres off only the outline is left.
+                if(t.Kind<3){Point((-.86f,.06f,.12f));Point((0,1,.80f));Point((.86f,.06f,.32f));}
+                else {Point((-.95f,.40f,.1f));Point((.1f,1,.95f));Point((.95f,.42f,.45f));Point((-.95f,.40f,.1f));Point((.95f,.42f,.45f));Point((0,.12f,0));}
+                return;
+            }
+            if(t.Kind<3)
+            {
+                for(int n=0;n<3;n++)
+                {
+                    float bottom=.10f+.27f*n,tip=n==2?1:bottom+.50f,w=1-.27f*n,lean=.06f*Sin(turn*(n+3));
+                    Point((-w,bottom-.04f,.05f));Point((lean,tip,.95f));Point((w,bottom,.35f));
+                }
+                return;
+            }
+            var rim=new (float,float,float)[]{(-.72f,.26f,.0f),(-1,.52f,.25f),(-.62f,.86f,.75f),(.05f,1,1),(.70f,.84f,.95f),(1,.50f,.5f),(.66f,.25f,.1f)};
+            for(int n=1;n+1<rim.Length;n++){Point(rim[0]);Point(rim[n]);Point(rim[n+1]);}
+        }
+        return new(){Count=count,Base=bases.ToArray(),Offset=offsets.ToArray(),Extra=extra.ToArray(),Tone=tones.ToArray()};
     }
     internal int FarSeed;
     internal const float TreeSlope=.72f;

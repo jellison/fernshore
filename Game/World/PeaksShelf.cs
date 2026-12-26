@@ -61,10 +61,28 @@ public partial class Coast
         return all;
     }
 
-    // The lift of the ground without any ramp. The rest of it does not matter to a cliff.
-    private float BareLift(int x,int z,float inland,float distance)
+    // What changes slowly, for eight metres of ground: how far the sea and the camp are,
+    // how broken the land is, and how the lattice bends.
+    private sealed class Around8
     {
-        Bend(x,z,out var wx,out var wz);
+        public readonly float Inland,Distance,Broken;readonly Vector2 _a,_b,_c,_d;readonly int _x,_z;
+        public Around8(Coast land,int x,int z)
+        {
+            (_x,_z)=(x,z);
+            Inland=land.CoastalField(x+4,z+4);Distance=land.Landing.DistanceTo(new(x+4,z+4));Broken=land.Broken(x+4,z+4);
+            Vector2 At(int i,int j){land.Bend(i,j,out var wx,out var wz);return new(wx-i,wz-j);}
+            (_a,_b,_c,_d)=(At(x,z),At(x+8,z),At(x,z+8),At(x+8,z+8));
+        }
+        public Vector2 Bend(int x,int z)
+        {
+            float u=(x-_x)/8f,v=(z-_z)/8f;
+            return new Vector2(x,z)+_a.Lerp(_b,u).Lerp(_c.Lerp(_d,u),v);
+        }
+    }
+    // The lift of the ground without any ramp. The rest of it does not matter to a cliff.
+    private float BareLift(int x,int z,Around8 near)
+    {
+        var (wx,wz)=near.Bend(x,z);float inland=near.Inland,distance=near.Distance;
         const float wider=Spacing/Pace;
         float gx=(wx*_bz-wz*_bx)*_inverse*wider,gz=(wz*_ax-wx*_az)*_inverse*wider;
         int i=(int)Floor(gx),j=(int)Floor(gz);
@@ -73,7 +91,7 @@ public partial class Coast
         float stretch=Mix(Mix(c.StretchA,c.StretchB,u),Mix(c.StretchC,c.StretchD,u),v);
         float rise=Math.Clamp((inland-12)/(218*stretch),0,1),upland=rise*rise*(3-2*rise);
         float mean=Mix(Mix(c.A,c.B,u),Mix(c.C,c.D,u),v),mw=Ease(12,34,mean),gate=Ease(48,66,inland)*Ease(28,40,distance);
-        if(gate>0)gate*=Max(Broken(x,z),mw);
+        if(gate>0)gate*=Max(near.Broken,mw);
         float slope=.105f*(1-upland)+(Upland-inland*.105f)*6*rise*(1-rise)/(218*stretch);
         return ClimbRelief(x,z,c,fx,fz,gate,slope,mw,out _,out _,out _);
     }
@@ -84,7 +102,7 @@ public partial class Coast
         // below and above, how much level ground follows, and the lift of the two ledges.
         readonly record struct Station(Vector2 P,Vector2 N,float Foot,float Lip,float Below,float Above,float Low,float High);
         // Shelf runs from station First to station Last of its face, up in that order.
-        sealed record Shelf(Vector2[] Line,float[] Lift,int First,int Last,float Grade,float Score,int On=-1);
+        sealed record Shelf(Vector2[] Line,float[] Lift,int First,int Last,float Grade,float Score,Vector2[] Under,Vector2[] Over,int On=-1);
         const float Stride=3;const int Far=44;
 
         readonly ConcurrentDictionary<(int Edge,int Face),(Station?[] All,int Zero)> _faces=new();
@@ -111,15 +129,13 @@ public partial class Coast
             float a=levels.Tread(_level[e.A]),b=levels.Tread(_level[e.B]),low=levels.Tread(r.Face-1),high=levels.Tread(r.Face),middle=.5f*(low+high);
             var all=new Station?[2*Far+1];
             // Followed no farther than a shelf would need, with room to choose.
-            int far=Math.Min(Far,(int)((high-low)/ShelfGrades[0]/Stride)+16);
-            var known=new Dictionary<(int,int),(float Lift,float Level)>();var coast=new Dictionary<(int,int),(float,float)>();
+            int far=Math.Min(Far,(int)((high-low)/ShelfGrades[0]/Stride)+13);
+            var known=new Dictionary<(int,int),(float Lift,float Level)>();var around=new Dictionary<(int,int),Around8>();
             (float Lift,float Level) At(int x,int z)
             {
                 if(known.TryGetValue((x,z),out var v))return v;
-                // How far the sea is changes slowly.
-                if(!coast.TryGetValue((x>>3,z>>3),out var sea))
-                    coast[(x>>3,z>>3)]=sea=(_land.CoastalField((x&~7)+4,(z&~7)+4),_land.Landing.DistanceTo(new((x&~7)+4,(z&~7)+4)));
-                float lift=_land.BareLift(x,z,sea.Item1,sea.Item2);
+                if(!around.TryGetValue((x>>3,z>>3),out var near))around[(x>>3,z>>3)]=near=new(_land,x&~7,z&~7);
+                float lift=_land.BareLift(x,z,near);
                 return known[(x,z)]=(lift,_smooth);
             }
             float Lift(Vector2 p)
@@ -127,6 +143,7 @@ public partial class Coast
                 int x=(int)Floor(p.X),z=(int)Floor(p.Y);float u=p.X-x,v=p.Y-z;
                 return Mix(Mix(At(x,z).Lift,At(x+1,z).Lift,u),Mix(At(x,z+1).Lift,At(x+1,z+1).Lift,u),v);
             }
+            float Near(Vector2 p)=>At((int)Round(p.X),(int)Round(p.Y)).Lift;
             Station? Look(Vector2 p)
             {
                 int x=(int)Round(p.X),z=(int)Round(p.Y);
@@ -134,11 +151,11 @@ public partial class Coast
                 if(up.Length()<.05f)return null;
                 up=up.Normalized();
                 // The middle of the face, near where it was a moment ago.
-                float at=1e9f,before=Lift(p-up*9);
-                for(float t=-8;t<=9;t++)
+                float at=1e9f,before=Lift(p-up*8.5f);
+                for(float t=-7;t<=8;t+=1.5f)
                 {
                     float now=Lift(p+up*t);
-                    if(before<middle && now>=middle){float s=t-(now-middle)/Max(now-before,.01f);if(Abs(s)<Abs(at))at=s;}
+                    if(before<middle && now>=middle){float s=t-1.5f*(now-middle)/Max(now-before,.01f);if(Abs(s)<Abs(at))at=s;}
                     before=now;
                 }
                 if(at>1e8f)return null;
@@ -148,7 +165,9 @@ public partial class Coast
                     float t=0,last=Lift(p);
                     for(;t<18;t++){float now=Lift(p+up*way*(t+1));if(Abs(now-last)<.42f)break;last=now;}
                     lift=last;float end=t;
-                    for(room=0;room<16;room++){float now=Lift(p+up*way*(end+room+1));if(Abs(now-last)>.62f)break;last=now;}
+                    // Two steps at a time from here on, and to the nearest metre.
+                    last=Near(p+up*way*end);
+                    for(room=0;room<16;room+=2){float now=Near(p+up*way*(end+room+2));if(Abs(now-last)>1.2f)break;last=now;}
                     return way*end;
                 }
                 float foot=Edge(-1,out float below,out float under),lip=Edge(1,out float above,out float over);
@@ -185,6 +204,65 @@ public partial class Coast
                     if(Shape(all,zero,first,way,ShelfGrades[tier]) is {} made)found.Add(made);
             return found.OrderBy(s=>s.Score).ToArray();
         });
+        // The plan puts a ledge where the lattice has it. The cliffs beside it wander, so where
+        // it is narrow the line that is kept open is moved to the middle between them.
+        readonly ConcurrentDictionary<(int,int),Vector2[]> _middles=new();
+        Vector2[] Middle(IReadOnlyList<Vector2> line)
+        {
+            var moved=new Vector2[line.Count];
+            Asking(()=>{
+                var around=new Dictionary<(int,int),Around8>();
+                float Lift(Vector2 p)
+                {
+                    int x=(int)Round(p.X),z=(int)Round(p.Y);
+                    if(!around.TryGetValue((x>>3,z>>3),out var near))around[(x>>3,z>>3)]=near=new(_land,x&~7,z&~7);
+                    return _land.BareLift(x,z,near);
+                }
+                float Smooth(Vector2 p){Lift(p);return _smooth;}
+                for(int n=0;n<moved.Length;n++)
+                {
+                    moved[n]=line[n];
+                    var p=_land.OnGround(line[n]);
+                    var up=new Vector2(Smooth(p+new Vector2(4,0))-Smooth(p-new Vector2(4,0)),Smooth(p+new Vector2(0,4))-Smooth(p-new Vector2(0,4)));
+                    if(up.Length()<.4f)continue; // Broad and level.
+                    up=up.Normalized();
+                    // Heights across it. The level stretch nearest to the line is the ledge.
+                    const int reach=7;Span<bool> level=stackalloc bool[2*reach];
+                    float before=Lift(p-up*2*reach);
+                    for(int t=0;t<2*reach;t++){float now=Lift(p+up*2*(t+1-reach));level[t]=Abs(now-before)<1.2f;before=now;}
+                    int best=-1;for(int t=0;t<2*reach;t++)if(level[t] && (best<0 || Abs(t+.5f-reach)<Abs(best+.5f-reach)))best=t;
+                    if(best<0)continue;
+                    int lo=best,hi=best;while(lo>0 && level[lo-1])lo--;while(hi+1<2*reach && level[hi+1])hi++;
+                    if(lo==0 || hi==2*reach-1)
+                    {
+                        // Only one side is near. Keep off it.
+                        float off=lo>0?Max(0,(2*lo-2*reach)+4.5f):hi<2*reach-1?Min(0,(2*(hi+1)-2*reach)-4.5f):0;
+                        if(off!=0)moved[n]=_land.InLattice(p+up*off);
+                        continue;
+                    }
+                    moved[n]=_land.InLattice(p+up*(lo+hi+1-2*reach));
+                }
+            });
+            return moved;
+        }
+        // All of them at once, on every thread.
+        void Foresee(int[] toward,float[] far)
+        {
+            var some=Enumerable.Range(0,_at.Count).Where(n=>far[n]<1e8f && toward[n]>=0 && !_middles.ContainsKey((n,toward[n]))).ToArray();
+            Parallel.For(0,some.Length,q=>{
+                int n=some[q],to=toward[n];var link=_next[n].First(l=>l.To==to);
+                if(link.I!=int.MaxValue)_middles[(n,to)]=Middle(Course(n,to,link.I,link.J));
+            });
+        }
+        // From one place on a ledge to the next, in lattice units.
+        List<Vector2> Course(int n,int to,int i,int j)
+        {
+            var line=new List<Vector2>{_lattice[n],_lattice[to]};
+            if(i==int.MinValue)return line;
+            float Tread(int x,int z){Knows(x,z,out float h);return h;}
+            line.Clear();Along(Tread(i,j),Tread(i+1,j),Tread(i,j+1),Tread(i+1,j+1),i,j,n,to,line);
+            return line;
+        }
         // The best stretch of the face for one ramp, given those laid so far.
         Shelf Best(Ramp r)
         {
@@ -242,11 +320,13 @@ public partial class Coast
             for(int n=Math.Min(first,zero);n<=Math.Max(first,zero);n++)if(all[n] is not {Below:>=5})return null;
             for(int n=Math.Min(last,zero);n<=Math.Max(last,zero);n++)if(all[n] is not {Above:>=5})return null;
             var line=new List<Vector2>();var lift=new List<float>();
+            // Where one gets past it on the two ledges.
+            var under=new List<Vector2>();var over=new List<Vector2>();
             float gone=0,cost=0;
             for(int n=first-lead*way;n!=last+(lead+1)*way;n+=way)
             {
                 if(all[n] is not {} s)return null;
-                float bed,off;int step=(n-first)*way,left=(last-n)*way;
+                float bed,off,inner=s.Lip;int step=(n-first)*way,left=(last-n)*way;
                 if(step<0)
                 {
                     if(s.Below<6)return null;
@@ -266,8 +346,15 @@ public partial class Coast
                     off=Mix(s.Foot,s.Lip,share)+ShelfHalf+.4f;
                     float top=off+ShelfHalf+ShelfShoulder+Max(0,s.High-bed)/ShelfWall;
                     // Whoever walks the ledge above still gets past.
-                    if(s.Lip+s.Above<top+3)return null;
+                    inner=Max(inner,top);
                 }
+                float above=s.Lip+s.Above-inner;
+                if(left>=0)
+                {
+                    if(above<4 || s.Below<4)return null;
+                    cost+=4*Max(0,8-above)+4*Max(0,8-s.Below);
+                }
+                under.Add(s.P+s.N*(s.Foot-Min(3.4f,.5f*s.Below)));over.Add(s.P+s.N*(inner+Min(left<0?5:3.4f,.5f*above)));
                 line.Add(s.P+s.N*off);lift.Add(bed);
             }
             var p=line.ToArray();
@@ -285,13 +372,13 @@ public partial class Coast
                 far[n]=whole;
                 if(n<2)continue;
                 float turn=Abs((p[n]-p[n-1]).AngleTo(p[n-1]-p[n-2]));
-                if(turn>.75f)return null;
+                if(turn>.55f)return null;
                 cost+=9*Max(0,turn-.12f);
             }
             if((end.High-start.Low)/whole>grade+.07f)return null;
             for(int n=0;n<p.Length;n++)lift[n]=Mix(start.Low,end.High,Even(far[n]/whole));
             cost+=.16f*Stride*Math.Abs((first+last)/2-zero);
-            return new Shelf(p,lift.ToArray(),first,last,grade,cost);
+            return new Shelf(p,lift.ToArray(),first,last,grade,cost,under.ToArray(),over.ToArray());
         }
 
         // Finds a stretch of cliff for every ramp in the plan. Those without one are walked
@@ -332,14 +419,18 @@ public partial class Coast
             var (all,zero)=_faces[(r.Edge,r.Face)];
             foreach(bool upper in new[]{false,true})
             {
-                int from=upper?shelf.Last:shelf.First,step=Math.Sign(zero-from);
-                var line=new List<Vector2>{upper?shelf.Line[^1]:shelf.Line[0]};
-                for(int n=from;;n+=step)
+                int from=upper?shelf.Last:shelf.First,other=upper?shelf.First:shelf.Last,step=Math.Sign(zero-from);
+                // All along it, to the end nearer the plan's place, and on from there.
+                var pass=upper?shelf.Over:shelf.Under;
+                yield return (pass,upper);
+                var line=new List<Vector2>{upper?shelf.Line[^1]:shelf.Line[0],upper?pass[^2]:pass[1]};
+                bool inside=(zero-shelf.First)*(zero-shelf.Last)<=0,far=!inside && Math.Abs(zero-other)<Math.Abs(zero-from);
+                if(inside){yield return (line.ToArray(),upper);line.Clear();line.Add(pass[Math.Abs(zero-shelf.First)+2]);}
+                else
                 {
-                    var s=all[n].Value;bool cut=(n-shelf.First)*(n-shelf.Last)<=0;
-                    float room=Min(5,.5f*s.Above);
-                    line.Add(s.P+s.N*(upper?s.Lip+(cut?Max(room,s.Above-2.5f>8?9:s.Above-2.5f):room):s.Foot-Min(5,.5f*s.Below)));
-                    if(n==zero)break;
+                    if(far){yield return (line.ToArray(),upper);line.Clear();from=other;}
+                    for(int n=from;n!=zero;n+=step)if(all[n] is {} s)line.Add(s.P+s.N*(upper?s.Lip+Min(5,.5f*s.Above):s.Foot-Min(5,.5f*s.Below)));
+                    if(all[zero] is {} z)line.Add(z.P+z.N*(upper?z.Lip+Min(5,.5f*z.Above):z.Foot-Min(5,.5f*z.Below)));
                 }
                 line.Add(_land.OnGround(_lattice[upper?r.High:r.Low]));
                 yield return (line.ToArray(),upper);

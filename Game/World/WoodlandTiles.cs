@@ -85,7 +85,8 @@ public partial class Flora
         _rng=new Random(unchecked(seed ^ (key.X*73856093) ^ (key.Y*19349663)));
         _height=ground.Height;
         int left=key.X*Coast.Tile,top=key.Y*Coast.Tile;
-        Trees(left,top,grove,ground);
+        if(Woody)MountainTrees(key,seed,ground);
+        else Trees(left,top,grove,ground);
         PlaceRocks(key,seed,ground);
         if(!draw)return true;
         EdgePlants(seed,ground);

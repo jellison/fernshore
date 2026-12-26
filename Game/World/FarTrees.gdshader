@@ -8,6 +8,7 @@ uniform vec2 eye_at;
 uniform float ranges[5];
 uniform float tree_line=165.;
 uniform float snow_line=225.;
+uniform bool woody=false;
 varying vec3 place;
 varying float across;
 void vertex(){
@@ -16,7 +17,7 @@ void vertex(){
     vec2 out_by=max(detailed.xy-root.xz,root.xz-detailed.zw);
     float here=step(0.,max(out_by.x,out_by.y));
     // Some give way before the coarser square, then all.
-    here*=1.-step(.62,UV2.x)*smoothstep(760.,985.,d);
+    if(!woody)here*=1.-step(.62,UV2.x)*smoothstep(760.,985.,d);
     here*=1.-smoothstep(1500.+400.*UV2.x,1640.+400.*UV2.x,d);
     vec3 right=normalize(vec3(INV_VIEW_MATRIX[0].x,0.,INV_VIEW_MATRIX[0].z));
     vec3 up=normalize(vec3(0.,1.,0.)+.35*INV_VIEW_MATRIX[1].xyz);

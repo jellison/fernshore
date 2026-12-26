@@ -108,7 +108,7 @@ public partial class Expedition
             using var image=GetViewport().GetTexture().GetImage();
             image.SavePng(Path.Combine(folder,name+".png"));
             RenderingServer.RenderLoopEnabled=false;
-            GD.Print($"VIEW {name} ground={Walker.Position.Y:0} {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame):0} primitives {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):0} calls, far squares {Land.FarCount}, ready after {clock.ElapsedMilliseconds} ms");
+            GD.Print($"VIEW {name} ground={Walker.Position.Y:0} {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame):0} primitives {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):0} calls, {Trees.Trunks} trees near and {Land.FarWoods} far, far squares {Land.FarCount}, ready after {clock.ElapsedMilliseconds} ms");
         }
         RenderingServer.RenderLoopEnabled=true;
     }
