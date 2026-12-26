@@ -223,7 +223,7 @@ public partial class Expedition
             frame++;
             var at=Flat(Walker.Position);
             walked+=at.DistanceTo(Flat(before));before=Walker.Position;most=Mathf.Max(most,Walker.Position.Y);
-            while(next<last && at.DistanceTo(way[next])<2.6f){next++;since=frame;}
+            while(next<last && at.DistanceTo(way[next])<(film?2.6f:1.3f)){next++;since=frame;}
             if(next==last && at.DistanceTo(way[last])<1.6f && done<0){done=frame;Input.ActionRelease("walk_w");}
             var to=way[next]-at;
             if(done<0)SetCamera(Face(to),-.05f);

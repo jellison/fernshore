@@ -395,7 +395,7 @@ public partial class Expedition
             }
             GD.Print($"WALK route from {Spot(begin)} to {Spot(goal)}: {length:0} m long, {climb:0} m of climbing, steepest ground under it {steepest:0.00} at {Spot(at)}");
             GD.Print("WALK path "+string.Join(";",way.Where((_,i)=>i%6==0 || i==way.Count-1).Select(n=>$"{left+n%wide},{top+n/wide}")));
-            File.WriteAllText(Path.Combine(folder,$"way-{Coast.Look}.txt"),string.Join(";",way.Where((_,i)=>i%4==0 || i==way.Count-1).Select(n=>$"{left+n%wide},{top+n/wide}")));
+            File.WriteAllText(Path.Combine(folder,$"way-{Coast.Look}.txt"),string.Join(";",way.Where((_,i)=>i%2==0 || i==way.Count-1).Select(n=>$"{left+n%wide},{top+n/wide}")));
         }
         // Tinted by whether it can be reached.
         int scale=(int)Setting("PEAKS_SCALE",3);
