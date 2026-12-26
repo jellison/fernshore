@@ -16,15 +16,16 @@ public partial class Coast
 {
     // Half the level width of a shelf, and the soft shoulder on either side of it, in metres.
     const float ShelfHalf=2.9f,ShelfShoulder=1.2f;
-    // How steep a shelf is on average. The gentlest that finds room is taken.
-    private static readonly float[] ShelfGrades={.36f,.42f,.48f};
+    // How steep a shelf is on average, and how far it is cut into the rock: all of it, or
+    // half of it with a bank below the rest. The first that finds room is taken.
+    private static readonly (float Grade,float Cut)[] ShelfKinds={(.36f,1),(.42f,1),(.36f,0),(.42f,0),(.48f,1),(.48f,0)};
     // How steep the rock beside it is.
     const float ShelfWall=3.1f;
     // How far it matters: up the wall of the tallest face.
     const float ShelfReach=17;
 
-    // One straight piece of a shelf, with the lift at either end.
-    private readonly record struct ShelfPiece(Vector2 A,Vector2 B,float HA,float HB,int Shelf);
+    // One straight piece of a shelf, with the lift at either end and which side the rock is on.
+    private readonly record struct ShelfPiece(Vector2 A,Vector2 B,float HA,float HB,int Shelf,float Rock);
     private static readonly ShelfPiece[] NoPieces=Array.Empty<ShelfPiece>();
     [ThreadStatic] private static float _smooth;
 
@@ -45,18 +46,22 @@ public partial class Coast
         var p=new Vector2(x,z);float all=1000;
         for(int n=0;n<pieces.Length;)
         {
-            int shelf=pieces[n].Shelf;float near=1e9f,bed=0;
+            int shelf=pieces[n].Shelf;float near=1e9f,bed=0,past=0;bool outer=false;
             for(;n<pieces.Length && pieces[n].Shelf==shelf;n++)
             {
                 ref readonly var c=ref pieces[n];var d=c.B-c.A;
-                float s=Math.Clamp((p-c.A).Dot(d)/Max(d.LengthSquared(),1e-4f),0,1),far=p.DistanceSquaredTo(c.A+d*s);
-                if(far<near){near=far;bed=Mix(c.HA,c.HB,s);}
+                float along=(p-c.A).Dot(d)/Max(d.LengthSquared(),1e-4f),s=Math.Clamp(along,0,1),far=p.DistanceSquaredTo(c.A+d*s);
+                if(far<near){near=far;bed=Mix(c.HA,c.HB,s);outer=d.Cross(p-c.A)*c.Rock<0;past=Abs(along-s)*d.Length();}
             }
             near=Sqrt(near);all=Min(all,near);
             // The edge wanders like the face does.
             float over=near-ShelfHalf-.45f*Noise(x/6.3f+17,z/6.3f)-.2f*Noise(x/2.9f,z/2.9f-8);
             float give=over<=0?0:.45f*Min(over,ShelfShoulder)+ShelfWall*(1+.3f*Noise(x/9f-5,z/9f))*Max(0,over-ShelfShoulder);
-            lift=Math.Clamp(lift,bed-give,bed+give);
+            // On the outer side no rim of the old cliff is left standing. Past the ends the two
+            // sides become the same again.
+            float rim=Mix(9,ShelfShoulder,Min(1,past/4));
+            float spare=outer && over>0?Mix(.2f,.45f,Min(1,past/4))*Min(over,ShelfShoulder)+ShelfWall*Max(0,over-rim):give;
+            lift=Math.Clamp(lift,bed-give,bed+spare);
         }
         return all;
     }
@@ -93,7 +98,19 @@ public partial class Coast
         float mean=Mix(Mix(c.A,c.B,u),Mix(c.C,c.D,u),v),mw=Ease(12,34,mean),gate=Ease(48,66,inland)*Ease(28,40,distance);
         if(gate>0)gate*=Max(near.Broken,mw);
         float slope=.105f*(1-upland)+(Upland-inland*.105f)*6*rise*(1-rise)/(218*stretch);
-        return ClimbRelief(x,z,c,fx,fz,gate,slope,mw,out _,out _,out _);
+        float lift=ClimbRelief(x,z,c,fx,fz,gate,slope,mw,out _,out _,out _);
+        // With the level top of a summit, as in ClimbLand.
+        // Asking for the green may work it out first, and that asks for more ground.
+        float smooth=_smooth,top=0,share=0;bool trim=false;
+        if(mean>150)share=Green(x,z,out top,out trim);
+        _smooth=smooth;
+        if(share<=0 && !trim)return lift;
+        float swell=4.5f*Noise(x/270f-9,z/270f+21)+1.3f*Noise(x/46f+5,z/46f)+.38f*Noise(x/17f+31,z/17f)+.17f*Noise(x/7.5f,z/7.5f);
+        float rest=Mix(inland*.105f,Upland+swell,upland)+mw*Swelling(new(x,z));
+        int crown=_levels.Band(top-rest);
+        if(trim){float ledge=_levels.Tread(crown-1)+.5f;lift=Min(lift,ledge);_smooth=Min(_smooth,ledge);}
+        _smooth=Mix(_smooth,_levels.Tread(crown)+2,share);
+        return Mix(lift,top-rest,share);
     }
 
     private sealed partial class Network
@@ -102,11 +119,11 @@ public partial class Coast
         // below and above, how much level ground follows, and the lift of the two ledges.
         readonly record struct Station(Vector2 P,Vector2 N,float Foot,float Lip,float Below,float Above,float Low,float High);
         // Shelf runs from station First to station Last of its face, up in that order.
-        sealed record Shelf(Vector2[] Line,float[] Lift,int First,int Last,float Grade,float Score,Vector2[] Under,Vector2[] Over,int On=-1);
+        sealed record Shelf(Vector2[] Line,float[] Lift,int First,int Last,float Grade,float Cut,float Score,Vector2[] Under,Vector2[] Over,float Rock,int On=-1);
         const float Stride=3;const int Far=44;
 
         readonly ConcurrentDictionary<(int Edge,int Face),(Station?[] All,int Zero)> _faces=new();
-        readonly Dictionary<(int Edge,int Face),HashSet<(int,int)>> _unfit=new();
+        readonly Dictionary<(int Edge,int Face),HashSet<(int,int,float,float)>> _unfit=new();
         readonly Dictionary<(int Edge,int Face),Shelf> _shelves=new();
         readonly Dictionary<Vector2I,List<ShelfPiece>> _pieces=new();
         readonly ConcurrentDictionary<Vector2I,ShelfPiece[]> _flatPieces=new();
@@ -118,7 +135,7 @@ public partial class Coast
         void Asking(Action what)
         {
             var memo=_climbMemo;bool surveying=_surveying;var trying=_trying;
-            _climbMemo=null;_surveying=true;_trying=this;
+            _climbMemo=null;_surveying=false;_trying=this;
             try{what();}finally{_climbMemo=memo;_surveying=surveying;_trying=trying;}
         }
 
@@ -129,7 +146,7 @@ public partial class Coast
             float a=levels.Tread(_level[e.A]),b=levels.Tread(_level[e.B]),low=levels.Tread(r.Face-1),high=levels.Tread(r.Face),middle=.5f*(low+high);
             var all=new Station?[2*Far+1];
             // Followed no farther than a shelf would need, with room to choose.
-            int far=Math.Min(Far,(int)((high-low)/ShelfGrades[0]/Stride)+13);
+            int far=Math.Min(Far,(int)((high-low)/ShelfKinds[0].Grade/Stride)+13);
             var known=new Dictionary<(int,int),(float Lift,float Level)>();var around=new Dictionary<(int,int),Around8>();
             (float Lift,float Level) At(int x,int z)
             {
@@ -171,14 +188,21 @@ public partial class Coast
                     return way*end;
                 }
                 float foot=Edge(-1,out float below,out float under),lip=Edge(1,out float above,out float over);
-                if(over-under<.55f*(high-low))return null;
+                if(over-under<.55f*(high-low) || under<low-.4f*(high-low))return null;
                 return new Station(p,up,foot,lip,below,above,under,over);
             }
             float share=Unsmooth(Math.Clamp((levels.Break(r.Face)-a)/(b-a),0,1));
             var from=_land.OnGround(_lattice[e.A].Lerp(_lattice[e.B],share));
             all[Far]=Look(from);
-            // A spur or a rounded corner right there may hide it.
             var beside=(_at[r.High]-_at[r.Low]).Normalized();
+            // The cliff may have moved, as round the level top of a summit.
+            for(float t=-60,was=Near(from-beside*62);all[Far]==null && t<=36;t+=2)
+            {
+                float now=Near(from+beside*t);
+                if(was<middle && now>=middle)all[Far]=Look(from+beside*(t-1));
+                was=now;
+            }
+            // Or a spur or a rounded corner right there hides it.
             for(int n=0;all[Far]==null && n<8;n++)
                 all[Far]=Look(from+(n<4?beside:beside.Orthogonal())*((n&1)==0?1:-1)*((n&2)==0?7:14));
             if(all[Far] is {} zero)
@@ -201,7 +225,7 @@ public partial class Coast
             var found=new List<Shelf>();
             if(all[zero]!=null)
                 for(int first=0;first<all.Length;first++)foreach(int way in new[]{1,-1})
-                    if(Shape(all,zero,first,way,ShelfGrades[tier]) is {} made)found.Add(made);
+                    if(Shape(all,zero,first,way,ShelfKinds[tier].Grade,ShelfKinds[tier].Cut) is {} made)found.Add(made);
             return found.OrderBy(s=>s.Score).ToArray();
         });
         // The plan puts a ledge where the lattice has it. The cliffs beside it wander, so where
@@ -263,18 +287,26 @@ public partial class Coast
             line.Clear();Along(Tread(i,j),Tread(i+1,j),Tread(i,j+1),Tread(i+1,j+1),i,j,n,to,line);
             return line;
         }
+        readonly Dictionary<int,List<Vector2>> _greens=new();
         // The best stretch of the face for one ramp, given those laid so far.
         Shelf Best(Ramp r)
         {
             _unfit.TryGetValue((r.Edge,r.Face),out var unfit);
-            for(int tier=0;tier<ShelfGrades.Length;tier++)
+            // The green on a summit is worth more than the shortest way up to it.
+            if(!_greens.TryGetValue(r.High,out var greens))
+            {
+                Asking(()=>greens=_land.LikelyGreens(_at[r.High]));
+                _greens[r.High]=greens;
+            }
+            for(int tier=0;tier<ShelfKinds.Length;tier++)
             {
                 Shelf best=null;float least=1e9f;
                 foreach(var made in Choices(r,tier))
                 {
                     if(made.Score>=least)break;
-                    if(unfit!=null && unfit.Contains((made.First,Math.Sign(made.Last-made.First))))continue;
+                    if(unfit!=null && unfit.Contains((made.First,Math.Sign(made.Last-made.First),made.Grade,made.Cut)))continue;
                     float score=made.Score+Crowding(r,made.Line);
+                    foreach(var g in greens)score+=2*Max(0,GreenHalf+4-made.Line.Min(p=>p.DistanceTo(g)));
                     if(score<least){least=score;best=made;}
                 }
                 if(best!=null)return best;
@@ -302,7 +334,7 @@ public partial class Coast
             }
             return cost+(from<1e8f?.12f*Max(0,from-45):0);
         }
-        Shelf Shape(Station?[] all,int zero,int first,int way,float grade)
+        Shelf Shape(Station?[] all,int zero,int first,int way,float grade,float cut)
         {
             const int lead=2;
             if(first-lead*way<0 || first-lead*way>=all.Length || all[first] is not {} start)return null;
@@ -343,7 +375,7 @@ public partial class Coast
                     bed=Mix(start.Low,end.High,Even(gone/length));
                     // The outer edge lies where the face is this high anyway, so that it is all cut.
                     float share=Math.Clamp((bed-s.Low)/(s.High-s.Low),0,1);
-                    off=Mix(s.Foot,s.Lip,share)+ShelfHalf+.4f;
+                    off=Mix(s.Foot,s.Lip,share)+cut*(ShelfHalf+.4f);
                     float top=off+ShelfHalf+ShelfShoulder+Max(0,s.High-bed)/ShelfWall;
                     // Whoever walks the ledge above still gets past.
                     inner=Max(inner,top);
@@ -358,7 +390,13 @@ public partial class Coast
                 line.Add(s.P+s.N*off);lift.Add(bed);
             }
             var p=line.ToArray();
-            for(int turn=0;turn<3;turn++)
+            // Round a sharp corner it takes more, and cuts deeper into the rock.
+            bool Sharp()
+            {
+                for(int n=2;n<p.Length;n++)if(Abs((p[n]-p[n-1]).AngleTo(p[n-1]-p[n-2]))>.42f)return true;
+                return false;
+            }
+            for(int turn=0;turn<3 || turn<10 && Sharp();turn++)
             {
                 var was=(Vector2[])p.Clone();
                 for(int n=1;n+1<p.Length;n++)p[n]=.25f*was[n-1]+.5f*was[n]+.25f*was[n+1];
@@ -378,7 +416,7 @@ public partial class Coast
             if((end.High-start.Low)/whole>grade+.07f)return null;
             for(int n=0;n<p.Length;n++)lift[n]=Mix(start.Low,end.High,Even(far[n]/whole));
             cost+=.16f*Stride*Math.Abs((first+last)/2-zero);
-            return new Shelf(p,lift.ToArray(),first,last,grade,cost,under.ToArray(),over.ToArray());
+            return new Shelf(p,lift.ToArray(),first,last,grade,cut,cost,under.ToArray(),over.ToArray(),Math.Sign((all[first+way].Value.P-start.P).Cross(start.N)));
         }
 
         // Finds a stretch of cliff for every ramp in the plan. Those without one are walked
@@ -389,7 +427,7 @@ public partial class Coast
             var missing=_ramps.Where(r=>!_faces.ContainsKey((r.Edge,r.Face))).ToArray();
             Parallel.For(0,missing.Length,n=>Asking(()=>_faces[(missing[n].Edge,missing[n].Face)]=Trace(missing[n])));
             // Most find room at the gentlest slope.
-            Parallel.For(0,missing.Length,n=>{for(int tier=0;tier<ShelfGrades.Length && Choices(missing[n],tier).Length==0;tier++);});
+            Parallel.For(0,missing.Length,n=>{for(int tier=0;tier<ShelfKinds.Length && Choices(missing[n],tier).Length==0;tier++);});
             foreach(var r in _ramps.OrderBy(r=>r.Face).ThenBy(r=>r.Edge))
                 if(Best(r) is {} shelf)_shelves[(r.Edge,r.Face)]=shelf with {On=Area(r.High)};
             int id=0;
@@ -399,7 +437,7 @@ public partial class Coast
                 for(int n=1;n<shelf.Line.Length;n++)
                 {
                     var (a,b)=(shelf.Line[n-1],shelf.Line[n]);
-                    var piece=new ShelfPiece(a,b,shelf.Lift[n-1],shelf.Lift[n],id);
+                    var piece=new ShelfPiece(a,b,shelf.Lift[n-1],shelf.Lift[n],id,shelf.Rock);
                     for(int z=(int)Floor((Min(a.Y,b.Y)-ShelfReach)/32);z<=(int)Floor((Max(a.Y,b.Y)+ShelfReach)/32);z++)
                     for(int x=(int)Floor((Min(a.X,b.X)-ShelfReach)/32);x<=(int)Floor((Max(a.X,b.X)+ShelfReach)/32);x++)
                     {
@@ -455,7 +493,7 @@ public partial class Coast
             var all=_ramps.Select(r=>(r,s:_shelves.GetValueOrDefault((r.Edge,r.Face)))).ToArray();
             var with=all.Where(a=>a.s!=null).ToArray();
             text.AppendLine($"{with.Length} of {all.Length} ramps run along the cliff, {all.Length-with.Length} stick out; following the cliffs took {Traced:0} ms");
-            foreach(float g in ShelfGrades)text.AppendLine($"  average slope {g:0.00}: {with.Count(a=>a.s.Grade==g)}");
+            foreach(var (g,c) in ShelfKinds)text.AppendLine($"  average slope {g:0.00}, {(c>0?"all cut":"half cut, half banked")}: {with.Count(a=>a.s.Grade==g && a.s.Cut==c)}");
             float Length(Vector2[] l)=>Enumerable.Range(1,l.Length-1).Sum(n=>l[n].DistanceTo(l[n-1]));
             text.AppendLine($"  length, m: {Spread(with.Select(a=>Length(a.s.Line)))}");
             // Stairs: the next foot close to a top and going on the same way.
@@ -475,7 +513,7 @@ public partial class Coast
             {
                 var (st,zero)=_faces.GetValueOrDefault((a.r.Edge,a.r.Face));
                 int left=0,right=0;if(st!=null){while(zero-left-1>=0 && st[zero-left-1]!=null)left++;while(zero+right+1<st.Length && st[zero+right+1]!=null)right++;}
-                text.AppendLine($"  sticks out: ({_at[a.r.Low].X:0},{_at[a.r.Low].Y:0})-({_at[a.r.High].X:0},{_at[a.r.High].Y:0}) face {a.r.Face} levels {_land._levels.Tread(a.r.Face-1):0}-{_land._levels.Tread(a.r.Face):0} area above {_size[Area(a.r.High)]:0} m2, cliff followed {left*Stride:0}+{right*Stride:0} m{(st==null || st[zero]==null?", no face found":"")}");
+                text.AppendLine($"  sticks out: {a.r.Low}-{a.r.High} ({_at[a.r.Low].X:0},{_at[a.r.Low].Y:0})-({_at[a.r.High].X:0},{_at[a.r.High].Y:0}) face {a.r.Face} levels {_land._levels.Tread(a.r.Face-1):0}-{_land._levels.Tread(a.r.Face):0} area above {_size[Area(a.r.High)]:0} m2, cliff followed {left*Stride:0}+{right*Stride:0} m{(st==null || st[zero]==null?", no face found":"")}");
             }
             return text.ToString().TrimEnd();
         }

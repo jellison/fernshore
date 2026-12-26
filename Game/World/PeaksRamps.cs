@@ -37,7 +37,7 @@ public partial class Coast
     const float OpenGate=.15f;
 
     // How often to look for better places for ramps that cannot be walked.
-    const int Tries=6;
+    const int Tries=10;
     // How far a way strays from a straight line, in lattice units.
     const float Wander=.022f;
     // Trees and rocks stay this far from the middle of a ledge, so that none is closed.
@@ -82,6 +82,7 @@ public partial class Coast
     private Network NetworkOf(Vector2I land)=>_trying ?? _networks.GetOrAdd(land,k=>new(()=>new Network(this,k))).Value;
     private Track[] TracksAt(ClimbMemo memo,int i,int j)
     {
+        if(AlongCliff && _surveying)return NoTracks;
         // A cell on the shore belongs to whichever land its corners do.
         for(int n=0;n<4;n++)
         {
@@ -384,7 +385,7 @@ public partial class Coast
             Parallel.For(0,bad.Length,n=>{
                 if(_sound.Contains(keys[n]))return;
                 var memo=_climbMemo;bool surveying=_surveying;
-                _climbMemo=null;_surveying=true;_trying=this;
+                _climbMemo=null;_surveying=!AlongCliff;_trying=this;
                 try{bad[n]=AlongCliff && !_shelves.ContainsKey((_ramps[n].Edge,_ramps[n].Face)) || !Walkable(_ramps[n]);}
                 finally{_climbMemo=memo;_surveying=surveying;_trying=null;}
             });
@@ -398,9 +399,9 @@ public partial class Coast
                     // Another stretch of the same cliff first.
                     var key=(_ramps[n].Edge,_ramps[n].Face);
                     if(!_unfit.TryGetValue(key,out var unfit))_unfit[key]=unfit=new();
-                    for(int d=-2;d<=2;d++)unfit.Add((shelf.First+d,Math.Sign(shelf.Last-shelf.First)));
+                    for(int d=-1;d<=1;d++)unfit.Add((shelf.First+d,Math.Sign(shelf.Last-shelf.First),shelf.Grade,shelf.Cut));
                     any=true;
-                    if(unfit.Count<15)continue;
+                    if(unfit.Count<18)continue;
                 }
                 if(!_refused.Add(r))continue; // Nothing better was to be had.
                 _possible[r]=_possible[r] with {Cost=_possible[r].Cost+1500};any=true;
@@ -573,6 +574,7 @@ public partial class Coast
             for(int n=0;n<_at.Count;n++)
                 for(int at=n;far[at]<1e8f && toward[at]>=0 && _followed.Add(at);at=toward[at])Follow(at,toward[at],n<Corners?ClearTrack:OpenTrack);
             _followed.Clear();
+            _flat.Clear(); // Asked for on the way, before all of it was there.
 
             void Follow(int n,int to,int kind)
             {

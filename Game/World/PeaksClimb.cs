@@ -520,9 +520,9 @@ public partial class Coast
     private readonly ConcurrentDictionary<int,Vector3> _greens=new();
     [ThreadStatic] private static bool _surveying;
     private const float GreenHalf=22;
-    private Vector3 GreenOf(Prow p)
+    // The highest corner of the lattice at the head of a summit.
+    private (Vector2 At,float Height) HeadOf(Prow p)
     {
-        if(_greens.TryGetValue(p.Id,out var made))return made;
         var memo=Climbing();
         var head=p.Tail+p.Along*(p.Long-70);
         Bend(head.X,head.Y,out var wx,out var wz);
@@ -537,29 +537,95 @@ public partial class Coast
             float h=ClimbCorner(memo,i+a,j+b).Height+.01f*along;
             if(h>most){most=h;at=new(c.X,c.Z);}
         }
+        return (at,most);
+    }
+    // Where the greens of the summits near a point are likely to be.
+    private List<Vector2> LikelyGreens(Vector2 near)
+    {
+        var all=new List<Vector2>();
+        int gi=(int)Floor(near.X/SummitGrid),gj=(int)Floor(near.Y/SummitGrid);
+        for(int b=gj-1;b<=gj+1;b++)for(int a=gi-1;a<=gi+1;a++)
+            if(ProwIn(a,b,0) is {} p && HeadOf(p) is {Height:>-1e8f} h && h.At.DistanceTo(near)<200)all.Add(h.At+p.Along*13);
+        return all;
+    }
+    private Vector3 GreenOf(Prow p)
+    {
+        if(_greens.TryGetValue(p.Id,out var made))return made;
+        var (at,most)=HeadOf(p);
         made=new(0,-1e9f,0);
         if(most>-1e8f)
         {
+            var known=_climbMemo;
             _surveying=true;
+            if(AlongCliff)_climbMemo=null; // The ways come later.
             try
             {
                 float level=NaturalVertex((int)at.X,(int)at.Y,out _,9)+.6f;
                 // Not every head has room beside its ways. Then it stays as it is.
-                foreach(int ahead in new[]{13,20,6,28,-2})
+                // Where a ledge goes farthest round it, for the ramp needs a long stretch of cliff.
+                int least=int.MaxValue;
+                if(AlongCliff && Sparse)
+                {
+                    var side=p.Along.Orthogonal();
+                    for(int ahead=8;ahead>=-80;ahead-=8)for(int across=-24;across<=24;across+=8)
+                    {
+                        var q=at+p.Along*ahead+side*across;var g=new Vector3(q.X,level,q.Y);
+                        int under=12*Under(g)+(int)q.DistanceTo(at);if(under<least){least=under;made=g;}
+                    }
+                    // A small top has no room for a green and a ledge round it.
+                    if(Under(made)>10 || Tilted(made))made=new(0,-1e9f,0);
+                    else if(Alone(made))_alone[p.Id]=true;
+                }
+                else foreach(int ahead in new[]{13,20,6,28,-2})
                 {
                     var g=new Vector3(at.X+p.Along.X*ahead,level,at.Y+p.Along.Y*ahead);
                     if(!Fits(g))continue;
                     made=g;break;
                 }
             }
-            finally{_surveying=false;}
+            finally{_surveying=false;_climbMemo=known;}
         }
-        return _greens.GetOrAdd(p.Id,made);
+        return _greens.GetOrAdd(p.Id,made); // Alone is known before this is.
     }
     private float ShareOf(Vector3 g,float x,float z)
     {
         float away=Sqrt((x-g.X)*(x-g.X)+(z-g.Z)*(z-g.Z))+3.2f*Noise(x/15f+7,z/15f);
         return 1-Ease(GreenHalf,GreenHalf+12,away);
+    }
+    // Whether nothing much round it is as high. Then the corners of the old top go, and the
+    // cliff round the green has no sharp turns for a ramp to get round.
+    private readonly ConcurrentDictionary<int,bool> _alone=new();
+    private bool Alone(Vector3 g)
+    {
+        int high=0,all=0;
+        for(int j=-60;j<=60;j+=5)for(int i=-60;i<=60;i+=5)
+        {
+            if(i*i+j*j is <42*42 or >60*60)continue;
+            all++;if(NaturalVertex((int)g.X+i,(int)g.Z+j,out _,9)>g.Y-7)high++;
+        }
+        // The cut ends 80 m out, so nothing there may be high enough to be cut.
+        for(int j=-92;j<=92;j+=4)for(int i=-92;i<=92;i+=4)
+            if(i*i+j*j is >=70*70 and <=92*92 && NaturalVertex((int)g.X+i,(int)g.Z+j,out _,9)>g.Y-12)return false;
+        return high<=.10f*all;
+    }
+    // Whether the ground it would join on to rises or falls too much to be levelled there.
+    private bool Tilted(Vector3 g)
+    {
+        int off=0;
+        for(int d=0;d<40;d++)for(int r=28;r<=36;r+=4)
+        {
+            var way=Vector2.FromAngle(d*Tau/40)*r;
+            if(Abs(NaturalVertex((int)(g.X+way.X),(int)(g.Z+way.Y),out _,9)-g.Y) is >2.2f and <13)off++;
+        }
+        return off>18;
+    }
+    // How much of its surroundings lies deeper than the next ledge.
+    private int Under(Vector3 g)
+    {
+        int under=0;
+        for(int j=-44;j<=44;j+=8)for(int i=-44;i<=44;i+=8)
+            if(i*i+j*j<=2000 && NaturalVertex((int)g.X+i,(int)g.Z+j,out _,9)<g.Y-30)under++;
+        return under;
     }
     // Whether every way that meets the green can still be walked.
     private bool Fits(Vector3 g)
@@ -582,9 +648,9 @@ public partial class Coast
         return bad<=(Sparse?0:2);
     }
     // How much of the ground here belongs to a green, and how high that lies.
-    private float Green(float x,float z,out float height)
+    private float Green(float x,float z,out float height,out bool trim)
     {
-        float share=0,level=0;height=0;
+        float share=0,level=0;height=0;trim=false;
         if(!Grassy || _surveying)return 0;
         int gi=(int)Floor(x/SummitGrid),gj=(int)Floor(z/SummitGrid);
         for(int b=gj-1;b<=gj+1;b++)for(int a=gi-1;a<=gi+1;a++)
@@ -595,6 +661,7 @@ public partial class Coast
             var g=GreenOf(p);
             float s=ShareOf(g,x,z);
             if(s>share && g.Y>0){share=s;level=g.Y;}
+            if(AlongCliff && _alone.ContainsKey(p.Id) && new Vector2(x-g.X,z-g.Z).LengthSquared()<80*80){trim=true;if(share<=0)level=g.Y;}
         }
         height=level+.45f*Noise(x/17f+3,z/17f)+.16f*Noise(x/5.3f,z/5.3f+9);
         return share;
@@ -631,7 +698,19 @@ public partial class Coast
         float slope=.105f*(1-upland)+(Upland-inland*.105f)*6*rise*(1-rise)/(218*stretch);
         float lift=ClimbRelief(x,z,c,fx,fz,gate,slope,mw,out float aside,out float clear,out float flat);
         path=gate>0 && aside<PathCore;
-        if(Sparse && gate>0)
+        // The level top of a summit is part of the cliffs the shelves are cut into.
+        float shared=0;
+        if(AlongCliff && Sparse && gate>0 && !_surveying)
+        {
+            shared=Green(x,z,out float top,out bool trim);
+            if(shared>0 || trim)
+            {
+                top=(top-height-mw*Swelling(new(x,z)))/relief;
+                if(trim)lift=Min(lift,_levels.Tread(_levels.Band(top)-1)+.5f);
+                lift=Mix(lift,top,shared);
+            }
+        }
+        if(Sparse && gate>0 && !_surveying)
         {
             float shelf=Shelve(x,z,ref lift);
             aside=Min(aside,shelf);path|=shelf<PathCore;clear=Min(clear,Max(0,shelf-1.2f));
@@ -642,8 +721,9 @@ public partial class Coast
         // The same ledge lies higher in one place than in another.
         height+=mw*(15*Swell(x/540f+11,z/540f)+5*Swell(x/190f-3,z/190f));
         float crag=Crags?CragAt(x,z,finest):0;
-        if(finest<9)height+=mw*Ground(x,z,Min(aside,clear),flat,1-Ease(-70,-40,crag-height),finest);
-        float green=Green(x,z,out float level);
+        if(finest<9)height+=(1-shared)*mw*Ground(x,z,Min(aside,clear),flat,1-Ease(-70,-40,crag-height),finest);
+        float level=0;
+        float green=AlongCliff && Sparse?0:Green(x,z,out level,out _);
         if(green>0)height=Mix(height,level,green);
         if(crag>height)
         {

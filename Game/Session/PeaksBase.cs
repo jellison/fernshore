@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 // the world is reopened. --peaks-base=build or --peaks-base=check, look E2 only.
 public partial class Expedition
 {
-    static readonly Vector2 Hall=new(739,1276),Lean=new(748,1267),Gate=new(752,1287);
+    static readonly Vector2 Hall=new(797,1300),Lean=new(806,1291),Gate=new(810,1311);
 
     string CampReport()=>string.Join("\n",Stock.Parts.OrderBy(p=>p.Id,StringComparer.Ordinal).Select(p=>
             $"{p.Site.Kind} {p.Site.Xz.X:0},{p.Site.Xz.Y:0} {p.Y:0.00} {(p.Open?"open":"")}{(p.Items==null?"":string.Join("+",p.Items.OrderBy(i=>i.Key).Select(i=>i.Key+i.Value)))}"))+
@@ -27,10 +27,10 @@ public partial class Expedition
                 string now=CampReport(),was=File.ReadAllText(note);
                 GD.Print($"BASE reopened at ({Walker.Position.X:0.0},{Walker.Position.Y:0.0},{Walker.Position.Z:0.0}), {Stock.Parts.Count} pieces");
                 GD.Print("BASE "+(now==was?"same as before the save":"DIFFERENT from before the save\n"+was+"\n--- now\n"+now));
-                Walker.Position=Surface(new(747,1276),.06f);await Step(20);
+                Walker.Position=Surface(new(805,1300),.06f);await Step(20);
                 var door=Stock.Parts.Single(p=>p.Site.Kind==Piece.Door);
                 if(!door.Open){await AimAt(Surface(door.Site.Xz,1.2f));Tap(Key.E);await Step(3);}
-                await Walk(new(740,1276));
+                await Walk(new(798,1300));
                 GD.Print($"BASE walked through the door to ({Walker.Position.X:0.0},{Walker.Position.Z:0.0}) {Walker.Position.Y:0.00} m, on the floor {Walker.IsOnFloor()}, under a roof {Stock.Sheltered(Flat(Walker.Position))}");
                 RequestExit(now==was?0:1);return;
             }
@@ -47,7 +47,7 @@ public partial class Expedition
             // The materials are given. Everything after that is play.
             foreach(var tool in new[]{"hammer","hoe"})me.Bag.TryAdd(tool,1);
             BindSlot(0,"hammer");BindSlot(1,"hoe");
-            await Stand(new(747,1276));
+            await Stand(new(805,1300));
             float top=Mathf.Snapped(Land.Height(Hall.X,Hall.Y),.01f);
             GD.Print($"BASE standing at {Walker.Position.Y:0.0} m, floor of the hall {top:0.00} m");
             Tap(Key.Key2);await Step(3);
@@ -85,7 +85,7 @@ public partial class Expedition
                 if(Stock.Parts.Count>n){clicked++;return;}
                 if(Do(new Operation("place",X:at.X,Z:at.Y,Kind:kind,Turned:turned)))ordered++;
             }
-            await Stand(new(746,1276));
+            await Stand(new(804,1300));
             var cells=(from z in new[]{-2,0,2} from x in new[]{-2,0,2} select Hall+new Vector2(x,z)).ToArray();
             foreach(var c in cells)await Put(Piece.Foundation,Tool.Foundation,c);
             foreach(var c in cells)await Put(Piece.Floor,Tool.Floor,c);
@@ -107,22 +107,22 @@ public partial class Expedition
             GD.Print($"BASE {clicked} pieces placed with the mouse, {ordered} by the same command alone, {refused} refusals");
             GD.Print("BASE pieces: "+string.Join(", ",Stock.Parts.GroupBy(p=>p.Site.Kind).Select(g=>$"{g.Count()} {g.Key}")));
             // Open the door, use the chest, drop something, take a piece down and put it back.
-            await Stand(new(746,1276));Tap(Key.Q);await Step(3);
+            await Stand(new(804,1300));Tap(Key.Q);await Step(3);
             var way=Stock.Parts.FirstOrDefault(p=>p.Site.Kind==Piece.Door);
             await AimAt(Surface(way.Site.Xz,1.2f));Tap(Key.E);await Step(3);
             GD.Print($"BASE E at the door: open {way.Open}");
-            await Walk(new(740,1276));
+            await Walk(new(798,1300));
             GD.Print($"BASE inside at {Walker.Position.Y:0.00} m, on the floor {Walker.IsOnFloor()}, under a roof {Stock.Sheltered(Flat(Walker.Position))}");
             me.Bag["timber"]=20;var box=Stock.Parts.First(p=>p.Site.Kind==Piece.Chest);
             Do(new Operation("transfer",box.Id,Item:"timber",Incoming:true,Count:12,Expected:ChestStamp(me,box,"timber")));
-            await Stand(new(747,1281));
+            await Stand(new(805,1305));
             Do(new Operation("drop",me.Id,Item:"timber",Count:3,Expected:Have("timber").ToString()));
             Tap(Key.Key1);await Step(3);
             var spare=Stock.Parts.First(p=>p.Site.Kind==Piece.Shelter);
             await Stand(Lean+new Vector2(0,6));
             bool gone=Do(ForPiece("remove",spare));await Put(Piece.Shelter,Tool.Shelter,Lean);
             GD.Print($"BASE shelter taken down {gone} and put back {Stock.Parts.Any(p=>p.Site.Kind==Piece.Shelter)}");
-            await Stand(new(746,1276));me.Bag.Remove("timber");
+            await Stand(new(804,1300));me.Bag.Remove("timber");
             await Step(30);
             Tap(Key.F5);await Step(5);
             GD.Print($"BASE save: {SaveStatus}, world {WorldId}, blocked {saveBlocked}");
