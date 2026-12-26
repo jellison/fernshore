@@ -57,7 +57,7 @@ public partial class Expedition
             // On foot along points, telling how far behind the tame falls.
             async Task Along(Vector2[] points,string name,Func<CharacterBody3D> body,Func<string> trouble,bool run)
             {
-                int next=0,since=0,ticks=0,far=0,troubled=0;float most=0,walked=0;var last=Flat(Walker.Position);string was=null;double began=Seconds;var worst=Vector3.Zero;
+                int next=0,since=0,ticks=0,far=0,troubled=0,waits=0,waited=0,longest=0;float most=0,walked=0;var last=Flat(Walker.Position);string was=null;double began=Seconds;var worst=Vector3.Zero;
                 Input.ActionPress("walk_w");if(run)Input.ActionPress("run");
                 while(next<points.Length)
                 {
@@ -65,6 +65,16 @@ public partial class Expedition
                     var at=Flat(Walker.Position);walked+=at.DistanceTo(last);last=at;
                     while(next<points.Length && at.DistanceTo(points[next])<2.2f){next++;since=ticks;}
                     if(next<points.Length)SetCamera(Face(points[next]-at),-.05f);
+                    // PEAKS_WAIT=1 stops for a tame that falls behind, as somebody leading it would.
+                    if(OS.GetEnvironment("PEAKS_WAIT")!="" && body().Position.DistanceTo(Walker.Position)>9)
+                    {
+                        Input.ActionRelease("walk_w");Input.ActionRelease("run");int t=0;var from=body().Position;waits++;
+                        while(t<60*90 && body().Position.DistanceTo(Walker.Position)>4.5f){await Tick();t++;}
+                        waited+=t;ticks+=t;since+=t;longest=Math.Max(longest,t);
+                        if(t>=60*90){GD.Print($"LEAD {name}: waited in vain at {At(Walker.Position)}, the tame at {At(body().Position)}, says {trouble()}");break;}
+                        if(t>600)GD.Print($"LEAD   {name}: waited {t/60} s at {At(Walker.Position)} for the tame from {At(from)}");
+                        Input.ActionPress("walk_w");if(run)Input.ActionPress("run");
+                    }
                     if(ticks-since==600)jump=true;
                     if(ticks-since>1200){GD.Print($"LEAD {name}: the PLAYER is stuck at {At(Walker.Position)}");break;}
                     float gap=body().Position.DistanceTo(Walker.Position);
@@ -76,7 +86,7 @@ public partial class Expedition
                 }
                 Input.ActionRelease("walk_w");Input.ActionRelease("run");
                 await Tick(300);
-                GD.Print($"LEAD {name}: {walked:0} m in {Seconds-began-5:0} s, the tame at most {most:0.0} m away (at {At(worst)}), over 10 m for {100f*far/ticks:0.0} % of the time, in trouble {troubled/60f:0.0} s. Five seconds after stopping: player {At(Walker.Position)}, tame {At(body().Position)}, {body().Position.DistanceTo(Walker.Position):0.0} m apart");
+                GD.Print($"LEAD {name}: {walked:0} m in {Seconds-began-5:0} s, the tame at most {most:0.0} m away (at {At(worst)}), over 10 m for {100f*far/ticks:0.0} % of the time, in trouble {troubled/60f:0.0} s, waited {waits} times, {waited/60} s in all, {longest/60} s at most. Five seconds after stopping: player {At(Walker.Position)}, tame {At(body().Position)}, {body().Position.DistanceTo(Walker.Position):0.0} m apart");
             }
             async Task Set(Vector2 at){Walker.Position=Surface(at,.05f);Walker.Velocity=Vector3.Zero;StreamWorld(true);me.Hp=100;await Step(20);}
             Beast Tame(string id)=>herd.Find(b=>b.State.Id==id);
