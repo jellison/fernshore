@@ -208,7 +208,7 @@ public partial class Expedition
         if(film)RenderingServer.RenderLoopEnabled=false;
         Rebuild((int)Setting("PEAKS_SEED",11209),true,"Peaks");OpenCamp();
         var way=System.IO.File.ReadAllText(OS.GetEnvironment("PEAKS_ROUTE")).Split(';').Select(t=>{var q=t.Split(',').Select(float.Parse).ToArray();return new Vector2(q[0],q[1]);}).ToArray();
-        int next=(int)(Setting("PEAKS_FROM",0)/4.6f),first=next,last=Math.Min(way.Length-1,(int)(Setting("PEAKS_TO",99999)/4.6f));
+        int next=(int)(Setting("PEAKS_FROM",0)/2.32f),first=next,last=Math.Min(way.Length-1,(int)(Setting("PEAKS_TO",99999)/2.32f));
         var look=(OS.GetEnvironment("PEAKS_LOOK") is {Length:>0} l?l:"0,0,2").Split(',').Select(float.Parse).ToArray();
         Walker.Position=Surface(way[next],.05f);Walker.Velocity=Vector3.Zero;StreamWorld(true);ShowPeaks(true);
         SetPause(false);Hud.Visible=false;shoulder=true;
@@ -238,7 +238,7 @@ public partial class Expedition
             ShowPeaks(false);
             // A quieter camera than the one for play.
             float turn=done<0?0:Mathf.SmoothStep(0,60,frame-done);
-            float goal=Mathf.LerpAngle(Face(way[Math.Min(last,next+2)]-at),-Mathf.DegToRad(look[0]),turn);
+            float goal=Mathf.LerpAngle(Face(way[Math.Min(last,next+4)]-at),-Mathf.DegToRad(look[0]),turn);
             yawNow=float.IsNaN(yawNow)?goal:Mathf.LerpAngle(yawNow,goal,.045f);
             float target=Walker.Position.Y;height=frame==1?target:Mathf.Lerp(height,target,.14f);
             var eye=new Vector3(at.X,height+2.3f,at.Y)+new Basis(Vector3.Up,yawNow)*new Vector3(1.1f,0,5.2f);
