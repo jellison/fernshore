@@ -25,7 +25,7 @@ public partial class Flora
         if(high<=0)return low;
         // Whole stretches of a ledge are woods, others open ground.
         float wide=_grove.Density(x*.23f+211,z*.23f-87);
-        float up=.52f+.62f*grove+.52f*wide-.26f*Ease(120,460,y);
+        float up=.68f+.66f*grove+.55f*wide-.22f*Ease(120,460,y);
         return Mathf.Lerp(low,Math.Clamp(up,.02f,.94f),high);
     }
 
@@ -38,7 +38,7 @@ public partial class Flora
         float x=tile.X*Cell+(slot/cells+.5f)*stride+roll.In(-1.1f,1.1f),z=tile.Y*Cell+(slot%cells+.5f)*stride+roll.In(-1.1f,1.1f);
         float luck=roll.Unit(),pick=roll.Unit(),lean=roll.In(-.62f,.62f),size=roll.In(.65f,1.35f),turn=roll.In(0,Tau);
         if(luck>.95f)return false;
-        const float edge=.55f;
+        const float edge=.70f;
         int px=(int)Floor(x+.5f),pz=(int)Floor(z+.5f);
         float y=ground(px,pz,out bool shut);
         if(y<1.8f || shut || clear(x,z))return false;
@@ -54,7 +54,7 @@ public partial class Flora
                 float step=ground(px+ox,pz+oz,out _)-y;
                 above=Max(above,step);below=Max(below,-step);
             }
-            chance+=edge*Ease(3.5f,7,above)+.30f*Ease(4,8,below)*Ease(-.2f,.5f,_grove.Density(x*1.3f-40,z*1.3f+9));
+            chance+=edge*Ease(3.5f,7,above)+.45f*Ease(4,8,below)*Ease(-.2f,.5f,_grove.Density(x*1.3f-40,z*1.3f+9));
             if(luck>=chance)return false;
         }
         if(y>200 && green(new(x,z),GreenClear))return false;
@@ -72,22 +72,44 @@ public partial class Flora
         {
             if(!Grows(seed,key,slot,land.Footing,land.Clear,land.NearGreen,out var t))continue;
             bool broad=t.Kind>=3;float girth=broad?.31f:.23f;
-            if(!land.SolidGround(t.X,t.Z,girth*t.Size))continue;
+            if(!Roomy(t,land.Footing,land))continue;
             Place((Form)((int)Form.Pine+t.Kind),t.X,t.Z,t.Size,girth,broad?4.1f:6.7f,t.Turn);
         }
+    }
+
+    // Solid ground leaves room to pass on one side. On a ledge a tree may have a cliff on both,
+    // and then it shuts the ledge, so none stands in a neck.
+    static bool Roomy(in Sapling t,Footing ground,Coast.Survey land)=>
+        land.SolidGround(t.X,t.Z,(t.Kind>=3?.31f:.23f)*t.Size) && (t.Y<=34 || !Neck(t,ground));
+    static bool Neck(in Sapling t,Footing ground)
+    {
+        int x=(int)Floor(t.X+.5f),z=(int)Floor(t.Z+.5f),shut=0;
+        for(int d=0;d<8;d++)
+        {
+            int ox=d is 0 or 1 or 7?1:d is 3 or 4 or 5?-1:0,oz=d is 1 or 2 or 3?1:d is 5 or 6 or 7?-1:0;
+            float was=t.Y,step=(ox!=0 && oz!=0?1.41f:1)*.72f;
+            for(int n=0;n<=(ox!=0 && oz!=0?4:5);n++)
+            {
+                float y=ground(x+ox*n,z+oz*n,out _);
+                if(n>0 && Abs(y-was)>step){shut|=1<<d;break;}
+                was=y;
+            }
+        }
+        for(int d=0;d<8;d++)if((shut>>d&1)!=0)for(int o=3;o<=5;o++)if((shut>>((d+o)%8)&1)!=0)return true;
+        return false;
     }
 
     // Whether the ground beside a distant tree is fit for it. Close to the detailed tiles
     // the answer is theirs. Farther off a few samples find most cliffs and knolls.
     static bool Stands(in Sapling t,Footing ground,Coast.Survey exact)
     {
-        if(exact!=null)return exact.SolidGround(t.X,t.Z,(t.Kind>=3?.31f:.23f)*t.Size);
+        if(exact!=null)return Roomy(t,ground,exact);
         int x=(int)Floor(t.X+.5f),z=(int)Floor(t.Z+.5f);
         for(int d=0;d<8;d++)
         {
             int ox=d switch{0=>1,1=>-1,2 or 3=>0,4 or 6=>1,_=>-1},oz=d switch{0 or 1=>0,2=>1,3=>-1,4 or 5=>1,_=>-1};
-            float far=ground(x+3*ox,z+3*oz,out _);
-            if(Abs(far-t.Y)>2.7f || Abs(far-ground(x+2*ox,z+2*oz,out _))>.8f)return false;
+            float near=ground(x+2*ox,z+2*oz,out _);
+            if(Abs(near-t.Y)>1.1f || Abs(ground(x+3*ox,z+3*oz,out _)-near)>.8f)return false;
         }
         return true;
     }
@@ -98,7 +120,7 @@ public partial class Flora
         var ground=new Coast.Survey(land,key);var afar=exact?new Coast.Survey(land):null;int near=0,far=0;
         for(int slot=0;slot<25;slot++)
         {
-            if(Grows(seed,key,slot,ground.Footing,ground.Clear,ground.NearGreen,out var t) && ground.SolidGround(t.X,t.Z,(t.Kind>=3?.31f:.23f)*t.Size))near|=1<<slot;
+            if(Grows(seed,key,slot,ground.Footing,ground.Clear,ground.NearGreen,out var t) && Roomy(t,ground.Footing,ground))near|=1<<slot;
             if(Grows(seed,key,slot,land.FootingAt,land.Clear,land.NearGreen,out t) && Stands(t,land.FootingAt,afar))far|=1<<slot;
         }
         return (near,far,ground.Height(key.X*Cell+16,key.Y*Cell+16));

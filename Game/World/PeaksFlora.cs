@@ -32,7 +32,11 @@ public partial class Flora
             float chance=.05f+.52f*Ease(.12f,.8f,heath)+.20f*Ease(.2f,.9f,moss);
             if(land.IsPath((int)Floor(p.X),(int)Floor(p.Y)))chance*=.16f;
             if(luck>chance*high)continue;
-            if(Coast.Grassy && kind>.40f && kind<.90f)kind=.95f; // Mostly grass.
+            // Mostly grass, with ferns and bushes under the trees.
+            float shade=Woody?Ease(0,.7f,_grove.Density(p.X,p.Y)):0;
+            if(kind>.40f && kind<.40f+.16f*shade){Place(Form.Fern,p.X,p.Y,size,angle:turn);continue;}
+            if(Coast.Grassy && kind>.40f && kind<.90f-.07f*shade)kind=.95f;
+            else if(shade>0 && kind>.80f && kind<.90f)kind=1;
             var form=heath>.35f && kind<.62f?Form.Heather:moss>.3f && kind<.80f?Form.Cushion:kind<.90f?Form.Straw:kind<.965f?Form.Grass:Form.Shrub;
             Place(form,p.X,p.Y,form==Form.Shrub?size*.62f:form==Form.Cushion?size*1.15f:size,angle:turn);
         }
