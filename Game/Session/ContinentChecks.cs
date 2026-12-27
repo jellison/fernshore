@@ -11,7 +11,7 @@ public partial class Expedition
         int checks=0;
         void Check(bool ok,string message){Expect(ok,message);checks++;}
         void MoveTo(Vector2 p){
-            Walker.Position=Surface(p,.04f);
+            Walker.Position=Arriving(p);
             Walker.Velocity=Vector3.Zero;
             StreamWorld(true);
         }
@@ -32,7 +32,7 @@ public partial class Expedition
             int r=0;
             for(;r<4200;r+=4){
                 var p=start+dir*r;
-                if(Land.Height(p.X,p.Y)<-.55f)break;
+                if(Land.DistantHeight((int)p.X,(int)p.Y)<-.55f)break;
             }
             if(r>=4200)surrounded=false;
             if(r<shortest){shore=start+dir*r;shortest=r;}
@@ -44,7 +44,7 @@ public partial class Expedition
         int crossings=0;
         bool sea=false;
         for(int x=-20*Coast.Region;x<20*Coast.Region;x+=47){
-            float h=Land.Height(x,-6321);
+            float h=Land.DistantHeight(x,-6321);
             if(h<-5)sea=true;
             if(sea && h>2){crossings++;sea=false;}
         }
@@ -61,9 +61,12 @@ public partial class Expedition
             "Walking straight from spawn reaches the shallows and stops before deep water");
 
         // Cross the old boundary and a negative tile seam using live inputs.
-        MoveTo(new(-106,128));
-        var from=Enumerable.Range(48,160).Select(z=>new Vector2(-106,z))
-            .First(p=>ClearStride(p,p+Vector2.Left*26,null,.55f) && !Trees.Blocked(p.X,p.Y,.55f));
+        // Where the coast lies depends on the seed, so look along the whole edge.
+        var from=new[]{128,-32,-192,288,-352,448}.SelectMany(middle=>{
+            MoveTo(new(-106,middle));
+            return Enumerable.Range(middle-80,160).Select(z=>new Vector2(-106,z))
+                .Where(p=>ClearStride(p,p+Vector2.Left*26,null,.55f) && !Trees.Blocked(p.X,p.Y,.55f)).Take(1).ToArray();
+        }).First();
         MoveTo(from);await Step(5);
         await Walk(from+Vector2.Left*19);
         await Walk(from+Vector2.Left*26);
@@ -75,7 +78,7 @@ public partial class Expedition
 
         // Visit another continent directly. There is deliberately no sailing.
         var far=Enumerable.Range(0,1024).Select(i=>new Vector2(-24000+i%32*192,-15968+i/32*192))
-            .First(p=>Land.Height(p.X,p.Y)>6);
+            .First(p=>Land.DistantHeight((int)p.X,(int)p.Y)>6);
         var key=Coast.TileAt(far);
         MoveTo(far);await Step(3);
         Check(Land.Loaded.Count()<=180 && !Land.Loaded.Contains(oldView) &&

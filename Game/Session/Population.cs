@@ -86,7 +86,7 @@ public partial class Expedition {
             for(int z=low.Z;z<=high.Z;z++)
             for(int x=low.X;x<=high.X;x++){
                 var cell=new Cell(x,z);
-                if(cell.Valid && !regions.ContainsKey(cell) && cell.Distance(v)<=DiscoverRange)Discover(cell);
+                if(cell.Valid && !regions.ContainsKey(cell) && cell.Distance(v)<=DiscoverRange && Surveyed(cell))Discover(cell);
             }
         }
 
@@ -104,6 +104,7 @@ public partial class Expedition {
         // Everything in range wakes in this one update, so a herd never appears
         // piece by piece. This happens beyond the end of the fog.
         foreach(var v in viewers)foreach(var a in dormantHerd.Near(v,WakeRange)){
+            if(!Settled(Flat(a.Pos.Vec())))continue;
             dormantHerd.Remove(a);
             var spot=Footing(Flat(a.Pos.Vec()),DinoRadius+.1f);
             if(spot is {} p){
@@ -115,6 +116,7 @@ public partial class Expedition {
             AddBeast(a);
         }
         foreach(var v in viewers)foreach(var h in dormantHunters.Near(v,WakeRange)){
+            if(!Settled(Flat(h.Pos.Vec())))continue;
             dormantHunters.Remove(h);
             if(Footing(Flat(h.Pos.Vec()),.6f) is {} p)h.Pos=new Point(Surface(p,.04f));
             AddHunter(h);
@@ -164,7 +166,10 @@ public partial class Expedition {
         }
         return sites;
     }
+    // Everything that can live here. Where that is nothing, nothing may spawn.
+    Wildlife.Spawn[] Residents(Vector2 p)=>Wildlife.Table[Land.BiomeAt(Mathf.RoundToInt(p.X),Mathf.RoundToInt(p.Y))];
     bool SpawnGround(Vector2 p){
+        if(Residents(p).Length==0)return false;
         float h=Land.WorldHeight(p.X,p.Y,true);
         if(h<1.2f)return false;
         for(int i=0;i<4;i++){
@@ -175,6 +180,9 @@ public partial class Expedition {
         return !Land.NearFace(p.X,p.Y,DinoRadius+.5f);
     }
 
+    // The number of animals is settled once and saved, so the ground has to be there first.
+    bool Surveyed(Cell cell)=>Land.Ready(cell.Corner+Vector2.One*(Wildlife.Region/2),Wildlife.Region*.75f);
+
     // The first visit runs the ordinary loop back to back until it is full.
     void Discover(Cell cell){
         const int side=8;
@@ -182,14 +190,18 @@ public partial class Expedition {
         for(int z=0;z<side;z++)
         for(int x=0;x<side;x++){
             var p=cell.Corner+new Vector2(x+.5f,z+.5f)*(Wildlife.Region/side);
-            if(Land.BiomeAt((int)p.X,(int)p.Y)!=Coast.Biome.Ocean)land++;
+            if(Residents(p).Length>0)land++;
         }
         var size=Wildlife.Capacities[Wildlife.Dice(Seed^0x2A6D,cell,0).Next(Wildlife.Capacities.Length)];
-        // Open water supports nothing. A thin coast gets its share.
+        // Open water and empty biomes support nothing. A region that is partly
+        // either gets its share, so the rest of it is no more crowded.
         var region=new RegionState{At=cell,Capacity=Mathf.RoundToInt(size*land/(float)(side*side))};
         regions.Add(cell,region);
         int count=0;
         var sites=region.Capacity>0?SpawnSites(cell):null;
+        // The sites depend only on the untouched ground. A strip too thin for
+        // even one would look for it again every minute and never find it.
+        if(sites?.Count==0)region.Capacity=0;
         for(int i=0;i<4000 && count<region.Capacity;i++)count+=SpawnLoop(region,count,sites);
         // Anything that had no room to spawn arrives later like any other.
         region.Filling=count<region.Capacity;
@@ -210,6 +222,11 @@ public partial class Expedition {
             }else if(count>=region.Capacity)region.Filling=false;
             else if(Seconds>=region.Next){
                 region.Next=Seconds+Wildlife.Interval;
+                // A land nobody has been to since the world was opened waits for somebody
+                // to come near. Planning it now would hold up the lands that players are
+                // on their way to. Each region keeps its own minute meanwhile, so they do
+                // not all refill at once when the land is ready.
+                if(!Surveyed(region.At))continue;
                 SpawnLoop(region,count,SpawnSites(region.At));
             }
         }
@@ -240,7 +257,8 @@ public partial class Expedition {
             var p=placed.Count==0?site.At:site.At+Vector2.FromAngle(rng.NextSingle()*Tau)*(5+9*rng.NextSingle());
             // Whole centimetres keep a save short.
             p=p.Snapped(.01f);
-            if(placed.Exists(q=>q.DistanceTo(p)<5) || !SpawnGround(p) || !SpawnClear(p,0))continue;
+            if(placed.Exists(q=>q.DistanceTo(p)<5) || !SpawnGround(p) || !SpawnClear(p,0) ||
+                !Residents(p).Contains(row))continue;
             placed.Add(p);
             Spawn(row.Kind,region.At,p,rng);
         }

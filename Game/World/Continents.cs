@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Linq;
 using static System.MathF;
 
 public partial class Coast
@@ -10,6 +11,8 @@ public partial class Coast
     // throughout this range. Leave headroom for tile aprons and actor goals.
     internal const int CoordinateLimit = 1 << 23;
     internal const int Region = 4608;
+    // No land reaches this far from its core.
+    private const int Farthest=1980;
     private Vector2I _origin;
     private const float LandingHeight=2.65f;
 
@@ -22,7 +25,9 @@ public partial class Coast
 
     // Signed coastal field, positive inland. A 3x3 neighbourhood includes
     // every core able to reach this point, even across a staggered row.
-    private float Inland(int x,int z)
+    private float Inland(int x,int z)=>Inland(x,z,out _);
+    // Land is the core it belongs to, by column and row, also out at sea.
+    private float Inland(int x,int z,out Vector2I land)
     {
         int row=(int)Floor((z+Region/2)/(float)Region);
         float nearest=float.PositiveInfinity,next=float.PositiveInfinity;
@@ -39,8 +44,9 @@ public partial class Coast
                 else next=Min(next,d);
             }
         }
+        land=new(i,j);
         float distance=Sqrt(nearest);
-        if(distance>=1980)return -100;
+        if(distance>=Farthest)return -100;
         float radius=1380+230*Hash(i-51,j+71)
             +425*Noise(x/670f+8,z/670f-13)
             +165*Noise(x/261f-27,z/261f+63)
@@ -52,19 +58,43 @@ public partial class Coast
         return Min(Math.Clamp(radius,860,1880)-distance,channel);
     }
 
+    // The continent the start lies on, by row and column. Usually the first.
+    internal Vector2I Home { get; private set; }
+    // The middle of a continent in world coordinates.
+    internal Vector2I Middle(int i,int j)=>Core(i,j)-_origin;
+
+    // Look outward ring by ring for a beach in the woods. If woodland is so rare
+    // that there is none within 100 continents, or there is none at all, take
+    // the best beach of the first continent.
+    private const int FarthestStart=100;
+    private void StartBySea()
+    {
+        Landing=(Vector2I)(Steady.FromAngle(PI*Hash(619,413))*(18+10*Hash(731,942)));
+        if(!FindWoods())FindBeach(0,0,false);
+        PrepareRelief();
+    }
+    private bool FindWoods()
+    {
+        if(!_ladder.Any(b=>b.Kind==Biome.Woodland))return false;
+        for(int ring=0;ring<=FarthestStart;ring++)
+        for(int j=-ring;j<=ring;j++)
+        for(int i=-ring;i<=ring;i+=Math.Abs(j)==ring?1:2*ring)
+            if(WoodsNear(Core(i,j)) && FindBeach(i,j,true))return true;
+        return false;
+    }
+
     // Survey the coast without loading any tiles. Prefer a stretch with
     // room inland for camp and open water beyond both ends of the beach.
     private const int BeachDistance=30;
-    private void StartBySea()
+    private bool FindBeach(int column,int row,bool wooded)
     {
-        var core=Core(0,0);
-        Landing=(Vector2I)(Steady.FromAngle(PI*Hash(619,413))*(18+10*Hash(731,942)));
+        var core=Core(column,row);
         float best=float.PositiveInfinity;
         for(int i=0;i<16;i++)
         {
             var dir=Steady.FromAngle(PI*Hash(782,618)+i*Tau/16);
             int r=800;
-            for(;r<1980;r+=8)
+            for(;r<Farthest;r+=8)
             {
                 var p=core+(Vector2I)(dir*r);
                 if(Inland(p.X,p.Y)<=0)break;
@@ -78,11 +108,14 @@ public partial class Coast
                 error+=Abs(Inland(p.X,p.Y)-depth);
             }
             if(error>=best)continue;
+            var camp=shore-(Vector2I)(dir*BeachDistance);
+            if(wooded && !DeepInWoods(camp))continue;
             best=error;
             Seaward=dir;
-            _origin=shore-(Vector2I)(dir*BeachDistance)-(Vector2I)Landing;
+            Home=new(column,row);
+            _origin=camp-(Vector2I)Landing;
         }
-        PrepareRelief();
+        return best<float.PositiveInfinity;
     }
 
     private bool BeachApproach(float x,float z)
@@ -92,9 +125,10 @@ public partial class Coast
         return ahead>0 && ahead<BeachDistance+5 && Abs(offset.Cross(Seaward))<6+.22f*ahead;
     }
 
-    private float CoastalField(int x,int z)
+    private float CoastalField(int x,int z)=>CoastalField(x,z,out _);
+    private float CoastalField(int x,int z,out Vector2I land)
     {
-        float inland=Inland(x+_origin.X,z+_origin.Y);
+        float inland=Inland(x+_origin.X,z+_origin.Y,out land);
         // The noisy radial field isn't a distance in metres. Blend in a
         // local beach profile along the walk from camp to the shallows.
         // Even a deeply indented coast leaves the entire clearing dry.
@@ -106,24 +140,19 @@ public partial class Coast
         return Mix(beach,inland,Ease(14,40,gap));
     }
 
-    internal enum Biome { Ocean, Woodland }
-    private static Biome SelectBiome(float inland) => inland<=0 ? Biome.Ocean : Biome.Woodland;
-    internal Biome BiomeAt(int x,int z) => SelectBiome(CoastalField(x,z));
-
     private float NaturalVertex(int x,int z)=>NaturalVertex(x,z,out _);
     private float NaturalVertex(int x,int z,out bool path)
     {
         path=false;
-        float inland=CoastalField(x,z);
-        if(SelectBiome(inland)==Biome.Ocean)return Max(-9,inland*.105f);
-        float distance=Landing.DistanceTo(new(x,z));
-        // A shallow apron meets sea level continuously on either side.
-        float height=BrokenLand(x,z,inland,distance,out path);
-        if(distance<24)
-        {
-            float pad=LandingHeight+.04f*Noise(x*.149f,z*.149f);
-            return Mix(pad,height,Ease(10,24,distance));
-        }
+        float inland=CoastalField(x,z,out var land);
+        // Up to here the coast looks the same whatever the land behind it is.
+        if(inland<=Shore)return BareLand(x,z,inland,null,out _);
+        var form=LandformOf(land);
+        float height=BareLand(x,z,inland,form.Heights,out _);
+        var shelves=form.ShelvesAt(x,z);
+        if(shelves.Length==0)return height;
+        height=Shelve(x,z,height,shelves,out float aside);
+        path=aside<ShelfCore;
         return height;
     }
 }

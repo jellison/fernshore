@@ -73,7 +73,7 @@ public partial class Expedition
     public bool Mounted=>Riding(me);
     public bool Following=>LeaderId!=null && LeaderId==PlayerId;
     Member MakeVisitor(string id){
-        var body=Person("Traveler",PlayerRadius,1.79f,8,23,Land.Landing);
+        var body=Person("Traveler",PlayerRadius,1.79f,8,23,Surface(Land.Landing,.04f));
         var visual=new WalkerVisual();
         body.AddChild(visual);
         var person=new Member(id,body,visual);
@@ -261,7 +261,7 @@ public partial class Expedition
         u.Skin.HoldAxe(u.Held=="axe",ChopPhase(u));
         u.Skin.HoldPipe(u.Held=="pipe",u.Focus,Recoil(u),u.Look);
         u.Skin.Carry(u.Held, u==me ? ToolStroke() : 0);
-        bool airborne=IsGuest ? u.Body.Position.Y-Land.Height(u.Body.Position.X,u.Body.Position.Z)>.16f : !u.Body.IsOnFloor();
+        bool airborne=IsGuest ? Settled(Flat(u.Body.Position)) && u.Body.Position.Y-Land.Height(u.Body.Position.X,u.Body.Position.Z)>.16f : !u.Body.IsOnFloor();
         u.Skin.Animate(dt,speed,airborne,dodging);
     }
 }

@@ -11,7 +11,7 @@ public partial class BrackenVisual : Node3D
     MeshInstance3D wound, bandage, drip;
     Skeleton3D rig;
     BrackenTack tack;
-    Coast land;
+    System.Func<float,float,float,float> ground;
     LivePose display;
     int neck,nape;
     ParasaurFeet feet;
@@ -36,7 +36,7 @@ public partial class BrackenVisual : Node3D
     public override void _Ready()
     {
         for(Node p=GetParent();p!=null;p=p.GetParent())
-            if(p is Expedition game){ if(game.Dedicated)return; land=game.Land;break; }
+            if(p is Expedition game){ if(game.Dedicated)return; ground=game.Underfoot;break; }
         AddChild(frame=new Node3D{Name="BrackenPose"});
         import??=GD.Load<PackedScene>("res://Art/Bracken.glb");
         model=import.Instantiate<Node3D>();
@@ -105,10 +105,10 @@ public partial class BrackenVisual : Node3D
 
         // Estimate the local ground plane from the four support areas.
         // Follow grade with the whole skeleton and its attached tack.
-        if(land!=null){
+        if(ground!=null){
             float Y(float x,float z){
                 var p=world*new Vector3(x,0,z);
-                return Math.Clamp(land.Height(p.X,p.Z)-p.Y,-.54f,.54f);
+                return Math.Clamp(ground(p.X,p.Z,p.Y)-p.Y,-.54f,.54f);
             }
             float front=Y(0,-1.35f),rear=Y(0,.36f);
             float k=reset?1:1-Exp(-16*dt);
@@ -146,7 +146,7 @@ public partial class BrackenVisual : Node3D
             pose.Basis=basis.Transposed()*angle*basis*pose.Basis;
             rig.SetBonePose(neck,pose);
         }
-        feet.Conform(land,dt,!tracking,settle,SprintBlend);
+        feet.Conform(ground,dt,!tracking,settle,SprintBlend);
         if(voice?.Playing==true)voice.Position=rig.GetBoneGlobalPose(skull).Origin;
         tack.Update(dt,SprintBlend,time);
         Wounds(stage);

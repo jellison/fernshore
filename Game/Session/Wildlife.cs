@@ -26,6 +26,7 @@ public sealed class RegionState {
 }
 
 // Tuning for every wild animal. A new species or biome starts with a row here.
+// How much land a biome covers is in Biomes.cs.
 public static class Wildlife {
     public const int Region=512;
     // One loop per minute of play while a region is refilling.
@@ -43,7 +44,9 @@ public static class Wildlife {
         [Coast.Biome.Woodland]=new[] {
             new Spawn(Species.Parasaur,.04f,3,5,-1f),
             new Spawn(Species.Utahraptor,.02f,1,1,.5f)
-        }
+        },
+        // Nothing lives up there yet.
+        [Coast.Biome.Mountains]=Array.Empty<Spawn>()
     };
 
     // Check every candidate in a fresh random order until one hits. A miss on

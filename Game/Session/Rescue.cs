@@ -184,7 +184,7 @@ public partial class Expedition {
             case "recover":
                 var cache=Danger.Caches.Find(c=>c.Id==op.Id);
                 if(cache==null)return "That cache has been taken";
-                var p=Surface(Flat(cache.Pos.Vec()),cache.Loose?.25f:.45f);
+                var p=Lying(cache.Pos,cache.Loose?.25f:.45f);
                 if(u.Body.Position.DistanceTo(p)>3.5f||!Sight(u,p))return cache.Loose?"Move closer to the pouch":"Stand beside the gear cache";
                 string label=cache.Loose?Cargo.Label(cache.Items.First().Key):null;
                 int moved=0;
@@ -213,7 +213,7 @@ public partial class Expedition {
         }
         if(TargetDrop())return true;
         foreach(var c in Danger.Caches.Where(c=>!c.Loose).OrderBy(c=>c.Pos.Vec().DistanceSquaredTo(Walker.Position))){
-            var pos=Surface(Flat(c.Pos.Vec()),.45f);
+            var pos=Lying(c.Pos,.45f);
             if(Walker.Position.DistanceTo(pos)>3.5f||!Sight(me,pos))continue;
             recoveryTarget=c.Id;Hint="E   Recover gear";Tip=Cargo.Kg(Cargo.Weight(c.Items))+"   ·   All available items";return true;
         }

@@ -16,16 +16,18 @@ including the playing host. Capacity and frame rate at ten are unmeasured.
 SAVES AND COMPANIONS
 
 Use the same build on every machine. Back up the save folder before upgrading.
-Continents from before save format 13 do not open, because the land has
-changed. The game says so and leaves their files alone. A dedicated server
-prints the reason and stops. Start a new world.
-Classic coasts in format 11 or 12 open in this version. After their next
+Continents from before save format 14 do not open, because the land has
+changed and now has mountains. The game says so and leaves their files
+alone. A dedicated server prints the reason and stops. Start a new world.
+Classic coasts in formats 11 to 13 open in this version. After their next
 save, older builds cannot open them. Older classic coasts do not open.
 
 Continents use worlds/<id>.json. The 32-character
 ID distinguishes different saves with the same seed. Your name for
 the world appears in the Load world list. The latest save comes first.
-Older clients cannot join. Terrain and wildlife load around each player.
+Older clients cannot join. Guests get the shares of woodland and
+mountains from the host's world. Terrain and wildlife load around each
+player.
 Classic Survival uses survival-<seed>.json. Launch with
 --seed=417 after the -- separator to open that coast. The last classic
 seed is recorded in last-survival-seed.txt. Retired coast-*.json files
@@ -96,7 +98,7 @@ CO-OP RESCUE
 
 DEDICATED SERVER
 
-Use a separate save directory. For a NEW woodland game, replace the
+Use a separate save directory. For a NEW continent, replace the
 --survival --seed=417 part of either command below with
 
   "--new-world=Aspen Vale" --seed=11209
@@ -141,7 +143,7 @@ project's user data folder. The folder contains each saved coast, the
 last classic seed, profile.txt for local identity and a writer lock.
 
 1. Save the game and shut down the old host and destination game.
-2. For woodland copy worlds/<id>.json into worlds/ in the new directory.
+2. For a continent copy worlds/<id>.json into worlds/ in the new directory.
    For classic copy survival-417.json, substituting
    your seed, to an empty directory on the new host. Keep the filename.
    Keep profile.txt on the original machine. The coast file includes

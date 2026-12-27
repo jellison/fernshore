@@ -10,6 +10,7 @@ from pathlib import Path
 import socket
 import subprocess
 from tempfile import TemporaryDirectory
+from time import sleep
 import uuid
 
 from lan_test import FORMAT, GAME, LOCAL, Session, require
@@ -110,6 +111,9 @@ def run(root):
         snapshots[path] = path.read_bytes()
         disk = json.loads(snapshots[path])["State"]
         require(identities(disk) == identities(state), "Welcome and save disagree about world identities")
+        # The guest builds the land from these, not from its own table.
+        require(disk["Biomes"] == state["Biomes"] and disk["Biomes"]["Woodland"] > 0,
+                "The welcome and the save disagree about the biome weights")
         # A guest hears only about nearby animals. The save has every one.
         require(wildlife(state) <= wildlife(disk) and wildlife(disk) and "Regions" not in state,
                 "The welcome described wildlife that the save does not have")
@@ -126,7 +130,7 @@ def run(root):
     saved = json.loads(snapshots[first_path])["State"]
     reopened = visit(root, profile, "--world=" + first["World"])
     require(identities(reopened) == identities(first), "Loading by ID changed the world or visitor")
-    require(all(reopened[k] == saved[k] for k in ("WorldName", "Seed", "Revision", "Field", "Camp")),
+    require(all(reopened[k] == saved[k] for k in ("WorldName", "Seed", "Biomes", "Revision", "Field", "Camp")),
             "Opening a saved world regenerated its contents")
     require(reopened["Frame"]["Users"][0]["Bag"].get("wood") == 2 and "wood" in reopened["Field"]["Discoveries"],
             "Harvest or player inventory lost across restart")
@@ -171,6 +175,24 @@ def run(root):
     require(distant["Terrain"] and distant["Frame"]["Users"][0]["Pos"]["X"] > 180,
             "Distant terrain or returning traveler lost on restart")
     print("PASS  Separated guests shared a leveling stroke and the explorer resumed on the edited continent.")
+
+    # The next land takes seconds to plan. The host has to keep the visitor waiting
+    # and must neither refuse them nor put them anywhere else.
+    copy = json.loads(first_path.read_bytes())
+    abroad = {"X": 4100, "Y": 0, "Z": 0}
+    next(u for u in copy["State"]["Frame"]["Users"] if u["Id"] == traveler["Id"])["Pos"] = abroad
+    first_path.write_text(json.dumps(copy))
+
+    def slow(session, traveler):
+        # Building the world takes a slow computer longer than anyone else may be silent.
+        sleep(17)
+        # Old news may still be waiting to be read, so ask for something new.
+        session.equip_tool(traveler, "hoe")
+
+    arrived = visit(root, profile, "--world=" + first["World"], interact=slow)["Frame"]["Users"][0]["Pos"]
+    require(hypot(arrived["X"] - abroad["X"], arrived["Z"] - abroad["Z"]) < 4 and arrived["Y"] > -.5,
+            f"A traveler on another land came back at {arrived}")
+    print("PASS  A traveler who left on another land was let in there once it was ready, and had time to build it.")
 
 
 if __name__ == "__main__":

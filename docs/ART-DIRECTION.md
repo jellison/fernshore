@@ -1,6 +1,6 @@
 # Fernshore art direction
 
-**Alderfall** is the visual baseline for the woodland, coast, characters, equipment and interface. The ranger is Wren with the Finch face. Use the lean Firecrest Utahraptor and the Reedcrest Parasaur from Willowbank. These names identify the designs. The player and individual animals keep their in-game names.
+**Alderfall** is the visual baseline for the woodland, mountains, coast, characters, equipment and interface. The ranger is Wren with the Finch face. Use the lean Firecrest Utahraptor and the Reedcrest Parasaur from Willowbank. These names identify the designs. The player and individual animals keep their in-game names.
 
 ![Finch in play, face study, Reedcrest and lean Firecrest in the valley](Alderfall.jpg)
 
@@ -106,7 +106,11 @@ Rocks should look worth mining from a distance. Build them as **a block split by
 
 `RockShape.cs` generates 81 shapes: 36 boulders, 18 knee-high rocks, nine flat slabs and 18 small stones. `Rockery.cs` gives each group of 3 × 3 tiles its own shapes, so one shape is at least two tiles from its next use outside its own tile. Each rock adds its own turn, proportions, stain and lichen from its ID. Collision is the convex hull of the visible vertices, so it bridges broken ledges. Rocks that block are at least 0.65 m tall. The rest are at most 0.40 m tall and can be walked through. Check changes at eye level from 2, 8 and 25 m in both sun and shade.
 
-Faces between levels should read as **weathered natural rock**. `Heath.gdshader` paints the bare ground in the colors of `Rock.gdshader` with uneven bumps, pits, stains and moss at several scales, so change both together. Some steep stretches keep their grass and others are plain cliff. Never paint or build layers, courses or joints into a face. `FaceRocks.cs` sets slabs and blocks into each face at the foot, half way up and along the rim, and lets the upper ones lean. The slope has to cover their undersides, or they look stuck on. Ways up stay grassy with rock at their sides, so that a player can pick them out from below. Judge a change from the chase camera at 5 to 15 m, at faces picked by chance on several seeds, in sun and in shade.
+Faces between levels should read as **weathered natural rock**. `Heath.gdshaderinc` paints the bare ground, near and distant alike, in the colors of `Rock.gdshader` with uneven bumps, pits, stains and moss at several scales, so change both together. Some steep stretches keep their grass and others are plain cliff. Never paint or build layers, courses or joints into a face. `FaceRocks.cs` sets slabs and blocks into each face at the foot, half way up and along the rim, and lets the upper ones lean. The slope has to cover their undersides, or they look stuck on. Ways up stay grassy with rock at their sides, so that a player can pick them out from below. Judge a change from the chase camera at 5 to 15 m, at faces picked by chance on several seeds, in sun and in shade.
+
+### Mountains
+
+The cliffs of the mountains are up to 33 m tall and seen from far away. They are the same rock, paler and grayer, in large quiet planes. Here a few long seams may wander across a face, as long as they start and stop and never close into a net or an even row. From close by the rock shows flakes and scars. Take patterns on a wall from lumps in space, because a map laid on from two sides leaves a straight line where they meet. Set no slabs into the middle of a tall face, where nothing seems to carry them. Rubble, ferns and a line of small stones gather along the foot, also beside a ramp. The ledges are green and carry groves of conifers with open ground between them. Some spots are bare, but never a whole ledge. The turf wears thin into soil and gravel there and a smooth back of rock shows in the middle. Give these spots a ragged edge and no outlines, or they look like paving. The trees get fewer and smaller toward the top, and the green there stays free of trunks and boulders. `Blend.cs` fades one biome into the other over 140 m, so that no line shows between them.
 
 ## Field gear and first aid
 

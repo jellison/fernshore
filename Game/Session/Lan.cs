@@ -166,6 +166,15 @@ public sealed class Lan : IDisposable
         if (p.Ready && p.Outgoing.Count == 1) p.Flush();
     }
 
+    // Nothing is expected from this one at the moment, so its silence means nothing.
+    public void Keep(int peer)
+    {
+        if (peers.TryGetValue(peer, out var p)) p.LastFrame = Environment.TickCount64;
+    }
+
+    // Whether messages pile up here because the other side does not read them.
+    public bool Behind(int peer) => peers.TryGetValue(peer, out var p) && p.Outgoing.Count > 8;
+
     public void Drop(int peer)
     {
         if (peers.TryGetValue(peer, out var p)) p.Close("Disconnected");

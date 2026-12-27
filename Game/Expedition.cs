@@ -114,12 +114,19 @@ public partial class Expedition : Node3D
     public string WorldName {get; private set;}
     public bool Wilderness=>WorldName!=null;
     float LandingYaw=>Land.Continental?Face(Land.Seaward):.065f;
-    public void Rebuild(int seed,bool survival=false,string worldName=null,bool valley=false)
-        =>BuildWorld(seed,survival,worldName,valley,false);
+    public void Rebuild(int seed,bool survival=false,string worldName=null,bool valley=false,Dictionary<Coast.Biome,int> weights=null)
+        =>BuildWorld(seed,survival,worldName,valley,false,weights);
+    // The weights belong to the ground as much as the seed does. Without them a
+    // world would quietly be built from the table of the day.
     void Rebuild(CoastState state)
-        =>BuildWorld(state.Seed,state.Camp.Survival,state.WorldName,false,true);
-    void BuildWorld(int seed,bool survival,string worldName,bool valley,bool restoring)
     {
+        if(state.WorldName!=null && !Biomes.Valid(state.Biomes))throw new System.IO.InvalidDataException("World without biome weights");
+        BuildWorld(state.Seed,state.Camp.Survival,state.WorldName,false,true,state.Biomes);
+    }
+    void BuildWorld(int seed,bool survival,string worldName,bool valley,bool restoring,Dictionary<Coast.Biome,int> weights)
+    {
+        // Nobody plays yet, so every processor may help.
+        using var rush=Crew.Rush();
         StopFlight();
         Hud.CloseBuild();Hud.CloseInventory();
         if(island!=null){SilenceHerd();RemoveChild(island);island.QueueFree();}
@@ -129,7 +136,9 @@ public partial class Expedition : Node3D
         herd.Clear();patchArt.Clear();ClearSelection();
         island=new Node3D{Name="Island"};AddChild(island);
         island.AddChild(Land=new Coast {Name="Coast"});
-        Land.Generate(Seed,!Wilderness?Coast.Layout.Trail:valley?Coast.Layout.Valley:Coast.Layout.Continent);
+        Land.Generate(Seed,!Wilderness?Coast.Layout.Trail:valley?Coast.Layout.Valley:Coast.Layout.Continent,weights);
+        // Another land may be in view from the landing.
+        Land.Await(new[]{Land.Landing},LandInView);
         island.AddChild(Trees=new Flora {Name="Flora"});
         if(Land.Continental)Trees.StartWoodland(Seed);
         else Trees.Populate(Seed,Land.Height,Land.Clear,Land.TrailDistance,Wilderness);
@@ -139,10 +148,10 @@ public partial class Expedition : Node3D
         ResetRoutes(); ghost=null;ghostKind=null;Focus=null;
         noticeLife=strokeDelay=angleGlide=0;
         Notice=Hint=Tip=""; hammerChoice=Tool.Explore;lastSwing=-10;Wide=false; heldHeight=null;
-        Walker=Person("Walker",PlayerRadius,1.79f,8,23,Land.Landing);
+        Walker=Person("Walker",PlayerRadius,1.79f,8,23,Surface(Land.Landing,.04f));
         Walker.AddChild(traveler=new WalkerVisual{Visible=false});
         if(!Survival){
-            Dino=Person("Bracken",DinoRadius,2.38f,16,15,new(2.25f,1.6f));
+            Dino=Person("Bracken",DinoRadius,2.38f,16,15,Surface(new(2.25f,1.6f),.04f));
             Dino.Rotation=new(0,1.94f,0);
             Dino.AddChild(art=new BrackenVisual());
             foreach(var node in art.FindChildren("*","MeshInstance3D",true,false))
@@ -176,16 +185,18 @@ public partial class Expedition : Node3D
             else if(!Wilderness)StageHunter();
         }
         previousFoot=Survival?default:Flat(Dino.Position);passedGate=null;SetView(false);UpdateObjective();Hud.QueueRedraw();
+        // Opening a world leaves a lot behind. Clear it away before anybody plays.
+        GC.Collect();
         GD.Print($"COAST seed={Seed}  timber={Stock.TimberLeft}  structures={Stock.Parts.Count}");
     }
 
-    private CharacterBody3D Person(string name,float radius,float height,uint layer,uint mask,Vector2 p)
+    private CharacterBody3D Person(string name,float radius,float height,uint layer,uint mask,Vector3 p)
     {
         var actor=new CharacterBody3D {Name=name,CollisionLayer=layer,CollisionMask=mask,
             FloorMaxAngle=.82f, FloorSnapLength=.56f, FloorConstantSpeed=true, FloorStopOnSlope=true,SafeMargin=.008f};
         island.AddChild(actor);
         actor.AddChild(new CollisionShape3D{Shape=new CapsuleShape3D {Radius=radius,Height=height},Position=new(0,height*.5f,0)});
-        actor.Position=Surface(p,.04f);return actor;
+        actor.Position=p;return actor;
     }
     public bool Occupied(Vector2 p,float r) {
         if(HerdAt(p,r)||!Survival&&!Dead(DinoId)&&Flat(Dino.Position).DistanceTo(p)<r+DinoRadius||HunterOccupies(p,r))return true;
@@ -357,6 +368,9 @@ public partial class Expedition : Node3D
     }
     public bool Dry(Vector2 p) => Land.OnMap(p.X,p.Y)&&Land.Height(p.X,p.Y)>-.50f;
     void Drive(CharacterBody3D actor,Vector3 target,float dt,bool leap) {
+        // Nothing moves on ground that is not ready. A player does not have to wait for
+        // a land that is only near, as an animal looking for its way has to.
+        if(!Settled(Flat(actor.Position)) && !Land.Ready(Flat(actor.Position),16))return;
         var velocity=actor.Velocity;
         var planar=new Vector3(velocity.X,0,velocity.Z).MoveToward(target,27*dt);
         var next=Flat(actor.Position+planar*dt);

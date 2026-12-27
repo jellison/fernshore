@@ -208,7 +208,7 @@ public partial class FieldGuide
     }
     private void WorldPanel(){
         bool local=!Game.IsGuest && !Game.Connecting;
-        Ink(Game.Wilderness?"Woodland   ·   Seed "+Game.Seed: "Survival   ·   Coast "+Game.Seed,title,25,Left+34,Top+148,parchment,false,false);
+        Ink(Game.Wilderness?"Continent   ·   Seed "+Game.Seed: "Survival   ·   Coast "+Game.Seed,title,25,Left+34,Top+148,parchment,false,false);
         TextRow(Game.IsGuest?"The host saves this world.":Game.SaveStatus,178,575,muted);
         Button(635,131,195,"F5   Save now",()=>{Clearing=false;Game.SaveNow();},false,local);
         Separator(206);

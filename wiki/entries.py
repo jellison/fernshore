@@ -81,12 +81,12 @@ def creatures(f):
             "sections": [
                 ("Finding the herd",
                  f"Parasaurs live across the woodland in groups of {f.herdLeast} to {f.herdMost}. Head inland "
-                 "and you will usually have a herd or a hunter within 100 m. The coast is quieter. Search clearings and listen for "
-                 "calls. A raised crest signals alarm. Stop running and "
+                 "and you will usually have a herd or a hunter within 100 m. The coast is quieter and nothing lives in the [mountains] yet. "
+                 "Search clearings and listen for calls. A raised crest signals alarm. Stop running and "
                  "give them room until their heads lower. "
                  "They roam from wherever a chase ends. Look for the name and markings to find the same animal again."),
                 ("When herds return",
-                 f"Each area of about {f.Region} m supports {f.quiet}, {f.normal} or {f.busy} animals, fewer beside the sea. A tame leaves room behind. When "
+                 f"Each area of about {f.Region} m supports {f.quiet}, {f.normal} or {f.busy} animals, fewer beside the sea or the mountains. A tame leaves room behind. When "
                  "more than a third of the animals are gone, new ones start to move in, away from players and buildings. "
                  f"That is slow: about {f.refill} minutes for each new group on average. Waiting, leaving or "
                  "reloading never swaps out a healthy population. Travel to find different animals."),
@@ -124,14 +124,14 @@ def creatures(f):
                  "Sprinting and carrying a heavy load make you easier to detect. It favors tames, especially loaded ones. "
                  "A wild chase can move the hunter and herd far from where you first saw them."),
                 ("More than one",
-                 "Hunters live alone, but the woodland has many. Inland there is often one within 100 m and "
-                 "you may meet two at once. Each one hunts for "
+                 "Hunters live alone, but the woodland has many. Away from the coast there is often one within 100 m and "
+                 "you may meet two at once. None live in the [mountains], but one that is chasing you can follow you in. Each one hunts for "
                  "itself. A whistle draws every hunter within range that has not started its leap. They cannot be "
                  "tamed and never leave for good, so an area where you tame many Parasaurs can fill with hunters."),
                 ("Rock faces",
                  "A hunter cannot climb a face, but it knows the way round. If that takes it only a few seconds, it runs there "
                  "and comes at you on your own level. If the way is long, it paces for a moment and leaves. "
-                 "A ledge buys time to see where the slope is. It is not a safe place on its own."),
+                 "A ledge buys time to see where the ramp is. It is not a safe place on its own."),
                 ("Surviving a lunge",
                  f"A warning lasts {f.Warning} seconds. When its head drops you have a {f.Windup}-second windup before "
                  f"a straight {f.Leap}-second leap. Hold `A` or `D` and tap `Ctrl` to dodge sideways. On a mount, steer "
@@ -159,6 +159,8 @@ def guides(f, pieces, items):
             ("Find your bearings", "Choose New world to start in a level woodland clearing facing the sea. "
              "Try seed 11209 for the beach shown here. Walk about 30 m straight ahead to reach the shallows. "
              "Turn around to explore inland. Look down near your starting spot for loose supplies."),
+            ("Find the way up", "Rock faces are too steep to climb. Ramps run up along them, but there are few, and a small "
+             "ledge has only one. There is always a way round, though it can be long. Follow the foot of the face."),
             ("Gather and craft", f"Press `E` to gather {kit}. Open crafting with `C`. Double-click [axe] and "
              "[hammer] to make both tools. A recipe appears when your group discovers all its ingredients. "
              "Spare materials can go toward a [hoe] for leveling."),
@@ -221,15 +223,29 @@ def guides(f, pieces, items):
              "cargo remain in a marked cache. You also leave a cache when you die and return to camp. Approach the "
              "marker and press `E` to take the contents."),
         ]),
+        "mountains": ("Mountains", "Mountains.jpg", "Climb to a summit, build there and bring your tames.", [
+            ("Where they are", "Mountains cover about half of the land in new worlds, and most continents have some. You start in "
+             "woodland, at least 300 m away from them. From open ground or a ledge you can see them from far off."),
+            ("The climb", "A mountain rises in cliffs with grassy ledges between them. The cliffs are 8 to 33 m tall and "
+             "nobody can climb them. Ramps run up along the cliffs, so follow the foot of the rock until you reach one. "
+             "On top, look for the next. Expect some long walks between ramps."),
+            ("The summit", "Every mountain has an open green at the top, with at least 30 by 30 m of level ground. The tops lie "
+             "100 m or more above the sea, some above 400 m. You can build there as anywhere else. Conifers grow all the way up "
+             "but get fewer, so there is [timber] close by."),
+            ("Bring your tames", "No animals live in the mountains yet, so bring your own. A [parasaur] can use every ramp. "
+             "Lead it with `J` or ride it. If you leave one below a cliff and there is no ramp near, it waits and the tracker shows "
+             "`No way round`. It follows again when you come back for it."),
+        ]),
         "worlds": ("Worlds and co-op", "ranger.jpg", "Create a world, save progress and join friends on LAN.", [
-            ("Exploring a continent", "Each seed creates woodland continents surrounded by ocean. Terrain, trees "
-             "and supplies load as you travel. Walk along the shore "
+            ("Exploring a continent", "Each seed creates continents of woodland and mountains surrounded by ocean. Most have both. "
+             "You always start in woodland. You can see land up to about 6 km away, so look for high ground and see [mountains] "
+             "before you climb. Terrain, trees and supplies load as you travel. Walk along the shore "
              "or head inland. You can wade in the shallows, but deeper water stops you and your mount. "
              "In third person, the view slides over the other shoulder when a trunk or a rock is in the way. "
              "Your buildings, leveled ground and felled forest trees persist when you return."),
             ("Finding a way up", "Inland, the ground rises in levels. Rock faces between them are too steep to "
-             "climb or jump, on foot or on a mount. Every level has a way up. Follow the foot of the face until the "
-             "ground slopes. Trees and boulders never stand on these ways. Animals use them too. A follower "
+             "climb or jump, on foot or on a mount. Ramps run up along the faces. Follow the foot of a face until you "
+             "find one. Trees and boulders never stand on a ramp. Animals use them too. A follower "
              "finds its own way round to you, even after you drop down a face. If the way is too long or blocked, it "
              "waits and the tracker shows `No way round` or `Path blocked`. Go back and lead it, or ride it."),
             ("Solo debug flight", f"Every build has flight for now. Press `{f.flightKey}` on foot "
@@ -239,9 +255,9 @@ def guides(f, pieces, items):
              "Land before hosting or joining a game."),
             ("Seeds and saves", "Each named world has its own character, bag, structures and tames. Reusing a seed "
              "in the same version repeats the landscape. Continue resumes your latest local save. "
-             "Load world lists your continents and [classic] coasts. Continents made before the land changed "
-             "can't be opened. They stay in the list and their files are kept. Choose New world for a coastal "
-             "start. Press `F5` to save or choose Save game in the `Esc` menu."),
+             "Load world lists your continents and [classic] coasts. Continents made before there were mountains "
+             "can't be opened. They stay in the list and their files are kept. Classic coasts still open, but once "
+             "this version has saved one, older versions can't open it. Choose New world for a coastal start. Press `F5` to save or choose Save game in the `Esc` menu."),
             ("Host a session", "In a world open `Esc`, then World & co-op and Host this world. Friends choose Join LAN game "
              "and enter your local address. Only use a trusted private network. TCP port 27417 has no authentication "
              "or encryption. Keep it closed to the public internet."),

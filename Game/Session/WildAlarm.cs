@@ -92,9 +92,11 @@ public partial class Expedition {
         for(int i=0;i<=lastTurn;i++){
             var heading=preferred.Rotated(((i+1)/2)*(i%2==0?-side:side)*PI/6);
             float last=Land.Height(start.X,start.Y);
+            var from=start;
             for(int step=1;step<=steps;step++){
                 Vector2 p=start+heading*(step*.5f);
-                if(!ClearWildStep(b,p,last) || level && Land.OnFace(p))break;
+                if(!ClearWildStep(b,p,last) || level && CrossesFace(from,p))break;
+                from=p;
                 last=Land.Height(p.X,p.Y);
                 if(step<3)continue;
                 float value=step*(.6f+.4f*heading.Dot(preferred));
@@ -104,4 +106,7 @@ public partial class Expedition {
         }
         return best;
     }
+    // Whether a step of up to a metre ends on a face or cuts a corner of one.
+    bool CrossesFace(Vector2 from,Vector2 to)=>Land.OnFace(to) ||
+        from.Floor().X!=to.Floor().X && from.Floor().Y!=to.Floor().Y && (Land.OnFace(new(from.X,to.Y)) || Land.OnFace(new(to.X,from.Y)));
 }

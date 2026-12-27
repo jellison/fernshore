@@ -66,10 +66,10 @@ public partial class Expedition {
         s.Body.Position.DistanceTo(u.Body.Position)<30);
     Stalker AddHunter(HunterState state){
         // Hunters block one another, so two of them cannot share one spot.
-        var body=Person("Utahraptor",.53f,1.94f,32,7|32,Flat(state.Pos.Vec()));
+        var body=Person("Utahraptor",.53f,1.94f,32,7|32,Lying(state.Pos,.04f));
         var s=new Stalker{State=state,Body=body};
         body.Rotation=new(0,state.Angle,0);
-        if(!Dedicated)body.AddChild(s.Skin=new RaptorVisual{Ground=Land.Height});
+        if(!Dedicated)body.AddChild(s.Skin=new RaptorVisual{Ground=(x,z)=>Underfoot(x,z,body.Position.Y)});
         hunters.Add(s);
         return s;
     }
@@ -162,7 +162,7 @@ public partial class Expedition {
                 marker=new RecoveryArt{Loose=c.Loose};
                 island.AddChild(marker);bundles[c.Id]=marker;
             }
-            marker.Position=Surface(Flat(c.Pos.Vec()),.02f);
+            marker.Position=Lying(c.Pos,.02f);
         }
     }
     void State(Stalker s,string mode,float time=0){
@@ -331,7 +331,7 @@ public partial class Expedition {
         Triage(dt);
         // Hunters act only within view. Anything parked farther away is safe.
         foreach(var s in hunters)
-            if(players.Values.Any(u=>u.Body.Position.DistanceSquaredTo(s.Body.Position)<=WatchRadius*WatchRadius))Stalk(s,dt);
+            if(Settled(s.Pos) && players.Values.Any(u=>u.Body.Position.DistanceSquaredTo(s.Body.Position)<=WatchRadius*WatchRadius))Stalk(s,dt);
             else s.State.Speed=0;
     }
     void Stalk(Stalker s,float dt){

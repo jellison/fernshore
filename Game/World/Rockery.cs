@@ -5,18 +5,19 @@ using static System.MathF;
 
 public partial class Flora
 {
-    // Room for a pack animal between any two solids. The route planner asks for
-    // 2.01 m, and a check on a coarse grid still finds a gap of this width.
-    internal const float Passage=2.3f;
+    // Room for a pack animal between any two solids, and between a solid and a face.
+    // The route planner asks for 2.01 m. Every ledge has few ways up, so the rest is
+    // there to keep each of them easy to walk, also with a tame behind.
+    internal const float Passage=2.9f;
     internal const float LowestSolid=.65f,TallestLoose=.40f;
     // Fixed ranges of slots. Changing one group cannot renumber another.
     const int Outcrops=4,PerOutcrop=4,LooseBoulders=6,Solids=Outcrops*PerOutcrop+LooseBoulders;
     const int CobblesEach=3,StonesEach=4,CobbleBeds=7,CobblesPerBed=4,StrayStones=48;
     const int FirstCobble=Solids,FirstBed=FirstCobble+Solids*CobblesEach,
         FirstStone=FirstBed+CobbleBeds*CobblesPerBed,FirstStray=FirstStone+Solids*StonesEach,
-        // See FaceRocks.cs for the rest.
+        // See FaceRocks.cs and Rubble.cs for the rest.
         FirstFace=FirstStray+StrayStones;
-    internal const int RockSlots=FirstFace+FaceSolids+Scree;
+    internal const int RockSlots=FirstFace+FaceSolids+Scree+Talus;
     // Rolls that belong to no single rock. A roll may never share its number
     // with a rock, or the two would come out alike.
     const int Groups=RockSlots,Edges=4096;
@@ -65,7 +66,9 @@ public partial class Flora
         public Roll(int seed,Vector2I tile,int slot)
         {
             _state=(uint)seed*0x9E3779B97F4A7C15ul ^ 0x526F636Bul;
-            foreach(int part in new[]{tile.X,tile.Y,slot}){_state^=(uint)part;Next();}
+            _state^=(uint)tile.X;Next();
+            _state^=(uint)tile.Y;Next();
+            _state^=(uint)slot;Next();
         }
         ulong Next()
         {
@@ -192,13 +195,16 @@ public partial class Flora
         var face=land.FaceCells();
         FaceRocks(key,seed,land,face);
 
+        // Ledges are narrow, and somebody may want to build there. Mountains have fewer
+        // loose boulders, and more rubble below their cliffs.
+        float mountain=land.Mountainous(corner.X+Coast.Tile/2,corner.Y+Coast.Tile/2);
         var solids=new Rock?[Solids];
         for(int group=0;group<Outcrops;group++)
         {
             // The group has its own roll, separate from any rock in it.
             var plan=new Roll(seed,key,Groups+group);
             var center=Anywhere(ref plan,3);
-            if(plan.Unit()>.66f+.30f*Stony(center))continue;
+            if(plan.Unit()>.66f+.30f*Stony(center)-.30f*mountain)continue;
             int members=1+plan.Below(PerOutcrop);
             for(int i=0;i<members;i++)
             {
@@ -218,7 +224,7 @@ public partial class Flora
         for(int slot=Outcrops*PerOutcrop;slot<Solids;slot++)
         {
             var roll=new Roll(seed,key,slot);
-            if(roll.Unit()>.86f)continue;
+            if(roll.Unit()>.86f-.44f*mountain)continue;
             for(int attempt=0;attempt<20 && solids[slot]==null;attempt++)
             {
                 var rock=Cut(ref roll,key,slot,RockKind.Boulder,Anywhere(ref roll,2),roll.In(1.05f,1.8f)*(1-.018f*attempt));
@@ -238,6 +244,7 @@ public partial class Flora
         }
         if(_plan)return;
         Scatter(key,seed,land,face,Drop);
+        if(mountain>0)Heaps(key,seed,land,face,Drop);
         for(int slot=FirstCobble;slot<FirstBed;slot++)
             if(solids[(slot-FirstCobble)/CobblesEach] is {} solid)
             {
@@ -329,7 +336,10 @@ public partial class Flora
         }
     }
 
-    void DrawRocks()
+    // What the rocks of the mountains are tinted with. Heath.gdshader gives the cliffs
+    // there the same cooler gray.
+    static readonly Color HighStone=new(.84f,.90f,.97f);
+    void DrawRocks(Coast.Survey land)
     {
         var batches=new Dictionary<(RockKind Kind,int Shape),List<LaidRock>>();
         foreach(var item in _rocks)
@@ -349,7 +359,7 @@ public partial class Flora
                 item.Buffer=mesh;item.Slot=i;item.Show();
                 // Weathering follows from the identity, not from the shape.
                 var roll=new Roll((int)(item.Rock.Id>>32),Rock.TileOf(item.Rock.Id),(int)item.Rock.Id);
-                mesh.SetInstanceColor(i,Colors.White);
+                mesh.SetInstanceColor(i,Colors.White.Lerp(HighStone,land.Mountainous(item.Rock.Position.X,item.Rock.Position.Y)));
                 // A negative last value marks a rock that stands in a face, off the damp ground.
                 var own=new Color(roll.Unit(),roll.Unit(),roll.Unit(),.01f+.99f*roll.Unit());
                 if(item.Rock.InFace && item.Rock.Solid)own.A=-own.A;

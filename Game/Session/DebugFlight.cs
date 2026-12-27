@@ -11,8 +11,6 @@ public partial class Expedition
     internal bool Flying {get;private set;}
     internal float FlightSpeed=>Input.IsActionPressed("run")?96:Input.IsActionPressed("bridle")?5:24;
     Vector3 flightSavePoint;
-    Godot.Environment walkingEnvironment;
-    float walkingFar;
 
     void StartFlight()
     {
@@ -29,51 +27,20 @@ public partial class Expedition
         me.StepEnd=0;
         Walker.Velocity=Vector3.Zero;
         flightSavePoint=Walker.Position;
-        ShowHorizon(Flat(Walker.Position));
         Hud.QueueRedraw();
-    }
-
-    // The haze stays as close as it is on foot until there is something behind
-    // it. That takes a moment, and flight does not wait for it.
-    const float FlightView=1450;
-    internal bool HazeLifted {get;private set;}
-    void ShowHorizon(Vector2 eye)
-    {
-        if(!Land.Continental || !Land.UpdateHorizon(eye,HazeLifted?FlightView:0) || HazeLifted)return;
-        var lens=GetViewport().GetCamera3D();
-        walkingEnvironment=lens.Environment;
-        walkingFar=lens.Far;
-        var env=(Godot.Environment)Camera.Environment.Duplicate();
-        env.FogDepthBegin=60;
-        env.FogDepthEnd=FlightView;
-        lens.Environment=env;
-        lens.Far=1600;
-        HazeLifted=true;
     }
 
     void StopFlight()
     {
         if(!Flying)return;
         Flying=false;
-        if(Land.Continental)
-        {
-            if(HazeLifted)
-            {
-                var lens=GetViewport().GetCamera3D();
-                lens.Environment=walkingEnvironment;
-                lens.Far=walkingFar;
-                walkingEnvironment=null;
-                HazeLifted=false;
-            }
-            Land.ClearHorizon();
-        }
         pitch=Math.Clamp(pitch,-1.32f,1.10f);
         Hud.QueueRedraw();
     }
 
     bool CanLand(Vector2 p)
     {
-        if(!Land.OnMap(p.X,p.Y) || !ClearFor(me,p,.48f) || HunterOccupies(p,.48f))return false;
+        if(!Land.Ready(p,2) || !Land.OnMap(p.X,p.Y) || !ClearFor(me,p,.48f) || HunterOccupies(p,.48f))return false;
         float y=Land.Height(p.X,p.Y);
         if(y<.05f)return false;
         // Reject a cliff edge or an abrupt cut from the leveling tool.
@@ -123,10 +90,11 @@ public partial class Expedition
         float edge=Land.Continental?Coast.CoordinateLimit-2:110;
         p.X=Math.Clamp(p.X,-edge,edge);
         p.Z=Math.Clamp(p.Z,-edge,edge);
+        // Lands are ready long before a flight gets there. If one is late, wait at its edge.
+        if(!Land.Ready(Flat(p),2))p=Walker.Position;
         float floor=Math.Max(0,Land.Height(p.X,p.Z));
         p.Y=Math.Clamp(p.Y,floor+.12f,Land.Continental?600:105);
         Walker.Position=p;
-        ShowHorizon(Flat(p));
         // Saves load on foot, even when an autosave occurs high over open sea.
         if(CanLand(Flat(p)))flightSavePoint=Surface(Flat(p),.045f);
     }

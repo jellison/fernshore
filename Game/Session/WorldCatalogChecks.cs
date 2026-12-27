@@ -48,7 +48,7 @@ public static class WorldCatalogChecks
             var first=sample with {SavedUtc=time, State=sample.State with {WorldName="Juniper"}};
             var second=first with {SavedUtc=time.AddMinutes(1),State=first.State with {World=RecordFormat.Id()}};
             var coast=first with {SavedUtc=time.AddMinutes(-1),State=first.State with {
-                World=RecordFormat.Id(),WorldName=null,Regions=null,
+                World=RecordFormat.Id(),WorldName=null,Regions=null,Biomes=null,
                 Frame=first.State.Frame with {Herd=System.Array.Empty<HerdPose>(),Danger=new()}}};
             var later=first with {SavedUtc=time.AddMinutes(2),State=first.State with {
                 Revision=first.State.Revision+1,Frame=first.State.Frame with { Seconds=first.State.Frame.Seconds+60 }}};
@@ -112,16 +112,16 @@ public static class WorldCatalogChecks
             }
             bool Untouched()=>kept.All(f=>File.ReadAllBytes(f.Key).SequenceEqual(f.Value.Bytes) && File.GetLastWriteTimeUtc(f.Key)==f.Value.Written);
             var retired=new List<DiskWorld>();
-            foreach(int version in new[]{10,11,12})
+            foreach(int version in new[]{10,11,12,13})
             {
-                var past=first with {SavedUtc=time.AddYears(1),State=first.State with {World=RecordFormat.Id(),Version=version,WorldName="Old "+version}};
+                var past=first with {SavedUtc=time.AddYears(1),State=first.State with {World=RecordFormat.Id(),Version=version,WorldName="Old "+version,Biomes=null}};
                 retired.Add(past);
                 // Up to format 11 every animal was written out in full.
                 Leave(FileFor(past.State.World),version<12?System.Text.Json.JsonSerializer.Serialize(past,plain):RecordFormat.Encode(past));
                 Leave(FileFor(past.State.World)+".bak","backup "+version);
             }
             var listed=reopened.ListWorlds();
-            Check(listed.Count==5 && reopened.UnreadableCount==2 && listed.Take(2).All(w=>!w.Retired) && listed[0].Id==b &&
+            Check(listed.Count==6 && reopened.UnreadableCount==2 && listed.Take(2).All(w=>!w.Retired) && listed[0].Id==b &&
                 listed.Skip(2).All(w=>w.Retired && w.Continental) &&
                 retired.All(w=>listed.Exists(e=>e.Id==w.State.World && e.Name==w.State.WorldName)),
                 "Earlier continents stay in the list, marked as retired and below every world that opens");
@@ -132,9 +132,9 @@ public static class WorldCatalogChecks
             }
             Check(retired.All(w=>Reported(()=>reopened.ReadNamed(w.State.World)) &&
                 Reported(()=>reopened.Read(listed.Find(e=>e.Id==w.State.World)))),
-                "Continents from formats 10, 11 and 12 refuse to open and say why");
+                "Continents from formats 10 to 13 refuse to open and say why");
             Check(retired.All(w=>Refused(()=>reopened.Write(w)) &&
-                Refused(()=>reopened.Write(w with {State=w.State with {Version=RecordFormat.Version,Revision=w.State.Revision+1}}))) && Untouched(),
+                Refused(()=>reopened.Write(w with {State=w.State with {Version=RecordFormat.Version,Revision=w.State.Revision+1,Biomes=first.State.Biomes}}))) && Untouched(),
                 "Nothing can be saved over a retired continent, and its file and backup are left alone");
 
             // Nothing has checked a retired file, so any part of it may be missing.
@@ -148,29 +148,54 @@ public static class WorldCatalogChecks
             }
             HerdPose Tame(string id)=>new(){Id=id,Trait="Contented"};
             var hurt=new[]{Damaged(12,_=>new HerdPose[]{null}),Damaged(11,h=>h.Append(Tame(null)).ToArray()),
-                Damaged(12,h=>new[]{null,Tame(null),Tame(a)},new(){Wounds=null}),
+                Damaged(13,h=>new[]{null,Tame(null),Tame(a)},new(){Wounds=null}),
                 Damaged(12,_=>new[]{Tame(a),Tame(b)},new(){Wounds=new(){[a]=null,[b]=new(){Stage="dead"}}})};
             var shown=reopened.ListWorlds();
-            Check(shown.Count==9 && reopened.UnreadableCount==2 && shown[0].Id==b && Untouched() &&
+            Check(shown.Count==10 && reopened.UnreadableCount==2 && shown[0].Id==b && Untouched() &&
                 hurt.Select(id=>shown.Find(w=>w.Id==id)).All(w=>w is {Retired:true}) &&
                 hurt.Select(id=>shown.Find(w=>w.Id==id).Tames).SequenceEqual(new[]{0,1,2,1}),
                 "A retired continent with damaged animals keeps its row and hides no other world");
             foreach(string id in hurt){File.Delete(FileFor(id));kept.Remove(FileFor(id));}
 
+            // A continent is nothing without its biome weights. Guessing them would
+            // put other land under the camp, so such a file is left as it is.
+            var odd=new List<string>();
+            foreach(string weights in new[]{null,"null","{}","{\"Woodland\":0,\"Mountains\":0}","{\"Woodland\":60,\"Mountains\":-10}",
+                "{\"Woodland\":50,\"Ocean\":50}","{\"Woodland\":50,\"Glacier\":50}","{\"Woodland\":50,\"9\":50}","{\"Woodland\":\"half\"}"})
+            {
+                var json=JsonNode.Parse(RecordFormat.Encode(first with {State=first.State with {World=RecordFormat.Id()}}));
+                var state=json["State"].AsObject();
+                if(weights==null)state.Remove("Biomes");else state["Biomes"]=JsonNode.Parse(weights);
+                odd.Add((string)state["World"]);
+                Leave(FileFor(odd[^1]),json.ToJsonString());
+            }
+            int unreadable=reopened.UnreadableCount;
+            shown=reopened.ListWorlds();
+            Check(shown.Count==6 && reopened.UnreadableCount==unreadable+odd.Count && odd.All(id=>Refused(()=>reopened.ReadNamed(id)) &&
+                Refused(()=>reopened.Write(first with {State=first.State with {World=id,Revision=first.State.Revision+1}}))) && Untouched(),
+                $"{odd.Count} continents with missing, zero, negative or unknown biome weights do not open and are never written");
+            foreach(string id in odd){File.Delete(FileFor(id));kept.Remove(FileFor(id));}
+            var current=reopened.ReadNamed(b);
+            Check(Biomes.Same(current.State.Biomes,second.State.Biomes) && RecordFormat.Valid(current.State) &&
+                !RecordFormat.Valid(coast.State with {Biomes=first.State.Biomes}) &&
+                RecordFormat.Valid(current.State with {Biomes=new(){[Coast.Biome.Mountains]=3}}) &&
+                Refused(()=>reopened.Write(current with {State=current.State with {Revision=current.State.Revision+1,Biomes=new(){[Coast.Biome.Woodland]=1}}})),
+                "Weights survive the file, never change under a saved world and have no place on a classic coast");
+
             Check(Refused(()=>reopened.Read(latest)) && Refused(()=>reopened.Write(later)) &&
                 File.ReadAllText(FileFor(a))=="{broken" && File.Exists(FileFor(a)+".bak"),
                 "Damaged primary files and backups survive failed reads and writes");
             // The classic coast never changed, so it still opens from formats 11
-            // and 12 and takes the current form with its next save.
+            // to 13 and takes the current form with its next save.
             string Animals(DiskWorld w)=>System.Text.Json.JsonSerializer.Serialize(w.State.Frame,plain);
-            var herd=first with {State=first.State with {WorldName=null,Regions=null,Terrain=new(),
+            var herd=first with {State=first.State with {WorldName=null,Regions=null,Biomes=null,Terrain=new(),
                 Frame=first.State.Frame with {Danger=new(),
                 Herd=first.State.Frame.Herd.Take(4).Select((h,i)=>{
                     // The same animals, brought onto the smaller map.
                     var copy=RecordFormat.Decode<HerdPose>(RecordFormat.Encode(h));
                     copy.Region=null;copy.Call??=i;copy.Pos=copy.Home=copy.Destination=new Point(20+6*i,5,-12);
                     return copy;}).ToArray()}}};
-            foreach(int version in new[]{11,12})
+            foreach(int version in new[]{11,12,13})
             {
                 int seed=700+version;
                 var classic=herd with {State=herd.State with {World=RecordFormat.Id(),Seed=seed,Version=version}};
@@ -202,7 +227,7 @@ public static class WorldCatalogChecks
                 Herd=first.State.Frame.Herd.Take(2).Append(Tame(a)).ToArray()}}};
             narrow.Write(second);
             int broken=0,rowed=0,lost=0;
-            foreach(int version in new[]{12,RecordFormat.Version})
+            foreach(int version in new[]{RecordFormat.OldestContinent-1,RecordFormat.Version})
             {
                 string victim=Path.Combine(lone,"worlds",small.State.World+".json");
                 string whole=System.Text.Json.JsonSerializer.Serialize(small with {State=small.State with {Version=version}},plain);

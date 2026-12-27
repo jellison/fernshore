@@ -50,7 +50,7 @@ internal sealed class ParasaurFeet
         legs=new[]{new Leg(rig,true,".L"),new Leg(rig,true,".R"),new Leg(rig,false,".L"),new Leg(rig,false,".R")};
     }
 
-    public void Conform(Coast ground,float dt,bool reset,float down,float sprint)
+    public void Conform(System.Func<float,float,float,float> ground,float dt,bool reset,float down,float sprint)
     {
         var world=rig.GlobalTransform;
         Vector3 up=world.Basis.Transposed()*Vector3.Up;
@@ -62,7 +62,7 @@ internal sealed class ParasaurFeet
                 Vector3 p=foot*sample;
                 clearance=Min(clearance,p.Y);
                 Vector3 w=world*p;
-                gap=Min(gap,w.Y-(ground?.Height(w.X,w.Z)??0f));
+                gap=Min(gap,w.Y-(ground?.Invoke(w.X,w.Z,world.Origin.Y)??0f));
             }
             // Fade corrections in flight. During a cross-fade the interpolated
             // pose can put the sole below zero, even on perfectly flat ground.

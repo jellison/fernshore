@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 #include "res://World/Woodland.gdshaderinc"
+#include "res://World/Sea.gdshaderinc"
 uniform sampler2D sea_floor : filter_linear, repeat_disable;
 uniform float span=256.0;
 uniform vec2 tile_center=vec2(0.0);
@@ -25,10 +26,8 @@ void fragment(){
     vec3 ripples=texture(strata,p*vec2(.37,.072)+drift+vec2(swell.g*.042,0.)).rgb;
     float crest=ripples.g+.41*(swell.r-.5);
     float lip=depth+.21*(swell.r-.5)+.105*(ripples.g-.5)+.044*sin(p.y*1.5+TIME*1.21);
-    vec3 tint=mix(vec3(.58,.70,.56),vec3(.097,.56,.52),smoothstep(-.14,1.45,lip));
-    tint=mix(tint,vec3(.059,.236,.325),smoothstep(.87,6.4,depth+swell.r));
-    tint=mix(tint,vec3(.49,.654,.714),sheen*(.39+.34*swell.r));
-    tint=mix(tint,vec3(1.,.747,.467),light*(.16+.37*swell.g));
+    vec3 tint=sea_color(depth,lip,swell);
+    tint=sea_light(tint,vec3(.49,.654,.714),sheen,light,swell);
     float fade=1.-smoothstep(35.,119.,length(VERTEX));
     tint+=fade*(.25*(swell.r-.5)+.063*smoothstep(.55,.58,crest)-.054*step(crest,.41));
     float glitter=smoothstep(.67,.725,crest+.089*light);

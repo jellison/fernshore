@@ -36,7 +36,7 @@ def conserved(camp):
             "Stack or part identity was duplicated")
 
 
-FORMAT = 13  # RecordFormat.Version
+FORMAT = 14  # RecordFormat.Version
 
 
 class Client:
@@ -138,7 +138,9 @@ class Session:
                 compact = [(c.player, c.pose()["Pos"], c.revision) for c in self.clients.values() if c.state]
                 raise TimeoutError(f"Timed out waiting for {label}. Guest state {compact}")
             for c in self.clients.values():
-                if monotonic() - c.sent > 3:
+                # Like the game, say nothing more until the host has let us in. It may
+                # have a land to plan first.
+                if c.state and monotonic() - c.sent > 3:
                     c.move()
             for sock in select.select(list(self.clients), [], [], .05)[0]:
                 self.clients[sock].receive()

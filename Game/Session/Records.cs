@@ -12,13 +12,13 @@ public readonly record struct Point(float X,float Y,float Z) {
     public Vector3 Vec()=>new(X,Y,Z);
     public bool Valid(bool continental=false){
         int limit=continental?Coast.CoordinateLimit+64:115;
-        return Vec().IsFinite() && Math.Abs(X)<limit && Math.Abs(Z)<limit && Y>-10 && Y<100;
+        return Vec().IsFinite() && Math.Abs(X)<limit && Math.Abs(Z)<limit && Y>-10 && Y<Coast.Ceiling(continental)+Coast.Headroom;
     }
 }
 public record UserPose(string Id, Point Pos, float Angle, float Pitch, float Energy, bool Tired, float Speed, Dictionary<string,int> Bag=null, float Health=100,double LastHurt=-30,double NextDodge=0,double NextCall=0,int Deaths=0, string[] Belt=null, int Selected=-1,double LastShot=-30,bool Focus=false);
 public record AnimalPose(string Id, Point Pos, float Angle, float Speed, string Rider, string Leader, PackData Pack=null);
 public record SceneFrame(AnimalPose Dino, UserPose[] Users, bool Finished, bool Blocked, double Seconds, HerdPose[] Herd=null,DangerState Danger=null,Dictionary<string,string> Trouble=null);
-public record CoastState(int Version,string World,int Seed,long Revision,CampData Camp,Dictionary<long,float> Terrain,SceneFrame Frame, FieldData Field=null,string WorldName=null,RegionState[] Regions=null);
+public record CoastState(int Version,string World,int Seed,long Revision,CampData Camp,Dictionary<long,float> Terrain,SceneFrame Frame, FieldData Field=null,string WorldName=null,RegionState[] Regions=null,Dictionary<Coast.Biome,int> Biomes=null);
 public record Receipt(string Player, long Seq, bool Ok,string Note,string Op);
 public record DiskWorld(CoastState State, Receipt[] History, DateTime SavedUtc);
 public record Stroke(float X,float Z,float Height);
@@ -32,13 +32,14 @@ public record Packet(string Type, string Profile=null, string Player=null,long S
 public static class RecordFormat {
     // Bump this whenever a save or a snapshot changes shape, or when the same
     // seed no longer produces the same ground. Older worlds are not converted.
-    public const int Version=13;
+    public const int Version=14;
     // Format 11 wrote every animal out in full. It still reads as it is.
     public const int Oldest=11;
-    // Continents gained cliffs in format 13. Earlier ones would find different
-    // ground under every camp and animal, so they are retired. The classic
-    // coast never changed and opens from any format since Oldest.
-    public const int OldestContinent=13;
+    // Continents gained mountains in format 14 and store their biome weights.
+    // Earlier ones would find different ground under every camp and animal, so
+    // they are retired. The classic coast never changed and opens from any
+    // format since Oldest.
+    public const int OldestContinent=14;
     // Far more than anybody can discover, even by air. A save that is refused
     // would lose all progress, so keep these out of reach.
     public const int MaxAnimals=2_000_000,MaxRegions=1<<20;
@@ -85,7 +86,7 @@ public static class RecordFormat {
     public static bool Valid(CoastState s){
         if(s==null || s.Version!=Version || !IsId(s.World) || s.Revision<0 || s.Camp==null)return false;
         bool continental=s.WorldName!=null;
-        return (!continental || s.Camp.Survival && ValidName(s.WorldName)) &&
+        return (continental ? s.Camp.Survival && ValidName(s.WorldName) && Biomes.Valid(s.Biomes) : s.Biomes==null) &&
             Camp.Valid(s.Camp,continental) && Valid(s.Frame,continental,s.Camp.Survival) && CoastKit.ValidField(s.Field,continental) &&
             s.Field.Spots.Count(p=>p.Kind=="timber"&&!p.Shore)>=4 &&
             s.Field.Spots.Count(p=>p.Shore)==(s.Camp.Survival?4:0) && Coast.ValidEdits(s.Terrain,continental) &&

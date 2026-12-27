@@ -11,23 +11,47 @@ public partial class Expedition
     // The ground, trunks and rocks of three continents, down to the last bit. A
     // host and its guests each work these out from the seed, on different
     // machines. Once worlds of this format are out, this number must not change.
-    const ulong ContinentGround=0x37c2592a9c3e8f38;
-    ulong SeededGround(IEnumerable<int> seeds)
+    // Every ramp of the land is in it, wherever it lies, because one that came out
+    // differently would move all those planned after it.
+    const ulong ContinentGround=0x471975be5d51da78;
+    // The same seeds at even weights. Two of the three start on another beach, away
+    // from the mountains, so other tiles are read, and all of them from another origin.
+    // The tops of their mountains are in it too, and a place where the biomes meet.
+    const ulong SharedGround=0xcc00f22347f4a451;
+    ulong SeededGround(IEnumerable<int> seeds,Dictionary<Coast.Biome,int> weights)
     {
         ulong hash=14695981039346656037;
         void Add(float v)=>hash=(hash^(uint)BitConverter.SingleToInt32Bits(v))*1099511628211;
         foreach(int seed in seeds)
         {
-            Rebuild(seed,true,"Quarry");
+            Rebuild(seed,true,"Quarry",weights:weights);
             var middle=Coast.TileAt(Land.Landing-Land.Seaward*120);
             Add(Land.Landing.X);Add(Land.Landing.Y);
-            for(int z=-4;z<=4;z++)for(int x=-4;x<=4;x++)
+            // And every mountain top, with the cliffs below it.
+            var tops=Land.HeightsOf(Land.Home).Mountains;
+            foreach(var top in tops){Add(top.Green.X);Add(top.Green.Y);Add(top.Height);}
+            // Down from the first top toward the start to where the woods begin.
+            var border=new List<Vector2>();
+            if(tops.Length>0)
             {
-                var key=middle+new Vector2I(x,z);
+                var p=tops[0].Green;var way=p.DirectionTo(Land.Landing);
+                while(Land.BiomeAt((int)p.X,(int)p.Y)==Coast.Biome.Mountains)p+=way*4;
+                border.Add(p);
+            }
+            foreach(var key in (from z in Enumerable.Range(-4,9) from x in Enumerable.Range(-4,9) select middle+new Vector2I(x,z))
+                .Concat(from top in tops from z in Enumerable.Range(-2,5) from x in Enumerable.Range(-2,5) select Coast.TileAt(top.Green)+new Vector2I(x,z))
+                .Concat(from p in border from z in Enumerable.Range(-2,5) from x in Enumerable.Range(-2,5) select Coast.TileAt(p)+new Vector2I(x,z)))
+            {
                 var ground=new Coast.Survey(Land,key);
                 for(int j=0;j<Coast.Tile;j++)for(int i=0;i<Coast.Tile;i++)Add(ground[key.X*Coast.Tile+i,key.Y*Coast.Tile+j]);
                 foreach(var o in Trees.SolidsIn(key,seed,ground)){Add(o.X);Add(o.Y);Add(o.Z);}
+                // A save knows a tree by its spot. The distance asks for it without the tile.
+                foreach(var view in new[]{ground,Coast.Survey.Glance(Land,key)})
+                    for(int slot=0;slot<Flora.TreeSlots;slot++)
+                        if(Trees.TreeAt(key,slot,view,out var t)){Add(slot);Add(t.Kind);Add(t.X);Add(t.Y);Add(t.Z);Add(t.Size);Add(t.Turn);}
             }
+            foreach(var ramp in Land.LandformOf(Land.Home).Ramps)
+                foreach(var p in ramp.Line){Add(p.X);Add(p.Y);Add(Land.WorldHeight(p.X,p.Y,true));}
             // Loose stones too, in the tiles every world opens with.
             for(int z=-4;z<4;z++)for(int x=-4;x<4;x++)foreach(var r in Trees.RocksIn(new(x,z))){Add(r.Position.X);Add(r.Position.Y);Add(r.Size);Add(r.Yaw);}
         }
@@ -48,7 +72,7 @@ public partial class Expedition
         int checks=0;
         void Check(bool ok,string message){Expect(ok,message);checks++;}
         void MoveTo(Vector2 p){
-            Walker.Position=Surface(p,.04f);
+            Walker.Position=Arriving(p);
             Walker.Velocity=Vector3.Zero;
             StreamWorld(true);
         }
@@ -65,8 +89,10 @@ public partial class Expedition
             foreach(double d in new[]{Steady.Sin(a)-Math.Sin(a),Steady.Cos(a)-Math.Cos(a),Steady.Asin(b)-Math.Asin(b),
                 Steady.Atan2(c,a)-Math.Atan2(c,a),Steady.Pow(b,Math.Abs(a))-Math.Pow(b,Math.Abs(a))})off=Math.Max(off,Math.Abs(d));
         }
-        ulong ground=SeededGround(new[]{417,-72977,11209});
+        ulong ground=SeededGround(new[]{417,-72977,11209},Mix(1,0));
         Check(off<3e-7 && ground==ContinentGround,$"The ground, trunks and rocks of three seeds match the recorded ones to the last bit, as they must on every machine ({ground:x16})");
+        ground=SeededGround(new[]{417,-72977,11209},Mix(50,50));
+        Check(ground==SharedGround,$"So do the starts and the ground around them where woodland and mountains share the land ({ground:x16})");
 
         Rebuild(11209,true,"Quarry");
         SetPause(false);

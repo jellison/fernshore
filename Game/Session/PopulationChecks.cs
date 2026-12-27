@@ -6,7 +6,7 @@ using Godot;
 
 public partial class Expedition {
     // Wild populations from the odds in the table to a saved, half-empty region.
-    public async Task<int> CheckPopulation(){
+    public async Task<int> CheckPopulation(bool sample=false){
         if(!IsTesting)throw new InvalidOperationException();
         int n=0;
         void Check(bool ok,string title){Expect(ok,title);n++;}
@@ -14,7 +14,7 @@ public partial class Expedition {
             RecordHerd().Where(a=>a.Trait==null).Select(a=>(a.Id,Flat(a.Pos.Vec()),a.Region))
                 .Concat(RecordHunters().Select(h=>(h.Id,Flat(h.Pos.Vec()),h.Region)));
         void MoveTo(Vector2 p){
-            Walker.Position=Surface(p,.04f);Walker.Velocity=Vector3.Zero;StreamWorld(true);
+            Walker.Position=Arriving(p);Walker.Velocity=Vector3.Zero;StreamWorld(true);
         }
         // Skip only the clock. The loop, its odds and the placement are real.
         void Minutes(int count){
@@ -25,7 +25,8 @@ public partial class Expedition {
         var woods=Wildlife.Table[Coast.Biome.Woodland];
         Check(woods.Length==2 && woods.Single(s=>s.Kind==Wildlife.Species.Parasaur) is {Chance:.04f,Least:3,Most:5} &&
             woods.Single(s=>s.Kind==Wildlife.Species.Utahraptor) is {Chance:.02f,Least:1,Most:1} &&
-            Wildlife.Table[Coast.Biome.Ocean].Length==0,"Woodland lists 4% Parasaur groups of 3 to 5 and 2% lone Utahraptors");
+            Wildlife.Table[Coast.Biome.Ocean].Length==0 && Wildlife.Table[Coast.Biome.Mountains].Length==0,
+            "Woodland lists 4% Parasaur groups of 3 to 5 and 2% lone Utahraptors. Sea and mountains list nothing");
         Check(Wildlife.Capacities.SequenceEqual(new[]{30,60,90}) &&
             Wildlife.Capacities.Select(Wildlife.Threshold).SequenceEqual(new[]{20,40,60}),
             "Quiet, normal and busy regions refill below 20, 40 and 60 animals");
@@ -44,14 +45,15 @@ public partial class Expedition {
             new Cell(-1,0).Distance(new(10,10))==10,"Regions tile the map west and north of the origin");
 
         // Fill several regions as a traveler would, then audit every one.
-        Rebuild(11209,true,"Wildlife");SetPause(false);await Step(4);
+        // Woodland everywhere gives the longest survey. Borders come at the end.
+        Rebuild(11209,true,"Wildlife",weights:Mix(1,0));SetPause(false);await Step(4);
         var start=Flat(Walker.Position);
         var watch=System.Diagnostics.Stopwatch.StartNew();
         double slowest=0;
         for(int i=0;i<24;i++){
             var p=start+new Vector2(-1800+i%6*512,-1024+i/6*512);
             double before=watch.Elapsed.TotalMilliseconds;
-            Walker.Position=Surface(p,.04f);UpdateWildlife(true);
+            Walker.Position=Arriving(p);UpdateWildlife(true);
             slowest=Math.Max(slowest,watch.Elapsed.TotalMilliseconds-before);
         }
         GD.Print($"SURVEY {regions.Count} regions, {Wild().Count()} animals, slowest arrival {slowest:F0} ms");
@@ -77,13 +79,15 @@ public partial class Expedition {
 
         // One ordinary update gives a body to everything in range, both on a
         // first visit and when a group comes back into view.
-        void Arrive(Vector2 p){Walker.Position=Surface(p,.04f);wildlifeTick=0;UpdateWildlife(false);}
+        void Arrive(Vector2 p){Walker.Position=Arriving(p);wildlifeTick=0;UpdateWildlife(false);}
         bool Asleep(Vector2 p)=>dormantHerd.Near(p,WakeRange).Count+dormantHunters.Near(p,WakeRange).Count>0;
         // A traveler heads into land that nobody has seen. Each stop fills the
         // regions ahead and must still wake everything already in range.
         Vector2 inland=default;
         int filled=0;
-        foreach(var p in Enumerable.Range(0,64).Select(i=>new Vector2(-24000+i%8*1200,-15968+i/8*1200)).Where(SpawnGround)){
+        foreach(var p in Enumerable.Range(0,64).Select(i=>new Vector2(-24000+i%8*1200,-15968+i/8*1200))){
+            Land.Await(new[]{p},8);
+            if(!SpawnGround(p))continue;
             Arrive(p);
             int before=regions.Count;
             inland=p+Vector2.Right*400;Arrive(inland);
@@ -259,6 +263,80 @@ public partial class Expedition {
         Check(RecordHerd(visitor).Length==herd.Count-1 && RecordHerd(visitor).Any(a=>a.Id==parked.State.Id) &&
             RecordFormat.Valid(CaptureFrame(viewer:visitor),true,true) && Snapshot(viewer:visitor).Regions==null,
             "A guest hears about all tames and only the wildlife around them");
+        // Waking ignores height, so what is sent to a guest has to as well.
+        var climber=herd.First(b=>b!=herd[0] && b.State.Trait==null);
+        climber.Body.Position=visitor.Body.Position+new Vector3(SleepRange-20,250,0);
+        bool above=RecordHerd(visitor).Contains(climber.State);
+        climber.Body.Position=visitor.Body.Position+new Vector3(SleepRange+5,0,0);
+        Check(above && !RecordHerd(visitor).Contains(climber.State),"A guest hears about an animal far above by its distance on the map");
+        return n+await CheckBiomePopulations(sample);
+    }
+
+    // Regions in the mountains, on a border and beside one.
+    async Task<int> CheckBiomePopulations(bool sample){
+        int n=0;
+        void Check(bool ok,string title){Expect(ok,title);n++;}
+        void Visit(Cell cell){Walker.Position=Arriving(cell.Corner+Vector2.One*(Wildlife.Region/2f));UpdateWildlife(true);}
+        Coast.Biome At(Vector2 p)=>Land.BiomeAt(Mathf.RoundToInt(p.X),Mathf.RoundToInt(p.Y));
+        // The part of a region with this biome, from a finer grid than the game uses.
+        float Part(Cell cell,Coast.Biome biome)=>
+            Enumerable.Range(0,1024).Count(i=>At(cell.Corner+new Vector2(i%32+.5f,i/32+.5f)*(Wildlife.Region/32f))==biome)/1024f;
+        void Hours(int count){for(int i=0;i<count*60;i++){Seconds+=60;TickPopulations();}}
+
+        Rebuild(11209,true,"Heights",weights:Mix(0,1));SetPause(false);await Step(4);
+        for(int i=0;i<16;i++)Visit(new(i%4*2-4,i/4*2-4));
+        Hours(10);
+        Check(regions.Count>=49 && regions.Values.All(r=>r is {Capacity:0,Turn:0,Filling:false}) && RecordHerd().Length+RecordHunters().Count==0 &&
+            !Enumerable.Range(0,400).Any(i=>SpawnGround(new(i%20*97-900,i/20*89-900))) && RecordFormat.Valid(Snapshot(true)),
+            $"{regions.Count} regions of a world without woodland hold nothing and never roll");
+
+        // The same land with borders. Look at every region of the nearest continents.
+        Rebuild(11209,true,"Border");SetPause(false);await Step(4);
+        var cells=(from z in Enumerable.Range(-12,25) from x in Enumerable.Range(-12,25) select new Cell(x,z)).ToArray();
+        var split=cells.Where(c=>Part(c,Coast.Biome.Mountains)>.25f && Part(c,Coast.Biome.Woodland)>.25f).ToArray();
+        foreach(var c in split)Visit(c);
+        var counts=Census();
+        var wild=RecordHerd().Select(a=>(At:Flat(a.Pos.Vec()),a.Region)).Concat(RecordHunters().Select(h=>(At:Flat(h.Pos.Vec()),h.Region))).ToArray();
+        // Nobody lives denser than in the busiest region, and a border region has
+        // room for its woodland only.
+        int Size(Cell c)=>Wildlife.Capacities[Wildlife.Dice(Seed^0x2A6D,c,0).Next(Wildlife.Capacities.Length)];
+        bool fair=split.All(c=>counts.GetValueOrDefault(c)<=regions[c].Capacity &&
+            Math.Abs(regions[c].Capacity-Size(c)*Part(c,Coast.Biome.Woodland))<=Size(c)*.05f+.5f);
+        int near=wild.Count(a=>{Land.BiomeAt(Mathf.RoundToInt(a.At.X),Mathf.RoundToInt(a.At.Y),out float depth);return depth<40;});
+        int full=split.Count(c=>!regions[c].Filling);
+        GD.Print($"BORDER regions={split.Length} full={full} animals={split.Sum(c=>counts.GetValueOrDefault(c))} within40m={near}");
+        Check(split.Length>=8 && fair && split.Sum(c=>counts.GetValueOrDefault(c))>split.Length*8,
+            $"{split.Length} regions on a border hold their share for the woodland in them and no more");
+        // Waking may step an animal aside, and then it sleeps there. Those that nobody came
+        // near are still where they spawned.
+        bool Woods(Vector2 p)=>At(p)==Coast.Biome.Woodland;
+        bool Beside(Vector2 p)=>split.Any(c=>(c.Corner+Vector2.One*(Wildlife.Region/2f)).DistanceTo(p)<WakeRange+4) &&
+            Enumerable.Range(0,8).Any(i=>Woods(p+Vector2.FromAngle(i*Mathf.Tau/8)*2));
+        Check(near>0 && dormantHerd.Select(a=>a.Pos).Concat(dormantHunters.Select(h=>h.Pos)).Select(p=>Flat(p.Vec())).All(p=>Woods(p) || Beside(p)),
+            $"Not one of {wild.Length} animals spawns in the mountains, though {near} spawn within 40 m of them");
+
+        // Woodland too thin for a herd to gather in, though by its area it would
+        // hold somebody. Look farther out, because such strips are rare.
+        int Wooded(Cell c)=>Enumerable.Range(0,64).Count(i=>At(c.Corner+new Vector2(i%8+.5f,i/8+.5f)*(Wildlife.Region/8f))==Coast.Biome.Woodland);
+        var strips=(from z in Enumerable.Range(-32,65) from x in Enumerable.Range(-32,65) select new Cell(x,z))
+            .Where(c=>Mathf.RoundToInt(Size(c)*Wooded(c)/64f) is >0 and <8).ToArray();
+        // Every land takes seconds to plan. A sample begins with the thinnest strips and
+        // stops once it has met one.
+        var empty=new List<Cell>();
+        var met=new List<Cell>();
+        foreach(var some in strips.OrderBy(Wooded).Chunk(10)){
+            Land.Await(some.Select(c=>c.Corner+Vector2.One*(Wildlife.Region/2f)),Wildlife.Region*.75f);
+            met.AddRange(some);
+            empty.AddRange(some.Where(c=>SpawnSites(c).Count==0));
+            if(sample && empty.Count>0 && met.Count>=20)break;
+        }
+        strips=met.ToArray();
+        foreach(var c in strips)if(!regions.ContainsKey(c))Discover(c);
+        int waiting=strips.Count(c=>regions[c].Filling);
+        Hours(5);
+        Check(empty.Count>0 && empty.All(c=>regions[c] is {Capacity:0,Turn:0,Filling:false}) &&
+            strips.Except(empty).All(c=>regions[c].Capacity>0) && waiting<strips.Length/4,
+            $"{empty.Count} of {strips.Length} thin strips have no gathering place and are never tried again. {waiting} others wait for room");
         return n;
     }
 }

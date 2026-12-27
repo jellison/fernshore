@@ -9,29 +9,30 @@ public partial class Expedition
     readonly List<(Vector2I Center,int Radius)> _observers=new();
     readonly List<(Vector2I Center,int Radius)> _previous=new();
     readonly Queue<Vector2I> _pending=new();
+    // Without a screen nobody sees the distance. Checks that are about it ask for it.
+    internal static bool Watched=DisplayServer.GetName()!="headless";
+    Vector3 _far=Vector3.Inf;
+    // Whether some of the view lies on a land that is not ready.
+    bool _unready;
 
     void StartStreaming(bool restoring)
     {
         _previous.Clear();
         _pending.Clear();
         _forage.Clear();
+        settled.Clear();heldStrokes.Clear();arriving.Clear();loading.Clear();
+        _unready=false;_far=Vector3.Inf;
         if(!Land.Continental)return;
 
-        // Hide the far edge before the closest possible unload line, with
-        // clearance for the third-person camera and a tile being prepared.
         var env=(Godot.Environment)GetNode<WorldEnvironment>("SeaHaze").Environment.Duplicate();
         env.Sky=(Sky)env.Sky.Duplicate();
         var sky=(ShaderMaterial)env.Sky.SkyMaterial.Duplicate();
         sky.SetShaderParameter("open_sea",true);
         env.Sky.SkyMaterial=sky;
-        env.FogSkyAffect=0;
-        env.FogSunScatter=0;
-        env.FogMode=Godot.Environment.FogModeEnum.Depth;
-        env.FogDepthBegin=12;
-        env.FogDepthEnd=112;
-        env.FogDensity=1;
+        Haze.Fill(env);
         Camera.Environment=env;
-        Camera.Far=118;
+        Camera.Far=Haze.View;
+        if(!Dedicated && Watched)Land.StartFar(Trees);
 
         // Saved positions may be on another continent. Restore edits into
         // the empty stream first and go straight to the live actors there.
@@ -70,6 +71,7 @@ public partial class Expedition
     // Guests only need the view around their own character.
     void StreamWorld(bool immediate=false)
     {
+        ApplyStrokes();
         UpdateWildlife(immediate);
         _observers.Clear();
         foreach(var player in players.Values)
@@ -84,8 +86,10 @@ public partial class Expedition
         // Do not show a partial view after a respawn or an abrupt relocation.
         if(!Dedicated && (_previous.Count==0 || _previous[0].Center.DistanceSquaredTo(_observers[0].Center)>4))
             immediate=true;
-        if(!_observers.SequenceEqual(_previous))
+        if(!_observers.SequenceEqual(_previous) || _unready && Engine.GetPhysicsFrames()%10==0)
         {
+            PrepareLands();
+            _unready=false;
             _previous.Clear();
             _previous.AddRange(_observers);
             var wanted=new Dictionary<Vector2I,int>();
@@ -101,6 +105,13 @@ public partial class Expedition
                     int distance=Math.Max(Math.Abs(x),Math.Abs(z));
                     if(distance<=radius)wanted[key]=Math.Min(distance,wanted.GetValueOrDefault(key,int.MaxValue));
                 }
+            }
+            // A tile looks a few metres past its border.
+            foreach(var key in retain.ToArray())
+            {
+                if(Land.Ready((Vector2)key*Coast.Tile+Vector2.One*(Coast.Tile/2),Coast.Tile))continue;
+                retain.Remove(key);
+                _unready|=wanted.Remove(key);
             }
             _pending.Clear();
             foreach(var key in Land.Loaded.ToArray())
@@ -121,8 +132,37 @@ public partial class Expedition
         }
         // Ordinary travel spreads the leading edge over successive ticks.
         // A load or reconnect fills the view before control is handed back.
-        int budget=immediate?int.MaxValue:1;
-        while(budget-->0 && _pending.TryDequeue(out var next))LoadGround(next);
-        if(!Dedicated && _pending.Count==0)Land.Detailed(_observers[0].Center,ViewRadius);
+        bool busy=!immediate && _pending.Count>0;
+        if(immediate)while(_pending.TryDequeue(out var next))LoadGround(next);
+        else if(NextTile(out var next))LoadGround(next);
+        if(Dedicated)return;
+        var eye=Walker.Position;
+        Haze.Rise(Camera.Environment,eye.Y);
+        Land.Far?.Update(Flat(eye),immediate && !(eye.DistanceTo(_far)<Coast.Tile*8),busy);
+        _far=eye;
+    }
+
+    // The next tile to load. One that is still being worked out would stop the game until it
+    // is done, so another one goes first. Nobody can reach the outer tiles for a while, and
+    // the distance shows them. The inner ones cannot wait. If no tile is ready, the game waits
+    // for one after a few ticks, or the edge would fall behind on a slow machine.
+    const int Outer=3,Latest=3;
+    int _passed;
+    bool NextTile(out Vector2I next)
+    {
+        for(int n=_pending.Count;n>0;n--)
+        {
+            next=_pending.Dequeue();
+            var tile=next;
+            if(Trees.Grown(next) || _passed>=Latest || _observers.Exists(o=>Math.Max(Math.Abs(tile.X-o.Center.X),Math.Abs(tile.Y-o.Center.Y))<Outer))
+            {
+                _passed=0;
+                return true;
+            }
+            _pending.Enqueue(next);
+        }
+        next=default;
+        if(_pending.Count>0)_passed++;
+        return false;
     }
 }

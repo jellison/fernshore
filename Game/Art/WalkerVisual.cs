@@ -8,7 +8,7 @@ public partial class WalkerVisual : Node3D
     private TravelerRig figure;
     private Boot left,right;
     private int cape;
-    private Coast land;
+    private System.Func<float,float,float,float> ground;
     private MeshInstance3D pipe,axe,spear;
     private TravelerRig.Limb rightArm;
     private Transform3D handRest;
@@ -32,7 +32,7 @@ public partial class WalkerVisual : Node3D
             if(p is Expedition game)
             {
                 if(game.Dedicated)return;
-                land=game.Land;
+                ground=game.Underfoot;
                 break;
             }
         figure=new TravelerRig(this);
@@ -168,14 +168,14 @@ public partial class WalkerVisual : Node3D
         if(reach>0&&!wieldAxe&&!wieldSpear&&!held)RightHand(moving);
         // Follow the same editable height field as the collider. Drop out of
         // alignment on raised structures, in flight or in a flat study scene.
-        float level=land==null?0:land.Height(last.X,last.Z)-last.Y;
-        bool support=land!=null && Abs(level)<.17f && airborne<1;
+        float level=ground==null?0:ground(last.X,last.Z,last.Y)-last.Y;
+        bool support=ground!=null && Abs(level)<.17f && airborne<1;
         figure.Model.Position=Vector3.Up*(support?level*(1-airborne):0);
         if(support)
         {
             var frame=Rig.GlobalTransform;
-            left.Adapt(land,frame,1-airborne);
-            right.Adapt(land,frame,1-airborne);
+            left.Adapt(ground,frame,1-airborne);
+            right.Adapt(ground,frame,1-airborne);
         }
         figure.Apply();
         UpdatePipe();
@@ -344,7 +344,7 @@ public partial class WalkerVisual : Node3D
             tip=fromToe*new Vector3(sign*.103f,.008f,.197f);
         }
 
-        internal void Adapt(Coast field,Transform3D frame,float weight)
+        internal void Adapt(System.Func<float,float,float,float> field,Transform3D frame,float weight)
         {
             var shoe=leg.Contact;
             var back=shoe*heel;
@@ -355,7 +355,7 @@ public partial class WalkerVisual : Node3D
             float Ground(Vector3 p)
             {
                 var q=frame*p;
-                return field.Height(q.X,q.Z)-frame.Origin.Y;
+                return field(q.X,q.Z,frame.Origin.Y)-frame.Origin.Y;
             }
             float a=Ground(back),b=Ground(front),c=Ground(mid);
             float clearance=Min(back.Y-a,Min(front.Y-b,mid.Y-c));

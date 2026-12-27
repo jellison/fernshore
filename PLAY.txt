@@ -25,7 +25,7 @@ PLAY A WORLD
   gives you the same landscape and a separate character and save.
   The seed fixes the initial layout. It does not copy anyone's progress.
 
-WOODLAND SURVIVAL
+WOODLAND AND MOUNTAINS
 
   New worlds start in a level woodland clearing facing the sea.
   Walk straight ahead about 30 m to reach the shore. You can wade
@@ -34,15 +34,25 @@ WOODLAND SURVIVAL
   hundred meters and return to check your camp.
 
   Inland, the ground steps up and down between levels. Rock faces are
-  too steep to climb or jump on foot or on a mount. Every level has a
-  way up. Follow the foot of the face until the ground slopes. Trees
-  and boulders never stand on the ways. Some areas have no faces.
-  Followers, hunters and wild animals use the same ways as you.
+  too steep to climb or jump on foot or on a mount. Ramps run up
+  along the faces, but there are few of them. There is always a way
+  round, and it can be long. Follow the foot of the face. Trees and
+  boulders never stand on a ramp. Some areas have no faces.
+  Followers, hunters and wild animals use the same ramps as you.
   Boulders give nothing yet. In third person the view slides over the
   other shoulder when a trunk or a rock is in the way.
 
-  Continents made before the land changed can't be opened. Load world
-  still lists them and leaves their files alone. Classic coasts open.
+  About half of the land is mountains, and most continents have some.
+  You can see land up to about 6 km away. A mountain rises in cliffs of
+  8 to 33 m with grassy ledges between them. Ramps lead up along the
+  cliffs to an open green at the top, 100 m or more above the sea and
+  some above 400 m. You can build there. Lead your tames up or ride
+  them. One left below with no ramp near waits until you come back.
+
+  Continents made before there were mountains can't be opened. Load
+  world still lists them and leaves their files alone. Classic coasts
+  still open. Once this version has saved one, older versions can't
+  open it.
 
   Start on foot with an empty bag. Where to go and what to build are
   up to you. Each seed changes the terrain, trees, clearings, supplies
@@ -51,9 +61,10 @@ WOODLAND SURVIVAL
 
   Parasaurs live in groups of three to five across the woodland. Head
   inland and you will usually have a herd or a hunter within 100 m.
-  Some areas are busier than others and the coast is quieter. New
-  animals move in slowly after you tame a third of an area. They never
-  appear close to a player or a building.
+  Some areas are busier than others and the coast is quieter. Nothing
+  lives in the mountains yet. New animals move in slowly after you
+  tame a third of an area. They never appear close to a player or a
+  building.
   Use H for controls or H then J for optional field notes.
 
   E gathers nearby plants and loose resources. C opens known recipes.
@@ -83,7 +94,7 @@ CLASSIC WORLDS
   Survival has the optional 24-timber route and N bearing. Sections
   mentioning the beach or paths north refer to those
   layouts. The regular gathering, taming and building controls work in
-  the woodland too. Classic worlds keep their previous layout.
+  new worlds too. Classic worlds keep their previous layout.
 
 LEADING THE HERD
 
@@ -103,12 +114,12 @@ LEADING THE HERD
     room on the far side. A blocked follower keeps its order.
   • A follower finds its own way up or down to you around a rock face.
     “No way round” means it would have to go too far. Walk back and
-    lead it along the slope, or ride it.
+    lead it up the ramp, or ride it.
 
 FROM EMPTY HANDS TO A SADDLE
 
   Try the following in a fresh world. On classic Survival seed 417 the
-  compass can point you to the next supply. On woodland seeds, explore
+  compass can point you to the next supply. On continents, explore
   near the clearing and look for the resource prompts.
 
   1   Gather 2 Driftwood and 2 Flint with E. Flint is blue and sharp.
@@ -308,7 +319,7 @@ THE UTAHRAPTOR
 
   A rock face stops the hunter too, but it runs round if the way is
   short. If not, it paces for a moment and walks off. Look for the
-  slope before you rely on a ledge.
+  ramp before you rely on a ledge.
 
   • To divert it, get within 24 m on foot and press Z to whistle. Every
     hunter in range comes to you. Run away from your animal. In co-op,
@@ -507,7 +518,7 @@ average). Amber means below 100 FPS.
 
 On classic Survival coasts, open H offline. Press R twice to reset
 the current seed. Press N twice to switch between seeds 417 and 932.
-Use the menus for woodland worlds.
+Use the menus for continents.
 
 If you run out of stamina, release Shift and wait until the bar reaches
 a quarter. Holding Shift continuously leaves you at normal speed.

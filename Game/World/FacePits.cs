@@ -73,7 +73,10 @@ internal sealed class FacePits
 
     readonly Coast.Survey _land;
     readonly Vector2 _corner;
-    readonly float[] _ground=new float[Side*Side],_bare=new float[Side*Side];
+    // One tile at a time on each thread, so every thread has a single pair of them. They are
+    // large, and new ones for every tile would keep the garbage collector busy.
+    [ThreadStatic] static float[] _grounds,_bares;
+    readonly float[] _ground=_grounds??=new float[Side*Side],_bare=_bares??=new float[Side*Side];
     readonly List<Solid> _solids=new();
     public FacePits(Coast.Survey land,Vector2 corner)
     {
