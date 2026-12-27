@@ -14,10 +14,12 @@ public partial class Expedition {
     List<HunterState> RecordHunters(Member viewer=null)=>viewer==null?
         hunters.Select(s=>s.State).Concat(dormantHunters).ToList():
         hunters.Where(s=>Near(viewer,s.Body)).Select(s=>s.State).ToList();
-    bool Near(Member u,CharacterBody3D body)=>!Land.Continental || u.Body.Position.DistanceTo(body.Position)<=SleepRange;
+    // Animals wake by horizontal distance. One on a level far above or below
+    // must reach the guest all the same.
+    bool Near(Member u,CharacterBody3D body)=>!Land.Continental || Flat(u.Body.Position).DistanceTo(Flat(body.Position))<=SleepRange;
 
     Beast AddBeast(HerdPose a){
-        var actor=Person(Names[a.Pattern],DinoRadius,2.38f,16,31,Flat(a.Pos.Vec()));
+        var actor=Person(Names[a.Pattern],DinoRadius,2.38f,16,31,a.Pos.Vec());
         BrackenVisual skin=null;
         if(!Dedicated){
             skin=new BrackenVisual();
@@ -26,7 +28,7 @@ public partial class Expedition {
             skin.SetWild(a.Pattern);
             foreach(var node in skin.FindChildren("*","MeshInstance3D",true,false))((MeshInstance3D)node).Layers=3;
         }
-        actor.Position=a.Pos.Vec();actor.Rotation=new(0,a.Angle,0);
+        actor.Rotation=new(0,a.Angle,0);
         var b=new Beast{Body=actor,Skin=skin,State=a,PrevMood=a.Mood,PrevTrait=a.Trait};
         herd.Add(b);
         ResetFollower(a.Id);
@@ -187,6 +189,9 @@ public partial class Expedition {
             a.Timer=exit==b.Pos?2.4f:rush?2.5f:1.85f;
         }
     }
+    // A tame that wants to go faster than Tiring uses up its energy. Trot is what
+    // it can keep up, and has to stay above the 4.7 m/s of a player on foot.
+    const float Tiring=5.6f,Trot=5.4f;
     Vector2 Companion(Beast b,float dt){
         var a=b.State;
         if(a.Leader==null || !players.TryGetValue(a.Leader,out var leader)){
@@ -197,14 +202,18 @@ public partial class Expedition {
         }
         var dir=SteerFollower(a.Id,b.Body,leader,dt);
         float want=dir.Length();
-        a.Winded=Max(0,a.Winded-dt);
+        if(a.Winded>0){
+            a.Winded=Max(0,a.Winded-dt);
+            // The rest gives some breath back before the next run. Without it a
+            // tame that has fallen behind is winded again at once, for good.
+            if(a.Winded==0)a.Energy=Max(a.Energy,.4f);
+        }
         if(want<1)a.Energy=Min(1,a.Energy+RestRate(a.Trait)*dt);
         else if(a.Winded>0)want=Min(want,3.3f);
-        else if(want>5.6f){
+        else if(want>Tiring){
             a.Energy=Max(0,a.Energy-dt/(6+.3f*(a.Wild[1]+a.Bonus[1])));
             if(a.Energy==0)a.Winded=FatigueTime(a.Trait);
         }
-        if(a.Winded==0&&a.Energy<=0)a.Energy=.4f;
         return dir.Normalized()*want;
     }
     Vector2 WildMotion(Beast b,float dt){
@@ -308,6 +317,7 @@ public partial class Expedition {
             var a=b.State;
             if(Down(a.Id)){a.Speed=0;continue;}
             if(a.Rider!=null)continue; // Already moved once by the rider in MoveParty.
+            if(!Settled(b.Pos)){a.Speed=0;continue;}
             var from=b.Body.Position;
             var move=a.Trait==null?WildMotion(b,dt):Companion(b,dt);
             if(Impaired(a.Id))move=move.LimitLength(2.7f);

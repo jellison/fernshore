@@ -39,7 +39,7 @@ internal readonly record struct Rock(long Id,RockKind Kind,int Shape,Vector2 Pos
     public bool InFace=>Flora.InFaceSlots(Slot);
     public int Slot=>(int)Id&((1<<SlotBits)-1);
 
-    internal const int SlotBits=9;
+    internal const int SlotBits=10;
     const int TileBias=1<<19;
     internal static long IdAt(Vector2I tile,int slot)=>
         ((long)(tile.X+TileBias)<<(20+SlotBits)) | ((long)(tile.Y+TileBias)<<SlotBits) | (uint)slot;
@@ -53,8 +53,8 @@ public partial class Coast
     {
         /// <summary>
         /// The only test of where rocks may lie. Add a corridor, a road or any other
-        /// reserved ground here. A solid rock needs its whole footprint clear. A
-        /// knee-high one keeps its middle off cleared ground. Small stones are walked
+        /// reserved ground here or to Clear. A solid rock needs its whole footprint clear. A
+        /// knee-high one keeps its middle off cleared ground and off the ways up. Small stones are walked
         /// over, so they only avoid water and sheer drops.
         /// Heights are the untouched ones, so edits never change the answer.
         /// Rocks built into a face have their own rule, FaceGround.
@@ -65,6 +65,7 @@ public partial class Coast
             if(solid && !SolidGround(x,z,reach))return false;
             float h=Height(x,z);
             if(h<(solid?.75f:.32f) || kind!=RockKind.Stone && Clear(x,z))return false;
+            if(kind==RockKind.Cobble && NearPath(x,z,.2f))return false;
             float low=h,high=h;
             int sides=solid?8:4;
             reach=Max(reach,.4f);
@@ -89,7 +90,7 @@ public partial class Coast
 
         /// <summary>Loose supplies block nobody, but never hang on a face or crowd a way up.</summary>
         public bool SupplyGround(float x,float z,bool timber)=>
-            (timber?SolidGround(x,z,.5f):!NearFace(x,z,1) && !NearPath(x,z,.5f));
+            (timber?SolidGround(x,z,.5f) && !OnGreen(x,z):!NearFace(x,z,1) && !NearPath(x,z,.5f));
 
         /// <summary>
         /// Whether a rock in a face may reach this far. Its open side needs a strip

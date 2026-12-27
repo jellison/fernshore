@@ -20,6 +20,10 @@ public partial class Flora
     // run along the face. A hunter would corner it in a bay in between.
     const float Shut=1.7f,Run=5.5f;
     const int FaceTries=18;
+    // From a way up to the top of the wall beside it.
+    const float BareWall=4;
+    // Taller than any face of the lowland.
+    const float TallFace=9;
 
     void FaceRocks(Vector2I key,int seed,Coast.Survey land,List<Vector2> face)
     {
@@ -51,12 +55,17 @@ public partial class Flora
             // Crowded in some places and bare in others, like the loose outcrops.
             if(roll.Unit()>.95f+.75f*_outcrop.Density(on.X*1.9f+40,on.Y*1.9f-70))return false;
             var up=land.Rise(on);
-            if(up.Length()<Coast.Climbable || land.NearPath(on.X,on.Y,.9f))return false;
+            if(up.Length()<Coast.Climbable)return false;
+            // The wall over a ramp and the drop beside it stay bare. A rock there would
+            // hang over whoever walks below.
+            if(land.NearPath(on.X,on.Y,BareWall))return false;
             up=up.Normalized();
             var (foot,rim)=(Follow(land,on,-up),Follow(land,on,up));
             float low=land.Height(foot.X,foot.Y),rise=land.Height(rim.X,rim.Y)-low;
             // Near a way up the face runs out into a bank. Leave it bare.
             if(rise<2.4f)return false;
+            // Part way up a tall cliff nothing seems to carry them.
+            if(course!=Course.Foot && rise>TallFace)return false;
 
             bool slab=roll.Unit()<course switch{Course.Foot=>.45f,Course.Middle=>.6f,_=>.4f};
             float size=slab?roll.In(2.4f,4.4f):(course==Course.Foot?1.2f:1.6f)+1.9f*Steady.Pow(roll.Unit(),1.4f);
@@ -138,7 +147,7 @@ public partial class Flora
                 if(p.X-corner.X<inset || p.Y-corner.Y<inset || p.X-corner.X>Coast.Tile-inset || p.Y-corner.Y>Coast.Tile-inset
                     || Blocked(p.X,p.Y,c.Z+Passage)
                     // The bank beside a way can be steep enough to count as face.
-                    || land.NearPath(p.X,p.Y,c.Z+.4f) || !Room(p,c.Z))return false;
+                    || land.NearPath(p.X,p.Y,Max(c.Z+.4f,BareWall)) || !Room(p,c.Z))return false;
             }
             var body=Backed(land,hull,new(center.X,floor,center.Y),up);
             var outline=Around(body,center);
@@ -244,7 +253,8 @@ public partial class Flora
     static Vector2 Follow(Coast.Survey land,Vector2 p,Vector2 way)
     {
         float h=land.Height(p.X,p.Y);
-        for(int i=0;i<24;i++)
+        // The tallest cliffs are some 12 m deep from the foot to the rim.
+        for(int i=0;i<56;i++)
         {
             var next=p+way*.25f;
             float y=land.Height(next.X,next.Y);
@@ -263,43 +273,5 @@ public partial class Flora
             if(land.Height(p.X,p.Y)<height)low=middle;else high=middle;
         }
         return low;
-    }
-
-    // Grass on the banks that Survey.Turf keeps green. It grows upward more than
-    // it leans out, and thins toward the stone.
-    const int Bank=5120,BankTufts=7;
-    void BankPlants(Vector2I key,int seed,Coast.Survey land)
-    {
-        var roll=new Roll(seed,key,Bank);
-        foreach(var cell in land.FaceCells())
-        for(int i=0;i<BankTufts;i++)
-        {
-            var p=cell+new Vector2(roll.In(-.5f,.5f),roll.In(-.5f,.5f));
-            float chance=roll.Unit(),kind=roll.Unit(),size=roll.In(.75f,1.35f),turn=roll.In(0,Tau);
-            float hold=land.TurfAt(p.X,p.Y);
-            if(hold<.5f+.12f*chance || Blocked(p.X,p.Y,-.15f))continue;
-            var form=kind<.70f?Form.Grass:kind<.84f?Form.Straw:kind<.95f?Form.Fern:Form.Daisy;
-            var rise=land.Rise(p);
-            var lean=new Vector3(-rise.X,1.6f*(1+rise.Length()),-rise.Y).Normalized();
-            var pose=new Transform3D((new Basis(new Quaternion(Up,lean))*new Basis(Up,turn)).Scaled(Vector3.One*size),
-                new(p.X,land.Height(p.X,p.Y)-.04f,p.Y));
-            Stand(form,pose);
-        }
-    }
-
-    delegate void Dropped(ref Roll roll,int slot,RockKind kind,Vector2 at,float size);
-    void Scatter(Vector2I key,int seed,Coast.Survey land,List<Vector2> face,Dropped drop)
-    {
-        int first=FirstFace+FaceSolids;
-        for(int slot=first;slot<first+Math.Min(Scree,face.Count);slot++)
-        {
-            var roll=new Roll(seed,key,slot);
-            var on=face[roll.Below(face.Count)];
-            var down=-land.Rise(on);
-            if(down.Length()<Coast.Climbable)continue;
-            var at=Follow(land,on,down.Normalized())+down.Normalized()*roll.In(.1f,2.4f);
-            bool cobble=roll.Unit()<.42f;
-            drop(ref roll,slot,cobble?RockKind.Cobble:RockKind.Stone,at,cobble?roll.In(.36f,.95f):roll.In(.14f,.38f));
-        }
     }
 }

@@ -17,8 +17,13 @@ public partial class Coast
 
     public Dictionary<long,float> CaptureEdits() => new(_edits);
 
-    // The natural coast and its surrounding sea floor fit inside ±64 m.
-    private static bool ValidHeight(float h) => float.IsFinite(h) && MathF.Abs(h) <= 64f;
+    // The highest that ground may lie on a continent, natural or built up. The
+    // classic coast and every sea floor fit inside ±64 m.
+    internal const float Highest = 900, Classic = 64;
+    // Room above the highest ground for a roof and somebody jumping on it.
+    internal const float Headroom = 36;
+    internal static float Ceiling(bool continental) => continental ? Highest : Classic;
+    private static bool ValidHeight(float h,bool continental) => h >= -Classic && h <= Ceiling(continental);
 
     public static bool ValidEdits(Dictionary<long,float> edits,bool continental=false)
     {
@@ -26,12 +31,12 @@ public partial class Coast
         if (continental)
         {
             foreach(var (key,h) in edits)
-                if (!ValidHeight(h) || !ValidSample(key)) return false;
+                if (!ValidHeight(h,true) || !ValidSample(key)) return false;
             return true;
         }
         if (edits.Count > Side*Side) return false;
         foreach (var (index, height) in edits)
-            if (index < 0 || index >= Side*Side || !ValidHeight(height)) return false;
+            if (index < 0 || index >= Side*Side || !ValidHeight(height,false)) return false;
         return true;
     }
 

@@ -30,6 +30,7 @@ On pull requests, the **wiki-review** artifact compares the base and proposed bu
 | Creature and guide scenes | [STUDIES in the builder](__main__.py) selects named frames from the game's `--shoot` studies on each build. Add new scenes there. The contact sheets in `docs/` are historical references. |
 | Home cover and menu | The wiki renders the cover with the menu camera. The game still ships a static `Game/UI/Glade.jpg`. Follow the [cover instructions](../docs/ART-DIRECTION.md#review-in-the-game) to refresh that file and compare the exported menu with the homepage. |
 | First steps | The builder runs `--verify --continents-only` on seed 11209 and uses the new `Tide.png` as `CoastalStart.png`. Check the shoreline, plants and animals in the foreground and distance. |
+| Mountains | `static/Mountains.jpg` is a kept picture from the game on seed 417, at 1024 × 576 like the other guide scenes. The builder does not renew it. Replace it by hand when the mountains look different. |
 | Item and building icons | Check the SVGs in `Game/UI/Items` and `Game/UI/Build` against their models, recipe rows and search results. |
 
 ## Publishing

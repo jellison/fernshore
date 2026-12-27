@@ -35,6 +35,8 @@ internal sealed partial class LiveLens : Camera3D
         lastEye=snap?eye:nextEye;
         lastArm=snap || arm.LengthSquared()<nextArm.LengthSquared()?arm:nextArm;
         lastFov=snap?query.Fov:nextFov;
+        Far=query.Far;
+        Environment=query.Environment;
         nextEye=eye;
         nextArm=arm;
         nextFov=query.Fov;

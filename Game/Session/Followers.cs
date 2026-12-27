@@ -27,7 +27,7 @@ public partial class Expedition {
             Straight(); Recheck=0; Settled=false; Retry=0;
         }
         public void Straight(){
-            Corners.Clear(); Failed=false; Round=false; Forget();
+            Corners.Clear(); Failed=false; Round=false; Reason=null; Forget();
         }
         public void Forget(){
             if(Quest!=null)Quest.Dropped=true;
@@ -109,8 +109,10 @@ public partial class Expedition {
             }
             group.Members.Add(f);
             if(f.Layout!=Stock.LayoutVersion || f.Ground!=Land.GroundVersion){
+                // What it says stands until it has looked again, or the message would
+                // flicker while somebody builds or uses the hoe.
                 f.Replan();f.Layout=Stock.LayoutVersion;f.Ground=Land.GroundVersion;
-                f.Gate=null;f.Problem=null;f.Stall=0;
+                f.Gate=null;f.Stall=0;
             }
             FindCrossing(f,owner);
         }
@@ -259,7 +261,7 @@ public partial class Expedition {
             f.Wanted=0;f.Skirt=false;return Vector2.Zero;
         }
         // Take a long way round at a run, but slow down for its bends.
-        float speed=direct?(dist-stop)*(id==DinoId?2f:2.2f):Min(f.Round?cap:4.6f,Sqrt(29*dist));
+        float speed=direct?(dist-stop)*(id==DinoId?2f:2.2f):Min(f.Round?cap:Trot,Sqrt(29*dist));
         if(obstacle!=null && direct && dist<.5f)f.Problem=obstacle;
         f.Wanted=Math.Clamp(speed,0,cap);
         return diff.Normalized()*f.Wanted;

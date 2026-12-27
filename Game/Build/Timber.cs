@@ -32,9 +32,11 @@ public static class Timber
         return Instance(hut,"GabledShelter",preview);
     }
 
+    // Beyond this a part is a few pixels, and a large base would cost as much as the woods.
+    const float Seen=400;
     internal static Node3D Instance(ArrayMesh mesh,string name,Color? preview)
     {
-        var model = new MeshInstance3D { Mesh = mesh, Name = name };
+        var model = new MeshInstance3D { Mesh = mesh, Name = name, VisibilityRangeEnd = Seen, VisibilityRangeEndMargin = 8 };
         if (preview is Color tint)
         {
             if (!Ghosts.TryGetValue(tint, out var material))

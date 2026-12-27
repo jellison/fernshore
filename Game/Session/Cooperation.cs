@@ -88,12 +88,13 @@ public partial class Expedition
         if(peerUsers.Count==0)return;
         var shared=CaptureFrame(viewer:me);
         foreach(var (peer,id) in peerUsers){
+            if(loading.ContainsKey(peer) && link.Behind(peer))continue;
             var viewer=players[id];
             Send(peer,new Packet("frame",Frame:shared with {Herd=RecordHerd(viewer),Danger=Danger.With(RecordHunters(viewer))}));
         }
     }
     void Leave(int peer){
-        peerActions.Remove(peer);
+        peerActions.Remove(peer);arriving.RemoveAll(a=>a.Peer==peer);loading.Remove(peer);
         if(!peerUsers.Remove(peer,out var id)||!players.TryGetValue(id,out var person))return;
         if(Riding(person)){
             if(Seat(person,false)!=null){ReleaseSeat(person);EnsureSpace(person);Seating();}
@@ -119,15 +120,18 @@ public partial class Expedition
             if(players.Count>=10 || (!sleeping.ContainsKey(id)&&sleeping.Count+players.Count>=256)){
                 Reject(peer,"Coast is full");return;
             }
+            if(!Arrive(peer,p,sleeping.TryGetValue(id,out var before)?Flat(before.Pos.Vec()):Land.Landing))return;
             var visitor=MakeVisitor(id);
             // Wake the wildlife around the arrival before describing it.
             UpdateWildlife(true);
             peerUsers[peer]=id;peerActions[peer]=new();
             Send(peer,new Packet("welcome",Player:id,Seq:LastSeq(id),State:Snapshot(viewer:visitor)));
+            loading[peer]=Time.GetTicksMsec()+LoadTime;
             Tell("A traveler joined");
             GD.Print($"JOINED {id} active={players.Count}");
             return;
         }
+        loading.Remove(peer);
         var u=players[id];
         if(p.Type=="input"&&p.Input is {} i) {
             if(!float.IsFinite(i.X)||!float.IsFinite(i.Z)||!float.IsFinite(i.Angle)||!float.IsFinite(i.Pitch)
@@ -149,10 +153,12 @@ public partial class Expedition
             link.Drop(0);return;
         }
         if(Connecting){
+            if(p.Type=="wait")return;
             if(p.Type!="welcome"||!RecordFormat.Valid(p.State)||(!p.State.Camp.Survival&&!starterFixture)||!RecordFormat.IsId(p.Player)||
                !p.State.Frame.Users.Any(a=>a.Id==p.Player)||p.Seq<0)throw new InvalidDataException();
             IsGuest=true;Connecting=false;
             Rebuild(p.State);
+            AwaitLands(p.State.Frame,p.Player);
             RestoreLand(p.State);
             PlayerId=p.Player;localSeq=p.Seq;
             me=new Member(PlayerId,Walker,traveler);
@@ -163,6 +169,7 @@ public partial class Expedition
             SetView(false);UpdateObjective();AtTitle=false;ResumeSession();
             NetStatus="Connected to "+HostAddress;Tell("Joined "+DisplayName);
             GD.Print($"JOIN world={WorldId} player={PlayerId} rev={Revision}");
+            link.Keep(0);
             return;
         }
         switch(p.Type){
@@ -181,7 +188,7 @@ public partial class Expedition
                 if(change.Revision!=Revision+1)throw new InvalidDataException("Out-of-sequence edit");
                 if(change.Field!=null && CoastKit.ValidField(change.Field,Land.Continental)) ReceiveField(change.Field);
                 else if(change.Camp!=null && change.Camp.Survival==Survival && change.Camp.StackId==Stock.StackId)RestoreCamp(change.Camp);
-                else if(change.Brush is {} b && Land.OnMap(b.X,b.Z)&&b.Height is >=.5f and <=64)ShapeLand(b);
+                else if(change.Brush is {} b && Land.OnMap(b.X,b.Z)&&b.Height>=.5f&&b.Height<=Coast.Ceiling(Land.Continental))ReceiveStroke(b);
                 else throw new InvalidDataException();
                 Revision=change.Revision;
                 break;
@@ -190,6 +197,7 @@ public partial class Expedition
         }
     }
     void PollNetwork(){
+        KeepLoading();
         link?.Poll(
             peer=>{if(Connecting)Send(0,new Packet("hello",Profile:profile,Seq:RecordFormat.Version));},
             (peer,text)=>{
@@ -205,6 +213,7 @@ public partial class Expedition
                 if(Hosting)Leave(peer);
                 else EndVisit(endReason??reason);
             });
+        if(Hosting)LetIn();
     }
     void ReceiveFrame(SceneFrame f,bool first){
         if(!RecordFormat.Valid(f,Land.Continental,Survival)||f.Users.Length>10||f.Dino?.Id!=DinoId||!f.Users.Any(u=>u.Id==PlayerId))

@@ -181,7 +181,7 @@ public partial class Expedition {
         for(int z=0;z<900;z++)
         for(int x=0;x<1200;x++){
             int dx=x-600,dz=z-450;
-            float h=Land.Height(Land.Landing.X+dx*12,Land.Landing.Y+dz*12);
+            float h=Land.DistantHeight((int)Land.Landing.X+dx*12,(int)Land.Landing.Y+dz*12);
             var color=h<=0?shoal.Lerp(deep,-h/9):h<1.2f?new Color("e3d9b1"):green.Lerp(ridge,h/28);
             map.SetPixel(x,z,(dx*dx+dz*dz) switch {<20=>new Color("ffce50"),<40=>new Color("142129"),_=>color});
         }

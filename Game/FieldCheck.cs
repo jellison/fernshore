@@ -25,10 +25,15 @@ public partial class FieldCheck : Node
                 else if(OS.GetCmdlineUserArgs().Contains("--flight-only"))checkedCount+=await Game.CheckFlight();
                 else if(OS.GetCmdlineUserArgs().Contains("--catalog-only"))checkedCount+=Game.CatalogTests();
                 else if(OS.GetCmdlineUserArgs().Contains("--continents-only"))checkedCount+=await Game.CheckContinents();
+                else if(OS.GetCmdlineUserArgs().Contains("--biomes-only"))checkedCount+=await Game.CheckBiomes();
                 else if(OS.GetCmdlineUserArgs().Contains("--terrain-only"))checkedCount+=await Game.CheckTerrain();
+                else if(OS.GetCmdlineUserArgs().Contains("--lands-only"))checkedCount+=await Game.CheckLands();
+                else if(OS.GetCmdlineUserArgs().Contains("--ramps-only"))checkedCount+=Game.CheckRamps();
                 else if(OS.GetCmdlineUserArgs().Contains("--faces-only"))checkedCount+=await Game.CheckFaces();
                 else if(OS.GetCmdlineUserArgs().Contains("--pinch-only"))checkedCount+=await Game.CheckPinches();
                 else if(OS.GetCmdlineUserArgs().Contains("--rocks-only"))checkedCount+=await Game.CheckRocks();
+                else if(OS.GetCmdlineUserArgs().Contains("--trees-only"))checkedCount+=await Game.CheckTrees();
+                else if(OS.GetCmdlineUserArgs().Contains("--far-only"))checkedCount+=await Game.CheckFar();
                 else if(OS.GetCmdlineUserArgs().Contains("--wild-only")){await Worlds();}
                 else if(OS.GetCmdlineUserArgs().Contains("--trail-only")){
                     await Trail();
@@ -46,6 +51,8 @@ public partial class FieldCheck : Node
                 }else if(OS.GetCmdlineUserArgs().Contains("--chests-only")){
                     checkedCount+=await Game.CheckChests();
                 }else await Verify();
+                // Nothing any of this did may have stopped the game to wait for a land.
+                Check(Coast.Waits==0,$"No query had to wait for a land that was not ready. {Coast.Waits} did");
                 GD.Print($"PASS  Fernshore {Expedition.GameVersion}: {checkedCount} checks");
             }
             else
@@ -195,15 +202,22 @@ public partial class FieldCheck : Node
         checkedCount+=await Game.CheckWilderness(OS.GetCmdlineUserArgs().Contains("--many-worlds")?42:6);
         checkedCount+=Game.CatalogTests();
         checkedCount+=await Game.CheckContinents();
-        // Most of the time goes into walking and hunting around faces. A sample is
-        // enough here. The release build and the commands of their own do it all.
+        // Most of the time goes into walking and hunting around faces, and into planning
+        // lands. A sample is enough here. The release build and the commands of their own
+        // do it all.
         bool sample=!OS.GetCmdlineUserArgs().Contains("--many-worlds");
+        checkedCount+=await Game.CheckBiomes(sample);
+        checkedCount+=await Game.CheckLands();
+        checkedCount+=Game.CheckRamps(sample);
         checkedCount+=await Game.CheckTerrain(sample);
         checkedCount+=await Game.CheckFaces(sample);
         checkedCount+=await Game.CheckPinches();
         checkedCount+=await Game.CheckRocks();
-        checkedCount+=await Game.CheckPopulation();
+        checkedCount+=await Game.CheckTrees(sample);
+        checkedCount+=await Game.CheckPopulation(sample);
+        // The flight looks for a land that nobody has planned yet, so it comes first.
         checkedCount+=await Game.CheckFlight();
+        checkedCount+=await Game.CheckFar(sample);
     }
     async Task Trail(){
         checkedCount+=await Game.CheckTrailTransfer();

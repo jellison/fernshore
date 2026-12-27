@@ -73,7 +73,7 @@ public partial class Expedition {
         if(path.Count==0){
             if(f.Quest is {Done:false}){f.Waiting=true;return true;}
             if(!update && f.Quest==null && (!turning || ClearStride(pos,goal,avoid)))return true;
-            f.Failed=f.Round=false;f.Reason=null;
+            f.Failed=f.Round=false;
             // Neighbours move and a gate has a queue, so search those locally.
             // A full search that finds nothing is dear, so leave some time
             // before the next one when it is only neighbours in the way.
@@ -92,8 +92,11 @@ public partial class Expedition {
                     if(path.Count==0)f.Retry=Seconds+(found.Sealed?.5:3);
                 }
             }
+            // The answer of the last search stands until the next one, so that an
+            // animal with no way keeps saying the same thing.
+            if(path.Count>0)f.Reason=null;
             // The leader's own steps still lead there, however far that is.
-            if(path.Count==0 && f.Gate==null)Retrace(f,leader,avoid);
+            else if(f.Gate==null)Retrace(f,leader,avoid);
             if(path.Count==0){
                 // A player can stand closer to a wall than an animal. If we
                 // can approach on this side, stop in reach instead of pacing.

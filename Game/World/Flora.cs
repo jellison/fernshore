@@ -21,6 +21,7 @@ public partial class Flora : Node3D
         public Transform3D Display=>Covers==0?Pose:new Transform3D(Basis.Identity,new Vector3(Pose.Origin.X,-23,Pose.Origin.Z));
     }
     private readonly record struct Obstacle(float X, float Z, float Radius,int Tree);
+    // By number. On a continent that is the spot in the tile, and an empty one has no batch.
     readonly List<(Batch Batch,int Slot)> trunks=new();
     readonly HashSet<int> felled=new();
     internal Mesh TimberMesh(int variant)=>_library[(Form)(variant%5)];
@@ -32,8 +33,12 @@ public partial class Flora : Node3D
     }
     internal void SetFelled(long key,bool down,bool animate){
         CutVersion++;
+        if(_sections!=null && (down?Down.Add(key):Down.Remove(key)))Felled?.Invoke(key,down);
         TreeOwner(key,out int id)?.SetLocalFelled(id,down,animate);
     }
+    // Every tree of a continent that has been felled, also where nothing is loaded.
+    internal readonly HashSet<long> Down=new();
+    internal event Action<long,bool> Felled;
     // Counts every change to the standing trunks.
     internal int CutVersion {get;private set;}
     void SetLocalFelled(int id,bool down,bool animate){
@@ -61,6 +66,7 @@ public partial class Flora : Node3D
     {
         public readonly List<Plant> Items = new();
         public MultiMesh Buffer;
+        public MultiMeshInstance3D Draw;
     }
 
     private readonly Dictionary<(Form, int, int), Batch> _batches = new();
@@ -95,7 +101,7 @@ public partial class Flora : Node3D
         for(int x=(int)Floor((pos.X-reach)/Cell);x<=(int)Floor((pos.X+reach)/Cell);x++)
         for(int z=(int)Floor((pos.Z-reach)/Cell);z<=(int)Floor((pos.Z+reach)/Cell);z++){
             var key=new Vector2I(x,z);
-            if(_sections.TryGetValue(key,out var section))section.FindTrees(pos,reach,TreeBase(key),result);
+            if(_sections.TryGetValue(key,out var section))section.FindTrees(pos,reach,TreeId(key,0),result);
         }
     }
 
@@ -296,7 +302,7 @@ public partial class Flora : Node3D
                 mesh.SetInstanceTransform(i, batch.Items[i].Pose);
             batch.Buffer = mesh;
             bool detail = form >= Form.Driftwood;
-            AddChild(new MultiMeshInstance3D
+            AddChild(batch.Draw = new MultiMeshInstance3D
             {
                 Multimesh = mesh,
                 Name = $"{form}_{entry.Key.Item2}_{entry.Key.Item3}",
@@ -352,18 +358,20 @@ public partial class Flora : Node3D
             rotation = new Basis(new Quaternion(Up, normal)) * rotation;
         }
         var pose = new Transform3D(rotation.Scaled(Vector3.One * size), point);
-        if (radius > 0)Index(new Obstacle(x, z, size * radius,form<Form.Boulder?trunks.Count:-1));
-        Stand(form, pose, radius * size, height * size);
+        int tree=form<Form.Boulder?trunks.Count:-1;
+        if(tree>=0)trunks.Add(default);
+        if (radius > 0)Index(new Obstacle(x, z, size * radius,tree));
+        Stand(form, pose, radius * size, height * size, tree);
     }
 
-    private void Stand(Form form, Transform3D pose, float radius = 0, float height = 0)
+    private void Stand(Form form, Transform3D pose, float radius = 0, float height = 0, int tree = -1)
     {
         float x = pose.Origin.X, z = pose.Origin.Z;
         int cx = (int)Floor(x / Cell), cz = (int)Floor(z / Cell);
         var key = (form, cx, cz);
         if (!_batches.TryGetValue(key, out Batch batch))
             _batches.Add(key, batch = new Batch());
-        if(form<Form.Boulder)trunks.Add((batch,batch.Items.Count));
+        if(tree>=0)trunks[tree]=(batch,batch.Items.Count);
         if (radius > 0) _bodies.Add((batch,batch.Items.Count,radius,height));
         batch.Items.Add(new Plant(pose, null));
     }

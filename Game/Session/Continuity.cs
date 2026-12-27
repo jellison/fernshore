@@ -93,7 +93,7 @@ public partial class Expedition
             if(!Hosting&&Dedicated) RequestExit(3);
         } else if(Option("--join") is string target)JoinHost(target);
         if(Option("--probe") is string probe && loopback && Option("--save-dir")!=null){
-            if(probe.StartsWith("survival-"))SurvivalProbe(probe);else if(probe.StartsWith("risk-"))ExpeditionProbe(probe);else if(probe.StartsWith("field-"))ProbeField(probe);else ProbeSession(probe);
+            if(probe.StartsWith("survival-"))SurvivalProbe(probe);else if(probe.StartsWith("risk-"))ExpeditionProbe(probe);else if(probe.StartsWith("field-"))ProbeField(probe);else if(probe.StartsWith("summit-"))ProbeSummit(probe);else ProbeSession(probe);
         }
     }
     void SaveError(Exception ex,bool protect=false) {
@@ -151,6 +151,7 @@ public partial class Expedition
     }
     void LoadDisk(DiskWorld source){
         var state=source.State;
+        AwaitLands(state.Frame,UserKey(profile));
         RestoreLand(state);
         PlayerId=UserKey(profile);players.Clear();
         me=new Member(PlayerId,Walker,traveler);
@@ -185,7 +186,7 @@ public partial class Expedition
     }
     CoastState Snapshot(bool disk=false,Member viewer=null)=>new(RecordFormat.Version,WorldId,Seed,Revision,Stock.Capture(),
         Land.CaptureEdits(),CaptureFrame(disk,viewer),field,WorldName,
-        disk&&Land.Continental?regions.Values.ToArray():null);
+        disk&&Land.Continental?regions.Values.ToArray():null,Land.Weights);
     DiskWorld DiskImage()=>new(Snapshot(true),history.Values.SelectMany(l=>l).ToArray(),DateTime.UtcNow);
     bool SaveWorld(bool reset=false){
         if(IsTesting||Training||AtTitle)return true;

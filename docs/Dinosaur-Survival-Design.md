@@ -1,6 +1,6 @@
 # Dinosaur survival • Game design and Codex handoff
 
-**Untitled project** · Design record 0.41 · December 23, 2026 · Single-player and cooperative PvE · 1–10 players
+**Untitled project** · Design record 0.42 · December 27, 2026 · Single-player and cooperative PvE · 1–10 players
 
 You can see the mountain from your first camp. Reaching it is one problem. Getting a heavy mining dinosaur there alive, keeping it safe, and bringing the ore home are three more. By the time you solve them, you may have built a road, a fortified quarry and a ship. The next time you see that mountain, you know what it cost to make it yours.
 
@@ -159,12 +159,15 @@ Work down this list one topic at a time. Record the outcome in the relevant syst
 
 **Proposed.** Interpolate the weights over distance. Select geographically coherent regions, then shape boundaries around elevation, water and adjoining terrain. Measure actual land coverage across many seeds. Large mountain regions and tiny meadows can distort the distribution even if the selection weights are correct. Preserve surprises in individual worlds.
 
-**Open.** Decide how biomes share terrain and paths when the second biome is chosen, before building it. `Relief.cs` shapes one woodland with fixed level heights, spacing and slopes. Every level must stay reachable across a biome border as well.
+**Agreed.** Mountains are the second biome, beside woodland. Each covers about half of the land over many continents, whatever the distance from the start. The table above stays the long-term idea. A new world starts in woodland. Mountains rise in cliffs with ramps along the faces, up to an open green with room for a base. The tops lie at 100 m or more, some above 400 m. No animals spawn there yet.
 
-- **Biomes.** The likely answer is one path network for the whole continent, with each biome setting only its heights, steepness, roughness, rocks and plants.
+- **Biomes.** One plan of ramps covers the whole continent. A biome sets only its heights, rocks, plants and colors, so every ledge of 400 m² or more stays reachable across a border.
+- **Existing worlds.** Each world keeps the shares it was made with. Continents from before the mountains are retired. They stay listed and on disk but do not open. Classic coasts still open.
+
+**Open.** Two questions remain for later biomes.
+
 - **Points of interest.** Each one needs a way to reserve level ground with a path to it. Only the landing does this today.
 - **Animals.** `Footing.cs` reads finished ground, so it carries over. It handles animals up to about 3 m wide, one climbing limit for all of them and one ground height at each point. Caves, bridges and upper floors would need more.
-- **Existing worlds.** Land is rebuilt from the seed, so a new biome changes it in every world. Decide whether to retire older worlds or keep earlier terrain versions.
 
 **Proposed.** Give large landmasses substantial interiors. Mix them with islands, broad channels, navigable rivers, lakes, mountain passes and sheltered bays. Let boats bypass a dangerous shoreline while leaving meaningful inland journeys. A river landing at the foot of a range can become a transfer point between vessels and pack animals.
 
@@ -289,7 +292,7 @@ Keep the initial refuge small enough that scouting still matters. A new player c
 
 **Agreed.** Each species spawns in suitable habitat. Wild populations replenish when their numbers run low. Players can deliberately hunt undesirable individuals to create opportunities for better rolls. A tame leaves the wild population. Travel and time alone never replace a healthy population simply because its stats disappoint the player.
 
-**Agreed.** Divide each continent into 512 m regions. The seed makes each one quiet, normal or busy, with a capacity of 30, 60 or 90 wild animals. All species share that count. Refilling starts when a region falls below 20, 40 or 60 and continues to capacity. A coastal region holds a share that matches its land.
+**Agreed.** Divide each continent into 512 m regions. The seed makes each one quiet, normal or busy, with a capacity of 30, 60 or 90 wild animals. All species share that count. Refilling starts when a region falls below 20, 40 or 60 and continues to capacity. A region that is partly sea or mountain holds a share that matches its woodland.
 
 1. Count every wild individual that spawned in the region, wherever it is now and whether or not it is being simulated. Taming removes it from the count.
 2. While a region is refilling, run one spawn loop per minute of play. Go through the species that can live in that biome in random order. Roll each one's own chance until one hits and spawns, or until all have missed. The chances do not need to add up to 100%. A loop with no spawn is normal and the next one tries again.
@@ -301,6 +304,7 @@ Keep the initial refuge small enough that scouting still matters. A new player c
 | --- | --- | --- | --- |
 | Woodland | Parasaur | 4% | 3–5 |
 | Woodland | Utahraptor | 2% | 1 |
+| Mountains | None yet | | |
 
 There are no caps per species. If the rolls fill a region with raptors, that is what lives there.
 
@@ -1522,5 +1526,6 @@ Later decisions take precedence over earlier examples. These entries prevent an 
 | 0.39 | December 18, 2026 | Accepted the two-species coastal expedition. Marked R4 agreed, separated later species and transport work, and added E01–E06. | Codex handoff · P0 |
 | 0.40 | December 23, 2026 | Agreed on 512 m spawn regions, a shared capacity, independent spawn chances once per minute and no species caps. Recorded the first woodland table. | Wild deaths and departures |
 | 0.41 | December 23, 2026 | Raised region capacity from 5, 10 or 15 animals to 30, 60 or 90 after a playtest. Kept the chances, the group sizes and the two-thirds threshold. | Hunter frequency and refill time |
+| 0.42 | December 27, 2026 | Added mountains as the second biome at about half of the land, with one plan of ramps for the whole continent and no animals yet. Retired older continents. | Animals for the mountains |
 
 **Editing convention.** Retain stable section numbers and test IDs. When an answer changes the design, update the affected chapter and any examples or tests it supersedes. Record the reason here. Check the topic in section 00 only when its stated decision is clear. Carry unresolved questions forward explicitly.

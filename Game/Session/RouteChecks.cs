@@ -45,6 +45,39 @@ public partial class Expedition {
         if(error!=null)throw new InvalidOperationException(error);
         PlaceTestAnimal(herd[0],new(-4,10.8f));
     }
+    // A tame at the foot of a face, its leader on the rim, and no way between
+    // them that an animal would look for. The last spot is back on its level.
+    (Vector2 Foot,Vector2 Rim,Vector2 Back) StageCliff(int seed){
+        if(!IsTesting)throw new InvalidOperationException();
+        const int tiles=18;
+        // Woodland alone has such a face near the start, whatever the mountains are like.
+        Rebuild(seed,true,"Ledger",weights:Mix(1,0));SetPause(false);
+        ClearPopulation();
+        foreach(var b in herd.ToArray())RemoveBeast(b);
+        foreach(var s in hunters.ToArray())RemoveHunter(s);
+        for(int z=-12;z<=12;z++)for(int x=-12;x<=12;x++)regions[new(x,z)]=new RegionState{At=new(x,z)};
+        var center=Coast.TileAt(Land.Landing-Land.Seaward*(tiles*Coast.Tile*.5f-24));
+        var map=new WalkMap(Land,Trees,seed,center-Vector2I.One*(tiles/2),tiles,DinoRadius);
+        map.LargestCutOff(Land.Landing,out _,out _);
+        bool Stands(Vector2 p)=>map.Piece[map.Near(p)]==1;
+        var rng=new Random(4021);
+        for(int tries=0;tries<60000;tries++){
+            // Stay off the edge of the map, where a way could lead outside it.
+            var p=map.Corner+Vector2.One*90+new Vector2(rng.NextSingle(),rng.NextSingle())*(tiles*Coast.Tile-180);
+            if(!Land.GroundAt(p.X,p.Y).OnFace(p.X,p.Y))continue;
+            var up=Land.GroundAt(p.X,p.Y).Rise(p).Normalized();
+            Vector2 foot=p-up*4,rim=p+up*4,back=foot-up*9;
+            if(up==default || !Stands(foot) || !Stands(rim) || !Stands(back))continue;
+            if(Land.Height(rim.X,rim.Y)-Land.Height(foot.X,foot.Y)<4 || map.Route(foot,back,15)==null || map.Route(foot,rim,LongestWay+5)!=null)continue;
+            Walker.Position=Surface(rim,.04f);Walker.Velocity=Vector3.Zero;
+            StreamWorld(true);
+            AddBeast(NewGrazer(foot,0,Face(up),rng));
+            FinishTame(herd[0],"Contented");
+            herd[0].State.Leader=PlayerId;herd[0].State.Mood="follow";
+            return (foot,rim,back);
+        }
+        throw new InvalidOperationException("No face without a way round on "+seed);
+    }
     public async Task<int> CheckRoutes(){
         int n=0;
         void Check(bool ok,string label){
@@ -129,6 +162,40 @@ public partial class Expedition {
             if(Math.Abs(pos.Y+1)<.12f && Math.Abs(pos.X-6)<.78f)viaAlternate=true;
         }
         Check(viaAlternate && herd[0].Pos.Y< -4 && BlockedId==null,"An adjacent open livestock gate is preferred to a closed entrance");
+
+        var (foot,rim,back)=StageCliff(417);
+        var left=herd[0];
+        await Step(300);
+        // The leader paces along the rim for the second half of the time.
+        var along=(rim-foot).Normalized().Orthogonal();
+        var spot=left.Pos;
+        string said=FollowProblem(left.State.Id);
+        int changes=0;
+        float strayed=0;
+        for(int t=0;t<60*80;t++){
+            if(t>=60*40 && t%60==0){
+                var stand=rim+along*(t/60%3-1)*1.6f;
+                if(ClearFootprint(stand,null,PlayerRadius))Walker.Position=Surface(stand,.04f);
+            }
+            await Step();
+            string now=FollowProblem(left.State.Id);
+            if(now!=said)changes++;
+            said=now;
+            strayed=Math.Max(strayed,left.Pos.DistanceTo(spot));
+        }
+        Check(said=="No way round nearby" && changes==0 && strayed<.1f && left.State.Leader==PlayerId,
+            $"A tame below a cliff waits for 80 s with one message. It changed {changes} times, and the tame moved {strayed:0.0} m");
+        // Whoever builds up there changes the ground several times a second.
+        changes=0;
+        for(int t=0;t<600;t++){
+            if(t%9==0)ShapeLand(new(rim.X,rim.Y,Land.Height(rim.X,rim.Y)));
+            await Step();
+            if(FollowProblem(left.State.Id)!=said)changes++;
+        }
+        Check(changes==0,$"The message stays while the player works with the hoe up there. It was gone or different for {changes} of 600 ticks");
+        Walker.Position=Surface(back,.04f);
+        for(int t=0;t<60*20 && left.Pos.DistanceTo(back)>4;t++)await Step();
+        Check(left.Pos.DistanceTo(back)<=4 && BlockedId==null,"It follows again when the player comes back down");
         return n;
     }
 }

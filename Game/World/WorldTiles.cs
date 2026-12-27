@@ -14,6 +14,8 @@ public partial class Coast
         public bool Visible;
         public MeshInstance3D Draw;
         public CollisionShape3D Floor;
+        // Where it ends on each side, for the distance to join on. See FarEdge.cs.
+        public Rim[] Rims;
         private MeshInstance3D _water;
         private ImageTexture _depth;
 
@@ -63,14 +65,17 @@ public partial class Coast
         readonly byte[] _marks;
         // How firmly grass holds on faces, for each corner of the tile. Above a half
         // the face is a steep bank instead of stone. Only drawn tiles have it.
+        // The other half says how much the place is mountain.
         public Vector2[] Turf;
+        // On a mountain, how bare the ground is and how much rubble lies on it.
+        public Vector2[] Rough;
         // The unedited surface, until the tile is built.
         public Surface Ready;
 
         public Survey(Coast land)=>_land=land;
         public Survey(Coast land,Vector2I key)
         {
-            _land=land;
+            _land=land;_key=key;
             _heights=new float[Row*Row];
             _marks=new byte[Row*Row];
             _left=key.X*Tile-Margin;_top=key.Y*Tile-Margin;
@@ -106,7 +111,6 @@ public partial class Coast
             float u=x-i,v=z-j,a=this[i,j];
             return u==0 && v==0?a:Across(a,this[i+1,j],this[i,j+1],this[i+1,j+1],u,v);
         }
-        public bool Clear(float x,float z)=>_land.Clear(x,z);
 
         // Long stretches with broad edges. The steepest ground within a few metres
         // decides, so that a bank is grassy from its foot to its rim.
@@ -114,11 +118,12 @@ public partial class Coast
         {
             Turf=new Vector2[(Tile+1)*(Tile+1)];
             int left=_left+Margin,top=_top+Margin;
+            Roughen(left,top);
             for(int j=0,n=0;j<=Tile;j++)
             for(int i=0;i<=Tile;i++,n++)
             {
                 int x=left+i,z=top+j;
-                float hold=1.1f*_land.Noise(x*.03f+31,z*.03f-17)+.14f*_land.Noise(x*.13f-9,z*.13f+23)-.08f;
+                float hold=_land.Hold(x,z);
                 if(hold<-.45f)continue;
                 float steep=0;
                 for(int b=-3;b<=3;b++)
@@ -129,7 +134,7 @@ public partial class Coast
                     float dx=(this[x+a+1,z+b]-this[x+a-1,z+b])*.5f,dz=(this[x+a,z+b+1]-this[x+a,z+b-1])*.5f;
                     steep=MathF.Max(steep,MathF.Sqrt(dx*dx+dz*dz)-.12f*far);
                 }
-                Turf[n].X=Math.Clamp(.5f+hold-.6f*MathF.Max(0,steep-1),0,1);
+                Turf[n].X=TurfOn(hold,steep);
             }
         }
         public float TurfAt(float x,float z)
@@ -143,7 +148,7 @@ public partial class Coast
         /// <summary>Whether ground too steep to climb lies within this distance.</summary>
         public bool NearFace(float x,float z,float reach)
         {
-            if(_heights==null && reach<3)return NearFaceAfar(x,z,reach);
+            if(_heights==null && reach<8)return !(_key!=null && FarFromFaces(x,z,reach)) && NearFaceAfar(x,z,reach);
             for(int j=Mathf.FloorToInt(z-reach);j<=Mathf.FloorToInt(z+reach);j++)
             for(int i=Mathf.FloorToInt(x-reach);i<=Mathf.FloorToInt(x+reach);i++)
             {
@@ -172,14 +177,15 @@ public partial class Coast
             return false;
         }
         /// <summary>Whether a way between two levels passes within this distance.</summary>
+        // Measured from its middle. The marks of whole metres would let a thin trunk through.
         public bool NearPath(float x,float z,float reach)
         {
-            for(int j=Mathf.CeilToInt(z-reach);j<=Mathf.FloorToInt(z+reach);j++)
-            for(int i=Mathf.CeilToInt(x-reach);i<=Mathf.FloorToInt(x+reach);i++)
-            {
-                float dx=x-i,dz=z-j;
-                if(dx*dx+dz*dz<=reach*reach && IsPath(i,j))return true;
-            }
+            int i=Mathf.FloorToInt(x),j=Mathf.FloorToInt(z);
+            if(_land.CoastalField(i,j,out var land)<=Shore)return false;
+            var p=new Vector2(x,z);
+            reach+=ShelfCore;
+            foreach(ref readonly var piece in _land.LandformOf(land).ShelvesAt(i,j))
+                if(piece.Middle(p).DistanceSquaredTo(p)<reach*reach)return true;
             return false;
         }
     }
@@ -207,19 +213,19 @@ public partial class Coast
         if(stale!=null)foreach(var key in stale)_surveys.Remove(key);
         foreach(var key in keys)
             if(!_chunks.ContainsKey(key) && !_surveys.ContainsKey(key))
-                _surveys.Add(key,Task.Run(()=>Prepare(key,draw)));
+                _surveys.Add(key,Crew.Near.Run(()=>Prepare(key,draw)));
     }
 
     private Survey Prepare(Vector2I key,bool draw)
     {
         var survey=new Survey(this,key);
-        survey.Ready=Shape(key.X*Tile,key.Y*Tile,draw,true,(x,z)=>survey[x,z]);
+        survey.Ready=Shape(key.X*Tile,key.Y*Tile,draw,survey,(x,z)=>survey[x,z]);
         if(draw)survey.GrowTurf();
         return survey;
     }
     // Work that needs the ground of a tile foreseen earlier.
     internal Task<T> After<T>(Vector2I key,Func<Survey,T> work)=>
-        _surveys[key].ContinueWith(done=>work(done.GetAwaiter().GetResult()),TaskScheduler.Default);
+        _surveys[key].ContinueWith(done=>work(done.GetAwaiter().GetResult()),Crew.Near);
 
     internal bool LoadTile(Vector2I key,bool draw)
     {
@@ -228,16 +234,20 @@ public partial class Coast
         _chunks.Add(key,new Chunk{Visible=draw,Natural=natural});
         BuildTile(key.X,key.Y);
         natural.Ready=null;
+        Far?.TileChanged(key);
         return true;
     }
 
     internal void UnloadTile(Vector2I key)
     {
-        var node=_chunks[key].Draw;
+        var (node,floor)=(_chunks[key].Draw,_chunks[key].Floor);
         _chunks.Remove(key);
+        // See Flora.Unload.
+        node.Mesh?.Dispose();floor.Shape?.Dispose();
         if(_recentKey==key)_recent=null;
         RemoveChild(node);
         node.QueueFree();
+        Far?.TileChanged(key);
     }
 
     private Survey SurveyAt(int x,int z)
@@ -352,9 +362,10 @@ public partial class Coast
             if(d>=radius)continue;
             float h=Mix(target,Vertex(x,z),Ease(radius*.65f,radius,d));
             long key=SampleKey(x,z);
-            if(h==Vertex(x,z,true))_edits.Remove(key);
-            else _edits[key]=h;
+            if(h==Vertex(x,z,true)){_edits.Remove(key);_reshaped.TryRemove(key,out _);}
+            else _edits[key]=_reshaped[key]=h;
         }
+        Far?.GroundChanged(new(left,top),new(right,bottom));
         // Include both owners of a seam and the one-vertex normal apron.
         var min=SampleTile(left-2,top-2);
         var max=SampleTile(right+1,bottom+1);
@@ -367,7 +378,9 @@ public partial class Coast
     {
         if(_edits.Count==0 && edits.Count==0)return;
         _edits.Clear();
-        foreach(var pair in edits)_edits.Add(pair.Key,pair.Value);
+        _reshaped.Clear();
+        foreach(var pair in edits)_edits[pair.Key]=_reshaped[pair.Key]=pair.Value;
+        Far?.GroundChanged();
         foreach(var key in Loaded)BuildTile(key.X,key.Y);
     }
 }

@@ -253,7 +253,7 @@ public partial class WorldMenu : Control {
     }
     void NewPage(){
         Heading("New world");
-        Label("Woodland continents    /    Survival",0,178,20,sage);
+        Label("Continents    /    Survival",0,178,20,sage);
         Label("World name",0,255,18,paper,bold); Edit(NameEntry,270,470);
         Label("Seed",0,371,18,paper,bold);Edit(SeedEntry,386,323);
         Button("random","Random",386,()=>{SeedEntry.Text=Expedition.RollSeed().ToString();Feedback(null);},width:135,left:335,small:true);

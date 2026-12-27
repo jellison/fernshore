@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 
 /// <summary>
 /// A 1 m heightfield. The collision triangles, sampling and rendered surface share
@@ -101,12 +102,18 @@ public partial class Coast : Node3D
     // valley only frames art studies. Neither one is offered to players.
     public enum Layout { Trail, Valley, Continent }
 
-    public void Generate(int seed, Layout layout=Layout.Trail)
+    // A continent takes the biome weights of its world. A new one gets the table.
+    // Everybody arrives and comes back to life at the landing, so its land is ready
+    // when this returns. A chart is only for looking at where land and biomes lie.
+    public void Generate(int seed, Layout layout=Layout.Trail, Dictionary<Biome,int> weights=null, bool chart=false)
     {
+        if(!_plans.IsEmpty)throw new InvalidOperationException("The lands of another seed are still in use.");
         _seed = seed;
         _phase = Hash(428,719) * MathF.PI;
         Wilderness=layout!=Layout.Trail;
         Continental=layout==Layout.Continent;
+        Weights=null;
+        if (Wilderness) WeighBiomes(weights??Biomes.Weights);
         if (Continental) StartBySea();
         else if (Wilderness) GenerateValleys();
         else
@@ -134,7 +141,12 @@ public partial class Coast : Node3D
             }
         }
 
-        if (Continental) { _built=true; return; }
+        if (Continental)
+        {
+            _built=true;
+            if(!chart)Await(new[]{Landing});
+            return;
+        }
         for (int tz=0; tz<TileCount; tz++)
         for (int tx=0; tx<TileCount; tx++)
             BuildTile(tx,tz);
@@ -161,7 +173,7 @@ public partial class Coast : Node3D
     public void Level(Vector2 xz,float radius,float target)
     {
         GroundVersion++;
-        if (!OnMap(xz.X,xz.Y) || radius<=0 || !float.IsFinite(radius) || !ValidHeight(target)) return;
+        if (!OnMap(xz.X,xz.Y) || radius<=0 || !float.IsFinite(radius) || !ValidHeight(target,Continental)) return;
         if (Continental) { LevelWorld(xz,radius,target); return; }
         int x0=Math.Max(-Half,(int)MathF.Floor(xz.X-radius));
         int z0=Math.Max(-Half,(int)MathF.Floor(xz.Y-radius));
@@ -188,7 +200,7 @@ public partial class Coast : Node3D
     private static readonly Color Moss=new("475845"), Clover=new("6b774e"), Straw=new("938159"),
         WetSand=new("8a765e"), Sand=new("c0ad8b"), Shale=new("716e63"), Ochre=new("84654b");
 
-    private Color Pigment(int x,int z,float h,Vector3 normal)
+    private Color Pigment(int x,int z,float h,Vector3 normal,float mountain)
     {
         float mottling = .58f*Noise(x*.067f,z*.067f) + .32f*Noise(x*.23f,z*.23f) +
                          .17f*Noise(x*.6f,z*.6f);
@@ -197,7 +209,7 @@ public partial class Coast : Node3D
                            .Lerp(Straw,Ease(-.1f,.48f,mottling));
         if(Wilderness)
         {
-            var grass=Heath(x,z,h,slope,meadow,mottling);
+            var grass=Heath(x,z,h,slope,meadow,mottling,mountain);
             if(!Continental)return grass;
             return WetSand.Lerp(Sand,Ease(.04f,.66f,h)).Lerp(grass,Ease(.9f,1.9f,h+.32f*mottling));
         }
@@ -213,8 +225,9 @@ public partial class Coast : Node3D
     // Everything the engine needs to draw and collide with a tile.
     internal sealed record Surface(Vector3[] Points,Vector3[] Normals,Color[] Colors,int[] Corners,Vector3[] Faces);
 
-    private Surface Shape(int left,int top,bool visible,bool tiled,Func<int,int,float> at)
+    private Surface Shape(int left,int top,bool visible,Survey tile,Func<int,int,float> at)
     {
+        bool tiled=tile!=null;
         const int count=(Tile+1)*(Tile+1);
         var pos=new Vector3[count];
         var normals=visible?new Vector3[count]:null;
@@ -231,7 +244,7 @@ public partial class Coast : Node3D
                 float west=at(x-1,z),east=at(x+1,z),north=at(x,z-1),south=at(x,z+1);
                 var normal=new Vector3(west-east,2,north-south).Normalized();
                 normals[n]=normal;
-                colors[n]=Pigment(x,z,h,normal);
+                colors[n]=Pigment(x,z,h,normal,tile?.Mountainous(x,z)??0);
                 // Alpha is the bend of the ground, dark at the foot of a face
                 // and bright along its rim.
                 if(tiled)colors[n].A=Math.Clamp(.5f+.22f*(h-.25f*(west+east+north+south)),0,1);
@@ -250,12 +263,13 @@ public partial class Coast : Node3D
         bool visible=chunk?.Visible??true;
         int left=tx*Tile-(Continental?0:Half), top=tz*Tile-(Continental?0:Half);
         // A loaded tile has its own margin. Reading past an edge never samples a neighbour.
-        var surface=chunk==null?Shape(left,top,true,false,(x,z)=>Height(x,z)):
+        var surface=chunk==null?Shape(left,top,true,null,(x,z)=>Height(x,z)):
             chunk.Natural.Ready is {} ready && !Edited(left,top)?ready:
-            Shape(left,top,visible,true,(x,z)=>_edits.TryGetValue(SampleKey(x,z),out float edit)?edit:chunk.Natural[x,z]);
+            Shape(left,top,visible,chunk.Natural,(x,z)=>_edits.TryGetValue(SampleKey(x,z),out float edit)?edit:chunk.Natural[x,z]);
         if (Continental ? chunk.Draw==null : !_built)
         {
-            var node=new MeshInstance3D { Name=$"Ground_{tx}_{tz}" };
+            // With a distance around it, FarLand.ChooseTiles shows it.
+            var node=new MeshInstance3D { Name=$"Ground_{tx}_{tz}",Visible=Far==null };
             var body=new StaticBody3D { CollisionLayer=1, CollisionMask=0 };
             var shape=new CollisionShape3D();
             AddChild(node);
@@ -266,11 +280,13 @@ public partial class Coast : Node3D
         }
         var draw=chunk?.Draw??_draw[tx,tz];
         var floor=chunk?.Floor??_floor[tx,tz];
-        if(visible){draw.MaterialOverride=_ground;draw.Mesh=MeshOf(surface.Points,surface.Normals,surface.Colors,surface.Corners,chunk?.Natural.Turf);}
+        if(visible){draw.MaterialOverride=_ground;draw.Mesh=MeshOf(surface.Points,surface.Normals,surface.Colors,surface.Corners,chunk?.Natural.Turf,chunk?.Natural.Rough);}
         var collider=new ConcavePolygonShape3D();
         collider.SetFaces(surface.Faces);
         floor.Shape=collider;
-        if(Continental && visible)chunk.UpdateWater(left,top,surface.Points);
+        if(!Continental || !visible)return;
+        chunk.UpdateWater(left,top,surface.Points);
+        chunk.Rims=RimsOf(surface,chunk.Natural);
     }
 
     // The shared triangles, or a copy with some cells split the other way.
@@ -289,7 +305,7 @@ public partial class Coast : Node3D
         return result;
     }
 
-    private static ArrayMesh MeshOf(Vector3[] vertices,Vector3[] normals,Color[] colors,int[] indices=null,Vector2[] turf=null)
+    private static ArrayMesh MeshOf(Vector3[] vertices,Vector3[] normals,Color[] colors,int[] indices=null,Vector2[] turf=null,Vector2[] rough=null)
     {
         using var arrays=new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -298,6 +314,7 @@ public partial class Coast : Node3D
         arrays[(int)Mesh.ArrayType.Color]=colors;
         if (indices!=null) arrays[(int)Mesh.ArrayType.Index]=indices;
         if (turf!=null) arrays[(int)Mesh.ArrayType.TexUV]=turf;
+        if (rough!=null) arrays[(int)Mesh.ArrayType.TexUV2]=rough;
         var mesh=new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;

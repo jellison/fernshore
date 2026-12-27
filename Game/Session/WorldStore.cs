@@ -128,7 +128,8 @@ public sealed partial class WorldStore : IDisposable
         var previous = Unchanged(path) ?? (named ? ReadNamed(saved.State.World) : Read(seed,survival))?.State;
         if (!reset && previous != null &&
             (previous.World != saved.State.World || previous.Revision > saved.State.Revision ||
-             previous.Seed!=seed || previous.WorldName!=saved.State.WorldName))
+             previous.Seed!=seed || previous.WorldName!=saved.State.WorldName ||
+             !Biomes.Same(previous.Biomes,saved.State.Biomes)))
             throw new InvalidDataException("The saved coast has changed.");
         Commit(path, RecordFormat.Bytes(saved), previous != null, keepBackup:true);
         // Only the header is compared later. Do not hold on to the animals.

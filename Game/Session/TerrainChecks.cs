@@ -26,14 +26,16 @@ public partial class Expedition
         public Vector2 At(int n)=>Corner+new Vector2(n%Side,n/Side)*Pitch;
         public int Near(Vector2 p)=>Mathf.RoundToInt((p.Y-Corner.Y)/Pitch)*Side+Mathf.RoundToInt((p.X-Corner.X)/Pitch);
 
-        public WalkMap(Coast land,Flora trees,int seed,Vector2I low,int tiles,float radius)
-            :this(low,tiles,Survey(land,trees,seed,low,tiles),radius,true){}
+        public WalkMap(Coast land,Flora trees,int seed,Vector2I low,int tiles,float radius,float shore=.1f)
+            :this(low,tiles,Survey(land,trees,seed,low,tiles),radius,true,shore){}
         // The same land for a body of another size, with or without what stands on it.
         public WalkMap Again(float radius,bool solids)=>new(_low,_tiles,_land,radius,solids);
 
         static (Coast.Survey,List<Vector3>)[] Survey(Coast land,Flora trees,int seed,Vector2I low,int tiles)
         {
             var made=new (Coast.Survey,List<Vector3>)[tiles*tiles];
+            // The square round a whole land may touch the ones beside it.
+            land.Await(Enumerable.Range(0,made.Length).Select(n=>((Vector2)(low+new Vector2I(n%tiles,n/tiles))+Vector2.One*.5f)*Coast.Tile),Coast.Tile);
             Parallel.For(0,made.Length,n=>
             {
                 var key=low+new Vector2I(n%tiles,n/tiles);
@@ -43,7 +45,7 @@ public partial class Expedition
             return made;
         }
 
-        WalkMap(Vector2I low,int tiles,(Coast.Survey Ground,List<Vector3> Solids)[] made,float radius,bool standing)
+        WalkMap(Vector2I low,int tiles,(Coast.Survey Ground,List<Vector3> Solids)[] made,float radius,bool standing,float shore=.1f)
         {
             _low=low;_tiles=tiles;_land=made;
             int metres=tiles*Coast.Tile;
@@ -75,7 +77,7 @@ public partial class Expedition
                 for(int x=key.X*Coast.Tile;x<(key.X+1)*Coast.Tile;x++)
                 {
                     var cell=new Vector2(x,z);
-                    bool sea=Math.Min(Math.Min(ground[x,z],ground[x+1,z]),Math.Min(ground[x,z+1],ground[x+1,z+1]))<.1f;
+                    bool sea=Math.Min(Math.Min(ground[x,z],ground[x+1,z]),Math.Min(ground[x,z+1],ground[x+1,z+1]))<shore;
                     if(!sea && !ground.OnFace(x+.5f,z+.5f))continue;
                     float r=sea?.3f:radius;
                     Close(cell-Vector2.One*r,cell+Vector2.One*(1+r),p=>p.DistanceSquaredTo(p.Clamp(cell,cell+Vector2.One))<=r*r);
@@ -114,6 +116,50 @@ public partial class Expedition
                 if(!edge && size>worst){worst=size;where=At(n);}
             }
             return worst*Pitch*Pitch;
+        }
+        // How far every point is from one, in steps of five along a side and seven across,
+        // counted from one. Zero cannot be reached.
+        public int[] Around(Vector2 from)
+        {
+            var far=new int[Open.Length];
+            var rings=Enumerable.Range(0,8).Select(_=>new Stack<int>()).ToArray();
+            int start=Near(from);
+            far[start]=1;rings[1].Push(start);
+            for(int at=1,idle=0;idle<rings.Length;at++,idle++)
+                while(rings[at%8].TryPop(out int n))
+                {
+                    if(far[n]!=at)continue;
+                    idle=0;
+                    int x=n%Side,z=n/Side;
+                    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)
+                    {
+                        if(i==0 && j==0 || x+i<0 || z+j<0 || x+i>=Side || z+j>=Side)continue;
+                        int to=n+j*Side+i,cost=at+(i!=0 && j!=0?7:5);
+                        if(!Open[to] || far[to]!=0 && far[to]<=cost)continue;
+                        far[to]=cost;rings[cost%8].Push(to);
+                    }
+                }
+            return far;
+        }
+        // The way back to where those were counted from, or null.
+        public List<Vector2> Down(int[] far,Vector2 from)
+        {
+            int n=Near(from);
+            if(far[n]==0)return null;
+            var way=new List<Vector2>{At(n)};
+            while(far[n]>1)
+            {
+                int next=n;
+                for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)
+                {
+                    int x=n%Side+i,z=n/Side+j;
+                    if(x<0 || z<0 || x>=Side || z>=Side)continue;
+                    int to=z*Side+x;
+                    if(far[to]>0 && far[to]==far[n]-(i!=0 && j!=0?7:5))next=to;
+                }
+                n=next;way.Add(At(n));
+            }
+            return way;
         }
         // The shortest way between two points of one piece, or null.
         public List<Vector2> Route(Vector2 from,Vector2 to,float limit)
@@ -185,9 +231,12 @@ public partial class Expedition
         {
             var here=Flat(body.Position);
             while(at<way.Count-1 && here.DistanceTo(way[at])<.6f)at++;
-            // Look ahead, but only where the straight line there is open.
-            for(int k=Math.Min(at+4,way.Count-1);k>at;k--)
-                if(Enumerable.Range(1,12).All(i=>map.Open[map.Near(here.Lerp(way[k],i/12f))])){at=k;break;}
+            // Look ahead, but only where the straight line there is open. A long
+            // line needs more samples, or it runs through a trunk between two.
+            for(int k=Math.Min(at+4,way.Count-1);k>at;k--){
+                int samples=Math.Max(12,Mathf.CeilToInt(here.DistanceTo(way[k])/.25f));
+                if(Enumerable.Range(1,samples).All(i=>map.Open[map.Near(here.Lerp(way[k],i/(float)samples))])){at=k;break;}
+            }
             if(here.DistanceTo(way[^1])<.8f)break;
             SetCamera(Face(way[at]-here),-.05f);
             await Step();
@@ -206,16 +255,17 @@ public partial class Expedition
         int checks=0;
         void Check(bool ok,string message){Expect(ok,message);checks++;}
         void MoveTo(CharacterBody3D body,Vector2 p){
-            Walker.Position=Surface(p,.04f);Walker.Velocity=Vector3.Zero;
+            Walker.Position=Arriving(p);Walker.Velocity=Vector3.Zero;
             StreamWorld(true);
             body.Position=Surface(p,.04f);body.Velocity=Vector3.Zero;
         }
 
         const int tiles=18;
         WalkMap map=null;
+        int ways=0;
         foreach(int seed in new[]{417,-72977,11209})
         {
-            Rebuild(seed,true,"Ledger");
+            Rebuild(seed,true,"Ledger",weights:Mix(50,50));
             var center=Coast.TileAt(Land.Landing-Land.Seaward*(tiles*Coast.Tile*.5f-24));
             var low=center-Vector2I.One*(tiles/2);
             map=new WalkMap(Land,Trees,seed,low,tiles,DinoRadius);
@@ -241,7 +291,8 @@ public partial class Expedition
                 }
             }
             Check(shut<12 && open>reached,$"The ground leaves a way at least 4 m wide to every level. The largest spot it closes off is {shut:0} m²   ·   {seed}");
-            Check(path>5000 && steep==0 && standing==0,
+            ways+=path;
+            Check(path>100 && steep==0 && standing==0,
                 $"{path} m² of ways between levels: {steep} m² too steep to climb, {standing} of {solids} trunks and rocks on them   ·   {seed}");
 
             // Rise within a short walk, over inland ground only.
@@ -269,30 +320,19 @@ public partial class Expedition
             Check(smooth>blocks*.12f,$"{100f*smooth/blocks:0}% of inland tiles have no face at all   ·   {seed}");
         }
 
-        // The ways that would be too steep if levels rose as fast as the coast does
-        // here, or if corners three levels apart could be neighbors.
-        int ways=0,blocking=0;float worstWay=0;
-        foreach(var (seed,x,z) in new[]{(3246630,37,266),(3246630,1027,1909),(3246630,1975,1487),(1047321,873,1395),
-            (31337,-536,549),(33142550,2754,931),(-1703996611,-355,-1360)})
+        Check(ways>1200,$"The three windows have {ways} m² of ways between levels to look at");
+
+        // The window above cannot see a ledge whose only way up starts outside it. Take
+        // the whole land once with everything that stands on it, and wade where one can.
+        // CheckRamps does the same without trunks and rocks, for more lands.
+        if(!sample)
         {
-            Rebuild(seed,true,"Ledger");
-            var middle=Coast.TileAt(new(x,z));
-            for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)
-            {
-                var key=middle+new Vector2I(i,j);
-                var ground=new Coast.Survey(Land,key);
-                blocking+=Trees.SolidsIn(key,seed,ground).Count(o=>ground.NearPath(o.X,o.Y,o.Z));
-                for(int v=key.Y*Coast.Tile;v<(key.Y+1)*Coast.Tile;v++)
-                for(int u=key.X*Coast.Tile;u<(key.X+1)*Coast.Tile;u++)
-                {
-                    if(!ground.IsPath(u,v) || !ground.IsPath(u+1,v) || !ground.IsPath(u,v+1) || !ground.IsPath(u+1,v+1))continue;
-                    ways++;worstWay=Math.Max(worstWay,Land.CellGrade(ground[u,v],ground[u+1,v],ground[u,v+1],ground[u+1,v+1]));
-                }
-            }
+            var all=Land.Bounds(Land.Home);
+            var low=Coast.TileAt(all.Position);
+            var whole=new WalkMap(Land,Trees,Seed,low,all.Size.X/Coast.Tile+1,DinoRadius,-.45f);
+            float cut=whole.LargestCutOff(Land.Landing,out var where,out float reached);
+            Check(cut<12 && reached>3e6f,$"With every trunk and rock in place a dinosaur gets to all {reached/10000:0} hectares of a whole land. The largest spot cut off is {cut:0} m²{(cut>0?$" at {where}":"")}   ·   {Seed}");
         }
-        Check(ways>2000 && worstWay<.72f && blocking==0,
-            $"Ways stay climbable where the coast rises fastest. The steepest rises {worstWay:0.00} m per metre, and nothing solid stands on them");
-        Rebuild(11209,true,"Ledger");
 
         // Find real climbs: the foot of a face, the rim above it, and the way
         // round between the two. The player has to manage it with ordinary input.

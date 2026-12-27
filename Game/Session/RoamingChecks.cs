@@ -31,11 +31,14 @@ public partial class Expedition {
         var along=Vector2.Right;
         Vector2 lane=default;
         bool clear=false;
-        for(int z=-89;!clear&&z<=87;z++)
-            for(int x=-86;!clear&&x<=40;x+=4){
+        // Trees stand in no rows, so such lanes are rare.
+        for(int z=-110;!clear&&z<=110;z++)
+            for(int x=-110;!clear&&x<=54;x++){
                 lane=new Vector2(x,z);
                 clear=herd.All(b=>Math.Abs(b.Pos.Y-z)>18)
                     && lane.DistanceTo(Land.Landing)>32
+                    // Uphill nobody runs at full speed.
+                    && Math.Abs(Land.Height(lane.X+56,lane.Y)-Land.Height(lane.X,lane.Y))<3
                     && ClearFootprint(lane+new Vector2(0,12),null,.75f)
                     && ClearStride(lane,lane+along*56,null,.67f)
                     && ClearStride(lane+along*9,lane+along*39,null,1.15f);

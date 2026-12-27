@@ -152,7 +152,7 @@ public sealed class Camp {
             if (part==null || !Unique(part.Id) || !Enum.IsDefined(part.Kind) ||
                 (part.Open && !SiteOf(part).Opens) ||
                 (part.Kind==Piece.Chest ? part.Items==null || !Expedition.ValidChest(part.Items) : part.Items!=null) ||
-                !float.IsFinite(part.Y) || part.Y<.35f || part.Y>64f) return false;
+                !float.IsFinite(part.Y) || part.Y<.35f || part.Y>Coast.Ceiling(continental)) return false;
             var site=SiteOf(part);
             if (!site.Xz.IsFinite() || !Inside(site.End(-1)) || !Inside(site.End(1)) ||
                 site!=Grid(site.Xz,site.Turned,site.Kind) ||
@@ -406,6 +406,8 @@ public sealed class Camp {
         if(Parts.Count>=2048)return "Camp piece limit reached";
         if (!s.Xz.IsFinite() || !Enum.IsDefined(s.Kind)) return "Invalid building site";
         float y=HeightAt(s);
+        // A save with a piece above this would be refused.
+        if(y>Coast.Ceiling(ground.Continental))return "Too high to build";
         foreach(var other in Parts) if(s.Intersects(other.Site))return "Overlaps another piece";
         foreach(var p in Parts)if(p.Site.Xz==s.Xz&&s.IsDeck){
             if(p.Site.Kind==Piece.Chest)return "Move the chest first";

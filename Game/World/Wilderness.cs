@@ -85,8 +85,10 @@ public partial class Coast
 
     private static readonly Color LowGrass=new("485e42"), HighGrass=new("aa8d5d");
 
-    private Color Heath(int x,int z,float h,float slope,Color meadow,float fleck)
+    private Color Heath(int x,int z,float h,float slope,Color meadow,float fleck,float mountain)
     {
+        // Height dries the ground out in the lowland. Mountains stay green all the way up.
+        h=Mix(h,8,mountain);
         // Subtle bands of cooler moss, dry grasses and gravel beds provide
         // landmarks in the same biome. None are painted from a mission route.
         float wash=Noise((x+55)*.028f,(z-17)*.028f);
